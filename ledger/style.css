@@ -279,6 +279,17 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .cat-chip { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 19px; background: var(--fill); font-size: calc(14px * var(--fs)); font-weight: 500; }
 .cat-chip:active { filter: brightness(0.95); }
+.chip-tag { font-size: calc(11px * var(--fs)); font-weight: 700; color: var(--accent-text); background: var(--accent-weak); padding: 1px 6px; border-radius: 8px; }
+/* 켜고 끄는 줄 (카테고리의 '생활비와 따로 보기') */
+.switch-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; border-radius: 14px; background: var(--fill); text-align: left; }
+.switch-text { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.switch-text b { font-size: calc(15px * var(--fs)); font-weight: 600; }
+.switch-text small { font-size: calc(12.5px * var(--fs)); color: var(--ink3); line-height: 1.45; }
+.switch { flex: none; position: relative; width: 46px; height: 28px; border-radius: 14px; background: var(--bar-muted); transition: background 0.15s; }
+.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 0.15s; }
+.switch-row[aria-checked="true"] .switch { background: var(--accent); }
+.switch-row[aria-checked="true"] .switch::after { transform: translateX(18px); }
+@media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
 
 /* ── 아래 탭 ── */
 .tabs {

@@ -1,5 +1,7 @@
 // node ledger/test.js
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import * as L from './logic.js';
 import { createStore, DEFAULT_CATS } from './store.js';
 import { createSync, makeCode, normalizeCode, formatCode, deriveKeys, seal, unseal, docId } from './sync.js';
@@ -281,7 +283,7 @@ test('미용비: 지출 중 미용 카테고리 합계를 따로 센다 (직접 
   const s = createStore({ getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) });
   const mine = s.saveCat({ id: 'my_beauty', type: 'expense', name: '미용', emoji: '💅' });
   s.deleteCat(mine.id); // 지운 미용 카테고리의 예전 내역도 계속 미용으로 센다
-  const ids = s.beautyCats();
+  const ids = s.apartCats();
   assert.deepEqual([...ids].sort(), ['c_beauty', 'my_beauty']);
   assert.equal(L.expenseIn(txs, ids), 70000);
   assert.equal(L.summarize(txs).expense, 100000); // 지출 합계에는 그대로 들어 있다
@@ -291,6 +293,31 @@ test('미용비: 지출 중 미용 카테고리 합계를 따로 센다 (직접 
   const living = L.todayStatus({ budget: 320000, txs: day, today: '2026-12-16', skip: ids });
   assert.equal(all.spentToday, 60000);
   assert.deepEqual([living.spentToday, living.allowance, living.left], [10000, 20000, 10000]);
+});
+
+test('생활비와 따로 보기: 카테고리마다 켜고 끈다 (기본은 미용만 켜짐)', () => {
+  const mem = new Map();
+  const st = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const s = createStore(st);
+  assert.deepEqual([...s.apartCats()], ['c_beauty']);
+  // 직접 만든 카테고리에 켠다
+  const tool = s.saveCat({ type: 'expense', name: '재료비', emoji: '🧰', apart: true });
+  assert.equal(s.isApart(tool.id), true);
+  // 이름·아이콘만 고치면(apart 를 넘기지 않으면) 켠 상태가 그대로다
+  s.saveCat({ id: tool.id, type: 'expense', name: '재료', emoji: '🧰' });
+  assert.equal(s.isApart(tool.id), true);
+  // 기본 미용을 끈다
+  s.saveCat({ id: 'c_beauty', type: 'expense', name: '미용', emoji: '💇', apart: false });
+  assert.deepEqual([...s.apartCats()], [tool.id]);
+  // 수입·저축 카테고리에는 켤 수 없다
+  const inc = s.saveCat({ type: 'income', name: '출장비', emoji: '💵', apart: true });
+  assert.equal(s.isApart(inc.id), false);
+  // 저장했다가 다시 열어도 그대로
+  const again = createStore(st);
+  assert.deepEqual([...again.apartCats()], [tool.id]);
+  // 이 설정이 생기기 전에 직접 만든 '미용'(apart 없음)은 예전처럼 따로 본다
+  mem.set('ledger.v1', JSON.stringify({ v: 1, txs: [], rules: [], settings: {}, cats: [{ id: 'old_beauty', type: 'expense', name: '미용', emoji: '💅', order: 12, updatedAt: 5 }] }));
+  assert.deepEqual([...createStore(st).apartCats()].sort(), ['c_beauty', 'old_beauty']);
 });
 
 test('미용 카테고리: 예전 가계부에도 쇼핑 다음에 생기고, 직접 만든 미용이 있으면 하나만 보인다', () => {
@@ -539,6 +566,25 @@ await atest('화면을 떠날 때: 받기 전에 먼저 올린다 (적자마자 
   await A.sync.syncNow();
   assert.deepEqual(liveTx(A), ['만원:12000', '커피:7000']);
   assert.deepEqual(liveTx(B), ['만원:12000', '커피:7000']);
+});
+
+await atest('생활비와 따로 보기: 켜고 끈 것이 다른 기기로 전달된다', async () => {
+  const server = createFakeFirestore();
+  const A = device(server);
+  const B = device(server);
+  const code = await A.sync.create();
+  await B.sync.join(code);
+  const tool = A.store.saveCat({ type: 'expense', name: '재료비', emoji: '🧰', apart: true });
+  await tick();
+  A.store.saveCat({ id: 'c_beauty', type: 'expense', name: '미용', emoji: '💇', apart: false });
+  await A.sync.syncNow();
+  await B.sync.syncNow();
+  assert.deepEqual([...B.store.apartCats()], [tool.id]);
+});
+
+test('화면 코드(app.js·sw.js)에 문법 오류가 없다', () => {
+  // 화면 코드는 브라우저에서만 돌아 위 테스트들이 불러오지 않는다. 문법이 깨지면 앱이 빈 화면이 되므로 여기서 잡는다
+  for (const f of ['app.js', 'sw.js']) execFileSync(process.execPath, ['--check', fileURLToPath(new URL(f, import.meta.url))], { stdio: 'pipe' });
 });
 
 console.log(`\n${n}개 통과`);
