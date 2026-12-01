@@ -285,6 +285,12 @@ test('미용비: 지출 중 미용 카테고리 합계를 따로 센다 (직접 
   assert.deepEqual([...ids].sort(), ['c_beauty', 'my_beauty']);
   assert.equal(L.expenseIn(txs, ids), 70000);
   assert.equal(L.summarize(txs).expense, 100000); // 지출 합계에는 그대로 들어 있다
+  // 예산(오늘 남은 돈)에서는 미용비가 빠진다
+  const day = [tx('x', 'expense', 10000, 'c_food', '2026-12-16'), tx('y', 'expense', 50000, 'c_beauty', '2026-12-16')];
+  const all = L.todayStatus({ budget: 320000, txs: day, today: '2026-12-16' });
+  const living = L.todayStatus({ budget: 320000, txs: day, today: '2026-12-16', skip: ids });
+  assert.equal(all.spentToday, 60000);
+  assert.deepEqual([living.spentToday, living.allowance, living.left], [10000, 20000, 10000]);
 });
 
 test('미용 카테고리: 예전 가계부에도 쇼핑 다음에 생기고, 직접 만든 미용이 있으면 하나만 보인다', () => {

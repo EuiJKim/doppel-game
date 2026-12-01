@@ -123,7 +123,9 @@ const beautyOf = (txs) => L.expenseIn(txs, store.beautyCats());
 function viewHome() {
   const txs = L.monthTx(store.txs, state.ym);
   const sum = L.summarize(txs);
-  const b = L.budgetStatus({ budget: store.budget, spent: sum.expense, ym: state.ym, today });
+  // 미용비는 생활비 예산과 따로 센다 (예산·오늘 쓴 돈에서 빠진다)
+  const beauty = beautyOf(txs);
+  const b = L.budgetStatus({ budget: store.budget, spent: sum.expense - beauty, ym: state.ym, today });
   const left = L.leftover(store.txs, state.ym);
   const m = monthLabel(state.ym);
   const recent = L.byDay(txs).flatMap((g) => g.items).slice(0, 5);
@@ -138,7 +140,7 @@ function viewHome() {
       label = `${m} 예산 초과`;
       note = `예산보다 <b>${won(-b.remaining)}</b> 더 썼어요.`;
     } else if (b.phase === 'current') {
-      const t = L.todayStatus({ budget: store.budget, txs, today });
+      const t = L.todayStatus({ budget: store.budget, txs, today, skip: store.beautyCats() });
       todayBlock = `
         <div class="today">
           <div><p class="label">${t.over ? '<span class="warn-ico" aria-hidden="true">!</span>오늘 초과' : '오늘 남은 돈'}</p><p class="today-val${t.over ? ' neg' : ''}">${won(Math.abs(t.left))}</p></div>
@@ -155,7 +157,7 @@ function viewHome() {
         <p class="label">${b.over ? '<span class="warn-ico" aria-hidden="true">!</span>' : ''}${label}</p>
         <p class="big">${won(Math.abs(b.remaining))}</p>
         <div class="meter" role="meter" aria-label="예산 사용률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(pct, 100)}"><i style="width:${(b.ratio * 100).toFixed(1)}%"></i></div>
-        <div class="meter-foot"><span>${won(b.spent)} 사용 (${pct}%)</span><button class="link-btn" data-act="budget">예산 ${won(b.budget)}</button></div>
+        <div class="meter-foot"><span>${beauty ? '생활비 ' : ''}${won(b.spent)} 사용 (${pct}%)</span><button class="link-btn" data-act="budget">예산 ${won(b.budget)}</button></div>
         ${todayBlock}
         ${note ? `<p class="note">${note}</p>` : ''}
       </section>`;
@@ -164,7 +166,7 @@ function viewHome() {
   const showInstall = !isStandalone() && !ui.installHidden;
   return `
     ${hero}
-    ${monthCard(sum, left, m, beautyOf(txs))}
+    ${monthCard(sum, left, m, beauty)}
     ${savingCard(sum.saving, m)}
     ${setupCard(!b, !store.saveGoal && !sum.saving && !L.savedTotal(store.txs))}
     <section class="card">
@@ -652,7 +654,7 @@ function entryHtml() {
         ${canDelete ? `<button class="text-btn danger" data-act="e-delete">${plain ? '없애기' : '삭제'}</button>` : whoChip(e)}
       </header>
       ${e.mode === 'rule' ? '<p class="sheet-hint">매달 정한 날에 자동으로 기록돼요.</p>' : ''}
-      ${e.mode === 'budget' ? '<p class="sheet-hint">한 달에 쓸 돈을 정해 두면 남은 예산을 알려드려요.</p>' : ''}
+      ${e.mode === 'budget' ? '<p class="sheet-hint">한 달에 쓸 생활비를 정해 두면 남은 예산을 알려드려요. 미용비는 예산과 따로 셉니다.</p>' : ''}
       ${e.mode === 'goal' ? '<p class="sheet-hint">한 달에 모을 돈을 정해 두면 얼마나 모았는지 알려드려요. 저축은 지출 예산과 따로 셉니다.</p>' : ''}
       <div class="amount" id="e-amount" aria-live="polite"></div>
       ${plain ? '' : `

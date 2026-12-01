@@ -145,13 +145,14 @@ export function budgetStatus({ budget, spent, ym, today }) {
 // 하루 기준액 = 오늘 쓰기 전 남은 예산 ÷ 오늘 포함 남은 날. 거기서 오늘 쓴 돈을 뺀 것이 '오늘 남은 돈'.
 // 고정 내역(월세 등)은 '오늘 쓴 돈'에 넣지 않는다 — 한 번에 나가는 큰돈 때문에 그날이 초과로 보이지 않게.
 // (고정 내역도 이번 달 예산에서는 빠지므로 하루 기준액은 그만큼 줄어든다.)
-export function todayStatus({ budget, txs, today }) {
+// skip 에 든 카테고리(미용 등)는 예산과 따로 세므로 아예 계산에 넣지 않는다.
+export function todayStatus({ budget, txs, today, skip = null }) {
   if (!budget || budget <= 0) return null;
   const ym = monthOf(today);
   let spent = 0;
   let spentToday = 0;
   for (const t of txs) {
-    if (t.deleted || t.type !== 'expense' || !t.date.startsWith(ym)) continue;
+    if (t.deleted || t.type !== 'expense' || !t.date.startsWith(ym) || skip?.has(t.cat)) continue;
     spent += t.amount;
     if (t.date === today && !t.ruleId) spentToday += t.amount;
   }
