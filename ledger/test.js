@@ -269,6 +269,24 @@ test('남은 돈: 수입 − 지출 − 저축이 달을 넘어 이어진다', (
   assert.deepEqual(L.leftover(txs, '2025-12'), { carry: 0, month: 0, total: 0, hasPrior: false });
 });
 
+test('미용비: 지출 중 미용 카테고리 합계를 따로 센다 (직접 만든 미용·지운 미용 포함)', () => {
+  const txs = [
+    tx('a', 'expense', 30000, 'c_food', '2026-12-01'),
+    tx('b', 'expense', 50000, 'c_beauty', '2026-12-02'),
+    tx('c', 'expense', 20000, 'my_beauty', '2026-12-03'),
+    tx('d', 'expense', 9999, 'c_beauty', '2026-12-04', { deleted: true }),
+    tx('e', 'income', 70000, 'c_beauty', '2026-12-05'), // 종류가 지출이 아니면 넣지 않는다
+  ];
+  const mem = new Map();
+  const s = createStore({ getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) });
+  const mine = s.saveCat({ id: 'my_beauty', type: 'expense', name: '미용', emoji: '💅' });
+  s.deleteCat(mine.id); // 지운 미용 카테고리의 예전 내역도 계속 미용으로 센다
+  const ids = s.beautyCats();
+  assert.deepEqual([...ids].sort(), ['c_beauty', 'my_beauty']);
+  assert.equal(L.expenseIn(txs, ids), 70000);
+  assert.equal(L.summarize(txs).expense, 100000); // 지출 합계에는 그대로 들어 있다
+});
+
 test('미용 카테고리: 예전 가계부에도 쇼핑 다음에 생기고, 직접 만든 미용이 있으면 하나만 보인다', () => {
   const mem = new Map();
   const st = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };

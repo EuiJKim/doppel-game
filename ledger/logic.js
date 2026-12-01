@@ -70,6 +70,13 @@ export function leftover(txs, ym) {
   return { carry, month, total: carry + month, hasPrior };
 }
 
+// 지출 중 특정 카테고리들(예: 미용)의 합계 — 생활비와 따로 보여 줄 때 쓴다
+export function expenseIn(txs, catIds) {
+  let total = 0;
+  for (const t of txs) if (!t.deleted && t.type === 'expense' && catIds.has(t.cat)) total += t.amount;
+  return total;
+}
+
 // 지금까지 저축한 돈 (모든 달)
 export function savedTotal(txs) {
   let total = 0;

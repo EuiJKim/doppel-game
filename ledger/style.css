@@ -153,6 +153,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .kv b.income { color: var(--income); }
 .kv b.saving { color: var(--saving); }
 .kv b.neg, .total b.neg { color: var(--danger); }
+/* 지출 아래 생활비·미용 나눠 보기 */
+.kv .sub { display: grid; gap: 4px; margin: -2px 0 0 2px; padding-left: 12px; border-left: 2px solid var(--line); font-size: calc(13.5px * var(--fs)); color: var(--ink3); }
+.kv .sub b { font-weight: 600; color: var(--ink2); }
 .total { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); display: flex; align-items: baseline; justify-content: space-between; gap: 2px 12px; flex-wrap: wrap; font-size: calc(15px * var(--fs)); font-weight: 700; }
 .total b { font-size: calc(24px * var(--fs)); font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-left: auto; overflow-wrap: anywhere; }
 .savings .meter { margin-top: 4px; }
