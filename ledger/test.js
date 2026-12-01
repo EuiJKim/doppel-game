@@ -1,7 +1,7 @@
 // node ledger/test.js
 import assert from 'node:assert/strict';
 import * as L from './logic.js';
-import { createStore } from './store.js';
+import { createStore, DEFAULT_CATS } from './store.js';
 import { createSync, makeCode, normalizeCode, formatCode, deriveKeys, seal, unseal, docId } from './sync.js';
 import { createFakeFirestore } from './fake-firestore.js';
 
@@ -267,6 +267,27 @@ test('남은 돈: 수입 − 지출 − 저축이 달을 넘어 이어진다', (
   assert.deepEqual(L.leftover(txs, '2026-02'), { carry: 150000, month: 200000, total: 350000, hasPrior: true });
   assert.deepEqual(L.leftover(txs, '2026-03'), { carry: 350000, month: -40000, total: 310000, hasPrior: true });
   assert.deepEqual(L.leftover(txs, '2025-12'), { carry: 0, month: 0, total: 0, hasPrior: false });
+});
+
+test('미용 카테고리: 예전 가계부에도 쇼핑 다음에 생기고, 직접 만든 미용이 있으면 하나만 보인다', () => {
+  const mem = new Map();
+  const st = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  // 미용이 없던 시절의 저장 데이터
+  st.setItem('ledger.v1', JSON.stringify({ v: 1, txs: [], cats: DEFAULT_CATS.filter((c) => c.id !== 'c_beauty'), rules: [], settings: {} }));
+  const s = createStore(st);
+  const names = s.cats('expense').map((c) => c.name);
+  assert.equal(names[names.indexOf('쇼핑') + 1], '미용');
+  assert.equal(s.cat('c_beauty').emoji, '💇');
+  // 직접 만든 '미용'이 이미 있으면 기본 미용은 감춘다
+  const mine = s.saveCat({ type: 'expense', name: '미용', emoji: '💅' });
+  assert.deepEqual(s.cats('expense').filter((c) => c.name === '미용').map((c) => c.id), [mine.id]);
+  // 직접 만든 것을 지우면 기본 미용이 다시 보인다
+  s.deleteCat(mine.id);
+  assert.deepEqual(s.cats('expense').filter((c) => c.name === '미용').map((c) => c.id), ['c_beauty']);
+  // 새로 만드는 카테고리는 기타보다 앞, 맨 끝에 붙는다
+  const extra = s.saveCat({ type: 'expense', name: '반려동물', emoji: '🐶' });
+  const after = s.cats('expense').map((c) => c.id);
+  assert.deepEqual(after.slice(-2), [extra.id, 'c_etc']);
 });
 
 test('저축: 저장소가 저축 카테고리·내역·목표를 다룬다 (예전 기록에도 카테고리가 생긴다)', () => {

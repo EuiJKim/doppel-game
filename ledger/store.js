@@ -14,6 +14,7 @@ export const DEFAULT_CATS = [
   cat('c_living', 'expense', '생활용품', '🧴', 4),
   cat('c_home', 'expense', '주거·통신', '🏠', 5),
   cat('c_shop', 'expense', '쇼핑', '🛍️', 6),
+  cat('c_beauty', 'expense', '미용', '💇', 6.5), // 나중에 추가한 기본값 — 쇼핑 다음에 보이게
   cat('c_health', 'expense', '의료·건강', '💊', 7),
   cat('c_fun', 'expense', '문화·여가', '🎬', 8),
   cat('c_edu', 'expense', '교육', '📚', 9),
@@ -119,9 +120,13 @@ export function createStore(storage = globalThis.localStorage) {
     get saveGoal() {
       return data.settings.saveGoal || 0;
     },
-    // 고를 수 있는 카테고리 (지운 것은 빠진다)
+    // 고를 수 있는 카테고리 (지운 것은 빠진다).
+    // 손대지 않은 기본 카테고리와 같은 이름을 사용자가 이미 만들어 두었으면 기본 쪽은 감춘다
+    // (예: 직접 만든 '미용'이 있는 가계부에 기본 '미용'이 새로 생겨 두 개가 되지 않게)
     cats(type) {
-      return data.cats.filter((c) => !c.deleted && c.type === type).sort((a, b) => a.order - b.order);
+      const list = data.cats.filter((c) => !c.deleted && c.type === type);
+      const own = new Set(list.filter((c) => c.updatedAt).map((c) => c.name));
+      return list.filter((c) => c.updatedAt || !own.has(c.name)).sort((a, b) => a.order - b.order);
     },
     // 내역 표시용 — 지운 카테고리도 이름은 남아 있다
     cat(id) {
