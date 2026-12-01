@@ -116,16 +116,28 @@ function txRow(t, { showDate = false } = {}) {
 
 const emptyBox = (title, hint) => `<div class="empty"><p class="empty-title">${title}</p><p>${hint}</p></div>`;
 
-// 지출 중 미용비 (생활비와 따로 보여 준다)
-const beautyOf = (txs) => L.expenseIn(txs, store.beautyCats());
+// 지출 중 생활비와 따로 보는 카테고리(미용 등)의 합계와 카테고리별 금액.
+// 이름이 같은 카테고리(기본 미용 + 직접 만든 미용)는 한 줄로 합친다
+function apartOf(txs) {
+  const ids = store.apartCats();
+  const byName = new Map();
+  let total = 0;
+  for (const r of L.byCategory(txs, 'expense').rows) {
+    if (!ids.has(r.cat)) continue;
+    const name = store.cat(r.cat).name;
+    byName.set(name, (byName.get(name) || 0) + r.total);
+    total += r.total;
+  }
+  return { total, rows: [...byName].map(([name, sum]) => ({ name, total: sum })).sort((a, b) => b.total - a.total) };
+}
 
 // ── 홈 ──
 function viewHome() {
   const txs = L.monthTx(store.txs, state.ym);
   const sum = L.summarize(txs);
-  // 미용비는 생활비 예산과 따로 센다 (예산·오늘 쓴 돈에서 빠진다)
-  const beauty = beautyOf(txs);
-  const b = L.budgetStatus({ budget: store.budget, spent: sum.expense - beauty, ym: state.ym, today });
+  // 따로 보는 지출(미용 등)은 생활비 예산과 따로 센다 (예산·오늘 쓴 돈에서 빠진다)
+  const apart = apartOf(txs);
+  const b = L.budgetStatus({ budget: store.budget, spent: sum.expense - apart.total, ym: state.ym, today });
   const left = L.leftover(store.txs, state.ym);
   const m = monthLabel(state.ym);
   const recent = L.byDay(txs).flatMap((g) => g.items).slice(0, 5);
@@ -140,7 +152,7 @@ function viewHome() {
       label = `${m} 예산 초과`;
       note = `예산보다 <b>${won(-b.remaining)}</b> 더 썼어요.`;
     } else if (b.phase === 'current') {
-      const t = L.todayStatus({ budget: store.budget, txs, today, skip: store.beautyCats() });
+      const t = L.todayStatus({ budget: store.budget, txs, today, skip: store.apartCats() });
       todayBlock = `
         <div class="today">
           <div><p class="label">${t.over ? '<span class="warn-ico" aria-hidden="true">!</span>오늘 초과' : '오늘 남은 돈'}</p><p class="today-val${t.over ? ' neg' : ''}">${won(Math.abs(t.left))}</p></div>
@@ -157,7 +169,7 @@ function viewHome() {
         <p class="label">${b.over ? '<span class="warn-ico" aria-hidden="true">!</span>' : ''}${label}</p>
         <p class="big">${won(Math.abs(b.remaining))}</p>
         <div class="meter" role="meter" aria-label="예산 사용률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(pct, 100)}"><i style="width:${(b.ratio * 100).toFixed(1)}%"></i></div>
-        <div class="meter-foot"><span>${beauty ? '생활비 ' : ''}${won(b.spent)} 사용 (${pct}%)</span><button class="link-btn" data-act="budget">예산 ${won(b.budget)}</button></div>
+        <div class="meter-foot"><span>${apart.total ? '생활비 ' : ''}${won(b.spent)} 사용 (${pct}%)</span><button class="link-btn" data-act="budget">예산 ${won(b.budget)}</button></div>
         ${todayBlock}
         ${note ? `<p class="note">${note}</p>` : ''}
       </section>`;
@@ -166,7 +178,7 @@ function viewHome() {
   const showInstall = !isStandalone() && !ui.installHidden;
   return `
     ${hero}
-    ${monthCard(sum, left, m, beauty)}
+    ${monthCard(sum, left, m, apart)}
     ${savingCard(sum.saving, m)}
     ${setupCard(!b, !store.saveGoal && !sum.saving && !L.savedTotal(store.txs))}
     <section class="card">
@@ -182,12 +194,12 @@ function viewHome() {
 }
 
 // 이번 달 정리: 수입 − 지출 − 저축, 거기에 지난달에서 넘어온 돈을 더한 것이 남은 돈 (영수증처럼 한 장에).
-// 미용비가 있으면 지출 아래에 생활비와 미용으로 나눠 보여 준다 (지출 합계에는 그대로 들어 있다)
+// 따로 보는 지출이 있으면 지출 아래에 생활비와 그 카테고리들로 나눠 보여 준다 (지출 합계에는 그대로 들어 있다)
 const signed = (n) => (n < 0 ? `−${won(-n)}` : won(Math.abs(n))); // abs: -0 이 '-0원'으로 찍히지 않게
-function monthCard(sum, left, m, beauty = 0) {
+function monthCard(sum, left, m, apart = { total: 0, rows: [] }) {
   const row = (name, cls, text) => `<p><span>${name}</span><b class="${cls}">${text}</b></p>`;
-  const split = beauty
-    ? `<div class="sub" aria-label="지출 나눠 보기">${row('생활비', '', won(sum.expense - beauty))}${row('미용', '', won(beauty))}</div>`
+  const split = apart.total
+    ? `<div class="sub" aria-label="지출 나눠 보기">${row('생활비', '', won(sum.expense - apart.total))}${apart.rows.map((r) => row(esc(r.name), '', won(r.total))).join('')}</div>`
     : '';
   return `
     <section class="card month">
@@ -241,15 +253,15 @@ function viewList() {
   } else {
     const monthTxs = L.monthTx(store.txs, state.ym);
     const sum = L.summarize(monthTxs);
-    const beauty = beautyOf(monthTxs);
+    const apart = apartOf(monthTxs);
     head = `
       <div class="list-head">
         <div class="seg" role="group" aria-label="보기 방식">
           <button data-act="list-mode" data-mode="cal" class="${ui.listMode === 'cal' ? 'on' : ''}" aria-pressed="${ui.listMode === 'cal'}">달력</button>
           <button data-act="list-mode" data-mode="list" class="${ui.listMode === 'list' ? 'on' : ''}" aria-pressed="${ui.listMode === 'list'}">목록</button>
         </div>
-        <p class="sum-line${sum.saving || beauty ? ' full' : ''}"><span>수입 <b class="income">+${won(sum.income)}</b></span><span>지출 <b>${won(sum.expense)}</b></span>${sum.saving ? `<span>저축 <b class="saving">${won(sum.saving)}</b></span>` : ''}</p>
-        ${beauty ? `<p class="sum-sub" aria-label="지출 나눠 보기"><span>생활비 <b>${won(sum.expense - beauty)}</b></span><span>미용 <b>${won(beauty)}</b></span></p>` : ''}
+        <p class="sum-line${sum.saving || apart.total ? ' full' : ''}"><span>수입 <b class="income">+${won(sum.income)}</b></span><span>지출 <b>${won(sum.expense)}</b></span>${sum.saving ? `<span>저축 <b class="saving">${won(sum.saving)}</b></span>` : ''}</p>
+        ${apart.total ? `<p class="sum-sub" aria-label="지출 나눠 보기"><span>생활비 <b>${won(sum.expense - apart.total)}</b></span>${apart.rows.map((r) => `<span>${esc(r.name)} <b>${won(r.total)}</b></span>`).join('')}</p>` : ''}
         <button class="icon-btn" data-act="find-open" aria-label="내역 찾기">${searchIcon}</button>
       </div>`;
   }
@@ -362,9 +374,9 @@ function viewStats() {
     const all = `지금까지 저축 <b>${won(L.savedTotal(store.txs))}</b>`;
     cmpLine = s ? `${s.done ? `목표 ${won(s.goal)}을 채웠어요.` : `목표 ${won(s.goal)}까지 <b>${won(s.left)}</b> 남았어요.`} ${all}` : all;
   }
-  // 지출이면 생활비와 미용을 나눠 보여 준다
-  const beauty = type === 'expense' ? beautyOf(txs) : 0;
-  const splitLine = beauty ? `생활비 <b>${won(total - beauty)}</b> · 미용 <b>${won(beauty)}</b>` : '';
+  // 지출이면 생활비와 따로 보는 카테고리를 나눠 보여 준다
+  const apart = type === 'expense' ? apartOf(txs) : { total: 0, rows: [] };
+  const splitLine = apart.total ? [`생활비 <b>${won(total - apart.total)}</b>`, ...apart.rows.map((r) => `${esc(r.name)} <b>${won(r.total)}</b>`)].join(' · ') : '';
   const emptyHint = { expense: '기록이 쌓이면 어디에 많이 썼는지 보여드려요.', income: '기록이 쌓이면 어디서 들어왔는지 보여드려요.', saving: '＋ 버튼에서 저축을 고르면 따로 기록돼요.' }[type];
 
   const top = rows[0]?.total || 1;
@@ -655,7 +667,7 @@ function entryHtml() {
         ${canDelete ? `<button class="text-btn danger" data-act="e-delete">${plain ? '없애기' : '삭제'}</button>` : whoChip(e)}
       </header>
       ${e.mode === 'rule' ? '<p class="sheet-hint">매달 정한 날에 자동으로 기록돼요.</p>' : ''}
-      ${e.mode === 'budget' ? '<p class="sheet-hint">한 달에 쓸 생활비를 정해 두면 남은 예산을 알려드려요. 미용비는 예산과 따로 셉니다.</p>' : ''}
+      ${e.mode === 'budget' ? '<p class="sheet-hint">한 달에 쓸 생활비를 정해 두면 남은 예산을 알려드려요. 미용처럼 ‘생활비와 따로 보기’를 켠 카테고리는 예산에서 빠져요.</p>' : ''}
       ${e.mode === 'goal' ? '<p class="sheet-hint">한 달에 모을 돈을 정해 두면 얼마나 모았는지 알려드려요. 저축은 지출 예산과 따로 셉니다.</p>' : ''}
       <div class="amount" id="e-amount" aria-live="polite"></div>
       ${plain ? '' : `
@@ -801,7 +813,8 @@ const EMOJIS = ['🍚', '🍜', '🍺', '☕', '🛒', '🚌', '🚗', '⛽', '�
 // 카테고리 목록 (설정에서 연다). 누르면 편집, 편집이 끝나면 이 목록으로 돌아온다
 function catsHtml() {
   const type = sheet.type;
-  const chips = store.cats(type).map((c) => `<button class="cat-chip" data-act="cat-edit" data-id="${esc(c.id)}"><span aria-hidden="true">${esc(c.emoji)}</span>${esc(c.name)}</button>`).join('');
+  const apart = type === 'expense' ? store.apartCats() : new Set();
+  const chips = store.cats(type).map((c) => `<button class="cat-chip" data-act="cat-edit" data-id="${esc(c.id)}"><span aria-hidden="true">${esc(c.emoji)}</span>${esc(c.name)}${apart.has(c.id) ? '<small class="chip-tag">따로</small>' : ''}</button>`).join('');
   return `
     <div class="backdrop" data-act="close"></div>
     <section class="sheet form" role="dialog" aria-modal="true" aria-label="${TYPE_WORD[type]} 카테고리" tabindex="-1">
@@ -810,7 +823,7 @@ function catsHtml() {
         <h2>${TYPE_WORD[type]} 카테고리</h2>
         <button class="text-btn go" data-act="cat-add" data-type="${type}">추가</button>
       </header>
-      <p class="muted small">눌러서 이름과 아이콘을 바꿀 수 있어요.</p>
+      <p class="muted small">눌러서 이름과 아이콘을 바꿀 수 있어요.${type === 'expense' ? " '따로' 표시는 생활비와 나눠 보는 카테고리예요." : ''}</p>
       <div class="chips">${chips}</div>
       <button class="primary" data-act="close">완료</button>
     </section>`;
@@ -831,6 +844,11 @@ function catHtml() {
       <div class="field"><span>아이콘</span>
         <div class="emoji-grid" role="group" aria-label="아이콘">${EMOJIS.map((em) => `<button data-act="c-emoji" data-e="${em}" class="${em === c.emoji ? 'on' : ''}" aria-pressed="${em === c.emoji}">${em}</button>`).join('')}</div>
       </div>
+      ${c.type === 'expense' ? `
+      <button class="switch-row" data-act="c-apart" role="switch" aria-checked="${c.apart ? 'true' : 'false'}">
+        <span class="switch-text"><b>생활비와 따로 보기</b><small>일할 때 쓰는 돈처럼 생활비와 나눠 보고 싶을 때 켜요. 지출 합계 아래에 따로 나오고, 월 예산에서 빠져요.</small></span>
+        <i class="switch" aria-hidden="true"></i>
+      </button>` : ''}
       <button class="primary" data-act="c-save">저장</button>
     </section>`;
 }
@@ -839,7 +857,7 @@ function catSave() {
   const name = $('#c-name').value.trim();
   if (!name) return toast('이름을 적어 주세요');
   const type = sheet.type;
-  store.saveCat({ id: sheet.id || undefined, type, name, emoji: sheet.emoji });
+  store.saveCat({ id: sheet.id || undefined, type, name, emoji: sheet.emoji, apart: type === 'expense' ? !!sheet.apart : undefined });
   openSheet({ kind: 'cats', type });
   toast('저장했어요');
 }
@@ -1141,10 +1159,10 @@ const actions = {
     render();
   },
   'e-delete': entryDelete,
-  'cat-add': (el) => openSheet({ kind: 'cat', id: null, type: el.dataset.type, name: '', emoji: { income: '💵', saving: '🏦' }[el.dataset.type] || '💸' }),
+  'cat-add': (el) => openSheet({ kind: 'cat', id: null, type: el.dataset.type, name: '', emoji: { income: '💵', saving: '🏦' }[el.dataset.type] || '💸', apart: false }),
   'cat-edit': (el) => {
     const c = store.cat(el.dataset.id);
-    openSheet({ kind: 'cat', id: c.id, type: c.type, name: c.name, emoji: c.emoji });
+    openSheet({ kind: 'cat', id: c.id, type: c.type, name: c.name, emoji: c.emoji, apart: store.isApart(c.id) });
   },
   'cats-open': (el) => openSheet({ kind: 'cats', type: el.dataset.type }),
   'cat-back': () => openSheet({ kind: 'cats', type: sheet.type }),
@@ -1155,6 +1173,10 @@ const actions = {
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on);
     }
+  },
+  'c-apart': (el) => {
+    sheet.apart = !sheet.apart;
+    el.setAttribute('aria-checked', sheet.apart ? 'true' : 'false');
   },
   'c-save': catSave,
   'c-delete': catDelete,

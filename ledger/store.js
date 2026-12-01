@@ -5,7 +5,7 @@ import { dueRecurring, mergeRecords, monthOf } from './logic.js';
 
 const KEY = 'ledger.v1';
 
-const cat = (id, type, name, emoji, order) => ({ id, type, name, emoji, order, updatedAt: 0 });
+const cat = (id, type, name, emoji, order, extra = {}) => ({ id, type, name, emoji, order, updatedAt: 0, ...extra });
 
 export const DEFAULT_CATS = [
   cat('c_food', 'expense', '식비', '🍚', 1),
@@ -14,7 +14,7 @@ export const DEFAULT_CATS = [
   cat('c_living', 'expense', '생활용품', '🧴', 4),
   cat('c_home', 'expense', '주거·통신', '🏠', 5),
   cat('c_shop', 'expense', '쇼핑', '🛍️', 6),
-  cat('c_beauty', 'expense', '미용', '💇', 6.5), // 나중에 추가한 기본값 — 쇼핑 다음에 보이게
+  cat('c_beauty', 'expense', '미용', '💇', 6.5, { apart: true }), // 나중에 추가한 기본값 — 쇼핑 다음에 보이게
   cat('c_health', 'expense', '의료·건강', '💊', 7),
   cat('c_fun', 'expense', '문화·여가', '🎬', 8),
   cat('c_edu', 'expense', '교육', '📚', 9),
@@ -30,6 +30,10 @@ export const DEFAULT_CATS = [
   cat('s_spare', 'saving', '비상금', '🐷', 4),
   cat('s_etc', 'saving', '기타', '💬', 99),
 ];
+
+// 생활비와 따로 보는 지출 카테고리인가 (일할 때 쓰는 돈 등 — 지출 합계 아래에 따로 나오고 월 예산에서 빠진다).
+// 카테고리마다 켜고 끈다(apart). 정한 적이 없으면 '미용'만 따로 본다 — 이 설정이 생기기 전의 동작 그대로.
+export const isApart = (c) => c.type === 'expense' && (c.apart ?? (c.id === 'c_beauty' || c.name === '미용'));
 
 const isType = (t) => t === 'income' || t === 'expense' || t === 'saving';
 const amountOf = (n) => Math.max(0, Math.round(n) || 0);
@@ -128,10 +132,14 @@ export function createStore(storage = globalThis.localStorage) {
       const own = new Set(list.filter((c) => c.updatedAt).map((c) => c.name));
       return list.filter((c) => c.updatedAt || !own.has(c.name)).sort((a, b) => a.order - b.order);
     },
-    // 지출 중 생활비와 따로 보는 카테고리: 기본 '미용'과 이름이 '미용'인 지출 카테고리.
-    // 지운 카테고리도 넣는다 — 예전에 적은 미용 내역도 계속 따로 세어야 하므로
-    beautyCats() {
-      return new Set(data.cats.filter((c) => c.type === 'expense' && (c.id === 'c_beauty' || c.name === '미용')).map((c) => c.id));
+    // 지출 중 생활비와 따로 보는 카테고리들.
+    // 지운 카테고리도 넣는다 — 예전에 적은 내역도 계속 따로 세어야 하므로
+    apartCats() {
+      return new Set(data.cats.filter(isApart).map((c) => c.id));
+    },
+    isApart(id) {
+      const c = data.cats.find((x) => x.id === id);
+      return !!c && isApart(c);
     },
     // 내역 표시용 — 지운 카테고리도 이름은 남아 있다
     cat(id) {
@@ -171,6 +179,9 @@ export function createStore(storage = globalThis.localStorage) {
     saveCat(fields) {
       const now = Date.now();
       const { id, ...rest } = fields;
+      // '따로 보기'는 지출 카테고리에만 있다. 넘기지 않으면 지금 값을 그대로 둔다
+      if (rest.apart === undefined) delete rest.apart;
+      else rest.apart = rest.type === 'expense' && !!rest.apart;
       const prev = id ? data.cats.find((c) => c.id === id) : null;
       const order = prev ? prev.order : Math.max(0, ...data.cats.filter((c) => c.type === rest.type && c.order < 99).map((c) => c.order)) + 1;
       const rec = { ...(prev || { id: id || newId(), order }), ...rest, deleted: false, updatedAt: now };
