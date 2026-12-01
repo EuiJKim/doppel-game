@@ -248,7 +248,8 @@ function viewList() {
           <button data-act="list-mode" data-mode="cal" class="${ui.listMode === 'cal' ? 'on' : ''}" aria-pressed="${ui.listMode === 'cal'}">달력</button>
           <button data-act="list-mode" data-mode="list" class="${ui.listMode === 'list' ? 'on' : ''}" aria-pressed="${ui.listMode === 'list'}">목록</button>
         </div>
-        <p class="sum-line${sum.saving || beauty ? ' full' : ''}"><span>수입 <b class="income">+${won(sum.income)}</b></span><span>지출 <b>${won(sum.expense)}</b></span>${beauty ? `<span>그중 미용 <b>${won(beauty)}</b></span>` : ''}${sum.saving ? `<span>저축 <b class="saving">${won(sum.saving)}</b></span>` : ''}</p>
+        <p class="sum-line${sum.saving || beauty ? ' full' : ''}"><span>수입 <b class="income">+${won(sum.income)}</b></span><span>지출 <b>${won(sum.expense)}</b></span>${sum.saving ? `<span>저축 <b class="saving">${won(sum.saving)}</b></span>` : ''}</p>
+        ${beauty ? `<p class="sum-sub" aria-label="지출 나눠 보기"><span>생활비 <b>${won(sum.expense - beauty)}</b></span><span>미용 <b>${won(beauty)}</b></span></p>` : ''}
         <button class="icon-btn" data-act="find-open" aria-label="내역 찾기">${searchIcon}</button>
       </div>`;
   }
