@@ -128,6 +128,11 @@ export function createStore(storage = globalThis.localStorage) {
       const own = new Set(list.filter((c) => c.updatedAt).map((c) => c.name));
       return list.filter((c) => c.updatedAt || !own.has(c.name)).sort((a, b) => a.order - b.order);
     },
+    // 지출 중 생활비와 따로 보는 카테고리: 기본 '미용'과 이름이 '미용'인 지출 카테고리.
+    // 지운 카테고리도 넣는다 — 예전에 적은 미용 내역도 계속 따로 세어야 하므로
+    beautyCats() {
+      return new Set(data.cats.filter((c) => c.type === 'expense' && (c.id === 'c_beauty' || c.name === '미용')).map((c) => c.id));
+    },
     // 내역 표시용 — 지운 카테고리도 이름은 남아 있다
     cat(id) {
       return data.cats.find((c) => c.id === id) || { id, name: '미분류', emoji: '❔', type: 'expense' };
