@@ -271,7 +271,7 @@ test('남은 돈: 수입 − 지출 − 저축이 달을 넘어 이어진다', (
   assert.deepEqual(L.leftover(txs, '2025-12'), { carry: 0, month: 0, total: 0, hasPrior: false });
 });
 
-test('미용비: 지출 중 미용 카테고리 합계를 따로 센다 (직접 만든 미용·지운 미용 포함)', () => {
+test('따로 보는 지출: 재료비 카테고리 합계를 따로 센다 (예전에 직접 만든 미용·지운 카테고리 포함)', () => {
   const txs = [
     tx('a', 'expense', 30000, 'c_food', '2026-12-01'),
     tx('b', 'expense', 50000, 'c_beauty', '2026-12-02'),
@@ -282,12 +282,12 @@ test('미용비: 지출 중 미용 카테고리 합계를 따로 센다 (직접 
   const mem = new Map();
   const s = createStore({ getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) });
   const mine = s.saveCat({ id: 'my_beauty', type: 'expense', name: '미용', emoji: '💅' });
-  s.deleteCat(mine.id); // 지운 미용 카테고리의 예전 내역도 계속 미용으로 센다
+  s.deleteCat(mine.id); // 지운 카테고리의 예전 내역도 계속 따로 센다
   const ids = s.apartCats();
   assert.deepEqual([...ids].sort(), ['c_beauty', 'my_beauty']);
   assert.equal(L.expenseIn(txs, ids), 70000);
   assert.equal(L.summarize(txs).expense, 100000); // 지출 합계에는 그대로 들어 있다
-  // 예산(오늘 남은 돈)에서는 미용비가 빠진다
+  // 예산(오늘 남은 돈)에서는 따로 보는 지출이 빠진다
   const day = [tx('x', 'expense', 10000, 'c_food', '2026-12-16'), tx('y', 'expense', 50000, 'c_beauty', '2026-12-16')];
   const all = L.todayStatus({ budget: 320000, txs: day, today: '2026-12-16' });
   const living = L.todayStatus({ budget: 320000, txs: day, today: '2026-12-16', skip: ids });
@@ -295,19 +295,19 @@ test('미용비: 지출 중 미용 카테고리 합계를 따로 센다 (직접 
   assert.deepEqual([living.spentToday, living.allowance, living.left], [10000, 20000, 10000]);
 });
 
-test('생활비와 따로 보기: 카테고리마다 켜고 끈다 (기본은 미용만 켜짐)', () => {
+test('생활비와 따로 보기: 카테고리마다 켜고 끈다 (기본은 재료비만 켜짐)', () => {
   const mem = new Map();
   const st = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const s = createStore(st);
   assert.deepEqual([...s.apartCats()], ['c_beauty']);
   // 직접 만든 카테고리에 켠다
-  const tool = s.saveCat({ type: 'expense', name: '재료비', emoji: '🧰', apart: true });
+  const tool = s.saveCat({ type: 'expense', name: '출장비', emoji: '🧰', apart: true });
   assert.equal(s.isApart(tool.id), true);
   // 이름·아이콘만 고치면(apart 를 넘기지 않으면) 켠 상태가 그대로다
-  s.saveCat({ id: tool.id, type: 'expense', name: '재료', emoji: '🧰' });
+  s.saveCat({ id: tool.id, type: 'expense', name: '출장', emoji: '🧰' });
   assert.equal(s.isApart(tool.id), true);
-  // 기본 미용을 끈다
-  s.saveCat({ id: 'c_beauty', type: 'expense', name: '미용', emoji: '💇', apart: false });
+  // 기본 재료비를 끈다
+  s.saveCat({ id: 'c_beauty', type: 'expense', name: '재료비', emoji: '📦', apart: false });
   assert.deepEqual([...s.apartCats()], [tool.id]);
   // 수입·저축 카테고리에는 켤 수 없다
   const inc = s.saveCat({ type: 'income', name: '출장비', emoji: '💵', apart: true });
@@ -320,21 +320,34 @@ test('생활비와 따로 보기: 카테고리마다 켜고 끈다 (기본은 �
   assert.deepEqual([...createStore(st).apartCats()].sort(), ['c_beauty', 'old_beauty']);
 });
 
-test('미용 카테고리: 예전 가계부에도 쇼핑 다음에 생기고, 직접 만든 미용이 있으면 하나만 보인다', () => {
+test('재료비 카테고리: 이름이 미용이던 예전 기본값은 재료비로 바뀌고, 직접 고친 이름은 그대로 둔다', () => {
+  const open = (cats) => {
+    const mem = new Map([['ledger.v1', JSON.stringify({ v: 1, txs: [], rules: [], settings: {}, cats })]]);
+    return createStore({ getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) });
+  };
+  // 손대지 않은 예전 기본값(미용)
+  const old = open([{ id: 'c_beauty', type: 'expense', name: '미용', emoji: '💇', order: 6.5, updatedAt: 0 }]);
+  assert.deepEqual([old.cat('c_beauty').name, old.cat('c_beauty').emoji, old.isApart('c_beauty')], ['재료비', '📦', true]);
+  // 직접 이름을 고쳐 둔 경우
+  const mine = open([{ id: 'c_beauty', type: 'expense', name: '업무비', emoji: '💼', order: 6.5, updatedAt: 9, apart: true }]);
+  assert.deepEqual([mine.cat('c_beauty').name, mine.isApart('c_beauty')], ['업무비', true]);
+});
+
+test('재료비 카테고리: 예전 가계부에도 쇼핑 다음에 생기고, 직접 만든 재료비가 있으면 하나만 보인다', () => {
   const mem = new Map();
   const st = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
-  // 미용이 없던 시절의 저장 데이터
+  // 이 카테고리가 없던 시절의 저장 데이터
   st.setItem('ledger.v1', JSON.stringify({ v: 1, txs: [], cats: DEFAULT_CATS.filter((c) => c.id !== 'c_beauty'), rules: [], settings: {} }));
   const s = createStore(st);
   const names = s.cats('expense').map((c) => c.name);
-  assert.equal(names[names.indexOf('쇼핑') + 1], '미용');
-  assert.equal(s.cat('c_beauty').emoji, '💇');
-  // 직접 만든 '미용'이 이미 있으면 기본 미용은 감춘다
-  const mine = s.saveCat({ type: 'expense', name: '미용', emoji: '💅' });
-  assert.deepEqual(s.cats('expense').filter((c) => c.name === '미용').map((c) => c.id), [mine.id]);
-  // 직접 만든 것을 지우면 기본 미용이 다시 보인다
+  assert.equal(names[names.indexOf('쇼핑') + 1], '재료비');
+  assert.equal(s.cat('c_beauty').emoji, '📦');
+  // 직접 만든 '재료비'가 이미 있으면 기본 재료비는 감춘다
+  const mine = s.saveCat({ type: 'expense', name: '재료비', emoji: '🧰' });
+  assert.deepEqual(s.cats('expense').filter((c) => c.name === '재료비').map((c) => c.id), [mine.id]);
+  // 직접 만든 것을 지우면 기본 재료비가 다시 보인다
   s.deleteCat(mine.id);
-  assert.deepEqual(s.cats('expense').filter((c) => c.name === '미용').map((c) => c.id), ['c_beauty']);
+  assert.deepEqual(s.cats('expense').filter((c) => c.name === '재료비').map((c) => c.id), ['c_beauty']);
   // 새로 만드는 카테고리는 기타보다 앞, 맨 끝에 붙는다
   const extra = s.saveCat({ type: 'expense', name: '반려동물', emoji: '🐶' });
   const after = s.cats('expense').map((c) => c.id);
@@ -574,9 +587,9 @@ await atest('생활비와 따로 보기: 켜고 끈 것이 다른 기기로 전�
   const B = device(server);
   const code = await A.sync.create();
   await B.sync.join(code);
-  const tool = A.store.saveCat({ type: 'expense', name: '재료비', emoji: '🧰', apart: true });
+  const tool = A.store.saveCat({ type: 'expense', name: '출장비', emoji: '🧰', apart: true });
   await tick();
-  A.store.saveCat({ id: 'c_beauty', type: 'expense', name: '미용', emoji: '💇', apart: false });
+  A.store.saveCat({ id: 'c_beauty', type: 'expense', name: '재료비', emoji: '📦', apart: false });
   await A.sync.syncNow();
   await B.sync.syncNow();
   assert.deepEqual([...B.store.apartCats()], [tool.id]);

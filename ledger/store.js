@@ -14,7 +14,8 @@ export const DEFAULT_CATS = [
   cat('c_living', 'expense', '생활용품', '🧴', 4),
   cat('c_home', 'expense', '주거·통신', '🏠', 5),
   cat('c_shop', 'expense', '쇼핑', '🛍️', 6),
-  cat('c_beauty', 'expense', '미용', '💇', 6.5, { apart: true }), // 나중에 추가한 기본값 — 쇼핑 다음에 보이게
+  // 일할 때 쓰는 재료 값. 처음에는 '미용'이라는 이름이었다 — 이미 적어 둔 내역이 이어지도록 id 는 그대로 둔다
+  cat('c_beauty', 'expense', '재료비', '📦', 6.5, { apart: true }),
   cat('c_health', 'expense', '의료·건강', '💊', 7),
   cat('c_fun', 'expense', '문화·여가', '🎬', 8),
   cat('c_edu', 'expense', '교육', '📚', 9),
@@ -32,7 +33,8 @@ export const DEFAULT_CATS = [
 ];
 
 // 생활비와 따로 보는 지출 카테고리인가 (일할 때 쓰는 돈 등 — 지출 합계 아래에 따로 나오고 월 예산에서 빠진다).
-// 카테고리마다 켜고 끈다(apart). 정한 적이 없으면 '미용'만 따로 본다 — 이 설정이 생기기 전의 동작 그대로.
+// 카테고리마다 켜고 끈다(apart). 정한 적이 없으면 기본 재료비(c_beauty)와, 이 설정이 생기기 전에
+// 직접 만든 '미용'만 따로 본다 — 그때의 동작 그대로.
 export const isApart = (c) => c.type === 'expense' && (c.apart ?? (c.id === 'c_beauty' || c.name === '미용'));
 
 const isType = (t) => t === 'income' || t === 'expense' || t === 'saving';
@@ -126,7 +128,7 @@ export function createStore(storage = globalThis.localStorage) {
     },
     // 고를 수 있는 카테고리 (지운 것은 빠진다).
     // 손대지 않은 기본 카테고리와 같은 이름을 사용자가 이미 만들어 두었으면 기본 쪽은 감춘다
-    // (예: 직접 만든 '미용'이 있는 가계부에 기본 '미용'이 새로 생겨 두 개가 되지 않게)
+    // (예: 직접 만든 '재료비'가 있는 가계부에 기본 '재료비'가 새로 생겨 두 개가 되지 않게)
     cats(type) {
       const list = data.cats.filter((c) => !c.deleted && c.type === type);
       const own = new Set(list.filter((c) => c.updatedAt).map((c) => c.name));
