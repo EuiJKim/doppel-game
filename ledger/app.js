@@ -116,8 +116,8 @@ function txRow(t, { showDate = false } = {}) {
 
 const emptyBox = (title, hint) => `<div class="empty"><p class="empty-title">${title}</p><p>${hint}</p></div>`;
 
-// 지출 중 생활비와 따로 보는 카테고리(미용 등)의 합계와 카테고리별 금액.
-// 이름이 같은 카테고리(기본 미용 + 직접 만든 미용)는 한 줄로 합친다
+// 지출 중 생활비와 따로 보는 카테고리(재료비 등)의 합계와 카테고리별 금액.
+// 이름이 같은 카테고리(기본 재료비 + 직접 만든 재료비)는 한 줄로 합친다
 function apartOf(txs) {
   const ids = store.apartCats();
   const byName = new Map();
@@ -135,7 +135,7 @@ function apartOf(txs) {
 function viewHome() {
   const txs = L.monthTx(store.txs, state.ym);
   const sum = L.summarize(txs);
-  // 따로 보는 지출(미용 등)은 생활비 예산과 따로 센다 (예산·오늘 쓴 돈에서 빠진다)
+  // 따로 보는 지출(재료비 등)은 생활비 예산과 따로 센다 (예산·오늘 쓴 돈에서 빠진다)
   const apart = apartOf(txs);
   const b = L.budgetStatus({ budget: store.budget, spent: sum.expense - apart.total, ym: state.ym, today });
   const left = L.leftover(store.txs, state.ym);
@@ -667,7 +667,7 @@ function entryHtml() {
         ${canDelete ? `<button class="text-btn danger" data-act="e-delete">${plain ? '없애기' : '삭제'}</button>` : whoChip(e)}
       </header>
       ${e.mode === 'rule' ? '<p class="sheet-hint">매달 정한 날에 자동으로 기록돼요.</p>' : ''}
-      ${e.mode === 'budget' ? '<p class="sheet-hint">한 달에 쓸 생활비를 정해 두면 남은 예산을 알려드려요. 미용처럼 ‘생활비와 따로 보기’를 켠 카테고리는 예산에서 빠져요.</p>' : ''}
+      ${e.mode === 'budget' ? '<p class="sheet-hint">한 달에 쓸 생활비를 정해 두면 남은 예산을 알려드려요. 재료비처럼 ‘생활비와 따로 보기’를 켠 카테고리는 예산에서 빠져요.</p>' : ''}
       ${e.mode === 'goal' ? '<p class="sheet-hint">한 달에 모을 돈을 정해 두면 얼마나 모았는지 알려드려요. 저축은 지출 예산과 따로 셉니다.</p>' : ''}
       <div class="amount" id="e-amount" aria-live="polite"></div>
       ${plain ? '' : `
@@ -808,7 +808,7 @@ async function entryDelete() {
 }
 
 // ── 카테고리 시트 ──
-const EMOJIS = ['🍚', '🍜', '🍺', '☕', '🛒', '🚌', '🚗', '⛽', '🏠', '📱', '💡', '🧴', '🛍️', '👕', '💄', '💊', '🏋️', '🎬', '🎮', '✈️', '📚', '👶', '🐶', '🎁', '💸', '🏦', '💳', '💰', '🧧', '💵', '📈', '💬'];
+const EMOJIS = ['🍚', '🍜', '🍺', '☕', '🛒', '🚌', '🚗', '⛽', '🏠', '📱', '💡', '🧴', '🛍️', '👕', '💄', '💊', '🏋️', '🎬', '🎮', '✈️', '📚', '👶', '🐶', '🎁', '💸', '🏦', '💳', '💰', '🧧', '💵', '📈', '💬', '📦', '✂️', '🧰', '💼', '🧾', '🖥️', '🚚', '💇'];
 
 // 카테고리 목록 (설정에서 연다). 누르면 편집, 편집이 끝나면 이 목록으로 돌아온다
 function catsHtml() {

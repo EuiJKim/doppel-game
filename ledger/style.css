@@ -153,7 +153,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .kv b.income { color: var(--income); }
 .kv b.saving { color: var(--saving); }
 .kv b.neg, .total b.neg { color: var(--danger); }
-/* 지출 아래 생활비·미용 나눠 보기 */
+/* 지출 아래 생활비·재료비 나눠 보기 */
 .kv .sub { display: grid; gap: 4px; margin: -2px 0 0 2px; padding-left: 12px; border-left: 2px solid var(--line); font-size: calc(13.5px * var(--fs)); color: var(--ink3); }
 .kv .sub b { font-weight: 600; color: var(--ink2); }
 .total { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); display: flex; align-items: baseline; justify-content: space-between; gap: 2px 12px; flex-wrap: wrap; font-size: calc(15px * var(--fs)); font-weight: 700; }
@@ -208,7 +208,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .sum-line b.income { color: var(--income); }
 .sum-line b.saving { color: var(--saving); }
 .sum-line span { white-space: nowrap; }
-/* 지출을 생활비·미용으로 나눈 줄 (합계 줄 바로 아래) */
+/* 지출을 생활비·재료비로 나눈 줄 (합계 줄 바로 아래) */
 .sum-sub { order: 4; flex: 1 0 100%; margin: -6px 0 0 2px; padding-left: 10px; border-left: 2px solid var(--line); display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: calc(12.5px * var(--fs)); color: var(--ink3); }
 .sum-sub b { font-weight: 600; color: var(--ink2); }
 .sum-sub span { white-space: nowrap; }
