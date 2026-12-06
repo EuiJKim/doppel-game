@@ -555,6 +555,7 @@ function openSheet(next) {
     paintAmount();
     paintCats();
   }
+  if (sheet.kind === 'cat') showPickedEmoji();
   $('#sheet .sheet')?.focus({ preventScroll: true });
 }
 
@@ -808,7 +809,7 @@ async function entryDelete() {
 }
 
 // ── 카테고리 시트 ──
-const EMOJIS = ['🍚', '🍜', '🍺', '☕', '🛒', '🚌', '🚗', '⛽', '🏠', '📱', '💡', '🧴', '🛍️', '👕', '💄', '💊', '🏋️', '🎬', '🎮', '✈️', '📚', '👶', '🐶', '🎁', '💸', '🏦', '💳', '💰', '🧧', '💵', '📈', '💬', '📦', '✂️', '🧰', '💼', '🧾', '🖥️', '🚚', '💇'];
+const EMOJIS = L.ICONS;
 
 // 카테고리 목록 (설정에서 연다). 누르면 편집, 편집이 끝나면 이 목록으로 돌아온다
 function catsHtml() {
@@ -843,6 +844,7 @@ function catHtml() {
       <label class="field"><span>이름</span><input type="text" id="c-name" value="${esc(c.name)}" maxlength="8" placeholder="예: 반려동물" autocomplete="off" enterkeyhint="done"></label>
       <div class="field"><span>아이콘</span>
         <div class="emoji-grid" role="group" aria-label="아이콘">${EMOJIS.map((em) => `<button data-act="c-emoji" data-e="${em}" class="${em === c.emoji ? 'on' : ''}" aria-pressed="${em === c.emoji}">${em}</button>`).join('')}</div>
+        <input type="text" id="c-emoji" value="${EMOJIS.includes(c.emoji) ? '' : esc(c.emoji)}" placeholder="목록에 없으면 여기에 이모지를 직접 넣어요" maxlength="24" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="아이콘 직접 입력">
       </div>
       ${c.type === 'expense' ? `
       <button class="switch-row" data-act="c-apart" role="switch" aria-checked="${c.apart ? 'true' : 'false'}">
@@ -851,6 +853,23 @@ function catHtml() {
       </button>` : ''}
       <button class="primary" data-act="c-save">저장</button>
     </section>`;
+}
+
+// 고른 아이콘을 목록에 표시한다. 목록에 없는 아이콘(직접 입력)은 입력 칸에 보여 준다
+function paintEmoji({ keepInput = false } = {}) {
+  for (const b of document.querySelectorAll('[data-act="c-emoji"]')) {
+    const on = b.dataset.e === sheet.emoji;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+  }
+  const input = $('#c-emoji');
+  if (input && !keepInput) input.value = EMOJIS.includes(sheet.emoji) ? '' : sheet.emoji;
+}
+
+// 아이콘 목록은 길어서 안에서 스크롤된다 — 고른 아이콘이 보이는 곳까지 내려 둔다
+function showPickedEmoji() {
+  const on = $('.emoji-grid .on');
+  if (on) on.parentElement.scrollTop = on.offsetTop - (on.parentElement.clientHeight - on.offsetHeight) / 2;
 }
 
 function catSave() {
@@ -1168,11 +1187,7 @@ const actions = {
   'cat-back': () => openSheet({ kind: 'cats', type: sheet.type }),
   'c-emoji': (el) => {
     sheet.emoji = el.dataset.e;
-    for (const b of document.querySelectorAll('[data-act="c-emoji"]')) {
-      const on = b.dataset.e === sheet.emoji;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on);
-    }
+    paintEmoji();
   },
   'c-apart': (el) => {
     sheet.apart = !sheet.apart;
@@ -1257,7 +1272,7 @@ document.addEventListener('keydown', (ev) => {
     ev.preventDefault();
     actions[ev.target.dataset.act]?.(ev.target);
   }
-  if (ev.key === 'Enter' && ev.target.matches?.('#e-memo, #c-name')) ev.target.blur();
+  if (ev.key === 'Enter' && ev.target.matches?.('#e-memo, #c-name, #c-emoji')) ev.target.blur();
   if (ev.key === 'Enter' && ev.target.matches?.('#j-code')) syncJoin();
 });
 
@@ -1280,9 +1295,25 @@ window.addEventListener('resize', paintCatsMore);
 
 // 찾는 말을 칠 때마다 결과만 다시 그린다
 document.addEventListener('input', (ev) => {
+  // 아이콘 직접 입력: 친 글에서 이모지 하나만 받아들인다
+  if (ev.target.id === 'c-emoji' && sheet?.kind === 'cat') {
+    const picked = L.firstEmoji(ev.target.value);
+    if (!picked) return;
+    sheet.emoji = picked;
+    paintEmoji({ keepInput: true });
+    return;
+  }
   if (ev.target.id !== 'q') return;
   state.q = ev.target.value;
   $('#list-body').innerHTML = listBody();
+});
+
+// 아이콘 직접 입력을 마치면 칸을 고른 아이콘 하나로 정리한다 (글자를 쳤으면 알려 준다)
+document.addEventListener('change', (ev) => {
+  if (ev.target.id !== 'c-emoji' || sheet?.kind !== 'cat') return;
+  if (ev.target.value.trim() && !L.firstEmoji(ev.target.value)) toast('글자 말고 이모지를 넣어 주세요');
+  paintEmoji();
+  showPickedEmoji();
 });
 
 $('#import-file').addEventListener('change', (ev) => {

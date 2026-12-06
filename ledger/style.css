@@ -409,7 +409,8 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .sheet.form { gap: 14px; overflow-y: auto; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > span { font-size: calc(13px * var(--fs)); color: var(--ink2); font-weight: 600; }
-.emoji-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+/* 아이콘이 많아 목록 안에서 스크롤한다. 높이는 4줄 반 — 반쯤 걸린 줄이 더 있다는 표시가 된다 */
+.emoji-grid { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; align-content: start; aspect-ratio: 8 / 4.6; overflow-y: auto; overscroll-behavior: contain; padding: 6px; border-radius: 14px; background: var(--fill); }
 .emoji-grid button { aspect-ratio: 1; border-radius: 10px; font-size: calc(21px * var(--fs)); border: 1.5px solid transparent; }
 .emoji-grid button.on { background: var(--accent-weak); border-color: var(--accent); }
 .steps { counter-reset: s; display: flex; flex-direction: column; gap: 12px; }
