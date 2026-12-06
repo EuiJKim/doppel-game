@@ -595,6 +595,25 @@ await atest('생활비와 따로 보기: 켜고 끈 것이 다른 기기로 전�
   assert.deepEqual([...B.store.apartCats()], [tool.id]);
 });
 
+test('아이콘 목록: 겹치지 않고 8개씩 줄이 맞으며, 기본 카테고리 아이콘이 모두 들어 있다', () => {
+  assert.equal(new Set(L.ICONS).size, L.ICONS.length);
+  assert.equal(L.ICONS.length % 8, 0);
+  assert(L.ICONS.length >= 96);
+  for (const c of DEFAULT_CATS) assert(L.ICONS.includes(c.emoji), `${c.name} ${c.emoji}`);
+  for (const e of L.ICONS) assert.equal(L.firstEmoji(e), e); // 목록의 아이콘은 모두 이모지 하나
+});
+
+test('아이콘 직접 입력: 친 글에서 첫 이모지 하나만 고른다', () => {
+  assert.equal(L.firstEmoji('🐟'), '🐟');
+  assert.equal(L.firstEmoji('낚시 🎣 좋아 🐟'), '🎣');
+  assert.equal(L.firstEmoji('👨‍👩‍👧'), '👨‍👩‍👧'); // 여러 조각으로 된 이모지도 하나로
+  assert.equal(L.firstEmoji('🇰🇷'), '🇰🇷');
+  assert.equal(L.firstEmoji('✂️'), '✂️');
+  assert.equal(L.firstEmoji('낚시'), '');
+  assert.equal(L.firstEmoji('123'), '');
+  assert.equal(L.firstEmoji(''), '');
+});
+
 test('화면 코드(app.js·sw.js)에 문법 오류가 없다', () => {
   // 화면 코드는 브라우저에서만 돌아 위 테스트들이 불러오지 않는다. 문법이 깨지면 앱이 빈 화면이 되므로 여기서 잡는다
   for (const f of ['app.js', 'sw.js']) execFileSync(process.execPath, ['--check', fileURLToPath(new URL(f, import.meta.url))], { stdio: 'pipe' });

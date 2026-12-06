@@ -273,6 +273,34 @@ export function koreanAmount(n) {
   return `${parts.join(' ')}원`;
 }
 
+// 카테고리 아이콘으로 고를 수 있는 목록. 한 줄에 8개씩, 비슷한 것끼리 묶었다
+// (먹거리 · 교통 · 집 · 쇼핑·미용 · 건강·운동 · 여가 · 배움·가족 · 경조·기타 · 일 · 돈)
+export const ICONS = [
+  '🍚', '🍜', '🍱', '🍞', '🍗', '🍕', '🍔', '🍣',
+  '🥗', '🍎', '🍰', '🥛', '☕', '🍺', '🍷', '🛒',
+  '🚌', '🚇', '🚕', '🚗', '⛽', '🅿️', '🚲', '✈️',
+  '🏠', '📱', '💡', '🚿', '🧴', '🧹', '🛏️', '🔧',
+  '🛍️', '👕', '👟', '👜', '💄', '💅', '💇', '💍',
+  '💊', '🏥', '🦷', '👓', '🏋️', '⚽', '🧘', '🏊',
+  '🎬', '🎮', '🎵', '📺', '🎤', '📷', '🎨', '🏕️',
+  '📚', '✏️', '🎓', '👶', '🧸', '🐶', '🐱', '🎁',
+  '💐', '🎂', '🙏', '❤️', '⭐', '📌', '💬', '➕',
+  '📦', '✂️', '🧰', '💼', '🧾', '🖥️', '🖨️', '🚚',
+  '💸', '💰', '💵', '💳', '🧧', '🏦', '📈', '📊',
+  '🐷', '🔑', '🛡️', '🏢', '🤝', '🎯', '💎', '📄',
+];
+
+// 사람이 친 글에서 첫 이모지 하나만 고른다 (아이콘 직접 입력). 이모지가 없으면 ''
+export function firstEmoji(text) {
+  const str = String(text || '');
+  const isEmoji = (g) => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g);
+  if (globalThis.Intl?.Segmenter) {
+    for (const { segment } of new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(str)) if (isEmoji(segment)) return segment;
+    return '';
+  }
+  return str.match(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/u)?.[0] || '';
+}
+
 // 두 기기의 기록을 합친다: 같은 id 는 updatedAt 이 늦은 쪽이 이긴다 (백업 가져오기·동기화 공용)
 export function mergeRecords(mine, theirs) {
   const map = new Map(mine.map((r) => [r.id, r]));
