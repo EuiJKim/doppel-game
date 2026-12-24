@@ -2,6 +2,7 @@
 import * as L from './logic.js';
 import { createStore } from './store.js';
 import { createSync, formatCode } from './sync.js';
+import * as Q from './quick.js';
 import { SYNC } from './config.js';
 
 const store = createStore();
@@ -27,7 +28,7 @@ function readJson(key) {
 }
 
 let today = L.dateStr();
-const state = { tab: 'home', ym: L.monthOf(today), day: today, statsType: 'expense', finding: false, q: '', filterCat: null, allTime: false };
+const state = { tab: 'home', ym: L.monthOf(today), day: today, statsType: 'expense', finding: false, q: '', quick: '', filterCat: null, allTime: false };
 
 const won = L.formatWon;
 const monthLabel = (ym) => `${Number(ym.slice(5, 7))}월`;
@@ -50,17 +51,18 @@ function render() {
     else b.removeAttribute('aria-current');
   }
   renderTop();
-  const typing = document.activeElement?.id === 'q'; // 찾는 중에 다시 그려져도 입력을 이어갈 수 있게
+  const active = document.activeElement?.id; // 찾거나 한 줄로 적는 중에 다시 그려져도 입력을 이어갈 수 있게
   $('#view').innerHTML = { home: viewHome, list: viewList, stats: viewStats, settings: viewSettings }[state.tab]();
-  if (typing) focusFind();
+  if (active === 'q') focusFind();
+  if (active === 'quick') focusEnd($('#quick'));
 }
 
-function focusFind() {
-  const q = $('#q');
-  if (!q) return;
-  q.focus({ preventScroll: true });
-  q.setSelectionRange(q.value.length, q.value.length);
+function focusEnd(el) {
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  el.setSelectionRange(el.value.length, el.value.length);
 }
+const focusFind = () => focusEnd($('#q'));
 
 const FONT_SCALES = [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']];
 function applyFontScale() {
@@ -177,6 +179,7 @@ function viewHome() {
 
   const showInstall = !isStandalone() && !ui.installHidden;
   return `
+    ${quickBar()}
     ${hero}
     ${monthCard(sum, left, m, apart)}
     ${savingCard(sum.saving, m)}
@@ -191,6 +194,102 @@ function viewHome() {
       <button class="soft-btn" data-act="install">설치</button>
       <button class="icon-btn small" data-act="install-hide" aria-label="설치 안내 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </section>` : ''}`;
+}
+
+// ── 한 줄로 적기 ──
+// '점심 9000'처럼 한 줄만 치면(키보드 마이크로 말해도 된다) 금액·메모·날짜를 가려 읽고,
+// 카테고리는 예전에 적은 내역에서 찾아 고른다. 카드 승인 문자를 붙여 넣어도 읽는다.
+function readLine(text) {
+  const r = Q.readEntry(text, today);
+  const g = Q.guessCat(store.txs, TYPES.flatMap((t) => store.cats(t)), r.memo, r.type);
+  const type = r.type || g.type || 'expense';
+  return { ...r, type, cat: g.cat || defaultCat(type), date: r.date || today };
+}
+
+const shortDay = (date) => (date === today ? '오늘' : `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`);
+
+// 지금 친 글이 어떻게 읽히는지 미리 보여 준다
+function quickHint() {
+  if (!state.quick.trim()) return '';
+  const r = readLine(state.quick);
+  if (r.canceled) return '취소 문자는 기록하지 않아요.';
+  if (!r.amount) return '금액을 같이 적어 주세요. 예: 점심 9000';
+  const c = store.cat(r.cat);
+  return `<span aria-hidden="true">${esc(c.emoji)}</span> ${esc(c.name)} · <b class="${r.type === 'income' ? 'income' : r.type === 'saving' ? 'saving' : ''}">${r.type === 'income' ? '+' : ''}${won(r.amount)}</b>${r.type === 'expense' ? '' : ` · ${TYPE_WORD[r.type]}`} · ${shortDay(r.date)}${r.memo ? ` · ${esc(r.memo)}` : ''}`;
+}
+
+function quickBar() {
+  return `
+    <form class="oneline" id="quick-form" aria-label="한 줄로 적기">
+      <div class="oneline-box">
+        <input type="text" id="quick" value="${esc(state.quick)}" placeholder="한 줄로 적기 · 예: 점심 9000" maxlength="300" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="한 줄로 적기" aria-describedby="quick-hint">
+        <button type="submit" class="oneline-go" aria-label="기록하기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+      <p class="oneline-hint" id="quick-hint" aria-live="polite">${quickHint()}</p>
+    </form>`;
+}
+
+// 읽은 내역을 바로 기록한다. 틀리게 읽었으면 알림의 '고치기'로 바로잡는다
+function saveRead(r, lead = '') {
+  const fields = { type: r.type, amount: r.amount, cat: r.cat, date: r.date, memo: r.memo };
+  if (ui.me) fields.by = ui.me;
+  state.ym = L.monthOf(r.date);
+  state.day = r.date;
+  const t = store.saveTx(fields);
+  navigator.storage?.persist?.().catch(() => {});
+  const c = store.cat(r.cat);
+  toast(`${lead}${c.name} ${won(r.amount)} 기록했어요`, { label: '고치기', fn: () => openEntry({ id: t.id }) });
+  return t;
+}
+
+function quickSave() {
+  const input = $('#quick');
+  const text = (input?.value ?? state.quick).trim();
+  if (!text) return input?.focus();
+  const r = readLine(text);
+  if (r.canceled) return toast('취소 문자는 기록하지 않았어요');
+  if (!r.amount) return toast('금액을 같이 적어 주세요. 예: 점심 9000');
+  if (!r.cat) return openEntry({ prefill: r });
+  state.quick = '';
+  if (input) input.value = '';
+  saveRead(r);
+}
+
+// ── 밖에서 들어온 내역 (시험 중) ──
+// 주소에 ?add=글 을 붙여 열면(아이폰 단축어 자동화 등) 읽어서 바로 기록하고,
+// 다른 앱에서 '공유'로 넘어온 글(안드로이드)은 입력 창에 채워 확인을 받는다.
+// 바로 기록하는 것은 이 기기가 만든 열쇠(k)가 주소에 있을 때만이다 — 누가 보낸 링크를
+// 눌렀다고 내역이 몰래 적히면 안 되므로, 열쇠가 없거나 틀리면 입력 창을 열어 확인을 받는다.
+function addKey() {
+  if (!ui.addKey) {
+    ui.addKey = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    saveUi();
+  }
+  return ui.addKey;
+}
+
+function takeIncoming() {
+  const q = new URLSearchParams(location.search);
+  const add = q.get('add');
+  const shared = [q.get('title'), q.get('text'), q.get('url')].filter(Boolean).join(' ');
+  if (add === null && !shared) return;
+  history.replaceState(history.state, '', location.pathname); // 새로 고침해도 다시 기록되지 않게
+  const text = (add ?? shared).slice(0, 500).trim();
+  if (!text) return;
+  const r = readLine(text);
+  if (r.canceled) return toast('취소 문자는 기록하지 않았어요', null, 4000);
+  state.tab = 'home';
+  const trusted = add !== null && !!ui.addKey && q.get('k') === ui.addKey;
+  if (!trusted || !r.amount || !r.cat) return openEntry({ prefill: r }); // 공유했거나, 열쇠가 없거나, 금액을 못 읽었으면 확인부터
+  // 자동화가 같은 내용을 두 번 넘기는 경우를 거른다
+  if (ui.lastAdd?.text === text && Date.now() - ui.lastAdd.at < 120000) return toast('방금 기록한 내용이라 다시 적지 않았어요', null, 4000);
+  ui.lastAdd = { text, at: Date.now() };
+  saveUi();
+  saveRead(r, '자동으로 ');
+  // 아이폰은 주소가 Safari 로 열리고, Safari 와 설치한 앱은 기록을 따로 보관한다
+  if (isIOS() && !isStandalone() && !sync.status.linked) {
+    setTimeout(() => toast('Safari 쪽 가계부에만 기록됐어요. 설치한 앱에서도 보려면 여기 설정에서 가족 코드를 연결하세요', null, 8000), 5200);
+  }
 }
 
 // 이번 달 정리: 수입 − 지출 − 저축, 거기에 지난달에서 넘어온 돈을 더한 것이 남은 돈 (영수증처럼 한 장에).
@@ -491,6 +590,7 @@ function viewSettings() {
     <section class="card">
       <div class="card-head"><h2>앱과 백업</h2></div>
       ${isStandalone() ? '' : '<button class="set-row" data-act="install"><span>홈 화면에 설치</span><span class="set-val">방법 보기</span></button>'}
+      <button class="set-row" data-act="auto-open"><span>자동으로 적기 <small class="chip-tag">시험 중</small></span><span class="set-val">방법 보기</span></button>
       <button class="set-row" data-act="export"><span>백업 파일 내보내기</span><span class="set-val">${store.txs.filter((t) => !t.deleted).length}건</span></button>
       <button class="set-row" data-act="import"><span>백업 파일 가져오기</span><span class="set-val">합치기</span></button>
       <button class="set-row danger" data-act="clear"><span>모든 기록 지우기</span></button>
@@ -616,13 +716,16 @@ function sheetHtml() {
   if (sheet.kind === 'code') return codeHtml();
   if (sheet.kind === 'join') return joinHtml();
   if (sheet.kind === 'name') return nameHtml();
+  if (sheet.kind === 'auto') return autoHtml();
   return guideHtml();
 }
 
 // ── 금액 입력 시트: 내역(tx) · 고정 내역(rule) · 예산(budget) · 저축 목표(goal) 공용 ──
 const amountOnly = (mode) => mode === 'budget' || mode === 'goal'; // 금액만 정하는 시트
-function openEntry({ mode = 'tx', id = null, date = null, type = 'expense' } = {}) {
+function openEntry({ mode = 'tx', id = null, date = null, type = 'expense', prefill = null } = {}) {
   const e = { kind: 'entry', mode, id, type, amount: '', cat: null, date: date || today, memo: '', day: Number(today.slice(8, 10)) };
+  // 글에서 읽은 내역(한 줄 입력·공유)을 채워 둔다
+  if (prefill) Object.assign(e, { type: prefill.type, amount: prefill.amount ? String(prefill.amount) : '', cat: prefill.cat, date: prefill.date, memo: prefill.memo || '' });
   if (amountOnly(mode)) {
     const cur = mode === 'goal' ? store.saveGoal : store.budget;
     e.amount = cur ? String(cur) : '';
@@ -1032,6 +1135,67 @@ function guideHtml() {
     </section>`;
 }
 
+// ── 자동으로 적기 안내 (시험 중) ──
+const addUrl = () => `${location.origin}${location.pathname}?k=${addKey()}&add=`;
+
+function autoHtml() {
+  const li = (list) => `<ol class="steps">${list.map((s) => `<li><span>${s}</span></li>`).join('')}</ol>`;
+  return `
+    <div class="backdrop" data-act="close"></div>
+    <section class="sheet form" role="dialog" aria-modal="true" aria-label="자동으로 적기" tabindex="-1">
+      <header class="sheet-head">
+        <button class="icon-btn" data-act="close" aria-label="닫기">${xIcon}</button>
+        <h2>자동으로 적기</h2><span class="head-pad"></span>
+      </header>
+      <p class="muted small">결제 내용을 가계부로 넘기면 금액과 가게를 읽어 기록합니다. 폰마다 한 번 설정해야 하고, 아직 시험 중이라 폰에 따라 안 될 수 있어요. 읽은 글은 이 폰 안에서만 다룹니다.</p>
+
+      <div class="field"><span>가장 쉬운 방법 — 붙여 넣기</span>
+        <p class="muted small">카드 승인 문자를 복사해서 홈 화면의 <b>한 줄로 적기</b> 칸에 붙여 넣으면 금액과 가게를 읽어 줍니다.</p>
+      </div>
+
+      <div class="field"><span>기록용 주소</span>
+        <p class="code-box addr" id="auto-url">${esc(addUrl())}</p>
+        <p class="muted small">이 주소 끝에 글을 붙여 열면 바로 기록됩니다. 예: <b>…add=점심 9000</b>. 주소는 이 폰의 이 브라우저에서만 통하니 남에게 알려 주지 마세요.</p>
+        ${isIOS() && isStandalone() ? '<p class="warn small">아이폰은 자동화가 주소를 <b>Safari</b>로 엽니다. Safari에서 가계부를 열어 가족 코드를 연결하고, <b>거기 이 화면에서</b> 주소를 복사해야 바로 기록됩니다.</p>' : ''}
+        <button class="soft-btn wide" data-act="auto-copy">주소 복사</button>
+      </div>
+
+      <div class="field"><span>아이폰 — 단축어 자동화</span>
+        ${li([
+          '<b>단축어</b> 앱 → 자동화 → 새로운 자동화를 엽니다.',
+          '카드 문자를 쓰면 <b>메시지</b>를 골라 “메시지에 포함”에 <b>승인</b>을 넣고, 애플페이를 쓰면 <b>거래</b>를 골라 카드를 고릅니다. <b>즉시 실행</b>을 켭니다.',
+          '동작 <b>URL 인코딩</b>을 넣고 입력을 메시지 내용(거래는 판매자와 금액)으로 합니다.',
+          '동작 <b>URL 열기</b>를 넣고, 위에서 복사한 주소 뒤에 인코딩한 글을 붙입니다.',
+        ])}
+        <p class="muted small">아이폰은 주소가 Safari로 열립니다. Safari와 설치한 가계부는 기록을 따로 보관하니, <b>Safari에서도 가족 코드를 한 번 연결</b>해 두어야 설치한 가계부에 나타납니다. 주소도 Safari에서 복사한 것을 써야 합니다. 메뉴 이름은 iOS 버전에 따라 조금 다를 수 있어요.</p>
+      </div>
+
+      <div class="field"><span>안드로이드 — 공유</span>
+        ${li([
+          '가계부를 홈 화면에 설치해 둡니다.',
+          '카드 문자나 알림 글을 길게 눌러 <b>공유</b>를 고릅니다.',
+          '목록에서 <b>가계부</b>를 고르면 금액과 가게가 채워진 입력 창이 열립니다. 확인하고 저장합니다.',
+        ])}
+        <p class="muted small">공유 목록에 가계부가 안 보이면 하루쯤 뒤에 다시 보거나, 가계부를 지웠다가 다시 설치해 보세요.</p>
+      </div>
+      <button class="primary" data-act="close">확인</button>
+    </section>`;
+}
+
+async function autoCopy() {
+  try {
+    await navigator.clipboard.writeText(addUrl());
+    toast('주소를 복사했어요');
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents($('#auto-url'));
+    const sel = getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    toast('주소를 길게 눌러 복사해 주세요');
+  }
+}
+
 async function install() {
   if (installEvent) {
     installEvent.prompt();
@@ -1193,6 +1357,8 @@ const actions = {
     sheet.apart = !sheet.apart;
     el.setAttribute('aria-checked', sheet.apart ? 'true' : 'false');
   },
+  'auto-open': () => openSheet({ kind: 'auto' }),
+  'auto-copy': autoCopy,
   'c-save': catSave,
   'c-delete': catDelete,
   install,
@@ -1294,7 +1460,20 @@ document.addEventListener('scroll', (ev) => {
 window.addEventListener('resize', paintCatsMore);
 
 // 찾는 말을 칠 때마다 결과만 다시 그린다
+// 한 줄로 적기: 키보드의 완료(엔터)나 화살표 버튼으로 기록한다
+document.addEventListener('submit', (ev) => {
+  if (ev.target.id !== 'quick-form') return;
+  ev.preventDefault();
+  quickSave();
+});
+
 document.addEventListener('input', (ev) => {
+  // 한 줄로 적기: 칠 때마다 어떻게 읽히는지만 다시 그린다
+  if (ev.target.id === 'quick') {
+    state.quick = ev.target.value;
+    $('#quick-hint').innerHTML = quickHint();
+    return;
+  }
   // 아이콘 직접 입력: 친 글에서 이모지 하나만 받아들인다
   if (ev.target.id === 'c-emoji' && sheet?.kind === 'cat') {
     const picked = L.firstEmoji(ev.target.value);
@@ -1464,6 +1643,8 @@ if (sync.status.linked && !ui.me && !ui.nameAsked) {
   saveUi();
   openSheet({ kind: 'name' });
 }
+
+takeIncoming();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
