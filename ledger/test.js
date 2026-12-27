@@ -6,6 +6,7 @@ import * as L from './logic.js';
 import { createStore, DEFAULT_CATS } from './store.js';
 import { createSync, makeCode, normalizeCode, formatCode, deriveKeys, seal, unseal, docId } from './sync.js';
 import { createFakeFirestore } from './fake-firestore.js';
+import * as Q from './quick.js';
 
 let n = 0;
 const test = (name, fn) => {
@@ -614,9 +615,111 @@ test('아이콘 직접 입력: 친 글에서 첫 이모지 하나만 고른다',
   assert.equal(L.firstEmoji(''), '');
 });
 
+// ───────── 글에서 내역 읽기 ─────────
+
+test('금액 읽기: 숫자·쉼표·원·만천 단위·한글 숫자', () => {
+  const v = (t) => Q.readAmount(t)?.value ?? null;
+  assert.equal(v('9000'), 9000);
+  assert.equal(v('9,000원'), 9000);
+  assert.equal(v('₩5,500'), 5500);
+  assert.equal(v('4만5천'), 45000);
+  assert.equal(v('4만5천원'), 45000);
+  assert.equal(v('12만5000'), 125000);
+  assert.equal(v('1.5만'), 15000);
+  assert.equal(v('3만2천500'), 32500);
+  assert.equal(v('300만'), 3000000);
+  assert.equal(v('2억'), 200000000);
+  assert.equal(v('5천'), 5000);
+  assert.equal(v('오천오백원'), 5500);
+  assert.equal(v('삼만'), 30000);
+  assert.equal(v('만원'), 10000);
+  assert.equal(v('천오백'), 1500);
+  // 금액이 아닌 것
+  for (const t of ['점심', '만두', '백화점', '천', '이', '3.5', '0', 'GS25', '2명', '14:22', '12/5', '010-1234-5678', '99999999999999', '5만만', '천천', '']) assert.equal(v(t), null, t);
+});
+
+test('한 줄 입력: 금액·메모·날짜·종류를 가려 읽는다', () => {
+  const p = (t) => Q.parseQuick(t, '2026-12-07');
+  assert.deepEqual(p('점심 9000'), { amount: 9000, memo: '점심', date: null, type: null });
+  assert.deepEqual(p('9000 점심'), { amount: 9000, memo: '점심', date: null, type: null });
+  assert.deepEqual(p('스타벅스 아메리카노 4,500원'), { amount: 4500, memo: '스타벅스 아메리카노', date: null, type: null });
+  assert.deepEqual(p('재료 4만 5천'), { amount: 45000, memo: '재료', date: null, type: null });
+  assert.deepEqual(p('어제 택시 1만2천'), { amount: 12000, memo: '택시', date: '2026-12-06', type: null });
+  assert.deepEqual(p('그제 저녁 3만'), { amount: 30000, memo: '저녁', date: '2026-12-05', type: null });
+  assert.deepEqual(p('12/5 재료 4만5천'), { amount: 45000, memo: '재료', date: '2026-12-05', type: null });
+  assert.deepEqual(p('11월 30일 병원 8천원'), { amount: 8000, memo: '병원', date: '2026-11-30', type: null });
+  assert.deepEqual(p('수입 월급 300만'), { amount: 3000000, memo: '월급', date: null, type: 'income' });
+  assert.deepEqual(p('+50000 중고거래'), { amount: 50000, memo: '중고거래', date: null, type: 'income' });
+  assert.deepEqual(p('저축 30만'), { amount: 300000, memo: '', date: null, type: 'saving' });
+  // 말로 적으면 한글 숫자로 올 수 있다
+  assert.deepEqual(p('커피 오천오백원'), { amount: 5500, memo: '커피', date: null, type: null });
+  // 개수·이름 속 숫자는 금액이 아니다
+  assert.deepEqual(p('빵 5개 9000'), { amount: 9000, memo: '빵 5개', date: null, type: null });
+  assert.deepEqual(p('GS25 삼각김밥 1500'), { amount: 1500, memo: 'GS25 삼각김밥', date: null, type: null });
+  assert.deepEqual(p('아이폰15 케이스 12000'), { amount: 12000, memo: '아이폰15 케이스', date: null, type: null });
+  // 숫자로 쓴 금액이 한글 낱말보다 앞선다 ('이천'은 지명)
+  assert.deepEqual(p('이천 쌀 30000'), { amount: 30000, memo: '이천 쌀', date: null, type: null });
+  // 금액이 없으면 0
+  assert.deepEqual(p('점심'), { amount: 0, memo: '점심', date: null, type: null });
+  assert.deepEqual(p(''), { amount: 0, memo: '', date: null, type: null });
+  // 1월에 적는 12월 날짜는 작년
+  assert.equal(Q.parseQuick('12/30 송년회 5만', '2027-01-03').date, '2026-12-30');
+  assert.equal(Q.parseQuick('2/30 점심 9000', '2026-12-07').date, null); // 없는 날짜는 날짜로 읽지 않는다
+});
+
+test('카테고리 맞히기: 예전에 적은 메모 → 비슷한 메모 → 카테고리 이름 → 흔한 말', () => {
+  const cats = DEFAULT_CATS;
+  const txs = [
+    tx('a', 'expense', 4500, 'c_cafe', '2026-12-01', { memo: '스타벅스', createdAt: 1 }),
+    tx('b', 'expense', 30000, 'c_beauty', '2026-12-02', { memo: '염색약', createdAt: 2 }),
+    tx('c', 'expense', 9000, 'c_fun', '2026-12-03', { memo: '점심', createdAt: 3 }), // 내 습관이 흔한 말보다 앞선다
+    tx('d', 'expense', 9000, 'c_food', '2026-12-04', { memo: '옛 내역', createdAt: 4, deleted: true }),
+    tx('e', 'income', 100000, 'i_side', '2026-12-05', { memo: '당근 판매', createdAt: 5 }),
+  ];
+  const g = (memo, type) => Q.guessCat(txs, cats, memo, type);
+  assert.deepEqual(g('스타벅스'), { cat: 'c_cafe', type: 'expense', how: 'history' });
+  assert.deepEqual(g('스타벅스 강남점'), { cat: 'c_cafe', type: 'expense', how: 'history' });
+  assert.deepEqual(g('점심'), { cat: 'c_fun', type: 'expense', how: 'history' });
+  assert.deepEqual(g('당근'), { cat: 'i_side', type: 'income', how: 'history' }); // 수입으로 적던 메모면 종류도 수입
+  assert.deepEqual(g('교통'), { cat: 'c_transit', type: 'expense', how: 'name' });
+  assert.deepEqual(g('적금'), { cat: 's_bank', type: 'saving', how: 'name' });
+  assert.deepEqual(g('택시'), { cat: 'c_transit', type: 'expense', how: 'hint' });
+  assert.deepEqual(g('월급'), { cat: 'i_pay', type: 'income', how: 'name' });
+  assert.deepEqual(g('모르는 가게'), { cat: null, type: null, how: null });
+  assert.deepEqual(g(''), { cat: null, type: null, how: null });
+  // 종류를 직접 적었으면 그 종류 안에서만 찾는다
+  assert.deepEqual(g('스타벅스', 'income'), { cat: null, type: 'income', how: null });
+  // 지운 카테고리는 고르지 않는다
+  assert.equal(Q.guessCat(txs, cats.filter((c) => c.id !== 'c_cafe'), '스타벅스').cat, null);
+});
+
+test('카드·은행 문자: 금액·가게·날짜를 읽고 누적 금액은 무시한다', () => {
+  const p = (t) => Q.parsePayment(t, '2026-12-07');
+  assert.deepEqual(p('[Web발신]\n신한카드(1234)승인 홍*동 12,000원(일시불)12/07 14:22 스타벅스강남점 누적1,234,000원'),
+    { amount: 12000, memo: '스타벅스강남점', date: '2026-12-07', type: 'expense', canceled: false });
+  assert.deepEqual(p('[Web발신] KB국민카드1*2*승인 홍*동 5,500원 일시불 12/06 12:30 GS25역삼 누적 123,456원'),
+    { amount: 5500, memo: 'GS25역삼', date: '2026-12-06', type: 'expense', canceled: false });
+  assert.deepEqual(p('현대카드 M 승인 홍*동 45,000원 일시불 12/07 14:22 롯데마트 서울역점'),
+    { amount: 45000, memo: '롯데마트 서울역점', date: '2026-12-07', type: 'expense', canceled: false });
+  assert.deepEqual(p('삼성1234승인 홍*동\n8,900원 일시불\n12/07 09:10 하나로마트\n누적123,456원'),
+    { amount: 8900, memo: '하나로마트', date: '2026-12-07', type: 'expense', canceled: false });
+  assert.deepEqual(p('[하나카드] 홍*동님 1234 일시불 23,000원 승인 올리브영 12/05 19:02'),
+    { amount: 23000, memo: '올리브영', date: '2026-12-05', type: 'expense', canceled: false });
+  assert.equal(p('[Web발신] 신한카드(1234)승인취소 홍*동 12,000원 12/07 스타벅스').canceled, true);
+  assert.deepEqual(p('[Web발신] 신한 12/07 14:22 110-***-123456 입금 500,000원 잔액 1,234,567원 김철수'),
+    { amount: 500000, memo: '신한 김철수', date: '2026-12-07', type: 'income', canceled: false });
+  assert.deepEqual(p('우리 12/07 출금 50,000 잔액 300,000 관리비'),
+    { amount: 50000, memo: '우리 관리비', date: '2026-12-07', type: 'expense', canceled: false });
+  // 카드 문자가 아니면 null — 한 줄 입력으로 넘긴다
+  assert.equal(p('점심 9000'), null);
+  assert.deepEqual(Q.readEntry('점심 9000', '2026-12-07'), { amount: 9000, memo: '점심', date: null, type: null, canceled: false });
+  assert.deepEqual(Q.readEntry('스타벅스 ₩5,500', '2026-12-07'), { amount: 5500, memo: '스타벅스', date: null, type: null, canceled: false });
+  assert.equal(Q.readEntry('현대카드 승인 홍*동 3,000원 일시불 12/07 11:00 이디야', '2026-12-07').memo, '이디야');
+});
+
 test('화면 코드(app.js·sw.js)에 문법 오류가 없다', () => {
   // 화면 코드는 브라우저에서만 돌아 위 테스트들이 불러오지 않는다. 문법이 깨지면 앱이 빈 화면이 되므로 여기서 잡는다
-  for (const f of ['app.js', 'sw.js']) execFileSync(process.execPath, ['--check', fileURLToPath(new URL(f, import.meta.url))], { stdio: 'pipe' });
+  for (const f of ['app.js', 'sw.js', 'quick.js']) execFileSync(process.execPath, ['--check', fileURLToPath(new URL(f, import.meta.url))], { stdio: 'pipe' });
 });
 
 console.log(`\n${n}개 통과`);

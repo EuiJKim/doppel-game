@@ -10,6 +10,7 @@ const SHELL = [
   'app.js',
   'store.js',
   'logic.js',
+  'quick.js',
   'sync.js',
   'config.js',
   'manifest.webmanifest',

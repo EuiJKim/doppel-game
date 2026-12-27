@@ -115,6 +115,21 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 }
 .view > * { flex: none; }
 .card { background: var(--card); border-radius: 18px; padding: 18px; box-shadow: var(--shadow); }
+/* 한 줄로 적기 (홈 맨 위) */
+.oneline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.oneline-box { display: flex; align-items: center; gap: 6px; height: 50px; padding: 0 6px 0 16px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); border: 1.5px solid transparent; }
+.oneline-box:focus-within { border-color: var(--accent); }
+.oneline-box input { flex: 1 1 0; width: 0; min-width: 0; height: 100%; border: 0; background: none; outline: none; font-size: min(calc(16px * var(--fs)), 18px); /* 16px 미만이면 아이폰이 화면을 확대한다 */ }
+.oneline-go { flex: none; width: 38px; height: 38px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+.oneline-go svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.oneline-go:active { filter: brightness(0.92); }
+.oneline-hint { margin: 0 4px; min-height: 0; font-size: calc(13px * var(--fs)); color: var(--ink2); overflow-wrap: anywhere; }
+.oneline-hint:empty { display: none; }
+.oneline-hint b { color: var(--ink); font-weight: 700; }
+.oneline-hint b.income { color: var(--income); }
+.oneline-hint b.saving { color: var(--saving); }
+.code-box.addr { font-size: calc(13.5px * var(--fs)); letter-spacing: 0; font-weight: 600; padding: 12px 10px; text-align: left; }
+.set-row .chip-tag { margin-left: 6px; vertical-align: 1px; }
 .card-head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin-bottom: 8px; }
 .card-head.gap { margin-top: 20px; }
 .card-head h2, .day-head h2 { font-size: calc(15px * var(--fs)); font-weight: 700; }
