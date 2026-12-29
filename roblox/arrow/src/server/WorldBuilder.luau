@@ -94,7 +94,10 @@ local function buildGround(world: Instance)
 
 	block(ground, "Grass", midX, -8, midZ, width, 16, depth, rgb(92, 150, 76), Enum.Material.Grass)
 
-	local water = block(ground, "Water", midX, -14, midZ, width + 1400, 2, depth + 1400, rgb(58, 128, 190), Enum.Material.SmoothPlastic)
+	-- 파트 한 변은 2048을 넘을 수 없다.
+	local waterW = math.min(2048, width + 1400)
+	local waterD = math.min(2048, depth + 1400)
+	local water = block(ground, "Water", midX, -14, midZ, waterW, 2, waterD, rgb(58, 128, 190), Enum.Material.SmoothPlastic)
 	water.Transparency = 0.15
 	water.CanCollide = false
 	water.CanQuery = false
@@ -164,8 +167,9 @@ local function buildTower(parent: Instance, look: Theme.StageLook, cx: number, t
 end
 
 local function buildTorch(parent: Instance, x: number, y: number)
-	block(parent, "TorchHolder", x, y, WALL_Z + 1.2, 0.6, 2.4, 0.6, rgb(70, 50, 36), Enum.Material.Wood)
-	local flame = ball(parent, "TorchFlame", x, y + 1.9, WALL_Z + 1.2, 1.5, rgb(255, 160, 60), Enum.Material.Neon)
+	-- 성벽 앞면(WALL_Z)에 붙여 단다.
+	block(parent, "TorchHolder", x, y, WALL_Z + 0.45, 0.6, 2.4, 0.9, rgb(70, 50, 36), Enum.Material.Wood)
+	local flame = ball(parent, "TorchFlame", x, y + 1.9, WALL_Z + 0.75, 1.5, rgb(255, 160, 60), Enum.Material.Neon)
 	flame.CanCollide = false
 	flame.CastShadow = false
 	local light = Instance.new("PointLight")
@@ -436,6 +440,12 @@ local function aimSun()
 end
 
 local function setupLighting()
+	-- 또렷한 그림자를 쓰는 조명 방식으로 맞춘다. 이 설정은 게임 파일(default.project.json)에도 넣어 두었고,
+	-- 여기서는 파일을 거치지 않고 실행된 경우를 위해 한 번 더 맞춘다. 실패해도 세계 만들기는 계속한다.
+	pcall(function()
+		Lighting.LightingStyle = Enum.LightingStyle.Realistic
+		Lighting.PrioritizeLightingQuality = true
+	end)
 	aimSun()
 	Lighting.Brightness = 2.4
 	Lighting.Ambient = rgb(92, 96, 110)

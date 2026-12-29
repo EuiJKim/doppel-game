@@ -15,6 +15,7 @@ local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local FireControl = require(script.Parent:WaitForChild("FireControl"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
+local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local LootFx = require(script.Parent:WaitForChild("LootFx"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
@@ -61,6 +62,7 @@ local function onHit(shotId: number, stage: number, kind: number, damage: number
 end
 
 function Main.start()
+	InputMode.start()
 	Hud.start()
 	Panels.start(Hud.root())
 	Hud.setHandlers(Panels.toggleUpgrade, Panels.toggleSkins)

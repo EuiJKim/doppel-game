@@ -12,7 +12,7 @@ local SOUNDS: { [string]: SoundDef } = {
 	shoot = { id = "rbxasset://sounds/action_jump.mp3", volume = 0.25, pitch = 1.7 },
 	hit = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.35, pitch = 1.3 },
 	crit = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.6, pitch = 0.9 },
-	blocked = { id = "rbxasset://sounds/action_footsteps_plastic.mp3", volume = 0.4, pitch = 1.6 },
+	blocked = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.3, pitch = 2.2 },
 	gateBreak = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.6, pitch = 0.9 },
 	bossDown = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.45, pitch = 1.25 },
 	click = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.5, pitch = 1 },

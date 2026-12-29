@@ -18,7 +18,8 @@ local CombatService = {}
 
 local AIM_LIMIT = 100000 -- 이보다 먼 좌표는 잘못된 값으로 본다
 local AIM_UPDATE_SECONDS = 0.2 -- 다른 사람에게 보이는 조준점을 고치는 간격
-local FIRING_TIMEOUT = 0.6 -- 이 시간 동안 화살이 없으면 "쏘는 중" 표시를 끈다
+local FIRING_TIMEOUT = 0.6 -- 이 시간 동안 화살이 없으면 "쏘는 중" 표시를 끈다(느리게 쏘는 사람은 더 길게)
+local FIRING_SHOTS = 1.6 -- 화살 간격의 이 배수만큼은 기다려 준다(통신이 고르지 않아도 표시가 깜박이지 않게)
 local EYE_HEIGHT = 1.5 -- 화살이 나가는 높이(몸 가운데 기준)
 
 local rng = Random.new()
@@ -113,7 +114,8 @@ function CombatService.start()
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
 		for player, entry in PlayerService.all() do
-			if entry.firing and now - entry.lastShotAt > FIRING_TIMEOUT then
+			local timeout = math.max(FIRING_TIMEOUT, FIRING_SHOTS / Formulas.attackSpeed(entry.profile.speedLv))
+			if entry.firing and now - entry.lastShotAt > timeout then
 				entry.firing = false
 				player:SetAttribute("ArrowFiring", false)
 			end

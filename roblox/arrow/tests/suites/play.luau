@@ -35,16 +35,28 @@ test("접속하면 맵, 활, 화면이 준비된다", function(t)
 	t.ok(world:FindFirstChild("Ground") and world.Ground:FindFirstChild("Grass"), "땅")
 	local lighting = sim.server.dm:GetService("Lighting")
 	t.ok(lighting:FindFirstChildOfClass("Atmosphere"), "하늘 분위기")
-	local partCount = 0
+	t.eq(lighting.LightingStyle, Enum.LightingStyle.Realistic, "또렷한 그림자를 쓰는 조명 방식")
+	t.eq(lighting.PrioritizeLightingQuality, true, "조명 품질 우선")
+	local partCount, torches = 0, 0
+	local wallZ = layoutOf(client).WALL_Z
 	for _, item in world:GetDescendants() do
 		if item:IsA("BasePart") then
 			partCount += 1
 			if not item.Anchored then
 				t.fail("고정되지 않은 맵 조각: " .. item:GetFullName())
 			end
+			local size = item.Size
+			if math.max(size.X, size.Y, size.Z) > 2048 then
+				t.fail("한 변이 2048을 넘는 맵 조각: " .. item:GetFullName())
+			end
+			if item.Name == "TorchHolder" then
+				torches += 1
+				t.near(item.CFrame.Position.Z - size.Z / 2, wallZ, 1e-3, "횃불 받침은 성벽 앞면에 붙어 있다")
+			end
 		end
 	end
 	t.between(partCount, 300, 1500, "맵 조각 수")
+	t.eq(torches, Config.TIERS * 2, "횃불은 성문 양옆에 하나씩")
 
 	-- 순위표, 다른 사람에게 보이는 표시, 활
 	local stats = client.serverPlayer:FindFirstChild("leaderstats")
@@ -228,7 +240,12 @@ test("화살 등급이 낮으면 튕기고, 빗나가면 아무 일도 없다", 
 	t.eq(entry.session.gateHp[2], 2500, "피해가 들어가지 않는다")
 	t.ok((client.world.stats.received.Hit or 0) >= 5, "튕겼다는 결과는 온다")
 	t.ok(client:sees("강철 화살 이상이 필요합니다"), "튕김 알림")
-	t.ok((client.world.stats.sounds["rbxasset://sounds/action_footsteps_plastic.mp3"] or 0) >= 5, "튕기는 소리")
+	t.ok((client.world.stats.sounds["rbxasset://sounds/action_jump_land.mp3"] or 0) >= 5, "튕기는 소리")
+	t.eq(
+		client.world.stats.sounds["rbxasset://sounds/action_footsteps_plastic.mp3"],
+		nil,
+		"발소리(이어지는 긴 소리)는 쓰지 않는다"
+	)
 	local toasts = 0
 	for _, text in client:visibleTexts() do
 		if string.find(text, "튕겨 나갑니다", 1, true) then
@@ -297,6 +314,15 @@ test("서버는 너무 빠른 화살과 잘못된 요청을 버린다", function
 	Net.Ready:FireServer("extra", 1, 2)
 	sim:run(0.5)
 	t.eq(entry.session.gateHp[1], hpBefore, "잘못된 화살은 피해가 없다")
+
+	-- "상태를 달라"는 요청을 마구 보내도 전체 상태는 잠깐에 한 번만 보내 준다
+	sim:run(3)
+	local syncBefore = client.world.stats.received.Sync or 0
+	for _ = 1, 300 do
+		Net.Ready:FireServer()
+	end
+	sim:run(0.5)
+	t.between((client.world.stats.received.Sync or 0) - syncBefore, 0, 1, "되풀이 요청에는 상태를 한 번만 보낸다")
 	t.eq(entry.profile.equipped, 1, "가지지 않은 화살을 들 수 없다")
 	t.eq(entry.profile.skin, "default", "가지지 않은 스킨을 쓸 수 없다")
 	t.eq(entry.profile.enh[1], 0, "재료 없이 강화할 수 없다")
@@ -316,13 +342,25 @@ test("강화 창과 스킨 창", function(t)
 	local entry = entryOf(sim, client)
 	local panel = HUD .. "UpgradePanel."
 
+	-- 성 구역 안에 서 있으면 목표 체력이 보인다
+	faceStage(client, 1)
+	sim:run(0.5)
 	t.eq(client:find(HUD .. "Hint").Visible, true, "창이 닫혀 있으면 아래 안내 글이 보인다")
+	t.eq(client:find(HUD .. "Resources").Visible, true, "가진 것이 보인다")
+	t.eq(client:find(HUD .. "Target").Visible, true, "목표 체력이 보인다")
 	client:keyPress(Enum.KeyCode.E)
+	sim:run(0.5)
 	t.eq(client:find(HUD .. "UpgradePanel").Visible, true, "E 키로 강화 창이 열린다")
 	t.eq(client:find(HUD .. "Hint").Visible, false, "창이 열려 있는 동안에는 아래 안내 글을 감춘다(겹치지 않게)")
+	t.eq(client:find(HUD .. "Resources").Visible, false, "창과 겹치는 '가진 것' 표시도 감춘다")
+	t.eq(client:find(HUD .. "Target").Visible, false, "창과 겹치는 목표 체력도 감춘다")
+	t.eq(client:text(panel .. "Gold"), "가진 골드 0", "가진 골드는 창 머리에 나온다")
 	t.eq(client:click(panel .. "Close"), true, "닫기 버튼")
+	sim:run(0.5)
 	t.eq(client:find(HUD .. "UpgradePanel").Visible, false, "닫기 버튼으로 닫힌다")
 	t.eq(client:find(HUD .. "Hint").Visible, true, "닫으면 안내 글이 다시 보인다")
+	t.eq(client:find(HUD .. "Resources").Visible, true, "가진 것도 다시 보인다")
+	t.eq(client:find(HUD .. "Target").Visible, true, "목표 체력도 다시 보인다")
 	client:keyPress(Enum.KeyCode.E)
 	t.eq(client:text(panel .. "Arrow1.Title"), "나무 화살", "가진 화살")
 	t.eq(client:text(panel .. "Arrow1.Info"), "피해 10 → 12", "강화 효과")
@@ -344,6 +382,7 @@ test("강화 창과 스킨 창", function(t)
 	sim:run(0.3)
 	t.eq(entry.profile.gold, 100000, "골드를 받았다")
 	t.eq(client:text(HUD .. "Resources.Gold"), "10만", "화면의 골드")
+	t.eq(client:text(panel .. "Gold"), "가진 골드 10만", "창 머리의 골드도 바뀐다")
 	t.eq(client:text(HUD .. "Resources.Mat1.Count"), "100", "화면의 재료")
 	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화 가능! (E)", "살 것이 있을 때의 버튼 글자")
 	t.eq(client:text(panel .. "Arrow1.Cost"), "나무 조각 100/2", "비용 표시가 바뀐다")
@@ -536,11 +575,17 @@ test("처음부터 끝까지: 다섯 성을 차례로 깨고 마지막 스킨까
 		t.ok(BUILT_IN_SOUNDS[soundId], "기본 소리 파일: " .. soundId)
 	end
 	t.ok(client.world.stats.particles > 0, "맞은 자리에 빛 조각이 튄다")
+	t.eq(
+		client.world.stats.lostParticles,
+		0,
+		"방금 만든 것에서 내뿜지 않는다(실제 화면에서 보이지 않을 수 있다)"
+	)
 
-	-- 화면에 쌓인 것이 없다(화살, 숫자, 조각이 제때 지워진다)
+	-- 화면에 쌓인 것이 없다(화살, 숫자가 제때 지워진다). 빛 조각을 내뿜는 자리 10개만 남아 다시 쓰인다.
 	sim:run(4)
 	local fx = client.world.dm:GetService("Workspace"):FindFirstChild("ArrowFx")
-	t.eq(fx and #fx:GetChildren(), 0, "효과가 남아 쌓이지 않는다")
+	t.eq(fx and #fx:GetChildren(), 10, "효과가 남아 쌓이지 않는다(돌려 쓰는 자리 10개뿐)")
+	t.eq(fx and countChildren(fx, "Burst"), 10, "남은 것은 모두 돌려 쓰는 자리")
 	t.ok(countChildren(client:find(HUD .. "Toasts"), "Toast") <= 5, "알림이 쌓이지 않는다")
 	t.eq(
 		countChildren(targets, "Plank") + countChildren(targets, "Band") + countChildren(targets, "Part"),
@@ -614,6 +659,221 @@ test("게임패드: 오른쪽 트리거(R2)를 누르고 있으면 쏜다", func
 	t.eq(client.world.stats.sent.Shoot, sent, "떼면 멈춘다")
 end)
 
+test("게임패드: 누름 신호가 오지 않아도 트리거를 누르고 있으면 쏜다", function(t)
+	local sim, client = start(t)
+	local Layout = layoutOf(client)
+	local entry = entryOf(sim, client)
+	client:moveTo(Layout.stageX(1), 5)
+	sim:run(0.2)
+	-- 로블록스 기본 조작이 트리거를 "도구 쓰기"로 먼저 가져가면 누름 신호가 게임에 오지 않을 수 있다.
+	-- 그래도 "지금 눌려 있는가"를 물어보면 알 수 있다.
+	client:padHold(Enum.KeyCode.ButtonR2, true)
+	sim:run(3)
+	client:padHold(Enum.KeyCode.ButtonR2, false)
+	sim:run(0.5)
+	local sent = client.world.stats.sent.Shoot or 0
+	t.between(sent, 6, 7, "쏜 화살")
+	t.ok(entry.session.gateHp[1] <= 250 - 6 * 10, "자동 조준으로 맞는다")
+	sim:run(1)
+	t.eq(client.world.stats.sent.Shoot, sent, "떼면 멈춘다")
+
+	-- 로블록스 메뉴가 열려 있는 동안에는 트리거를 누르고 있어도 쏘지 않는다
+	client:openRobloxMenu()
+	client:padHold(Enum.KeyCode.ButtonR2, true)
+	sim:run(1.5)
+	t.eq(client.world.stats.sent.Shoot, sent, "메뉴가 열려 있으면 쏘지 않는다")
+	client:padHold(Enum.KeyCode.ButtonR2, false)
+	client:closeRobloxMenu()
+
+	-- 마우스가 엉뚱한 곳(하늘)을 가리키고 있어도 트리거로 쏠 때는 자동으로 겨눈다
+	local hp = entry.session.gateHp[1]
+	client:aimAt(R.Vector3.new(Layout.stageX(1), 400, 5))
+	client:padHold(Enum.KeyCode.ButtonR2, true)
+	sim:run(2)
+	client:padHold(Enum.KeyCode.ButtonR2, false)
+	sim:run(0.5)
+	t.ok(entry.session.gateHp[1] < hp, "트리거로 쏜 화살은 성문에 맞는다")
+end)
+
+test("터치: 다른 곳에서 미끄러져 들어온 손가락은 발사 버튼을 누른 것으로 치지 않는다", function(t)
+	local sim, client = start(t, { client = { touch = true, viewport = R.Vector2.new(844, 390) } })
+	local Layout = layoutOf(client)
+	local fire = client:find("ArrowHud.FireButton")
+	client:moveTo(Layout.stageX(1), 5)
+	sim:run(0.2)
+
+	-- 화면을 돌리던 손가락이 버튼 위로 지나간다
+	client:touchSlideOnto(fire)
+	sim:run(1.5)
+	t.eq(client.world.stats.sent.Shoot or 0, 0, "쏘지 않는다")
+	client:touchSlideUp()
+
+	-- 버튼을 누르고 있는 동안 다른 손가락이 버튼 위로 들어왔다가 떼어져도 계속 쏜다
+	client:touchDown(fire)
+	sim:run(1)
+	local before = client.world.stats.sent.Shoot or 0
+	t.ok(before >= 2, "누르면 쏜다")
+	client:touchSlideOnto(fire)
+	sim:run(0.5)
+	client:touchSlideUp()
+	sim:run(1.5)
+	t.ok(client.world.stats.sent.Shoot >= before + 3, "다른 손가락이 떼어져도 계속 쏜다")
+	client:touchUp()
+	local sent = client.world.stats.sent.Shoot
+	sim:run(1)
+	t.eq(client.world.stats.sent.Shoot, sent, "누르던 손가락을 떼면 멈춘다")
+
+	-- 누르고 있다가 로블록스 메뉴를 열면 멈춘다(손가락을 뗐다는 신호가 오지 않아도)
+	client:touchDown(fire)
+	sim:run(1)
+	t.ok(client.world.stats.sent.Shoot > sent, "다시 누르면 다시 쏜다")
+	client:openRobloxMenu()
+	sent = client.world.stats.sent.Shoot
+	sim:run(1.5)
+	t.eq(client.world.stats.sent.Shoot, sent, "메뉴를 열면 멈춘다")
+	client:closeRobloxMenu()
+	client:touchUp()
+
+	-- 그 뒤에 다시 누르면 다시 쏜다(막힌 채로 남지 않는다)
+	client:touchDown(fire)
+	sim:run(1)
+	t.ok(client.world.stats.sent.Shoot > sent, "메뉴를 닫고 다시 누르면 쏜다")
+
+	-- 손가락을 뗐다는 신호가 오지 않아도(놓쳐도) 멈추고, 다음에 누르면 다시 쏜다
+	client.inputs.touch.UserInputState = Enum.UserInputState.End
+	client.inputs.touch = nil
+	sim:run(0.2)
+	sent = client.world.stats.sent.Shoot
+	sim:run(1.5)
+	t.eq(client.world.stats.sent.Shoot, sent, "뗀 신호를 놓쳐도 멈춘다")
+	client:touchDown(fire)
+	sim:run(1)
+	t.ok(client.world.stats.sent.Shoot > sent, "버튼이 먹통이 되지 않는다")
+	client:touchUp()
+end)
+
+test("터치: 조작 화면이 늦게 나타나거나 옮겨져도 발사 버튼이 점프 버튼 옆에 있다", function(t)
+	local sim, client = start(t, { client = { touch = true, lateTouchGui = true, viewport = R.Vector2.new(844, 390) } })
+	local guiHeight = 390 - Sim.Engine.TOPBAR_INSET
+	sim:run(7)
+	local fire = client:find("ArrowHud.FireButton")
+	t.eq(fire.Visible, true, "점프 버튼이 아직 없어도 발사 버튼은 보인다")
+	t.ok(fire.Size.X.Offset >= 60, "어림한 크기")
+
+	-- 로블록스의 조작 화면이 뒤늦게 생긴다
+	local jump = client:addTouchGui()
+	sim:run(1)
+	t.eq(fire.Size, R.UDim2.fromOffset(70, 70), "점프 버튼과 같은 크기")
+	t.eq(fire.Position, R.UDim2.fromOffset(844 - 95 - 70 - 18, guiHeight - 90), "점프 버튼 바로 왼쪽")
+
+	-- 화면을 돌리거나 해서 점프 버튼이 옮겨지면 따라간다
+	jump.Position = R.UDim2.new(1, -140, 1, -120)
+	sim.engine:fire(jump, "Changed:AbsolutePosition")
+	sim:run(0.1)
+	t.eq(fire.Position, R.UDim2.fromOffset(844 - 140 - 70 - 18, guiHeight - 120), "옮겨진 점프 버튼을 따라간다")
+end)
+
+test("조작 장치가 바뀌면 발사 버튼, 안내 글, 화면 배치가 따라 바뀐다", function(t)
+	local sim, client = start(t)
+	local fire = client:find("ArrowHud.FireButton")
+	local resources = client:find(HUD .. "Resources")
+	local toasts = client:find(HUD .. "Toasts")
+	local gain = client:find(HUD .. "Gain")
+	local target = client:find(HUD .. "Target")
+	local card = client:find(HUD .. "ArrowCard")
+
+	local function checkDesktop(label)
+		t.eq(fire.Visible, false, label .. ": 화면의 발사 버튼이 없다")
+		-- 왼쪽 위에는 로블록스 채팅 창이 뜨므로 비워 둔다
+		t.eq(resources.AnchorPoint, R.Vector2.new(0.5, 1), label .. ": 가진 것은 아래 가운데")
+		t.eq(resources.Position, R.UDim2.new(0.5, 0, 1, -(14 + 88 + 6)), label .. ": 화살 카드 바로 위")
+		t.eq(card.Size.X.Offset, resources.Size.X.Offset, label .. ": 화살 카드와 너비가 같다")
+		t.ok(toasts.Position.Y.Scale >= 0.35, label .. ": 알림은 채팅 창보다 아래에서 시작한다")
+		t.ok(gain.Position.Y.Scale >= 0.35, label .. ": 얻은 것 표시도 채팅 창보다 아래")
+		t.eq(target.Position, R.UDim2.new(0.5, 0, 0, 12), label .. ": 목표 체력은 위 가운데")
+	end
+
+	checkDesktop("PC")
+	t.eq(client:text(HUD .. "Hint"), "1번 성문을 겨누고 마우스 왼쪽 버튼을 누르고 있으세요", "마우스용 안내")
+	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화 (E)", "단축키를 적는다")
+	t.eq(client:text(HUD .. "ArrowCard.SkinButton"), "스킨 (K)", "단축키를 적는다")
+
+	-- 터치로 바뀐다(터치 화면이 달린 노트북에서 화면을 만졌을 때 등)
+	client:setPreferredInput(Enum.PreferredInput.Touch)
+	t.eq(fire.Visible, true, "터치: 발사 버튼이 나타난다")
+	t.eq(client:text(HUD .. "Hint"), "1번 성문 앞에서 발사 버튼을 누르고 있으세요", "터치용 안내")
+	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화", "터치: 단축키를 적지 않는다")
+	t.eq(resources.AnchorPoint, R.Vector2.new(0, 0), "터치: 가진 것은 왼쪽 위")
+	t.eq(resources.Position, R.UDim2.fromOffset(16, 12), "터치: 가진 것은 왼쪽 위")
+	t.eq(toasts.Position, R.UDim2.fromOffset(16, 92), "터치: 알림은 그 아래")
+	t.eq(target.Position, R.UDim2.new(0.5, 0, 0, 66), "터치: 목표 체력은 가진 것 아래 줄")
+	t.eq(card.Size.X.Offset, 430, "터치: 화살 카드는 좁게(조작할 자리를 남긴다)")
+
+	-- 게임패드로 바뀐다
+	client:setPreferredInput(Enum.PreferredInput.Gamepad)
+	checkDesktop("게임패드")
+	t.eq(client:text(HUD .. "Hint"), "1번 성문 앞에서 오른쪽 트리거(R2)를 누르고 있으세요", "게임패드용 안내")
+	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화", "게임패드: 키보드 단축키를 적지 않는다")
+
+	-- 다시 마우스·키보드
+	client:setPreferredInput(Enum.PreferredInput.KeyboardAndMouse)
+	checkDesktop("다시 PC")
+	t.eq(
+		client:text(HUD .. "Hint"),
+		"1번 성문을 겨누고 마우스 왼쪽 버튼을 누르고 있으세요",
+		"마우스용 안내로 돌아온다"
+	)
+	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화 (E)", "단축키도 돌아온다")
+	t.eq(#sim:errors(), 0, "오류 없음")
+end)
+
+test("터치 화면이 달린 노트북: 마우스를 쓰는 동안에는 마우스로 쏘고 발사 버튼은 없다", function(t)
+	local input = { TouchEnabled = true, MouseEnabled = true, KeyboardEnabled = true, GamepadEnabled = false }
+	local sim, client = start(t, { client = { input = input } })
+	local entry = entryOf(sim, client)
+	t.eq(client:find("ArrowHud.FireButton").Visible, false, "발사 버튼 없음")
+	t.eq(client:text(HUD .. "Hint"), "1번 성문을 겨누고 마우스 왼쪽 버튼을 누르고 있으세요", "마우스용 안내")
+	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화 (E)", "단축키를 적는다")
+	faceStage(client, 1)
+	client:mouseDown()
+	sim:run(2)
+	client:mouseUp()
+	sim:run(0.3)
+	t.ok((client.world.stats.sent.Shoot or 0) >= 4, "마우스로 쏜다")
+	t.ok(entry.session.gateHp[1] < 250, "성문에 맞는다")
+end)
+
+test("'주로 쓰는 조작 장치' 값을 읽을 수 없으면 달린 장치로 어림한다", function(t)
+	local _sim, phone = start(t, { client = { touch = true, noPreferredInput = true, viewport = R.Vector2.new(844, 390) } })
+	t.eq(phone:find("ArrowHud.FireButton").Visible, true, "터치만 있는 기기: 발사 버튼")
+	t.eq(phone:text(HUD .. "Hint"), "1번 성문 앞에서 발사 버튼을 누르고 있으세요", "터치용 안내")
+
+	local _sim2, desktop = start(t, { client = { noPreferredInput = true } })
+	t.eq(desktop:find("ArrowHud.FireButton").Visible, false, "PC: 발사 버튼 없음")
+	t.eq(desktop:text(HUD .. "Hint"), "1번 성문을 겨누고 마우스 왼쪽 버튼을 누르고 있으세요", "마우스용 안내")
+end)
+
+test(
+	"창이 열려 있는 동안에는 묶인 마우스를 풀어 준다(1인칭·시프트 고정에서도 버튼을 누를 수 있게)",
+	function(t)
+		local _sim, client = start(t)
+		local upgradeClose = client:find(HUD .. "UpgradePanel.Close")
+		local skinClose = client:find(HUD .. "SkinPanel.Close")
+		t.eq(upgradeClose.Modal, false, "닫혀 있을 때는 풀지 않는다")
+		t.eq(skinClose.Modal, false, "닫혀 있을 때는 풀지 않는다")
+		client:keyPress(Enum.KeyCode.E)
+		t.eq(upgradeClose.Modal, true, "강화 창이 열리면 푼다")
+		client:keyPress(Enum.KeyCode.K)
+		t.eq(upgradeClose.Modal, false, "스킨 창으로 바꾸면 강화 창 쪽은 끈다")
+		t.eq(skinClose.Modal, true, "스킨 창 쪽을 켠다")
+		client:click(HUD .. "SkinPanel.Close")
+		t.eq(skinClose.Modal, false, "닫으면 다시 묶일 수 있다")
+		client:keyPress(Enum.KeyCode.E)
+		client:keyPress(Enum.KeyCode.E)
+		t.eq(upgradeClose.Modal, false, "단축키로 닫아도 끈다")
+	end
+)
+
 test("긴 알림은 줄을 바꿔 다 보여 준다", function(t)
 	local sim, client = start(t)
 	local Hud = client:require("ReplicatedStorage.Client.Hud")
@@ -680,6 +940,16 @@ test("창이 포커스를 잃으면 발사가 멈춘다", function(t)
 	local sent = client.world.stats.sent.Shoot
 	sim:run(2)
 	t.eq(client.world.stats.sent.Shoot, sent, "포커스를 잃으면 멈춘다")
+
+	-- 누르고 있다가 로블록스 메뉴(Esc)를 열어도 멈춘다
+	client:mouseUp()
+	client:mouseDown()
+	sim:run(1)
+	t.ok(client.world.stats.sent.Shoot > sent, "다시 누르면 다시 쏜다")
+	client:openRobloxMenu()
+	sent = client.world.stats.sent.Shoot
+	sim:run(2)
+	t.eq(client.world.stats.sent.Shoot, sent, "메뉴를 열면 멈춘다")
 end)
 
 test("두 사람: 진행은 따로이고, 서로의 화살은 보인다", function(t)
@@ -753,6 +1023,24 @@ test("두 사람: 진행은 따로이고, 서로의 화살은 보인다", functi
 		"남은 사람은 계속 진행한다"
 	)
 	bob:mouseUp()
+end)
+
+test("'쏘는 중' 표시는 화살 간격보다 넉넉히 기다렸다가 꺼진다", function(t)
+	local sim, client = start(t)
+	local entry = entryOf(sim, client)
+	faceStage(client, 1)
+	client:mouseDown()
+	sim:run(1.2)
+	client:mouseUp()
+	t.eq(client.serverPlayer:GetAttribute("ArrowFiring"), true, "쏘는 동안 켜져 있다")
+	-- 기본 공격 속도는 1초에 2발(간격 0.5초)이다. 마지막 화살 뒤 0.8초까지는 다음 화살을 기다려 준다:
+	-- 통신이 고르지 않아 화살이 조금 늦게 와도 표시가 깜박이지 않아야 한다.
+	local sinceShot = sim.sched.now - entry.lastShotAt
+	t.ok(sinceShot < 0.6, "방금 쐈다")
+	sim:run(0.7 - sinceShot)
+	t.eq(client.serverPlayer:GetAttribute("ArrowFiring"), true, "0.7초 뒤에도 켜져 있다")
+	sim:run(0.2)
+	t.eq(client.serverPlayer:GetAttribute("ArrowFiring"), false, "0.9초 뒤에는 꺼진다")
 end)
 
 test("신호를 미뤄 부르는 방식(Deferred)에서도 똑같이 동작한다", function(t)

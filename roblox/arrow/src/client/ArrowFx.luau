@@ -27,8 +27,13 @@ type Flight = {
 	burst: Color3,
 }
 
+local BURST_POOL = 10 -- 미리 만들어 두는 "빛 조각 내뿜는 자리" 수
+
 local flights: { Flight } = {}
 local fxFolder: Folder? = nil
+local burstAnchors: { Part } = {}
+local burstEmitters: { ParticleEmitter } = {}
+local burstIndex = 0
 local otherTimers: { [Player]: number } = {}
 
 function ArrowFx.folder(): Folder
@@ -103,33 +108,52 @@ local function buildArrow(tier: number, skinId: string): Model
 	trail.Lifetime = 0.22
 	trail.LightEmission = 0.7
 	trail.Transparency = NumberSequence.new(0.1, 1)
+	trail.FaceCamera = true -- 꼬리 빛은 납작한 띠라서, 쏜 사람 뒤에서도 보이도록 늘 카메라를 보게 한다
 	trail.Parent = shaft
 
 	return model
 end
 
+-- 빛 조각을 내뿜는 자리 몇 개를 미리 만들어 두고 돌려 쓴다.
+-- (방금 만든 것은 그 프레임에 내뿜어도 보이지 않는 일이 있고, 매번 만들고 지우는 것보다 가볍다.)
+local function buildBursts()
+	table.clear(burstAnchors)
+	table.clear(burstEmitters)
+	for index = 1, BURST_POOL do
+		local anchor = fxPart("Burst", Vector3.new(0.2, 0.2, 0.2), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
+		anchor.Transparency = 1
+		anchor.Position = Vector3.new(0, 10, 0)
+		anchor.Parent = ArrowFx.folder()
+
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Enabled = false
+		emitter.Rate = 0
+		emitter.Size = NumberSequence.new(0.7, 0)
+		emitter.Lifetime = NumberRange.new(0.25, 0.5)
+		emitter.Speed = NumberRange.new(10, 24)
+		emitter.SpreadAngle = Vector2.new(180, 180)
+		emitter.Drag = 3
+		emitter.Acceleration = Vector3.new(0, -30, 0)
+		emitter.LightEmission = 0.8
+		emitter.Parent = anchor
+
+		burstAnchors[index] = anchor
+		burstEmitters[index] = emitter
+	end
+end
+
 -- 맞은 자리에서 빛 조각이 튄다.
 function ArrowFx.burst(position: Vector3, color: Color3, amount: number)
-	local anchor = fxPart("Burst", Vector3.new(0.2, 0.2, 0.2), color, Enum.Material.SmoothPlastic)
-	anchor.Transparency = 1
+	burstIndex = burstIndex % BURST_POOL + 1
+	local anchor = burstAnchors[burstIndex]
+	if not anchor or not anchor:IsDescendantOf(Workspace) then
+		buildBursts() -- 처음이거나, 누가 지웠다면 다시 만든다
+		anchor = burstAnchors[burstIndex]
+	end
+	local emitter = burstEmitters[burstIndex]
 	anchor.Position = position
-	anchor.Parent = ArrowFx.folder()
-
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Enabled = false
-	emitter.Rate = 0
 	emitter.Color = ColorSequence.new(color)
-	emitter.Size = NumberSequence.new(0.7, 0)
-	emitter.Lifetime = NumberRange.new(0.25, 0.5)
-	emitter.Speed = NumberRange.new(10, 24)
-	emitter.SpreadAngle = Vector2.new(180, 180)
-	emitter.Drag = 3
-	emitter.Acceleration = Vector3.new(0, -30, 0)
-	emitter.LightEmission = 0.8
-	emitter.Parent = anchor
 	emitter:Emit(amount)
-
-	Debris:AddItem(anchor, 1)
 end
 
 -- 피해 숫자가 떠오른다.
@@ -249,6 +273,7 @@ local function stepOthers(dt: number)
 end
 
 function ArrowFx.start()
+	buildBursts()
 	RunService.RenderStepped:Connect(function(dt: number)
 		stepFlights(dt)
 		stepOthers(dt)

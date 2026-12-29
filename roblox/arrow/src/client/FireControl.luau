@@ -4,6 +4,7 @@
 --   터치: 화면의 발사 버튼을 누르고 있으면 지금 서 있는 성의 목표를 자동으로 겨눈다.
 --   게임패드: 오른쪽 트리거(R2)를 누르고 있으면 터치와 같이 자동으로 겨눈다.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -25,11 +26,17 @@ local FireControl = {}
 
 local EYE_HEIGHT = 1.5
 local REMEMBER_SHOTS = 64 -- 맞은 자리를 기억해 두는 화살 수
+local PARAMS_REFRESH = 0.5 -- 조준할 때 건너뛸 캐릭터 목록을 다시 만드는 간격(초)
 
 local holdingMouse = false
-local holdingPad = false
+local holdingPad = false -- 게임패드 트리거(누름 신호로 알았거나, 매 프레임 물어봐서 알았거나)
+local padEvent = false -- 누름 신호로 안 트리거 상태
 local holdingTouch = false
 local activeTouch: InputObject? = nil
+
+local cachedParams: RaycastParams? = nil
+local cachedFor: Model? = nil
+local cachedAt = 0
 
 local nextShotAt = 0
 local shotId = 0
@@ -50,7 +57,13 @@ local function aliveCharacter(): (Model?, BasePart?, Humanoid?)
 end
 
 -- 조준과 화살이 닿는 곳을 찾을 때 캐릭터들(나와 다른 사람)과 날아가는 화살은 건너뛴다.
+-- 누르고 있는 동안 매 프레임 쓰이므로 목록은 잠깐씩 다시 쓴다.
 local function rayParams(character: Model): RaycastParams
+	local now = os.clock()
+	local cached = cachedParams
+	if cached and cachedFor == character and now - cachedAt < PARAMS_REFRESH then
+		return cached
+	end
 	local ignore: { Instance } = { character, ArrowFx.folder() }
 	for _, player in Players:GetPlayers() do
 		local other = player.Character
@@ -61,7 +74,36 @@ local function rayParams(character: Model): RaycastParams
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = ignore
+	cachedParams = params
+	cachedFor = character
+	cachedAt = now
 	return params
+end
+
+-- 게임패드의 오른쪽 트리거가 눌려 있는가.
+-- 트리거는 로블록스 기본 조작이 "도구 쓰기"로 먼저 가져가서 누름 신호가 오지 않을 수 있다. 그래서 직접 물어본다.
+local function padTriggerDown(): boolean
+	if padEvent then
+		return true
+	end
+	if not UserInputService.GamepadEnabled or GuiService.MenuIsOpen then
+		return false -- 게임패드가 없거나, 로블록스 메뉴가 열려 있다
+	end
+	local ok, down = pcall(function()
+		return UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonR2)
+	end)
+	return ok and down == true
+end
+
+local function releaseTouch()
+	activeTouch = nil
+	holdingTouch = false
+end
+
+-- 그 손가락이 이미 화면에서 떨어졌는가. 뗐다는 신호를 놓쳤더라도 입력의 상태를 보면 알 수 있다.
+local function touchOver(input: InputObject): boolean
+	local state = input.UserInputState
+	return state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel
 end
 
 -- 마우스가 가리키는 곳.
@@ -126,6 +168,10 @@ end
 
 local function step()
 	local state = ClientState.get()
+	holdingPad = padTriggerDown()
+	if activeTouch and touchOver(activeTouch) then
+		releaseTouch() -- 뗐다는 신호를 놓친 경우(계속 쏘거나, 버튼이 먹통이 되지 않게)
+	end
 	local holding = holdingMouse or holdingPad or holdingTouch
 	if not state or not holding then
 		restoreAutoRotate()
@@ -137,7 +183,9 @@ local function step()
 		return
 	end
 
-	local aim = if holdingMouse then mouseAim(character, root) else autoAim(root)
+	-- 마우스로 쏠 때만 마우스가 가리키는 곳을 겨눈다. 트리거나 화면 버튼은 자동으로 겨눈다.
+	local byMouse = holdingMouse and not holdingPad and not holdingTouch
+	local aim = if byMouse then mouseAim(character, root) else autoAim(root)
 
 	-- 쏘는 동안에는 겨눈 쪽을 바라본다.
 	-- 1인칭이나 시프트 고정(마우스가 가운데에 묶인 상태)에서는 로블록스 카메라가 이미 캐릭터를
@@ -182,10 +230,19 @@ end
 -- 화면의 발사 버튼(터치용)을 연결한다.
 function FireControl.bindButton(button: GuiButton)
 	button.InputBegan:Connect(function(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.Touch then
-			activeTouch = input
-			holdingTouch = true
+		-- 다른 곳에서 시작한 손가락이 버튼 위로 미끄러져 들어와도 이 신호가 온다(예: 화면을 돌리던 손가락).
+		-- 버튼 위에서 새로 누른 것만 받고, 이미 누르고 있는 손가락이 있으면 바꾸지 않는다.
+		if input.UserInputType ~= Enum.UserInputType.Touch then
+			return
 		end
+		if input.UserInputState ~= Enum.UserInputState.Begin then
+			return
+		end
+		if activeTouch and not touchOver(activeTouch) then
+			return
+		end
+		activeTouch = input
+		holdingTouch = true
 	end)
 end
 
@@ -197,7 +254,7 @@ function FireControl.start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			holdingMouse = true
 		elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
-			holdingPad = true
+			padEvent = true
 		end
 	end)
 
@@ -205,27 +262,31 @@ function FireControl.start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			holdingMouse = false
 		elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
-			holdingPad = false
+			padEvent = false
 		end
 		if input == activeTouch then
-			activeTouch = nil
-			holdingTouch = false
+			releaseTouch()
 		end
 	end)
 
 	UserInputService.TouchEnded:Connect(function(input: InputObject)
 		if input == activeTouch then
-			activeTouch = nil
-			holdingTouch = false
+			releaseTouch()
 		end
 	end)
 
 	-- 창을 벗어나면 버튼을 뗀 것으로 본다(계속 쏘는 일이 없게).
 	UserInputService.WindowFocusReleased:Connect(function()
 		holdingMouse = false
-		holdingPad = false
-		holdingTouch = false
-		activeTouch = nil
+		padEvent = false
+		releaseTouch()
+	end)
+
+	-- 로블록스 메뉴가 열리면 손가락을 뗀 신호가 오지 않을 수 있으므로 뗀 것으로 본다.
+	GuiService.MenuOpened:Connect(function()
+		holdingMouse = false
+		padEvent = false
+		releaseTouch()
 	end)
 
 	RunService.Heartbeat:Connect(step)

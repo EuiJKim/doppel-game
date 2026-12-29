@@ -24,9 +24,20 @@ local function withPasses(Config)
 	end
 end
 
-local function finishPurchase(sim, client, passId, purchased)
+-- 구매 창이 닫혔다는 신호를 서버에 울린다.
+local function signalPurchase(sim, client, passId, purchased)
 	local market = sim.server.dm:GetService("MarketplaceService")
 	sim.engine:fire(market, "PromptGamePassPurchaseFinished", sim.engine:wrap(client.serverPlayer), passId, purchased)
+end
+
+-- 구매 창을 닫는다. 정말 샀다면 로블록스가 "가지고 있다"고 기억한다.
+local function finishPurchase(sim, client, passId, purchased)
+	if purchased then
+		local owned = sim.engine.ownedPasses[client.userId] or {}
+		owned[passId] = true
+		sim.engine.ownedPasses[client.userId] = owned
+	end
+	signalPurchase(sim, client, passId, purchased)
 end
 
 Check.group("스킨 판매")
@@ -47,6 +58,7 @@ end)
 
 test("사면 바로 쓰게 되고, 취소하면 아무 일도 없다", function(t)
 	local sim, client = start(t, {
+		studio = false, -- 실제 서버처럼: 샀다는 신호가 오면 로블록스에 한 번 더 확인한다
 		patch = withPasses,
 		before = function(sim)
 			sim.engine.passPrices[PASS.sky] = 75 -- 로블록스에 등록된 실제 가격(설정의 49와 다르게)
@@ -75,8 +87,10 @@ test("사면 바로 쓰게 되고, 취소하면 아무 일도 없다", function(
 	client:click(SKINS .. "Skin_sky.Button")
 	sim:run(0.3)
 	t.eq(#sim.engine.prompts, 2, "다시 구매 창")
+	local checksBefore = sim.engine.passChecks
 	finishPurchase(sim, client, PASS.sky, true)
 	sim:run(0.3)
+	t.eq(sim.engine.passChecks, checksBefore + 1, "정말 가졌는지 한 번 확인한다")
 	t.eq(entry.paidSkins.sky, true, "스킨을 얻는다")
 	t.eq(entry.profile.skin, "sky", "바로 쓴다")
 	t.eq(client:state().paidSkins.sky, true, "클라이언트도 안다")
@@ -110,6 +124,7 @@ test("사면 바로 쓰게 되고, 취소하면 아무 일도 없다", function(
 	local trail = arrow and arrow:FindFirstChildWhichIsA("Trail", true)
 	local Theme = client:require("ReplicatedStorage.Shared.Theme")
 	t.ok(trail and trail.Color == Theme.skin("sky").trail, "하늘빛 꼬리")
+	t.eq(trail and trail.FaceCamera, true, "꼬리 빛은 늘 카메라를 본다(뒤에서 봐도 보이게)")
 	client:mouseUp()
 	sim:run(1)
 
@@ -121,6 +136,61 @@ test("사면 바로 쓰게 되고, 취소하면 아무 일도 없다", function(
 	sim:run(1)
 	finishPurchase(sim, client, PASS.rose, true)
 	sim:run(0.3)
+end)
+
+test("꾸며 낸 '샀다' 신호로는 스킨을 얻지 못한다", function(t)
+	local sim, client = start(t, { studio = false, patch = withPasses })
+	local entry = entryOf(sim, client)
+	local checksBefore = sim.engine.passChecks
+
+	-- 사지 않았는데 "샀다"는 신호만 온다
+	signalPurchase(sim, client, PASS.rainbow, true)
+	sim:run(1)
+	t.eq(entry.paidSkins.rainbow, nil, "아직 주지 않는다(다시 확인하는 중)")
+	sim:run(8)
+	t.eq(sim.engine.passChecks, checksBefore + 3, "세 번 물어본다")
+	t.eq(entry.paidSkins.rainbow, nil, "스킨을 주지 않는다")
+	t.eq(entry.profile.skin, "default", "쓰는 스킨도 그대로")
+	t.eq(client:state().paidSkins.rainbow, nil, "클라이언트에도 없다")
+	t.ok(client:sees("구매를 확인하지 못했습니다. 다시 접속하면 반영됩니다."), "안내")
+	t.eq(#sim.engine.warnings, 0, "경고 없음")
+end)
+
+test("구매가 조금 늦게 반영돼도 스킨을 준다", function(t)
+	local sim, client = start(t, { studio = false, patch = withPasses })
+	local entry = entryOf(sim, client)
+	sim.engine.passLag = 2 -- 처음 두 번은 "안 가졌다"고 답한다
+	finishPurchase(sim, client, PASS.rose, true)
+	sim:run(1)
+	t.eq(entry.paidSkins.rose, nil, "아직은 아니다")
+	sim:run(8)
+	t.eq(entry.paidSkins.rose, true, "다시 물어서 확인하고 준다")
+	t.eq(entry.profile.skin, "rose", "바로 쓴다")
+	t.ok(client:sees("장미 꼬리 스킨을 얻었습니다!"), "알림")
+end)
+
+test("구매 확인 요청이 실패하면 '샀다' 신호를 믿는다", function(t)
+	local sim, client = start(t, { studio = false, patch = withPasses })
+	local entry = entryOf(sim, client)
+	t.allowWarnings = true
+	sim.engine.marketFails = true -- 로블록스에 물어볼 수 없다
+	finishPurchase(sim, client, PASS.sky, true)
+	sim:run(5)
+	t.eq(entry.paidSkins.sky, true, "산 사람이 손해 보지 않게 준다")
+	t.eq(entry.profile.skin, "sky", "바로 쓴다")
+	t.eq(#sim.engine.warnings, 1, "확인에 실패했다는 것은 출력 창에 남긴다")
+end)
+
+test("스튜디오의 시험 구매는 확인 없이 스킨을 준다", function(t)
+	local sim, client = start(t, { patch = withPasses })
+	local entry = entryOf(sim, client)
+	local checksBefore = sim.engine.passChecks
+	-- 스튜디오의 시험 구매: 신호는 "샀다"지만 실제로 가진 것으로 기록되지는 않는다
+	signalPurchase(sim, client, PASS.sky, true)
+	sim:run(0.5)
+	t.eq(sim.engine.passChecks, checksBefore, "확인하지 않는다")
+	t.eq(entry.paidSkins.sky, true, "스킨을 얻는다")
+	t.eq(entry.profile.skin, "sky", "바로 쓴다")
 end)
 
 test("전에 산 스킨은 다시 들어와도 가지고 있다", function(t)
@@ -185,8 +255,11 @@ test("게임패스 확인이 실패해도 접속은 된다", function(t)
 		end, 20),
 		"접속"
 	)
-	t.eq(entryOf(sim, client).paidSkins, {}, "확인하지 못했으므로 없는 것으로 본다")
-	t.eq(#sim.engine.warnings, 3, "출력 창에 남긴다(스킨마다)")
+	local entry = entryOf(sim, client)
+	t.eq(entry.paidSkins, {}, "확인하지 못했으므로 새로 쓸 수는 없다")
+	t.eq(entry.unknownSkins, { sky = true, rose = true, rainbow = true }, "'안 샀다'가 아니라 '모름'으로 적어 둔다")
+	t.eq(sim.engine.passChecks, 9, "스킨마다 세 번까지 물어본다")
+	t.eq(#sim.engine.warnings, 3, "출력 창에 남긴다(스킨마다 한 번)")
 	client:keyPress(Enum.KeyCode.K)
 	sim:run(1)
 	t.eq(client:text(SKINS .. "Skin_sky.Button"), "R$ 49", "가격은 설정의 값을 쓴다")
@@ -196,4 +269,67 @@ test("게임패스 확인이 실패해도 접속은 된다", function(t)
 	client:mouseUp()
 	sim:run(0.3)
 	t.ok((client.world.stats.received.Hit or 0) >= 3, "플레이는 된다")
+end)
+
+test("게임패스 확인이 한두 번 실패해도 다시 물어서 알아낸다", function(t)
+	local sim = t.sim({ patch = withPasses })
+	sim.engine.ownedPasses[1001] = { [PASS.sky] = true }
+	sim.engine.marketFailCount = 2 -- 처음 두 번만 실패
+	sim:startServer({ store = Sim.newStore("ok") })
+	local client = sim:addClient({ userId = 1001 })
+	t.ok(
+		sim:runUntil(function()
+			return client:state() ~= nil
+		end, 20),
+		"접속"
+	)
+	local entry = entryOf(sim, client)
+	t.eq(entry.paidSkins, { sky = true }, "세 번째에 알아냈다")
+	t.eq(entry.unknownSkins, {}, "모르는 스킨이 없다")
+	t.eq(sim.engine.passChecks, 5, "실패한 것만 다시 물었다(3 + 1 + 1)")
+	t.eq(#sim.engine.warnings, 0, "끝내 알아냈으면 경고를 남기지 않는다")
+end)
+
+test("산 스킨인지 확인하지 못했으면 쓰던 스킨을 벗기지 않는다", function(t)
+	t.allowWarnings = true
+	local store = Sim.newStore("ok")
+	local saved = serde.encode("json", { skin = "sky", gold = 77 })
+	store.data["u_1001"] = saved
+	local sim = t.sim({ patch = withPasses })
+	sim.engine.marketFails = true -- 로블록스 상점이 계속 답하지 않는다
+	sim:startServer({ store = store })
+	local client = sim:addClient({ userId = 1001 })
+	t.ok(
+		sim:runUntil(function()
+			return client:state() ~= nil
+		end, 20),
+		"접속"
+	)
+	local entry = entryOf(sim, client)
+	t.eq(entry.profile.skin, "sky", "쓰던 스킨을 그대로 둔다")
+	t.eq(client.serverPlayer:GetAttribute("ArrowSkin"), "sky", "겉으로 보이는 스킨도 그대로")
+	client:keyPress(Enum.KeyCode.K)
+	t.eq(client:text(SKINS .. "Skin_sky.Button"), "사용 중", "화면에도 쓰는 중으로 나온다")
+	-- 다른 유료 스킨으로 바꿔 끼울 수는 없다(가졌는지 모르므로)
+	t.eq(client:text(SKINS .. "Skin_rose.Button"), "R$ 49", "확인하지 못한 다른 스킨은 살 수 있는 것으로 나온다")
+	sim:removeClient(client)
+	sim:run(1)
+	t.eq(store.data["u_1001"], saved, "저장 자료의 스킨을 기본으로 덮어쓰지 않는다")
+end)
+
+test("확인하지 못한 날에도, 보스에게서 얻지 않은 보스 스킨은 기본으로 되돌린다", function(t)
+	t.allowWarnings = true
+	local store = Sim.newStore("ok")
+	store.data["u_1001"] = serde.encode("json", { skin = "ember" })
+	local sim = t.sim({ patch = withPasses })
+	sim.engine.marketFails = true
+	sim:startServer({ store = store })
+	local client = sim:addClient({ userId = 1001 })
+	t.ok(
+		sim:runUntil(function()
+			return client:state() ~= nil
+		end, 20),
+		"접속"
+	)
+	t.eq(entryOf(sim, client).profile.skin, "default", "게임패스와 상관없는 스킨은 평소대로 확인한다")
 end)

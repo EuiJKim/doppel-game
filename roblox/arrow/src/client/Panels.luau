@@ -35,15 +35,28 @@ type Row = {
 }
 
 local upgradePanel: Frame
+local upgradeGold: TextLabel
 local skinPanel: Frame
 local arrowRows: { Row } = {}
 local speedRow: Row
 local critRow: Row
 local skinButtons: { [string]: TextButton } = {}
 local skinPrices: { [string]: number } = {} -- 로블록스에서 읽어 온 실제 판매 가격
+local closeButtons: { [Frame]: TextButton } = {}
 
 function Panels.isOpen(): boolean
 	return upgradePanel.Visible or skinPanel.Visible
+end
+
+-- 창을 열거나 닫는다.
+-- 열려 있는 동안에는 닫기 버튼을 Modal 로 둔다: 1인칭이나 시프트 고정에서는 마우스가 화면 가운데에
+-- 묶여 있는데, 보이는 Modal 버튼이 있으면 로블록스가 마우스를 풀어 줘서 창의 버튼을 누를 수 있다.
+local function setOpen(window: Frame, open: boolean)
+	window.Visible = open
+	local close = closeButtons[window]
+	if close then
+		close.Modal = open
+	end
 end
 
 local function makeWindow(parent: Instance, name: string, title: string, width: number, height: number): Frame
@@ -77,9 +90,10 @@ local function makeWindow(parent: Instance, name: string, title: string, width: 
 		Parent = window,
 	})
 	Ui.corner(close, 6)
+	closeButtons[window] = close
 	close.Activated:Connect(function()
 		Sfx.play("click")
-		window.Visible = false
+		setOpen(window, false)
 		Panels.changed:Fire(Panels.isOpen())
 	end)
 	return window
@@ -160,6 +174,20 @@ end
 
 local function buildUpgradePanel(parent: Instance)
 	upgradePanel = makeWindow(parent, "UpgradePanel", "강화", 640, 50 + 7 * (ROW_HEIGHT + 4) + 12)
+	-- 창이 열려 있는 동안에는 화면의 "가진 것" 표시가 가려지므로, 가진 골드를 창 머리에 보여 준다.
+	-- (재료는 줄마다 "가진 수/드는 수"로 나온다.)
+	upgradeGold = Ui.label({
+		Name = "Gold",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -58, 0, 10),
+		Size = UDim2.fromOffset(260, 30),
+		Font = Ui.FONT_BOLD,
+		TextSize = 18,
+		TextColor3 = Theme.Gold,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = "",
+		Parent = upgradePanel,
+	})
 
 	for tier = 1, Config.TIERS do
 		local row = makeRow(upgradePanel, "Arrow" .. tier, tier, Theme.Arrows[tier].shaft, "강화", true)
@@ -278,6 +306,7 @@ local function buildSkinPanel(parent: Instance)
 end
 
 local function refreshUpgrade(profile: Types.Profile)
+	upgradeGold.Text = "가진 골드 " .. Formulas.formatNumber(profile.gold)
 	for tier = 1, Config.TIERS do
 		local row = arrowRows[tier]
 		local def = Config.Arrows[tier]
@@ -418,14 +447,14 @@ local function fetchPrices()
 end
 
 function Panels.toggleUpgrade()
-	skinPanel.Visible = false
-	upgradePanel.Visible = not upgradePanel.Visible
+	setOpen(skinPanel, false)
+	setOpen(upgradePanel, not upgradePanel.Visible)
 	Panels.changed:Fire(Panels.isOpen())
 end
 
 function Panels.toggleSkins()
-	upgradePanel.Visible = false
-	skinPanel.Visible = not skinPanel.Visible
+	setOpen(upgradePanel, false)
+	setOpen(skinPanel, not skinPanel.Visible)
 	Panels.changed:Fire(Panels.isOpen())
 end
 

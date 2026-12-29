@@ -176,6 +176,10 @@ function Engine.new(options: Options?)
 	self.ownedPasses = {} -- [userId][passId] = true
 	self.passPrices = {} -- [passId] = 로벅스 가격
 	self.marketFails = false
+	self.bornAt = setmetatable({}, { __mode = "k" }) -- [인스턴스] = 만든 시각
+	self.marketFailCount = 0 -- 앞으로 이만큼의 "가지고 있는지" 확인이 실패한다(잠깐의 장애)
+	self.passChecks = 0 -- "가지고 있는지"를 물어본 횟수
+	self.passLag = 0 -- 앞으로 이만큼의 확인은 "안 가졌다"고 답한다(구매가 아직 반영되지 않은 경우)
 	self.coreGuiFailures = 1 -- SetCoreGuiEnabled 가 처음 몇 번 실패할지(실제로도 준비 전에는 실패한다)
 	self.warnings = {}
 	self.prints = {}
@@ -777,6 +781,37 @@ function Engine:installOverrides()
 		end)
 	end
 
+	-- 로블록스가 골라 주는 "주로 쓰는 조작 장치". 시험에서 world.preferredInput 으로 바꿀 수 있다.
+	self:getter("UserInputService", "PreferredInput", function(_proxy, real)
+		local world = engine:worldOf(real)
+		if world.preferredInputMissing then
+			error("PreferredInput is not a valid member of UserInputService")
+		end
+		if world.preferredInput then
+			return world.preferredInput
+		end
+		local input = world.input
+		if input.TouchEnabled and not input.MouseEnabled then
+			return R.Enum.PreferredInput.Touch
+		elseif input.GamepadEnabled and not input.KeyboardEnabled then
+			return R.Enum.PreferredInput.Gamepad
+		end
+		return R.Enum.PreferredInput.KeyboardAndMouse
+	end)
+
+	-- 로블록스 메뉴(Esc)가 열려 있는지. 시험에서 world.menuOpen 으로 바꿀 수 있다.
+	self:getter("GuiService", "MenuIsOpen", function(_proxy, real)
+		return engine:worldOf(real).menuOpen == true
+	end)
+
+	-- 게임패드 버튼이 눌려 있는지(누름 신호와 따로, 물어보면 답해 준다).
+	self:method("UserInputService", "IsGamepadButtonDown", function(proxy, gamepad, keyCode)
+		assert(typeof(gamepad) == "EnumItem" and gamepad.EnumType == R.Enum.UserInputType, "IsGamepadButtonDown(게임패드, 버튼)")
+		assert(typeof(keyCode) == "EnumItem" and keyCode.EnumType == R.Enum.KeyCode, "IsGamepadButtonDown(게임패드, 버튼)")
+		local world = engine:worldOf(engine.realOf[proxy])
+		return world.padDown[keyCode.Name] == true
+	end)
+
 	-- 마우스가 화면 가운데에 묶였는지(1인칭, 시프트 고정). 시험에서 world.mouseBehavior 로 바꿀 수 있다.
 	self:getter("UserInputService", "MouseBehavior", function(_proxy, real)
 		local world = engine:worldOf(real)
@@ -800,6 +835,8 @@ function Engine:installOverrides()
 	self:event("UserInputService", "InputChanged")
 	self:event("UserInputService", "TouchEnded")
 	self:event("UserInputService", "WindowFocusReleased")
+	self:event("GuiService", "MenuOpened")
+	self:event("Instance", "ChildAdded") -- 시험 코드가 직접 울린다(Sim 의 addTouchGui 참고)
 	self:event("RemoteEvent", "OnServerEvent")
 	self:event("RemoteEvent", "OnClientEvent")
 	self:event("MarketplaceService", "PromptGamePassPurchaseFinished")
@@ -989,8 +1026,17 @@ function Engine:installOverrides()
 	self:method("MarketplaceService", "UserOwnsGamePassAsync", function(_proxy, userId, passId)
 		assert(type(userId) == "number" and type(passId) == "number", "UserOwnsGamePassAsync(userId, passId)")
 		sched:wait(0.05)
+		engine.passChecks += 1
+		if engine.marketFailCount > 0 then
+			engine.marketFailCount -= 1
+			error("MarketplaceService 요청 실패(흉내, 잠깐)")
+		end
 		if engine.marketFails then
 			error("MarketplaceService 요청 실패(흉내)")
+		end
+		if engine.passLag > 0 then
+			engine.passLag -= 1
+			return false
 		end
 		local owned = engine.ownedPasses[userId]
 		return owned ~= nil and owned[passId] == true
@@ -1046,10 +1092,15 @@ function Engine:installOverrides()
 		assert(count == nil or type(count) == "number", "Emit(개수)")
 		local real = engine.realOf[proxy]
 		local world = engine.currentWorld
-		if world then
-			world.stats.particles += count or 16
-		end
 		assert(real.Parent ~= nil, "부모가 없는 ParticleEmitter 는 아무것도 내뿜지 않는다")
+		if world then
+			-- 실제 로블록스에서는 방금 만들어 세계에 넣은 것을 같은 프레임에 내뿜으면 보이지 않는 일이 있다.
+			if engine.bornAt[real] == sched.now then
+				world.stats.lostParticles += count or 16
+			else
+				world.stats.particles += count or 16
+			end
+		end
 	end)
 
 	self:method("TweenService", "Create", function(_proxy, target, info, goals)
@@ -1099,7 +1150,8 @@ function Engine:createWorld(kind, placeBytes)
 		modules = {},
 		viewport = R.Vector2.new(1280, 720),
 		input = { MouseEnabled = true, KeyboardEnabled = true, TouchEnabled = false, GamepadEnabled = false },
-		stats = { sent = {}, received = {}, sounds = {}, raycasts = 0, particles = 0 },
+		stats = { sent = {}, received = {}, sounds = {}, raycasts = 0, particles = 0, lostParticles = 0 },
+		padDown = {}, -- [버튼 이름] = 눌려 있는가(게임패드)
 		closeCallbacks = {},
 		coreGui = {},
 		coreGuiFailures = self.coreGuiFailures,
@@ -1228,7 +1280,9 @@ function Engine:baseEnv(world)
 			assert(parent == nil, "Instance.new 의 둘째 인자(부모)는 쓰지 않는다")
 			local class = db:GetClass(className)
 			assert(class, "없는 클래스: " .. className)
-			return engine:wrap(R.Instance.new(className))
+			local real = R.Instance.new(className)
+			engine.bornAt[real] = sched.now -- 언제 만들었는지 적어 둔다(방금 만든 것의 동작을 흉내 낼 때 쓴다)
+			return engine:wrap(real)
 		end,
 	}
 

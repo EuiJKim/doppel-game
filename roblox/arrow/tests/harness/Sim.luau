@@ -181,6 +181,12 @@ function Sim:addClient(options)
 	if options.touch then
 		world.input = { TouchEnabled = true, MouseEnabled = false, KeyboardEnabled = false, GamepadEnabled = false }
 	end
+	if options.input then
+		world.input = options.input -- 달린 장치를 직접 정한다(예: 터치 화면이 달린 노트북)
+	end
+	if options.noPreferredInput then
+		world.preferredInputMissing = true -- "주로 쓰는 조작 장치" 값을 읽을 수 없는 경우
+	end
 	if options.viewport then
 		world.viewport = options.viewport
 	end
@@ -201,22 +207,6 @@ function Sim:addClient(options)
 	camera.Parent = world.dm:GetService("Workspace")
 	world.dm:GetService("Workspace").CurrentCamera = camera
 
-	if options.touch then
-		-- 로블록스가 터치 기기에서 만들어 주는 조작 화면(점프 버튼)을 흉내 낸다.
-		local touchGui = R.Instance.new("ScreenGui")
-		touchGui.Name = "TouchGui"
-		local frame = R.Instance.new("Frame")
-		frame.Name = "TouchControlFrame"
-		frame.Size = R.UDim2.fromScale(1, 1)
-		frame.Parent = touchGui
-		local jump = R.Instance.new("ImageButton")
-		jump.Name = "JumpButton"
-		jump.Size = R.UDim2.fromOffset(70, 70)
-		jump.Position = R.UDim2.new(1, -95, 1, -90)
-		jump.Parent = frame
-		touchGui.Parent = playerGui
-	end
-
 	local client = setmetatable({
 		sim = self,
 		engine = engine,
@@ -230,6 +220,9 @@ function Sim:addClient(options)
 	}, Client)
 	world.client = client
 	table.insert(self.clients, client)
+	if options.touch and not options.lateTouchGui then
+		client:addTouchGui()
+	end
 
 	if self.patch then
 		self.patch(engine:requirePath(world, "ReplicatedStorage.Shared.Config"))
@@ -388,6 +381,27 @@ end
 ----------------------------------------------------------------------------------------------------
 -- 클라이언트 한 명
 
+-- 로블록스가 터치 기기에서 만들어 주는 조작 화면(점프 버튼)을 흉내 낸다.
+-- 실제로는 캐릭터가 생긴 뒤에 나타나므로, 늦게 나타나는 경우도 시험할 수 있게 따로 부를 수 있다.
+function Client:addTouchGui()
+	local playerGui = self:gui()
+	local touchGui = R.Instance.new("ScreenGui")
+	touchGui.Name = "TouchGui"
+	local frame = R.Instance.new("Frame")
+	frame.Name = "TouchControlFrame"
+	frame.Size = R.UDim2.fromScale(1, 1)
+	frame.Parent = touchGui
+	local jump = R.Instance.new("ImageButton")
+	jump.Name = "JumpButton"
+	jump.Size = R.UDim2.fromOffset(70, 70)
+	jump.Position = R.UDim2.new(1, -95, 1, -90)
+	jump.Parent = frame
+	touchGui.Parent = playerGui
+	self.engine:fire(playerGui, "ChildAdded", self.engine:wrap(touchGui))
+	self.sim.sched:flushDeferred()
+	return jump
+end
+
 function Client:spawnCharacter(position)
 	local engine = self.engine
 	local server = self.sim.server
@@ -400,10 +414,13 @@ function Client:spawnCharacter(position)
 		self.character.Parent = nil
 	end
 
+	-- 실제 로블록스의 순서를 따른다: Character 지정 -> CharacterAdded -> (그 뒤에) Workspace 에 놓임.
+	-- 그래서 서버의 CharacterAdded 처리기가 돌 때 캐릭터는 아직 세계 밖에 있다.
 	self.serverCharacter = buildCharacter(self.name, position)
-	self.serverCharacter.Parent = server.dm:GetService("Workspace")
 	self.serverPlayer.Character = self.serverCharacter
 	engine:fire(self.serverPlayer, "CharacterAdded", engine:wrap(self.serverCharacter))
+	self.sim.sched:flushDeferred()
+	self.serverCharacter.Parent = server.dm:GetService("Workspace")
 
 	self.character = buildCharacter(self.name, position)
 	self.character.Parent = self.world.dm:GetService("Workspace")
@@ -474,10 +491,11 @@ for _, item in Enum.KeyCode:GetEnumItems() do
 	end
 end
 
-function Client:input(userInputType, keyCode)
+function Client:input(userInputType, keyCode, state)
 	local input = R.Instance.new("InputObject")
 	input.UserInputType = userInputType
 	input.KeyCode = keyCode or NO_KEY
+	input.UserInputState = state or Enum.UserInputState.Begin
 	return input
 end
 
@@ -532,9 +550,56 @@ function Client:touchUp()
 	local input = self.inputs.touch
 	self.inputs.touch = nil
 	if input then
+		input.UserInputState = Enum.UserInputState.End
 		self:fireInput("InputEnded", input, true)
 		self:fireInput("TouchEnded", input, true)
 	end
+end
+
+-- 다른 곳에서 누르기 시작한 손가락이 버튼 위로 미끄러져 들어온다(화면을 돌리던 손가락 등).
+-- 실제 로블록스는 이때도 그 버튼의 InputBegan 을 울린다. 다만 입력 상태가 "시작"이 아니라 "바뀜"이다.
+function Client:touchSlideOnto(button)
+	local input = self:input(Enum.UserInputType.Touch, nil, Enum.UserInputState.Change)
+	self.inputs.slide = input
+	self.engine:fire(button, "InputBegan", self.engine:wrap(input))
+	self.sim.sched:flushDeferred()
+	return input
+end
+
+function Client:touchSlideUp()
+	local input = self.inputs.slide
+	self.inputs.slide = nil
+	if input then
+		input.UserInputState = Enum.UserInputState.End
+		self:fireInput("InputEnded", input, false)
+		self:fireInput("TouchEnded", input, false)
+	end
+end
+
+-- 게임패드의 버튼을 누르고 있다/뗀다. 누름 신호는 울리지 않는다(물어봐야만 알 수 있는 경우).
+function Client:padHold(keyCode, down)
+	self.world.input.GamepadEnabled = true
+	self.world.padDown[keyCode.Name] = down or nil
+end
+
+-- 로블록스가 골라 주는 "주로 쓰는 조작 장치"가 바뀐다.
+function Client:setPreferredInput(item)
+	self.world.preferredInput = item
+	local service = self.world.dm:GetService("UserInputService")
+	self.engine:fire(service, "Changed:PreferredInput")
+	self.sim.sched:flushDeferred()
+end
+
+-- 로블록스 메뉴(Esc)를 연다.
+function Client:openRobloxMenu()
+	self.world.menuOpen = true
+	local service = self.world.dm:GetService("GuiService")
+	self.engine:fire(service, "MenuOpened")
+	self.sim.sched:flushDeferred()
+end
+
+function Client:closeRobloxMenu()
+	self.world.menuOpen = false
 end
 
 function Client:gui()

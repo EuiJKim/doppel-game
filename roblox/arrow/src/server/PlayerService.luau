@@ -20,8 +20,10 @@ export type Entry = {
 	profile: Types.Profile,
 	session: Types.Session,
 	paidSkins: { [string]: boolean },
+	unknownSkins: { [string]: boolean }, -- 샀는지 확인하지 못한 스킨(로블록스가 답을 주지 않음)
 	loaded: boolean, -- 자료를 다 불러왔는가
 	ready: boolean, -- 클라이언트가 상태를 달라고 했는가
+	readyAt: number, -- 마지막으로 상태를 달라고 한 때
 	saveOk: boolean, -- 저장소에서 제대로 읽었는가(아니면 저장하지 않는다)
 	dirty: boolean, -- 저장할 변화가 있는가
 	saving: boolean,
@@ -45,6 +47,7 @@ local entries: { [Player]: Entry } = {}
 -- 그 저장이 끝난 뒤에 불러와야 옛 자료를 읽지 않는다.
 local leaving: { [number]: number } = {}
 local REJOIN_WAIT = 15 -- 기다리는 한도(초)
+local READY_COOLDOWN = 2 -- "상태를 달라"는 요청을 다시 받아 주기까지의 시간(초)
 
 -- 다른 모듈이 "자료를 불러온 뒤 할 일"을 걸어 둘 수 있다(게임패스 확인 등).
 local loadHooks: { (Entry) -> () } = {}
@@ -161,8 +164,10 @@ local function onPlayerAdded(player: Player)
 		profile = profile,
 		session = Rules.newSession(profile),
 		paidSkins = {},
+		unknownSkins = {},
 		loaded = false,
 		ready = false,
+		readyAt = 0,
 		saveOk = false,
 		dirty = false,
 		saving = false,
@@ -206,7 +211,9 @@ local function onPlayerAdded(player: Player)
 	end
 
 	-- 쓰고 있던 스킨을 지금도 가지고 있는지 확인한다(게임패스 확인이 끝난 뒤에야 알 수 있다).
-	if not Rules.ownsSkin(entry.profile, entry.paidSkins, entry.profile.skin) then
+	-- 확인 자체를 하지 못한 스킨은 그대로 둔다: 잠깐의 장애 때문에 산 스킨이 벗겨지면 안 된다.
+	local skin = entry.profile.skin
+	if not Rules.ownsSkin(entry.profile, entry.paidSkins, skin) and not entry.unknownSkins[skin] then
 		entry.profile.skin = "default"
 	end
 
@@ -248,10 +255,17 @@ function PlayerService.start()
 
 	Net.Ready.OnServerEvent:Connect(function(player: Player)
 		local entry = entries[player]
-		if entry then
-			entry.ready = true
-			PlayerService.sync(entry)
+		if not entry then
+			return
 		end
+		-- 되풀이해서 보내도 상태 전체를 다시 보내 주는 것은 잠깐에 한 번뿐이다.
+		local now = os.clock()
+		if entry.ready and now - entry.readyAt < READY_COOLDOWN then
+			return
+		end
+		entry.ready = true
+		entry.readyAt = now
+		PlayerService.sync(entry)
 	end)
 
 	-- 주기 저장

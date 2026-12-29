@@ -95,7 +95,10 @@ test("실제 수치로 처음부터 끝까지(강화를 사 가며)", function(t
 	t.ok(peakToasts <= 5, "알림 수가 한도 안이다(최대 " .. peakToasts .. ")")
 	sim:run(5)
 	local fx = workspace:FindFirstChild("ArrowFx")
-	t.eq(fx and #fx:GetChildren(), 0, "멈추면 효과가 모두 사라진다")
+	-- 빛 조각을 내뿜는 자리 10개는 돌려 쓰려고 남겨 둔 것이다. 그 밖의 효과는 모두 사라져야 한다.
+	t.eq(fx and #fx:GetChildren() - Bot.countChildren(fx, "Burst"), 0, "멈추면 효과가 모두 사라진다")
+	t.eq(fx and Bot.countChildren(fx, "Burst"), 10, "돌려 쓰는 자리는 10개 그대로다(늘지 않는다)")
+	t.eq(client.world.stats.lostParticles, 0, "방금 만든 것에서 빛 조각을 내뿜은 적이 없다")
 	local final = #workspace:GetDescendants() + #client:gui():GetDescendants()
 	print(
 		string.format("        끝난 뒤 인스턴스 %d개(플레이 중 최대 %d개), 저장 %d번", final, peakInstances, store.sets)

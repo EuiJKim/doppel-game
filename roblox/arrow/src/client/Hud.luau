@@ -6,7 +6,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -19,6 +18,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
@@ -29,12 +29,17 @@ local MAX_TOASTS = 5
 local TOAST_WIDTH = 330
 local TOAST_PADDING = 10 -- 알림 글 양옆 여백
 local TOAST_TEXT_SIZE = 17
+local LEFT_COLUMN_SCALE = 0.38 -- PC에서 알림이 시작하는 높이(화면 높이에 대한 비율). 채팅 창보다 아래다
+local RESOURCE_WIDTH = 560
+local RESOURCE_HEIGHT = 44
+local CARD_HEIGHT = 88
 local TARGET_REFRESH = 0.1
 local GAIN_SECONDS = 2.5 -- 얻은 것을 한 줄로 모아 보여 주는 시간
 
 local gui: ScreenGui
 local root: Frame
 
+local resourceBar: Frame
 local goldLabel: TextLabel
 local matLabels: { TextLabel } = {}
 local matChips: { Frame } = {}
@@ -47,6 +52,7 @@ local targetHp: TextLabel
 local targetFill: Frame
 local targetSub: TextLabel
 
+local arrowCard: Frame
 local arrowName: TextLabel
 local arrowStats: TextLabel
 local upgradeButton: TextButton
@@ -62,6 +68,7 @@ local fireButton: TextButton
 local onUpgrade: (() -> ())? = nil
 local onSkins: (() -> ())? = nil
 
+local panelOpen = false
 local toastOrder = 0
 local gainGold = 0
 local gainMats = 0
@@ -73,10 +80,9 @@ local function bossSkinName(): string
 	return if def then def.name else "스킨"
 end
 
--- 알림 한 줄을 왼쪽 위에 잠깐 띄운다.
--- 키보드가 있을 때만 단축키를 글에 붙인다(휴대전화에서는 "(E)" 같은 표시가 뜻이 없다).
+-- 키보드를 쓰고 있을 때만 단축키를 글에 붙인다(휴대전화나 게임패드에서는 "(E)" 같은 표시가 뜻이 없다).
 function Hud.keyHint(key: string): string
-	if UserInputService.KeyboardEnabled then
+	if InputMode.get() == "mouse" then
 		return "(" .. key .. ")"
 	end
 	return ""
@@ -107,6 +113,7 @@ local function toastHeight(text: string): number
 	return math.max(34, math.ceil(textHeight) + 14)
 end
 
+-- 알림 한 줄을 화면 왼쪽에 잠깐 띄운다.
 function Hud.toast(text: string, color: Color3?)
 	local toasts: { Instance } = {}
 	for _, child in toastList:GetChildren() do
@@ -180,11 +187,11 @@ end
 local function buildResources()
 	local bar = Ui.panel({
 		Name = "Resources",
-		Position = UDim2.fromOffset(16, 12),
-		Size = UDim2.fromOffset(560, 44),
+		Size = UDim2.fromOffset(RESOURCE_WIDTH, RESOURCE_HEIGHT),
 		BackgroundTransparency = 0.15,
 		Parent = root,
 	})
+	resourceBar = bar
 	Ui.padding(bar, 12, 0)
 	local layout = Ui.list(bar, Enum.FillDirection.Horizontal, 14)
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
@@ -233,7 +240,6 @@ local function buildResources()
 
 	gainLabel = Ui.label({
 		Name = "Gain",
-		Position = UDim2.fromOffset(20, 60),
 		Size = UDim2.fromOffset(420, 24),
 		Font = Ui.FONT_BOLD,
 		TextSize = 17,
@@ -255,20 +261,20 @@ local function buildTarget()
 		Visible = false,
 		Parent = root,
 	})
+	-- 이름과 설명은 가운데에 둔다(작은 창에서는 로블록스 채팅 창이 이 막대의 왼쪽 끝을 가릴 수 있다).
 	targetName = Ui.label({
 		Name = "Title",
 		Position = UDim2.fromOffset(14, 6),
-		Size = UDim2.fromOffset(300, 24),
+		Size = UDim2.new(1, -28, 0, 24),
 		Font = Ui.FONT_BLACK,
 		TextSize = 19,
-		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = targetFrame,
 	})
 	targetHp = Ui.label({
 		Name = "Hp",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -14, 0, 6),
-		Size = UDim2.fromOffset(200, 24),
+		Size = UDim2.fromOffset(170, 24),
 		Font = Ui.FONT_BOLD,
 		TextSize = 16,
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -295,7 +301,6 @@ local function buildTarget()
 		Size = UDim2.new(1, -28, 0, 22),
 		TextSize = 15,
 		TextColor3 = Theme.Ui.textDim,
-		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = targetFrame,
 	})
 end
@@ -305,10 +310,11 @@ local function buildArrowCard()
 		Name = "ArrowCard",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -14),
-		Size = UDim2.fromOffset(430, 88),
+		Size = UDim2.fromOffset(430, CARD_HEIGHT),
 		BackgroundTransparency = 0.15,
 		Parent = root,
 	})
+	arrowCard = card
 	arrowName = Ui.label({
 		Name = "ArrowName",
 		Position = UDim2.fromOffset(16, 8),
@@ -381,7 +387,6 @@ local function buildOverlays()
 	-- 오른쪽 위에는 로블록스 순위표가 있으므로 알림은 왼쪽에 둔다.
 	toastList = Ui.frame({
 		Name = "Toasts",
-		Position = UDim2.fromOffset(16, 92),
 		Size = UDim2.fromOffset(TOAST_WIDTH, 200),
 		BackgroundTransparency = 1,
 		Parent = root,
@@ -428,10 +433,11 @@ local function buildOverlays()
 	})
 
 	-- 스튜디오에서 시험할 때만 보이는 버튼들
+	-- 왼쪽에는 가진 것과 알림이 있으므로 오른쪽 가운데에 둔다.
 	studioTools = Ui.frame({
 		Name = "StudioTools",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 16, 0.5, 60),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -16, 0.5, 0),
 		Size = UDim2.fromOffset(150, 130),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -467,12 +473,47 @@ local function buildOverlays()
 	end
 end
 
+-- 조작 장치에 맞춰 화면 요소의 자리를 잡는다.
+--  · 휴대전화·태블릿: 로블록스 채팅 창이 평소에 닫혀 있으므로 왼쪽 위를 쓴다(아래쪽은 조작에 쓰인다).
+--  · PC·게임패드: 왼쪽 위에는 채팅 창, 오른쪽 위에는 접속자 목록이 뜬다. 그 자리를 비워 두고
+--    가진 것은 아래 화살 카드 위에, 알림은 채팅 창보다 아래(왼쪽 가운데)에 둔다.
+local function placeHud()
+	if InputMode.get() == "touch" then
+		resourceBar.AnchorPoint = Vector2.new(0, 0)
+		resourceBar.Position = UDim2.fromOffset(16, 12)
+		gainLabel.Position = UDim2.fromOffset(20, 60)
+		toastList.Position = UDim2.fromOffset(16, 92)
+		targetFrame.Position = UDim2.new(0.5, 0, 0, 66)
+		arrowCard.Size = UDim2.fromOffset(430, CARD_HEIGHT)
+		hintLabel.Position = UDim2.new(0.5, 0, 1, -(14 + CARD_HEIGHT + 10))
+	else
+		local cardTop = 14 + CARD_HEIGHT
+		resourceBar.AnchorPoint = Vector2.new(0.5, 1)
+		resourceBar.Position = UDim2.new(0.5, 0, 1, -(cardTop + 6))
+		gainLabel.Position = UDim2.new(0, 20, LEFT_COLUMN_SCALE, 0)
+		toastList.Position = UDim2.new(0, 16, LEFT_COLUMN_SCALE, 30)
+		targetFrame.Position = UDim2.new(0.5, 0, 0, 12)
+		arrowCard.Size = UDim2.fromOffset(RESOURCE_WIDTH, CARD_HEIGHT)
+		hintLabel.Position = UDim2.new(0.5, 0, 1, -(cardTop + 6 + RESOURCE_HEIGHT + 8))
+	end
+	upgradeButton.Text = withKey("강화", "E")
+	skinButton.Text = withKey("스킨", "K")
+end
+
+local watchedJump: GuiObject? = nil
+
 -- 터치용 발사 버튼을 점프 버튼 바로 왼쪽에 둔다.
 local function placeFireButton()
 	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	local touchGui = playerGui and playerGui:FindFirstChild("TouchGui")
 	local jump = touchGui and touchGui:FindFirstChild("JumpButton", true)
 	if jump and jump:IsA("GuiObject") and jump.AbsoluteSize.X > 0 then
+		-- 화면을 돌리거나 창 크기가 바뀌어 점프 버튼이 옮겨지면 따라간다.
+		if watchedJump ~= jump then
+			watchedJump = jump
+			jump:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeFireButton)
+			jump:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeFireButton)
+		end
 		local size = jump.AbsoluteSize.X
 		local offset = jump.AbsolutePosition - gui.AbsolutePosition
 		fireButton.Size = UDim2.fromOffset(size, size)
@@ -497,7 +538,7 @@ local function buildFireButton()
 		Font = Ui.FONT_BLACK,
 		TextSize = 20,
 		Text = "발사",
-		Visible = UserInputService.TouchEnabled,
+		Visible = InputMode.get() == "touch",
 		Parent = gui,
 	})
 	local corner = Instance.new("UICorner")
@@ -510,6 +551,14 @@ local function buildFireButton()
 	-- 점프 버튼은 캐릭터가 생긴 뒤에 나타나므로 조금 뒤에 다시 맞춘다.
 	for _, seconds in { 1, 3, 6 } do
 		task.delay(seconds, placeFireButton)
+	end
+	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui then
+		playerGui.ChildAdded:Connect(function(child: Instance)
+			if child.Name == "TouchGui" then
+				task.delay(0.5, placeFireButton)
+			end
+		end)
 	end
 end
 
@@ -541,8 +590,11 @@ end
 -- 화면 아래에 띄우는 "지금 할 일" 한 줄.
 local function hintFor(profile: Types.Profile): string
 	if not profile.gates[1] then
-		if UserInputService.TouchEnabled and not UserInputService.MouseEnabled then
+		local mode = InputMode.get()
+		if mode == "touch" then
 			return "1번 성문 앞에서 발사 버튼을 누르고 있으세요"
+		elseif mode == "pad" then
+			return "1번 성문 앞에서 오른쪽 트리거(R2)를 누르고 있으세요"
 		end
 		return "1번 성문을 겨누고 마우스 왼쪽 버튼을 누르고 있으세요"
 	end
@@ -613,7 +665,7 @@ local function refreshTarget()
 		return
 	end
 	local stage = Layout.zoneOf(rootPart.Position.X, rootPart.Position.Z)
-	if not stage then
+	if not stage or panelOpen then
 		targetFrame.Visible = false
 		return
 	end
@@ -664,9 +716,13 @@ function Hud.setHandlers(upgrade: () -> (), skins: () -> ())
 	onSkins = skins
 end
 
--- 강화 창이나 스킨 창이 열려 있는 동안에는 아래 안내 글을 감춘다(창과 겹치지 않게).
+-- 강화 창이나 스킨 창이 열려 있는 동안에는 창과 겹치는 것들(안내 글, 가진 것, 목표 체력)을 감춘다.
+-- 가진 골드는 강화 창 머리에 따로 나온다.
 function Hud.setPanelOpen(open: boolean)
+	panelOpen = open
 	hintLabel.Visible = not open
+	resourceBar.Visible = not open
+	refreshTarget()
 end
 
 function Hud.root(): Frame
@@ -693,12 +749,24 @@ function Hud.start()
 	buildArrowCard()
 	buildOverlays()
 	buildFireButton()
+	placeHud()
 
 	ClientState.changed:Connect(refresh)
 	local state = ClientState.get()
 	if state then
 		refresh(state)
 	end
+
+	-- 조작 장치가 바뀌면(예: 터치 노트북에서 마우스를 잡았을 때) 버튼과 안내 글을 다시 맞춘다.
+	InputMode.changed:Connect(function(mode: InputMode.Mode)
+		fireButton.Visible = mode == "touch"
+		placeFireButton()
+		placeHud()
+		local now = ClientState.get()
+		if now then
+			refresh(now)
+		end
+	end)
 
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt: number)

@@ -23,6 +23,7 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local StageView = {}
 
 local EMERGE_SECONDS = 0.7 -- 보스가 걸어 나오는 시간
+local IDLE_RANGE = 170 -- 이보다 먼 성의 보스는 가만히 둔다(보이지도 않는 것을 매 프레임 옮기지 않는다)
 local FLASH_FADE = 7 -- 맞았을 때 번쩍임이 사라지는 빠르기
 
 type View = {
@@ -318,12 +319,18 @@ function StageView.start()
 
 	RunService.RenderStepped:Connect(function(dt: number)
 		clock += dt
+		local camera = Workspace.CurrentCamera
+		local cameraX = if camera then camera.CFrame.Position.X else 0
 		for _, view in views do
 			if view.boss then
-				if view.emerge < 1 then
+				-- 걸어 나오는 중이면 늘 옮기고, 다 나온 뒤의 숨 쉬는 움직임은 가까이 있는 보스만 한다.
+				local emerging = view.emerge < 1
+				if emerging then
 					view.emerge = math.min(1, view.emerge + dt / EMERGE_SECONDS)
 				end
-				placeBoss(view)
+				if emerging or math.abs(cameraX - Layout.stageX(view.index)) < IDLE_RANGE then
+					placeBoss(view)
+				end
 			end
 			if view.bossFlash > 0 then
 				view.bossFlash = math.max(0, view.bossFlash - dt * FLASH_FADE)

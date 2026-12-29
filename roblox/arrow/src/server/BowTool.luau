@@ -3,8 +3,11 @@
 -- 로블록스의 "도구(Tool)"로 만들어 캐릭터가 손에 들게 한다.
 
 local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
 
 local BowTool = {}
+
+local ENTER_WAIT = 15 -- 캐릭터가 세계에 들어오기를 기다리는 한도(초)
 
 local WOOD = Color3.fromRGB(140, 96, 58)
 local GRIP = Color3.fromRGB(70, 50, 36)
@@ -77,6 +80,16 @@ end
 local template: Tool? = nil
 
 local function give(character: Model)
+	-- CharacterAdded 는 캐릭터가 세계(Workspace)에 놓이기 "전에" 불린다. 놓일 때까지 기다린다.
+	-- (기다리지 않으면 아직 세계 밖이라 활을 쥐여 줄 수 없다.)
+	local deadline = os.clock() + ENTER_WAIT
+	while not character:IsDescendantOf(Workspace) do
+		if os.clock() > deadline then
+			return -- 놓이기 전에 나갔거나 다른 캐릭터로 바뀌었다
+		end
+		task.wait()
+	end
+
 	-- 손이 생길 때까지 잠깐 기다린다(R15는 RightHand, R6는 Right Arm).
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if not humanoid then
@@ -85,7 +98,7 @@ local function give(character: Model)
 	if not character:FindFirstChild("RightHand") and not character:FindFirstChild("Right Arm") then
 		character:WaitForChild("RightHand", 3)
 	end
-	if not character.Parent or character:FindFirstChildOfClass("Tool") then
+	if not character:IsDescendantOf(Workspace) or character:FindFirstChildOfClass("Tool") then
 		return
 	end
 	if not template then
