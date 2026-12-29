@@ -1,0 +1,455 @@
+--!strict
+-- 강화 창과 스킨 창. 버튼을 누르면 서버에 요청만 보내고, 결과는 서버가 보내 주는 상태로 다시 그린다.
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
+local Korean = require(Shared:WaitForChild("Korean"))
+local Net = require(Shared:WaitForChild("Net"))
+local Rules = require(Shared:WaitForChild("Rules"))
+local Signal = require(Shared:WaitForChild("Signal"))
+local Theme = require(Shared:WaitForChild("Theme"))
+local Types = require(Shared:WaitForChild("Types"))
+
+local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local Ui = require(script.Parent:WaitForChild("Ui"))
+
+local Panels = {}
+
+-- 창이 열리거나 닫힐 때 알린다(값: 지금 열린 창이 있는지).
+Panels.changed = Signal.new() :: Signal.Signal<boolean>
+
+local ROW_HEIGHT = 58
+
+type Row = {
+	name: TextLabel,
+	info: TextLabel,
+	cost: TextLabel,
+	primary: TextButton,
+	secondary: TextButton?,
+}
+
+local upgradePanel: Frame
+local skinPanel: Frame
+local arrowRows: { Row } = {}
+local speedRow: Row
+local critRow: Row
+local skinButtons: { [string]: TextButton } = {}
+local skinPrices: { [string]: number } = {} -- 로블록스에서 읽어 온 실제 판매 가격
+
+function Panels.isOpen(): boolean
+	return upgradePanel.Visible or skinPanel.Visible
+end
+
+local function makeWindow(parent: Instance, name: string, title: string, width: number, height: number): Frame
+	local window = Ui.panel({
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.47),
+		Size = UDim2.fromOffset(width, height),
+		Visible = false,
+		Active = true, -- 창 위를 눌렀을 때 화살이 나가지 않게 입력을 받아 둔다
+		Parent = parent,
+	})
+	Ui.label({
+		Name = "Title",
+		Position = UDim2.fromOffset(20, 10),
+		Size = UDim2.fromOffset(300, 30),
+		Font = Ui.FONT_BLACK,
+		TextSize = 22,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = title,
+		Parent = window,
+	})
+	local close = Ui.button({
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 10),
+		Size = UDim2.fromOffset(34, 30),
+		BackgroundColor3 = Theme.Ui.panelLight,
+		TextColor3 = Theme.Ui.text,
+		Text = "X",
+		Parent = window,
+	})
+	Ui.corner(close, 6)
+	close.Activated:Connect(function()
+		Sfx.play("click")
+		window.Visible = false
+		Panels.changed:Fire(Panels.isOpen())
+	end)
+	return window
+end
+
+local function makeRow(parent: Instance, name: string, order: number, barColor: Color3, primaryText: string, withSecondary: boolean): Row
+	local frame = Ui.frame({
+		Name = name,
+		Position = UDim2.fromOffset(14, 50 + (order - 1) * (ROW_HEIGHT + 4)),
+		Size = UDim2.new(1, -28, 0, ROW_HEIGHT),
+		BackgroundColor3 = Theme.Ui.panelLight,
+		Parent = parent,
+	})
+	Ui.corner(frame, 8)
+	local bar = Ui.frame({
+		Position = UDim2.fromOffset(8, 8),
+		Size = UDim2.fromOffset(6, ROW_HEIGHT - 16),
+		BackgroundColor3 = barColor,
+		Parent = frame,
+	})
+	Ui.corner(bar, 3)
+
+	local title = Ui.label({
+		Name = "Title",
+		Position = UDim2.fromOffset(24, 7),
+		Size = UDim2.fromOffset(250, 22),
+		Font = Ui.FONT_BOLD,
+		TextSize = 17,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = frame,
+	})
+	local info = Ui.label({
+		Name = "Info",
+		Position = UDim2.fromOffset(24, 30),
+		Size = UDim2.fromOffset(330, 20),
+		TextSize = 14,
+		TextColor3 = Theme.Ui.textDim,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Parent = frame,
+	})
+	local cost = Ui.label({
+		Name = "Cost",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, if withSecondary then -196 else -108, 0, 0),
+		Size = UDim2.fromOffset(130, ROW_HEIGHT),
+		Font = Ui.FONT_BOLD,
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = frame,
+	})
+	local primary = Ui.button({
+		Name = "Primary",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, if withSecondary then -100 else -12, 0.5, 0),
+		Size = UDim2.fromOffset(84, 36),
+		Text = primaryText,
+		Parent = frame,
+	})
+	Ui.corner(primary, 8)
+
+	local secondary: TextButton? = nil
+	if withSecondary then
+		local button = Ui.button({
+			Name = "Secondary",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -12, 0.5, 0),
+			Size = UDim2.fromOffset(82, 36),
+			Text = "장착",
+			Parent = frame,
+		})
+		Ui.corner(button, 8)
+		secondary = button
+	end
+
+	return { name = title, info = info, cost = cost, primary = primary, secondary = secondary }
+end
+
+local function buildUpgradePanel(parent: Instance)
+	upgradePanel = makeWindow(parent, "UpgradePanel", "강화", 640, 50 + 7 * (ROW_HEIGHT + 4) + 12)
+
+	for tier = 1, Config.TIERS do
+		local row = makeRow(upgradePanel, "Arrow" .. tier, tier, Theme.Arrows[tier].shaft, "강화", true)
+		arrowRows[tier] = row
+		row.primary.Activated:Connect(function()
+			if row.primary.Active then
+				Sfx.play("click")
+				Net.Action:FireServer("Enhance", tier)
+			end
+		end)
+		local equip = row.secondary
+		if equip then
+			equip.Activated:Connect(function()
+				if equip.Active then
+					Sfx.play("click")
+					Net.Action:FireServer("Equip", tier)
+				end
+			end)
+		end
+	end
+
+	speedRow = makeRow(upgradePanel, "Speed", Config.TIERS + 1, Theme.Ui.good, "올리기", false)
+	speedRow.primary.Activated:Connect(function()
+		if speedRow.primary.Active then
+			Sfx.play("click")
+			Net.Action:FireServer("Speed")
+		end
+	end)
+
+	critRow = makeRow(upgradePanel, "Crit", Config.TIERS + 2, Theme.Ui.crit, "올리기", false)
+	critRow.primary.Activated:Connect(function()
+		if critRow.primary.Active then
+			Sfx.play("click")
+			Net.Action:FireServer("Crit")
+		end
+	end)
+end
+
+local function buildSkinPanel(parent: Instance)
+	skinPanel = makeWindow(parent, "SkinPanel", "스킨", 560, 50 + #Config.Skins * (ROW_HEIGHT + 4) + 40)
+
+	for order, def in Config.Skins do
+		local frame = Ui.frame({
+			Name = "Skin_" .. def.id,
+			Position = UDim2.fromOffset(14, 50 + (order - 1) * (ROW_HEIGHT + 4)),
+			Size = UDim2.new(1, -28, 0, ROW_HEIGHT),
+			BackgroundColor3 = Theme.Ui.panelLight,
+			Parent = skinPanel,
+		})
+		Ui.corner(frame, 8)
+
+		local swatch = Ui.frame({
+			Position = UDim2.fromOffset(10, 11),
+			Size = UDim2.fromOffset(64, 36),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			Parent = frame,
+		})
+		Ui.corner(swatch, 6)
+		local gradient = Instance.new("UIGradient")
+		gradient.Color = Theme.skin(def.id).trail
+		gradient.Parent = swatch
+
+		Ui.label({
+			Position = UDim2.fromOffset(86, 7),
+			Size = UDim2.fromOffset(260, 22),
+			Font = Ui.FONT_BOLD,
+			TextSize = 17,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Text = def.name,
+			Parent = frame,
+		})
+		Ui.label({
+			Position = UDim2.fromOffset(86, 30),
+			Size = UDim2.fromOffset(300, 20),
+			TextSize = 14,
+			TextColor3 = Theme.Ui.textDim,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Text = def.desc,
+			Parent = frame,
+		})
+
+		local button = Ui.button({
+			Name = "Button",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -12, 0.5, 0),
+			Size = UDim2.fromOffset(110, 36),
+			Parent = frame,
+		})
+		Ui.corner(button, 8)
+		skinButtons[def.id] = button
+		button.Activated:Connect(function()
+			if not button.Active then
+				return
+			end
+			Sfx.play("click")
+			local state = ClientState.get()
+			if state and Rules.ownsSkin(state.profile, state.paidSkins, def.id) then
+				Net.Action:FireServer("Skin", def.id)
+			else
+				Net.Action:FireServer("BuySkin", def.id)
+			end
+		end)
+	end
+
+	Ui.label({
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 20, 1, -10),
+		Size = UDim2.new(1, -40, 0, 22),
+		TextSize = 13,
+		TextColor3 = Theme.Ui.textDim,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "스킨은 화살의 꼬리 빛만 바꿉니다. 세기는 달라지지 않습니다.",
+		Parent = skinPanel,
+	})
+end
+
+local function refreshUpgrade(profile: Types.Profile)
+	for tier = 1, Config.TIERS do
+		local row = arrowRows[tier]
+		local def = Config.Arrows[tier]
+		local equip = row.secondary
+		if profile.owned[tier] then
+			local level = profile.enh[tier]
+			local cost = Formulas.enhanceCost(level)
+			local damage = Formulas.arrowDamage(tier, level)
+			row.name.Text = if level > 0 then string.format("%s +%d", def.name, level) else def.name
+			row.name.TextColor3 = Theme.Ui.text
+			if cost then
+				row.info.Text = string.format(
+					"피해 %s → %s",
+					Formulas.formatNumber(damage),
+					Formulas.formatNumber(Formulas.arrowDamage(tier, level + 1))
+				)
+				row.cost.Text = string.format("%s %d/%d", def.matName, profile.mats[tier], cost)
+				row.cost.TextColor3 = if profile.mats[tier] >= cost then Theme.Ui.good else Theme.Ui.textDim
+				row.primary.Text = "강화"
+				Ui.setEnabled(row.primary, profile.mats[tier] >= cost)
+			else
+				row.info.Text = string.format("피해 %s (최고 강화)", Formulas.formatNumber(damage))
+				row.cost.Text = ""
+				row.primary.Text = "최고"
+				Ui.setEnabled(row.primary, false)
+			end
+			row.primary.Visible = true
+			if equip then
+				equip.Visible = true
+				local equipped = profile.equipped == tier
+				equip.Text = if equipped then "장착 중" else "장착"
+				Ui.setEnabled(equip, not equipped, Theme.Ui.good)
+			end
+		else
+			local source = Config.Stages[tier - 1]
+			row.name.Text = def.name .. " (아직 없음)"
+			row.name.TextColor3 = Theme.Ui.textDim
+			row.info.Text = if source
+				then string.format(
+					"%d번 성의 %s %s 확률로 떨어뜨립니다",
+					tier - 1,
+					Korean.subject(source.bossName),
+					Formulas.formatPercent(source.dropChance)
+				)
+				else ""
+			row.cost.Text = ""
+			row.primary.Visible = false
+			if equip then
+				equip.Visible = false
+			end
+		end
+	end
+
+	local speedCost = Formulas.speedCost(profile.speedLv)
+	speedRow.name.Text = string.format("공격 속도 Lv %d/%d", profile.speedLv, Config.Speed.maxLevel)
+	if speedCost then
+		speedRow.info.Text =
+			string.format("1초에 %.2f발 → %.2f발", Formulas.attackSpeed(profile.speedLv), Formulas.attackSpeed(profile.speedLv + 1))
+		speedRow.cost.Text = "골드 " .. Formulas.formatNumber(speedCost)
+		speedRow.cost.TextColor3 = if profile.gold >= speedCost then Theme.Ui.good else Theme.Ui.textDim
+		speedRow.primary.Text = "올리기"
+		Ui.setEnabled(speedRow.primary, profile.gold >= speedCost)
+	else
+		speedRow.info.Text = string.format("1초에 %.2f발 (최고)", Formulas.attackSpeed(profile.speedLv))
+		speedRow.cost.Text = ""
+		speedRow.primary.Text = "최고"
+		Ui.setEnabled(speedRow.primary, false)
+	end
+
+	local critCost = Formulas.critCost(profile.critLv)
+	critRow.name.Text = string.format("치명타 Lv %d/%d", profile.critLv, Config.Crit.maxLevel)
+	if critCost then
+		critRow.info.Text = string.format(
+			"확률 %s → %s (맞으면 피해 %d배)",
+			Formulas.formatPercent(Formulas.critChance(profile.critLv)),
+			Formulas.formatPercent(Formulas.critChance(profile.critLv + 1)),
+			Config.Crit.multiplier
+		)
+		critRow.cost.Text = "골드 " .. Formulas.formatNumber(critCost)
+		critRow.cost.TextColor3 = if profile.gold >= critCost then Theme.Ui.good else Theme.Ui.textDim
+		critRow.primary.Text = "올리기"
+		Ui.setEnabled(critRow.primary, profile.gold >= critCost)
+	else
+		critRow.info.Text = string.format("확률 %s (최고)", Formulas.formatPercent(Formulas.critChance(profile.critLv)))
+		critRow.cost.Text = ""
+		critRow.primary.Text = "최고"
+		Ui.setEnabled(critRow.primary, false)
+	end
+end
+
+local function refreshSkins(state: Types.PublicState)
+	for _, def in Config.Skins do
+		local button = skinButtons[def.id]
+		if state.profile.skin == def.id then
+			button.Text = "사용 중"
+			Ui.setEnabled(button, false)
+		elseif Rules.ownsSkin(state.profile, state.paidSkins, def.id) then
+			button.Text = "사용"
+			Ui.setEnabled(button, true, Theme.Ui.good)
+		elseif def.source == "pass" then
+			if def.passId > 0 then
+				button.Text = string.format("R$ %d", skinPrices[def.id] or def.price)
+				Ui.setEnabled(button, true)
+			else
+				button.Text = "준비 중"
+				Ui.setEnabled(button, false)
+			end
+		else
+			button.Text = "보스 보상"
+			Ui.setEnabled(button, false)
+		end
+	end
+end
+
+local function refresh(state: Types.PublicState)
+	refreshUpgrade(state.profile)
+	refreshSkins(state)
+end
+
+-- 게임패스의 실제 가격을 읽어 와서 버튼에 쓴다. 읽기 전이나 읽지 못했을 때는 설정의 price 를 보여 준다.
+local function fetchPrices()
+	for _, def in Config.Skins do
+		if def.source == "pass" and def.passId > 0 then
+			task.spawn(function()
+				local ok, info = pcall(function()
+					return MarketplaceService:GetProductInfoAsync(def.passId, Enum.InfoType.GamePass)
+				end)
+				if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
+					skinPrices[def.id] = info.PriceInRobux
+					local state = ClientState.get()
+					if state then
+						refreshSkins(state)
+					end
+				end
+			end)
+		end
+	end
+end
+
+function Panels.toggleUpgrade()
+	skinPanel.Visible = false
+	upgradePanel.Visible = not upgradePanel.Visible
+	Panels.changed:Fire(Panels.isOpen())
+end
+
+function Panels.toggleSkins()
+	upgradePanel.Visible = false
+	skinPanel.Visible = not skinPanel.Visible
+	Panels.changed:Fire(Panels.isOpen())
+end
+
+function Panels.start(parent: Instance)
+	buildUpgradePanel(parent)
+	buildSkinPanel(parent)
+
+	ClientState.changed:Connect(refresh)
+	local state = ClientState.get()
+	if state then
+		refresh(state)
+	end
+	fetchPrices()
+
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.E then
+			Panels.toggleUpgrade()
+		elseif input.KeyCode == Enum.KeyCode.K then
+			Panels.toggleSkins()
+		end
+	end)
+end
+
+return Panels

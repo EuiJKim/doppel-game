@@ -1,0 +1,116 @@
+-- 시험에서 함께 쓰는 도우미: 서버와 클라이언트를 세우고, 사람처럼 움직이고 겨누고 누른다.
+
+local Sim = require("./Sim")
+local R = Sim.R
+local Vector3, Enum = R.Vector3, R.Enum
+
+local Bot = {}
+
+local HUD = "ArrowHud.Root."
+Bot.HUD = HUD
+
+-- 로블록스 프로그램에 실제로 들어 있는 소리 파일(클라이언트 파일 목록에서 확인한 것).
+Bot.BUILT_IN_SOUNDS = {
+	["rbxasset://sounds/action_falling.ogg"] = true,
+	["rbxasset://sounds/action_footsteps_plastic.mp3"] = true,
+	["rbxasset://sounds/action_get_up.mp3"] = true,
+	["rbxasset://sounds/action_jump.mp3"] = true,
+	["rbxasset://sounds/action_jump_land.mp3"] = true,
+	["rbxasset://sounds/action_swim.mp3"] = true,
+	["rbxasset://sounds/impact_explosion_03.mp3"] = true,
+	["rbxasset://sounds/impact_water.mp3"] = true,
+	["rbxasset://sounds/oof.ogg"] = true,
+	["rbxasset://sounds/ouch.ogg"] = true,
+	["rbxasset://sounds/volume_slider.ogg"] = true,
+}
+
+function Bot.serverModule(sim, name)
+	return sim.engine:requirePath(sim.server, "ServerScriptService.Server." .. name)
+end
+
+function Bot.entryOf(sim, client)
+	return Bot.serverModule(sim, "PlayerService").get(sim.engine:wrap(client.serverPlayer))
+end
+
+-- 서버와 클라이언트 한 명을 세우고, 클라이언트가 자기 상태를 받을 때까지 돌린다.
+function Bot.start(t, options)
+	options = options or {}
+	local sim = t.sim({ studio = options.studio, deferred = options.deferred, patch = options.patch })
+	local store = options.store or Sim.newStore("ok")
+	if options.before then
+		options.before(sim)
+	end
+	sim:startServer({ store = store })
+	local client = sim:addClient(options.client or {})
+	local ready = sim:runUntil(function()
+		return client:state() ~= nil
+	end, 20)
+	t.ok(ready, "클라이언트가 자기 상태를 받는다")
+	return sim, client, store
+end
+
+function Bot.layoutOf(client)
+	return client:require("ReplicatedStorage.Shared.Layout"), client:require("ReplicatedStorage.Shared.Config")
+end
+
+-- n번 성 앞에 서서 지금 쏴야 하는 목표(성문 또는 보스)를 겨눈다.
+function Bot.faceStage(client, stage, z)
+	local Layout = Bot.layoutOf(client)
+	client:moveTo(Layout.stageX(stage), z or 0)
+	local state = client:state()
+	local x, y, tz = Layout.targetCenter(stage, state.profile.gates[stage] == true)
+	client:aimAt(Vector3.new(x, y, tz))
+end
+
+function Bot.targetsFolder(client)
+	return client.world.dm:GetService("Workspace"):FindFirstChild("ArrowTargets")
+end
+
+function Bot.countChildren(parent, name)
+	local count = 0
+	if parent then
+		for _, child in parent:GetChildren() do
+			if child.Name == name then
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+-- 살 수 있는 강화를 화면의 버튼으로 모두 누른다.
+function Bot.buyUpgrades(sim, client)
+	local panel = client:find(HUD .. "UpgradePanel")
+	if not panel.Visible then
+		client:keyPress(Enum.KeyCode.E)
+	end
+	local bought = 0
+	for _ = 1, 60 do
+		local clicked = false
+		local tier = client:state().profile.equipped
+		for _, path in { "Arrow" .. tier .. ".Primary", "Speed.Primary", "Crit.Primary" } do
+			if client:click(HUD .. "UpgradePanel." .. path) then
+				clicked = true
+				bought += 1
+				sim:run(0.25)
+			end
+		end
+		if not clicked then
+			break
+		end
+	end
+	client:keyPress(Enum.KeyCode.E)
+	return bought
+end
+
+-- 체력을 줄여서 끝까지 가 보는 시험용 설정.
+function Bot.shrink(divisor)
+	return function(Config)
+		for _, stage in Config.Stages do
+			stage.gateHp = math.ceil(stage.gateHp / divisor)
+			stage.bossHp = math.ceil(stage.bossHp / divisor)
+		end
+	end
+end
+
+return Bot

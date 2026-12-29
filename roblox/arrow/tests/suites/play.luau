@@ -1,0 +1,827 @@
+-- 실제 플레이 흐름을 통째로 돌려 본다: 서버와 클라이언트의 스크립트를 장소 파일에서 읽어 실행하고,
+-- 가짜 마우스/터치/키 입력을 넣어 화면과 서버 자료가 기대대로 바뀌는지 본다.
+
+local Check = require("../harness/Check")
+local Sim = Check.Sim
+local test = Check.test
+local R = Sim.R
+local Vector3, Enum = R.Vector3, R.Enum
+
+local Bot = require("../harness/Bot")
+local HUD = Bot.HUD
+local BUILT_IN_SOUNDS = Bot.BUILT_IN_SOUNDS
+local serverModule, entryOf, start = Bot.serverModule, Bot.entryOf, Bot.start
+local layoutOf, faceStage, targetsFolder = Bot.layoutOf, Bot.faceStage, Bot.targetsFolder
+local countChildren, buyUpgrades, shrink = Bot.countChildren, Bot.buyUpgrades, Bot.shrink
+
+Check.group("플레이 흐름")
+
+test("접속하면 맵, 활, 화면이 준비된다", function(t)
+	local sim, client = start(t)
+	sim:run(3)
+	local Config = client:require("ReplicatedStorage.Shared.Config")
+
+	-- 서버가 만든 맵
+	local world = sim.server.dm:GetService("Workspace"):FindFirstChild("ArrowWorld")
+	t.ok(world, "맵이 있다")
+	for i = 1, Config.TIERS do
+		local castle = world:FindFirstChild("Castle" .. i)
+		t.ok(castle, "성 " .. i)
+		local sign = castle and castle:FindFirstChild("Sign")
+		local gui = sign and sign:FindFirstChild("SignGui")
+		t.ok(gui and #gui:GetChildren() == 2, "성 안내판 " .. i)
+	end
+	t.ok(world:FindFirstChild("Spawn"), "시작 지점")
+	t.ok(world:FindFirstChild("Ground") and world.Ground:FindFirstChild("Grass"), "땅")
+	local lighting = sim.server.dm:GetService("Lighting")
+	t.ok(lighting:FindFirstChildOfClass("Atmosphere"), "하늘 분위기")
+	local partCount = 0
+	for _, item in world:GetDescendants() do
+		if item:IsA("BasePart") then
+			partCount += 1
+			if not item.Anchored then
+				t.fail("고정되지 않은 맵 조각: " .. item:GetFullName())
+			end
+		end
+	end
+	t.between(partCount, 300, 1500, "맵 조각 수")
+
+	-- 순위표, 다른 사람에게 보이는 표시, 활
+	local stats = client.serverPlayer:FindFirstChild("leaderstats")
+	t.ok(stats, "순위표")
+	t.eq(stats and stats["보스"].Value, 0, "잡은 보스 수")
+	t.eq(stats and stats["화살"].Value, "나무", "든 화살")
+	t.eq(client.serverPlayer:GetAttribute("ArrowTier"), 1, "화살 등급 표시")
+	t.eq(client.serverPlayer:GetAttribute("ArrowSkin"), "default", "스킨 표시")
+	t.eq(client.serverPlayer:GetAttribute("ArrowRate"), 2, "발사 빠르기 표시")
+	local bow = client.serverCharacter:FindFirstChildOfClass("Tool")
+	t.ok(bow and bow:FindFirstChild("Handle"), "캐릭터가 활을 들고 있다")
+	t.eq(bow and bow.Name, "활", "활 이름")
+	t.eq(countChildren(client.serverCharacter, "활"), 1, "활은 하나만")
+
+	-- 클라이언트 화면
+	t.eq(client:text(HUD .. "Resources.Gold"), "0", "골드")
+	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "나무 화살", "든 화살 이름")
+	t.ok(string.find(client:text(HUD .. "ArrowCard.ArrowStats"), "피해 10", 1, true), "피해 표시")
+	t.eq(client:text(HUD .. "Hint"), "1번 성문을 겨누고 마우스 왼쪽 버튼을 누르고 있으세요", "첫 안내")
+	t.eq(client:find(HUD .. "Target").Visible, false, "성 앞이 아니면 목표 체력은 숨긴다")
+	t.eq(client:find(HUD .. "UpgradePanel").Visible, false, "강화 창은 닫혀 있다")
+	t.eq(client:find(HUD .. "SkinPanel").Visible, false, "스킨 창은 닫혀 있다")
+	t.eq(client:find(HUD .. "StudioTools").Visible, true, "스튜디오에서는 시험 도구가 보인다")
+	t.eq(client:find("ArrowHud.FireButton").Visible, false, "마우스 기기에서는 발사 버튼이 없다")
+	t.eq(client:find(HUD .. "Toasts.SaveWarning").Visible, false, "저장 경고 없음")
+	t.eq(client.world.coreGui.Backpack, false, "도구 칸 화면을 껐다")
+
+	-- 내 화면에만 있는 성문 문짝: 다섯 성 모두 닫혀 있고 보스는 없다
+	local targets = targetsFolder(client)
+	t.ok(targets, "목표 폴더")
+	for i = 1, Config.TIERS do
+		local door = targets and targets:FindFirstChild("Door" .. i)
+		t.ok(door, "문짝 " .. i)
+		t.ok(door and countChildren(door, "Plank") >= 6, "널빤지 " .. i)
+		t.eq(door and countChildren(door, "Band"), 2, "쇠띠 " .. i)
+		t.eq(targets and targets:FindFirstChild("Boss" .. i), nil, "보스는 아직 없다 " .. i)
+	end
+	t.eq(sim.server.dm:GetService("Workspace"):FindFirstChild("ArrowTargets"), nil, "문짝과 보스는 서버에 만들지 않는다")
+end)
+
+test("누르고 있으면 공격 속도대로 화살이 나가고 성문이 깎인다", function(t)
+	local sim, client = start(t)
+	local Layout = layoutOf(client)
+	local entry = entryOf(sim, client)
+	faceStage(client, 1)
+	sim:run(0.3)
+	t.eq(client:find(HUD .. "Target").Visible, true, "성 앞에 서면 목표 체력이 보인다")
+	t.eq(client:text(HUD .. "Target.Title"), "1. 나무 성문", "목표 이름")
+	t.eq(client:text(HUD .. "Target.Hp"), "250 / 250", "목표 체력")
+	t.eq(client:text(HUD .. "Target.Sub"), "성문을 부수면 보스가 나옵니다", "목표 설명")
+
+	client:mouseDown()
+	sim:run(5)
+	local sent = client.world.stats.sent.Shoot or 0
+	t.between(sent, 10, 11, "5초 동안 쏜 화살(1초에 2발)")
+	sim:run(0.3) -- 마지막 화살이 서버에 닿을 때까지
+	local hits = client.world.stats.received.Hit or 0
+	t.eq(hits, client.world.stats.sent.Shoot, "쏜 화살마다 결과가 돌아온다")
+	local gateHp = entry.session.gateHp[1]
+	t.between(gateHp, 250 - hits * 20, 250 - hits * 10, "서버의 성문 체력(치명타는 2배)")
+	local hp, maxHp, isBoss = client:require("ReplicatedStorage.Client.ClientState").target(1)
+	t.eq(hp, gateHp, "화면이 아는 체력 = 서버의 체력")
+	t.eq(maxHp, 250, "최대 체력")
+	t.eq(isBoss, false, "아직 성문")
+	t.eq(client:text(HUD .. "Target.Hp"), string.format("%d / 250", gateHp), "화면의 체력 글자")
+	t.eq(client.serverPlayer:GetAttribute("ArrowFiring"), true, "쏘는 중 표시")
+	t.ok(typeof(client.serverPlayer:GetAttribute("ArrowAim")) == "Vector3", "조준점 표시")
+
+	-- 널빤지가 체력에 맞게 떨어져 나갔다
+	local door = targetsFolder(client):FindFirstChild("Door1")
+	local planks = countChildren(door, "Plank")
+	t.eq(planks, math.clamp(math.ceil(7 * gateHp / 250), 1, 7), "남은 널빤지 수")
+
+	-- 겨눈 쪽을 바라본다
+	local look = client:root().CFrame.LookVector
+	local toGate = (Vector3.new(Layout.stageX(1), 3, Layout.WALL_Z) - client:position()).Unit
+	t.ok(look:Dot(Vector3.new(toGate.X, 0, toGate.Z).Unit) > 0.99, "캐릭터가 성문 쪽을 본다")
+	t.eq(client.character:FindFirstChildOfClass("Humanoid").AutoRotate, false, "쏘는 동안은 조준 방향을 유지")
+
+	-- 떼면 멈춘다
+	client:mouseUp()
+	local before = client.world.stats.sent.Shoot
+	sim:run(2)
+	t.eq(client.world.stats.sent.Shoot, before, "버튼을 떼면 더 나가지 않는다")
+	t.eq(client.serverPlayer:GetAttribute("ArrowFiring"), false, "쏘는 중 표시가 꺼진다")
+	t.eq(client.character:FindFirstChildOfClass("Humanoid").AutoRotate, true, "자동 회전을 되돌린다")
+	t.ok((client.world.stats.sounds["rbxasset://sounds/action_jump.mp3"] or 0) >= 10, "발사 소리")
+end)
+
+test("성문을 부수면 보스가 나오고, 보스는 잡히면 바로 다시 나온다", function(t)
+	local sim, client = start(t)
+	local Config = client:require("ReplicatedStorage.Shared.Config")
+	local ClientState = client:require("ReplicatedStorage.Client.ClientState")
+	local entry = entryOf(sim, client)
+	faceStage(client, 1)
+	client:mouseDown()
+
+	t.ok(
+		sim:runUntil(function()
+			return client:state().profile.gates[1] == true
+		end, 30),
+		"성문이 부서진다"
+	)
+	local targets = targetsFolder(client)
+	t.eq(targets:FindFirstChild("Door1"), nil, "문짝이 사라진다")
+	t.ok(targets:FindFirstChild("Boss1"), "보스가 나온다")
+	t.ok(client:sees("나무 성문 돌파!"), "돌파 알림")
+	t.eq(entry.profile.gates[1], true, "서버 기록")
+	t.eq(entry.dirty, true, "저장할 것이 생겼다")
+	local _, _, isBoss = ClientState.target(1)
+	t.eq(isBoss, true, "이제 목표는 보스")
+	t.eq(client:text(HUD .. "Hint"), "성문에서 나온 보스를 쓰러뜨리세요", "안내가 바뀐다")
+
+	-- 보스를 겨눠 잡는다
+	faceStage(client, 1)
+	sim:run(0.2)
+	t.eq(client:text(HUD .. "Target.Title"), "통나무 대장", "목표 이름이 보스로")
+	t.ok(string.find(client:text(HUD .. "Target.Sub"), "강철 화살 확률 25%", 1, true), "드롭 확률 안내")
+	t.ok(string.find(client:text(HUD .. "Target.Sub"), "앞으로 8마리 안에는 반드시", 1, true), "천장 안내")
+	local firstBoss = targets:FindFirstChild("Boss1")
+
+	t.ok(
+		sim:runUntil(function()
+			return client:state().profile.kills[1] >= 1
+		end, 40),
+		"보스를 잡는다"
+	)
+	local profile = client:state().profile
+	t.ok(profile.gold >= Config.Stages[1].gold, "골드를 받는다")
+	t.ok(profile.mats[1] >= 1, "재료를 받는다")
+	t.ok((client.world.stats.received.Loot or 0) >= 1, "전리품 소식이 온다")
+	local hp, maxHp = ClientState.target(1)
+	t.ok(hp > 0 and hp <= maxHp, "보스가 바로 다시 나와 있다(체력이 다시 찼다)")
+	t.ok(entry.session.bossHp[1] > 0, "서버의 보스 체력도 다시 찼다")
+	local newBoss = targets:FindFirstChild("Boss1")
+	t.ok(newBoss and newBoss ~= firstBoss, "새 보스 모형이 선다")
+	t.eq(countChildren(targets, "Boss1"), 1, "보스 모형은 하나만")
+	t.ok(client:find(HUD .. "Gain").Visible, "얻은 것을 보여 준다")
+	t.ok(string.find(client:text(HUD .. "Gain"), "나무 조각 +", 1, true), "얻은 재료 글자")
+	t.eq(client.serverPlayer.leaderstats["보스"].Value, entry.profile.kills[1], "순위표의 보스 수")
+
+	-- 계속 잡으면 늦어도 천장(8마리)에서 강철 화살이 나온다
+	t.ok(
+		sim:runUntil(function()
+			return client:state().profile.owned[2] == true
+		end, 200),
+		"강철 화살을 얻는다"
+	)
+	profile = client:state().profile
+	t.ok(profile.kills[1] <= Config.Stages[1].pity, "천장 안에 얻는다")
+	t.eq(profile.equipped, 2, "새 화살을 바로 든다")
+	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "강철 화살", "화면의 화살 이름")
+	t.ok(client:sees("강철 화살 획득!"), "획득 알림")
+	t.eq(client.serverPlayer:GetAttribute("ArrowTier"), 2, "다른 사람에게 보이는 화살 등급")
+	t.eq(client.serverPlayer.leaderstats["화살"].Value, "강철", "순위표의 화살")
+	t.eq(client:text(HUD .. "Hint"), "강철 화살로 2번 성문을 부술 수 있습니다", "다음 목표 안내")
+	client:mouseUp()
+
+	-- 클라이언트가 아는 자료와 서버 자료가 같다
+	sim:run(0.5)
+	t.eq(
+		client:state().profile,
+		serverModule(sim, "PlayerService").get(sim.engine:wrap(client.serverPlayer)).profile,
+		"양쪽 자료 일치"
+	)
+end)
+
+test("화살 등급이 낮으면 튕기고, 빗나가면 아무 일도 없다", function(t)
+	local sim, client = start(t)
+	local Layout = layoutOf(client)
+	local entry = entryOf(sim, client)
+
+	-- 나무 화살로 2번 성문
+	faceStage(client, 2)
+	sim:run(0.3)
+	t.eq(client:text(HUD .. "Target.Sub"), "강철 화살 이상이 있어야 피해를 줄 수 있습니다", "등급 부족 안내")
+	client:mouseDown()
+	sim:run(3)
+	client:mouseUp()
+	sim:run(0.3)
+	t.eq(entry.session.gateHp[2], 2500, "피해가 들어가지 않는다")
+	t.ok((client.world.stats.received.Hit or 0) >= 5, "튕겼다는 결과는 온다")
+	t.ok(client:sees("강철 화살 이상이 필요합니다"), "튕김 알림")
+	t.ok((client.world.stats.sounds["rbxasset://sounds/action_footsteps_plastic.mp3"] or 0) >= 5, "튕기는 소리")
+	local toasts = 0
+	for _, text in client:visibleTexts() do
+		if string.find(text, "튕겨 나갑니다", 1, true) then
+			toasts += 1
+		end
+	end
+	t.eq(toasts, 1, "같은 알림을 쏟아 내지 않는다")
+
+	-- 하늘로 쏘기
+	local received = client.world.stats.received.Hit
+	client:moveTo(Layout.stageX(1), 0)
+	client:aimAt(Vector3.new(Layout.stageX(1), 300, 0))
+	client:mouseDown()
+	sim:run(2)
+	client:mouseUp()
+	sim:run(0.3)
+	t.eq(client.world.stats.received.Hit, received, "빗나간 화살에는 결과가 없다")
+	t.eq(entry.session.gateHp[1], 250, "성문은 멀쩡하다")
+	t.eq(entry.dirty, false, "저장할 것도 없다")
+end)
+
+test("서버는 너무 빠른 화살과 잘못된 요청을 버린다", function(t)
+	local sim, client = start(t)
+	local Layout = layoutOf(client)
+	local Net = client:require("ReplicatedStorage.Shared.Net")
+	local entry = entryOf(sim, client)
+	client:moveTo(Layout.stageX(1), 0)
+	sim:run(0.2)
+	local x, y, z = Layout.targetCenter(1, false)
+	local aim = Vector3.new(x, y, z)
+
+	-- 1초 동안 300발을 보낸다(정상은 2발)
+	for frame = 1, 60 do
+		for n = 1, 5 do
+			Net.Shoot:FireServer(frame * 10 + n, aim)
+		end
+		sim:run(1 / 60)
+	end
+	sim:run(0.5)
+	local hits = client.world.stats.received.Hit or 0
+	t.between(hits, 3, 7, "받아들인 화살 수(처음 여유 3발 + 1초에 2.3발)")
+	t.ok(entry.session.gateHp[1] >= 250 - 7 * 20, "성문 피해도 그만큼만")
+
+	-- 잘못된 값들: 오류 없이 무시한다
+	local hpBefore = entry.session.gateHp[1]
+	sim:run(3)
+	Net.Shoot:FireServer("abc", aim)
+	Net.Shoot:FireServer(1, "not a vector")
+	Net.Shoot:FireServer(1, nil)
+	Net.Shoot:FireServer(nil, nil)
+	Net.Shoot:FireServer(1, Vector3.new(0 / 0, 0, 0))
+	Net.Shoot:FireServer(1, Vector3.new(1e9, 0, 0))
+	Net.Shoot:FireServer(0 / 0, aim)
+	Net.Shoot:FireServer({}, {})
+	Net.Action:FireServer(nil)
+	Net.Action:FireServer(123)
+	Net.Action:FireServer("Enhance", "x")
+	Net.Action:FireServer("Enhance", 99)
+	Net.Action:FireServer("Enhance", { 1 })
+	Net.Action:FireServer("Equip", 5)
+	Net.Action:FireServer("Skin", "rainbow")
+	Net.Action:FireServer("Skin", 5)
+	Net.Action:FireServer("BuySkin", 5)
+	Net.Action:FireServer("BuySkin", "ember")
+	Net.Action:FireServer("NoSuchAction")
+	Net.Ready:FireServer("extra", 1, 2)
+	sim:run(0.5)
+	t.eq(entry.session.gateHp[1], hpBefore, "잘못된 화살은 피해가 없다")
+	t.eq(entry.profile.equipped, 1, "가지지 않은 화살을 들 수 없다")
+	t.eq(entry.profile.skin, "default", "가지지 않은 스킨을 쓸 수 없다")
+	t.eq(entry.profile.enh[1], 0, "재료 없이 강화할 수 없다")
+
+	-- 강화 요청을 한꺼번에 500번 보내도 재료만큼만 된다
+	entry.profile.mats[1] = 6 -- 2 + 4: 2강까지
+	for _ = 1, 500 do
+		Net.Action:FireServer("Enhance", 1)
+	end
+	sim:run(1)
+	t.eq(entry.profile.enh[1], 2, "재료만큼만 강화된다")
+	t.eq(entry.profile.mats[1], 0, "재료가 음수가 되지 않는다")
+end)
+
+test("강화 창과 스킨 창", function(t)
+	local sim, client = start(t)
+	local entry = entryOf(sim, client)
+	local panel = HUD .. "UpgradePanel."
+
+	t.eq(client:find(HUD .. "Hint").Visible, true, "창이 닫혀 있으면 아래 안내 글이 보인다")
+	client:keyPress(Enum.KeyCode.E)
+	t.eq(client:find(HUD .. "UpgradePanel").Visible, true, "E 키로 강화 창이 열린다")
+	t.eq(client:find(HUD .. "Hint").Visible, false, "창이 열려 있는 동안에는 아래 안내 글을 감춘다(겹치지 않게)")
+	t.eq(client:click(panel .. "Close"), true, "닫기 버튼")
+	t.eq(client:find(HUD .. "UpgradePanel").Visible, false, "닫기 버튼으로 닫힌다")
+	t.eq(client:find(HUD .. "Hint").Visible, true, "닫으면 안내 글이 다시 보인다")
+	client:keyPress(Enum.KeyCode.E)
+	t.eq(client:text(panel .. "Arrow1.Title"), "나무 화살", "가진 화살")
+	t.eq(client:text(panel .. "Arrow1.Info"), "피해 10 → 12", "강화 효과")
+	t.eq(client:text(panel .. "Arrow1.Cost"), "나무 조각 0/2", "강화 비용")
+	t.eq(client:text(panel .. "Arrow1.Secondary"), "장착 중", "든 화살 표시")
+	t.eq(client:text(panel .. "Arrow2.Title"), "강철 화살 (아직 없음)", "없는 화살")
+	t.eq(client:text(panel .. "Arrow2.Info"), "1번 성의 통나무 대장이 25% 확률로 떨어뜨립니다", "얻는 곳 안내")
+	t.eq(client:find(panel .. "Arrow2.Primary").Visible, false, "없는 화살은 강화 버튼이 없다")
+	t.eq(client:text(panel .. "Speed.Title"), "공격 속도 Lv 0/16", "공격 속도")
+	t.eq(client:text(panel .. "Speed.Info"), "1초에 2.00발 → 2.25발", "공격 속도 효과")
+	t.eq(client:text(panel .. "Speed.Cost"), "골드 30", "공격 속도 비용")
+	t.eq(client:text(panel .. "Crit.Info"), "확률 5% → 8% (맞으면 피해 2배)", "치명타 효과")
+	t.eq(client:click(panel .. "Arrow1.Primary"), false, "재료가 없으면 눌러지지 않는다")
+	t.eq(client:click(panel .. "Speed.Primary"), false, "골드가 없으면 눌러지지 않는다")
+	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화 (E)", "살 것이 없을 때의 버튼 글자")
+
+	-- 스튜디오 시험 도구로 골드와 재료를 받는다
+	t.eq(client:click(HUD .. "StudioTools.DebugGold"), true, "시험 도구 버튼")
+	sim:run(0.3)
+	t.eq(entry.profile.gold, 100000, "골드를 받았다")
+	t.eq(client:text(HUD .. "Resources.Gold"), "10만", "화면의 골드")
+	t.eq(client:text(HUD .. "Resources.Mat1.Count"), "100", "화면의 재료")
+	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화 가능! (E)", "살 것이 있을 때의 버튼 글자")
+	t.eq(client:text(panel .. "Arrow1.Cost"), "나무 조각 100/2", "비용 표시가 바뀐다")
+
+	t.eq(client:click(panel .. "Arrow1.Primary"), true, "강화 버튼")
+	sim:run(0.3)
+	t.eq(entry.profile.enh[1], 1, "서버에서 강화됨")
+	t.eq(entry.profile.mats[1], 98, "재료가 줄었다")
+	t.eq(client:text(panel .. "Arrow1.Title"), "나무 화살 +1", "강화 표시")
+	t.eq(client:text(panel .. "Arrow1.Info"), "피해 12 → 14", "다음 강화 효과")
+	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "나무 화살 +1", "아래 카드에도 반영")
+	t.ok(string.find(client:text(HUD .. "ArrowCard.ArrowStats"), "피해 12", 1, true), "피해 표시 갱신")
+
+	t.eq(client:click(panel .. "Speed.Primary"), true, "공격 속도 버튼")
+	t.eq(client:click(panel .. "Crit.Primary"), true, "치명타 버튼")
+	sim:run(0.3)
+	t.eq(entry.profile.speedLv, 1, "공격 속도 1단계")
+	t.eq(entry.profile.critLv, 1, "치명타 1단계")
+	t.eq(entry.profile.gold, 100000 - 30 - 40, "골드가 줄었다")
+	t.eq(client.serverPlayer:GetAttribute("ArrowRate"), 2.25, "다른 사람에게 보이는 발사 빠르기")
+
+	-- 끝까지 올리면 '최고' (0강 -> 10강에는 재료가 110개 든다)
+	client:click(HUD .. "StudioTools.DebugGold")
+	sim:run(0.3)
+	for _ = 1, 12 do
+		client:click(panel .. "Arrow1.Primary")
+		sim:run(0.2)
+	end
+	t.eq(entry.profile.enh[1], 10, "10강")
+	t.eq(client:text(panel .. "Arrow1.Primary"), "최고", "더 올릴 수 없을 때")
+	t.eq(client:text(panel .. "Arrow1.Info"), "피해 30 (최고 강화)", "최고 강화 표시")
+	t.eq(client:click(panel .. "Arrow1.Primary"), false, "최고면 눌러지지 않는다")
+
+	-- 다음 화살을 받아 장착을 바꿔 본다
+	client:click(HUD .. "StudioTools.DebugArrow")
+	sim:run(0.3)
+	t.eq(entry.profile.equipped, 2, "새 화살을 든다")
+	t.eq(client:text(panel .. "Arrow2.Title"), "강철 화살", "이제 가진 화살")
+	t.eq(client:text(panel .. "Arrow2.Secondary"), "장착 중", "장착 표시")
+	t.eq(client:click(panel .. "Arrow2.Secondary"), false, "이미 든 화살은 눌러지지 않는다")
+	t.eq(client:click(panel .. "Arrow1.Secondary"), true, "예전 화살로 바꾼다")
+	sim:run(0.3)
+	t.eq(entry.profile.equipped, 1, "서버에서 바뀜")
+	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "나무 화살 +10", "화면 반영")
+
+	-- 닫기, 스킨 창
+	t.eq(client:click(panel .. "Close"), true, "닫기 버튼")
+	t.eq(client:find(HUD .. "UpgradePanel").Visible, false, "닫힌다")
+	t.eq(client:click(HUD .. "ArrowCard.SkinButton"), true, "스킨 버튼")
+	t.eq(client:find(HUD .. "SkinPanel").Visible, true, "스킨 창이 열린다")
+	local skins = HUD .. "SkinPanel."
+	t.eq(client:text(skins .. "Skin_default.Button"), "사용 중", "기본 스킨")
+	t.eq(client:text(skins .. "Skin_ember.Button"), "보스 보상", "보스 스킨")
+	t.eq(client:text(skins .. "Skin_sky.Button"), "준비 중", "아직 팔지 않는 스킨")
+	t.eq(client:click(skins .. "Skin_sky.Button"), false, "준비 중이면 눌러지지 않는다")
+	t.eq(client:click(skins .. "Skin_ember.Button"), false, "보스 스킨은 살 수 없다")
+	client:keyPress(Enum.KeyCode.E)
+	t.eq(client:find(HUD .. "SkinPanel").Visible, false, "강화 창을 열면 스킨 창은 닫힌다")
+	t.eq(client:find(HUD .. "UpgradePanel").Visible, true, "강화 창이 열린다")
+	client:keyPress(Enum.KeyCode.K)
+	t.eq(client:find(HUD .. "UpgradePanel").Visible, false, "K 키로 스킨 창으로 바뀐다")
+	t.eq(client:find(HUD .. "SkinPanel").Visible, true, "스킨 창")
+	client:keyPress(Enum.KeyCode.K)
+	t.eq(client:find(HUD .. "SkinPanel").Visible, false, "K 키로 닫는다")
+
+	-- 채팅을 치는 중(게임이 이미 쓴 입력)에는 단축키가 듣지 않는다
+	client:keyPress(Enum.KeyCode.E, true)
+	t.eq(client:find(HUD .. "UpgradePanel").Visible, false, "이미 쓰인 입력은 무시")
+
+	-- 창이나 버튼 위를 누를 때는 화살이 나가지 않는다
+	local before = client.world.stats.sent.Shoot or 0
+	client:mouseDown(true)
+	sim:run(1.5)
+	client:mouseUp()
+	t.eq(client.world.stats.sent.Shoot or 0, before, "화면 요소를 누를 때는 쏘지 않는다")
+
+	-- 처음부터 다시
+	client:click(HUD .. "StudioTools.DebugReset")
+	sim:run(0.3)
+	t.eq(entry.profile.gold, 0, "초기화")
+	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "나무 화살", "화면도 초기화")
+end)
+
+test("처음부터 끝까지: 다섯 성을 차례로 깨고 마지막 스킨까지 얻는다(체력을 줄인 설정)", function(t)
+	local sim, client = start(t, { patch = shrink(40) })
+	local _, Config = layoutOf(client)
+	local Profile = client:require("ReplicatedStorage.Shared.Profile")
+	local entry = entryOf(sim, client)
+	t.eq(entry.session.gateHp[1], 7, "줄인 체력이 서버에 적용됐다")
+
+	-- 서버가 보내는 전리품 소식 가운데 특별한 것(새 화살, 스킨)을 모아 둔다.
+	local special = {}
+	local lootCount = 0
+	sim.engine:signalFor(client.world.remotes.Loot, "OnClientEvent"):Connect(function(loot)
+		lootCount += 1
+		if loot.arrow > 0 or loot.skin ~= "" then
+			table.insert(special, loot)
+		end
+	end)
+
+	local upgrades = 0
+	for stage = 1, Config.TIERS do
+		client:mouseUp()
+		faceStage(client, stage)
+		sim:run(0.3)
+		t.eq(client:text(HUD .. "Target.Title"), string.format("%d. %s", stage, Config.Stages[stage].gateName), "성문 이름 " .. stage)
+		client:mouseDown()
+		local started = sim.sched.now
+		local function done()
+			local profile = client:state().profile
+			if stage < Config.TIERS then
+				return profile.owned[stage + 1] == true
+			end
+			return Profile.hasEarnedSkin(profile, Config.BOSS_SKIN)
+		end
+		local guard = 0
+		while not done() and guard < 400 do
+			guard += 1
+			faceStage(client, stage)
+			sim:runUntil(done, 2)
+			if guard % 3 == 0 and not done() then
+				upgrades += buyUpgrades(sim, client)
+			end
+		end
+		t.ok(done(), string.format("%d번 성의 보상을 얻는다(%.0f초)", stage, sim.sched.now - started))
+		local profile = client:state().profile
+		t.eq(profile.gates[stage], true, "성문 부서짐 " .. stage)
+		local loot = special[stage]
+		if t.ok(loot ~= nil, "특별 전리품 소식 " .. stage) then
+			t.eq(loot.stage, stage, "어느 성에서 나왔는지 " .. stage)
+			t.ok(loot.kills >= 1 and loot.kills <= Config.Stages[stage].pity, "천장 안에서 얻는다 " .. stage)
+			t.eq(loot.guaranteed, loot.kills == Config.Stages[stage].pity, "천장으로 얻었는지 표시 " .. stage)
+			t.eq(loot.pity, 0, "얻으면 천장 기록이 0으로 " .. stage)
+			if stage < Config.TIERS then
+				t.eq(loot.arrow, stage + 1, "다음 화살 " .. stage)
+			else
+				t.eq(loot.skin, Config.BOSS_SKIN, "마지막은 스킨")
+			end
+		end
+		if stage < Config.TIERS then
+			t.eq(profile.equipped, stage + 1, "새 화살을 든다 " .. stage)
+			t.ok(client:sees(Config.Arrows[stage + 1].name .. " 획득!"), "획득 알림 " .. stage)
+			-- 이미 얻은 뒤의 목표 안내
+			sim:run(0.3)
+			t.ok(
+				string.find(client:text(HUD .. "Target.Sub"), "특별 보상은 이미 얻음", 1, true),
+				"이미 얻은 뒤 안내 " .. stage
+			)
+		end
+	end
+	client:mouseUp()
+	sim:run(1)
+
+	local profile = entry.profile
+	t.eq(#special, Config.TIERS, "특별 전리품은 성마다 한 번씩만")
+	t.eq(lootCount, Profile.totalKills(profile), "보스를 잡을 때마다 전리품 소식이 온다")
+	t.ok(upgrades >= 5, "중간중간 강화를 샀다(" .. upgrades .. "번)")
+	t.eq(profile.owned, { true, true, true, true, true }, "화살을 모두 모았다")
+	t.eq(profile.gates, { true, true, true, true, true }, "성문을 모두 부쉈다")
+	t.eq(profile.equipped, 5, "거대 화살을 들고 있다")
+	t.eq(profile.skins, { "default", "ember" }, "불씨 꼬리 스킨을 얻었다")
+	t.eq(client:state().profile, profile, "화면이 아는 자료 = 서버 자료")
+	t.eq(client:text(HUD .. "Hint"), "모든 화살을 모았습니다!", "마지막 안내")
+	t.eq(client:text(HUD .. "ArrowCard.ArrowName"):sub(1, #"거대 화살"), "거대 화살", "화면의 화살")
+	t.ok(client:sees("불씨 꼬리 스킨 획득!"), "스킨 획득 알림")
+	local total = 0
+	for i = 1, Config.TIERS do
+		total += profile.kills[i] * Config.Stages[i].gold
+	end
+	t.ok(profile.gold <= total, "골드는 잡은 만큼만 생긴다")
+
+	-- 얻은 스킨을 써 본다
+	client:keyPress(Enum.KeyCode.K)
+	t.eq(client:text(HUD .. "SkinPanel.Skin_ember.Button"), "사용", "얻은 스킨은 쓸 수 있다")
+	t.eq(client:click(HUD .. "SkinPanel.Skin_ember.Button"), true, "스킨 사용 버튼")
+	sim:run(0.3)
+	t.eq(entry.profile.skin, "ember", "서버에서 스킨이 바뀜")
+	t.eq(client:text(HUD .. "SkinPanel.Skin_ember.Button"), "사용 중", "화면 반영")
+	t.eq(client.serverPlayer:GetAttribute("ArrowSkin"), "ember", "다른 사람에게 보이는 스킨")
+
+	-- 다섯 성 모두 보스가 서 있고 문짝은 없다
+	local targets = targetsFolder(client)
+	for i = 1, Config.TIERS do
+		t.eq(targets:FindFirstChild("Door" .. i), nil, "문짝 없음 " .. i)
+		t.eq(countChildren(targets, "Boss" .. i), 1, "보스 하나 " .. i)
+	end
+
+	-- 쓰인 소리는 모두 로블록스 기본 파일이다
+	for soundId in client.world.stats.sounds do
+		t.ok(BUILT_IN_SOUNDS[soundId], "기본 소리 파일: " .. soundId)
+	end
+	t.ok(client.world.stats.particles > 0, "맞은 자리에 빛 조각이 튄다")
+
+	-- 화면에 쌓인 것이 없다(화살, 숫자, 조각이 제때 지워진다)
+	sim:run(4)
+	local fx = client.world.dm:GetService("Workspace"):FindFirstChild("ArrowFx")
+	t.eq(fx and #fx:GetChildren(), 0, "효과가 남아 쌓이지 않는다")
+	t.ok(countChildren(client:find(HUD .. "Toasts"), "Toast") <= 5, "알림이 쌓이지 않는다")
+	t.eq(
+		countChildren(targets, "Plank") + countChildren(targets, "Band") + countChildren(targets, "Part"),
+		0,
+		"부서진 조각이 남지 않는다"
+	)
+end)
+
+Check.group("기기와 여러 사람")
+
+test("터치: 발사 버튼을 누르고 있으면 서 있는 성의 목표를 자동으로 겨눈다", function(t)
+	local sim, client = start(t, { client = { touch = true, viewport = R.Vector2.new(844, 390) } })
+	local Layout = layoutOf(client)
+	local entry = entryOf(sim, client)
+	sim:run(7) -- 발사 버튼이 점프 버튼 옆으로 자리를 잡을 때까지
+	local fire = client:find("ArrowHud.FireButton")
+	local guiHeight = 390 - Sim.Engine.TOPBAR_INSET -- 위쪽 메뉴 줄을 뺀 높이
+	t.eq(fire.Visible, true, "터치 기기에서는 발사 버튼이 보인다")
+	t.eq(client:text(HUD .. "Hint"), "1번 성문 앞에서 발사 버튼을 누르고 있으세요", "터치용 안내")
+	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화", "키보드가 없으면 단축키를 적지 않는다")
+	t.eq(client:text(HUD .. "ArrowCard.SkinButton"), "스킨", "키보드가 없으면 단축키를 적지 않는다")
+	-- 작은 화면에서는 기준(1280x720)보다 조금 크게 그린다: 글자가 너무 작아지지 않게
+	local scale = client:find("ArrowHud.Root"):FindFirstChildOfClass("UIScale").Scale
+	t.near(scale, math.min(844 / 900, guiHeight / 540), 1e-6, "작은 화면의 배율")
+	t.ok(844 / scale >= 900 and guiHeight / scale >= 540 - 0.01, "그래도 모든 창이 화면 안에 들어간다")
+	-- 점프 버튼(70x70, 오른쪽 아래) 바로 왼쪽에 같은 크기로
+	t.eq(fire.Size, R.UDim2.fromOffset(70, 70), "버튼 크기")
+	t.eq(fire.Position, R.UDim2.fromOffset(844 - 95 - 70 - 18, guiHeight - 90), "버튼 위치")
+
+	client:moveTo(Layout.stageX(1), 5)
+	sim:run(0.2)
+	client:touchDown(fire)
+	sim:run(4)
+	t.between(client.world.stats.sent.Shoot or 0, 8, 9, "누르고 있는 동안 쏜 화살")
+	client:touchUp()
+	local sent = client.world.stats.sent.Shoot
+	sim:run(1)
+	t.eq(client.world.stats.sent.Shoot, sent, "떼면 멈춘다")
+	t.ok(entry.session.gateHp[1] <= 250 - 8 * 10, "자동 조준으로 성문에 맞는다")
+	t.eq(client.world.stats.received.Hit, sent, "모든 화살이 맞았다")
+
+	-- 화면의 다른 곳을 건드리는 것(카메라 돌리기)으로는 쏘지 않는다
+	local other = client:input(Enum.UserInputType.Touch)
+	client:fireInput("InputBegan", other, false)
+	sim:run(1)
+	client:fireInput("InputEnded", other, false)
+	t.eq(client.world.stats.sent.Shoot, sent, "버튼 밖을 눌러서는 쏘지 않는다")
+
+	-- 성 구역 밖에서는 바라보는 쪽으로 쏜다(오류 없이)
+	client:moveTo(0, 22)
+	client:touchDown(fire)
+	sim:run(1)
+	client:touchUp()
+	t.ok(client.world.stats.sent.Shoot > sent, "구역 밖에서도 쏠 수는 있다")
+end)
+
+test("게임패드: 오른쪽 트리거(R2)를 누르고 있으면 쏜다", function(t)
+	local sim, client = start(t)
+	local Layout = layoutOf(client)
+	local entry = entryOf(sim, client)
+	client:moveTo(Layout.stageX(1), 5)
+	sim:run(0.2)
+	client:keyDown(Enum.KeyCode.ButtonR2)
+	sim:run(3)
+	client:keyUp(Enum.KeyCode.ButtonR2)
+	sim:run(0.5)
+	local sent = client.world.stats.sent.Shoot or 0
+	t.between(sent, 6, 7, "쏜 화살")
+	t.ok(entry.session.gateHp[1] <= 250 - 6 * 10, "자동 조준으로 맞는다")
+	sim:run(1)
+	t.eq(client.world.stats.sent.Shoot, sent, "떼면 멈춘다")
+end)
+
+test("긴 알림은 줄을 바꿔 다 보여 준다", function(t)
+	local sim, client = start(t)
+	local Hud = client:require("ReplicatedStorage.Client.Hud")
+	sim.sched:spawn(function()
+		Hud.toast("짧은 알림")
+		Hud.toast("저장 서버에 연결하지 못했습니다. 이번 접속의 진행은 저장되지 않습니다.")
+	end)
+	local short, long
+	for _, child in client:find(HUD .. "Toasts"):GetChildren() do
+		if child.Name == "Toast" and child.Text == "짧은 알림" then
+			short = child
+		elseif child.Name == "Toast" then
+			long = child
+		end
+	end
+	t.ok(short and long, "알림 두 개")
+	t.eq(short.Size.Y.Offset, 34, "짧은 알림은 한 줄 높이")
+	t.ok(long.Size.Y.Offset >= 54, "긴 알림은 두 줄 높이(" .. long.Size.Y.Offset .. ")")
+	t.eq(long.TextWrapped, true, "줄바꿈")
+	-- 화면 크기별 배율
+	local scale = client:find("ArrowHud.Root"):FindFirstChildOfClass("UIScale").Scale
+	t.near(
+		scale,
+		(720 - Sim.Engine.TOPBAR_INSET) / 720,
+		1e-6,
+		"1280x720 창에서는 기준 크기에 가깝게(위쪽 메뉴 줄만큼만 줄어든다)"
+	)
+end)
+
+test("1인칭·시프트 고정에서는 캐릭터 방향을 건드리지 않는다(카메라가 맡는다)", function(t)
+	local sim, client = start(t)
+	local entry = entryOf(sim, client)
+	faceStage(client, 1)
+	local humanoid = client.character:FindFirstChildOfClass("Humanoid")
+	local before = client:root().CFrame
+	client.world.mouseBehavior = Enum.MouseBehavior.LockCenter
+	client:mouseDown()
+	sim:run(3)
+	t.eq(humanoid.AutoRotate, true, "자동 회전을 끄지 않는다")
+	t.eq(client:root().CFrame, before, "캐릭터를 돌리지 않는다")
+	t.ok(entry.session.gateHp[1] < 250, "화살은 그대로 나간다")
+	-- 고정을 풀면 다시 겨눈 쪽을 본다
+	client.world.mouseBehavior = Enum.MouseBehavior.Default
+	sim:run(0.5)
+	t.eq(humanoid.AutoRotate, false, "보통 때는 쏘는 동안 겨눈 쪽을 본다")
+	-- 쏘는 도중에 다시 고정으로 바꾸면 꺼 둔 자동 회전을 돌려줘야 한다(안 그러면 카메라를 따라 돌지 못한다)
+	client.world.mouseBehavior = Enum.MouseBehavior.LockCenter
+	sim:run(0.2)
+	t.eq(humanoid.AutoRotate, true, "쏘는 도중에 고정으로 바꾸면 자동 회전을 돌려준다")
+	client.world.mouseBehavior = Enum.MouseBehavior.Default
+	sim:run(0.2)
+	t.eq(humanoid.AutoRotate, false, "고정을 풀면 다시 겨눈 쪽을 본다")
+	client:mouseUp()
+	sim:run(0.2)
+	t.eq(humanoid.AutoRotate, true, "떼면 되돌린다")
+end)
+
+test("창이 포커스를 잃으면 발사가 멈춘다", function(t)
+	local sim, client = start(t)
+	faceStage(client, 1)
+	client:mouseDown()
+	sim:run(1)
+	sim.engine:fire(client.world.dm:GetService("UserInputService"), "WindowFocusReleased")
+	local sent = client.world.stats.sent.Shoot
+	sim:run(2)
+	t.eq(client.world.stats.sent.Shoot, sent, "포커스를 잃으면 멈춘다")
+end)
+
+test("두 사람: 진행은 따로이고, 서로의 화살은 보인다", function(t)
+	local sim, alice = start(t)
+	local bob = sim:addClient({ position = Vector3.new(10, 3, 22) })
+	t.ok(
+		sim:runUntil(function()
+			return bob:state() ~= nil
+		end, 20),
+		"둘째 사람도 상태를 받는다"
+	)
+	local Layout = layoutOf(alice)
+	local aliceEntry, bobEntry = entryOf(sim, alice), entryOf(sim, bob)
+
+	faceStage(alice, 1)
+	bob:moveTo(Layout.stageX(1) + 6, 30)
+	alice:mouseDown()
+	t.ok(
+		sim:runUntil(function()
+			return alice:state().profile.kills[1] >= 1
+		end, 120),
+		"첫째 사람이 성문을 부수고 보스를 잡는다"
+	)
+
+	t.eq(bobEntry.session.gateHp[1], 250, "둘째 사람의 성문은 그대로다")
+	t.eq(bobEntry.profile.gates[1], false, "둘째 사람의 진행은 그대로다")
+	t.eq(bobEntry.profile.gold, 0, "둘째 사람은 골드를 받지 않는다")
+	t.ok(targetsFolder(bob):FindFirstChild("Door1"), "둘째 사람 화면에는 문짝이 닫혀 있다")
+	t.eq(targetsFolder(bob):FindFirstChild("Boss1"), nil, "둘째 사람 화면에는 보스가 없다")
+	t.ok(targetsFolder(alice):FindFirstChild("Boss1"), "첫째 사람 화면에는 보스가 있다")
+	t.eq(bob.world.stats.received.Hit, nil, "남의 화살 결과는 받지 않는다")
+	t.eq(bob.world.stats.received.Loot, nil, "남의 전리품 소식도 받지 않는다")
+
+	-- 둘째 사람 화면에 첫째 사람의 화살이 날아간다
+	local mirror = bob.mirrors[alice.serverPlayer]
+	t.ok(mirror, "둘째 사람 화면에 첫째 사람이 있다")
+	t.eq(mirror and mirror:GetAttribute("ArrowFiring"), true, "쏘는 중 표시가 전해진다")
+	local seen = 0
+	for _ = 1, 120 do
+		sim:run(1 / 60)
+		local fx = bob.world.dm:GetService("Workspace"):FindFirstChild("ArrowFx")
+		seen = math.max(seen, fx and countChildren(fx, "Arrow") or 0)
+	end
+	t.ok(seen >= 1, "남의 화살이 보인다")
+	t.eq(bob.world.stats.sent.Shoot, nil, "둘째 사람은 쏜 적이 없다")
+
+	-- 첫째 사람이 멈추면 둘째 사람 화면의 화살도 멈춘다
+	alice:mouseUp()
+	sim:run(2)
+	local fx = bob.world.dm:GetService("Workspace"):FindFirstChild("ArrowFx")
+	t.eq(countChildren(fx, "Arrow"), 0, "멈추면 화살도 사라진다")
+
+	-- 둘째 사람도 자기 성문을 친다
+	faceStage(bob, 1)
+	bob:mouseDown()
+	sim:run(3)
+	bob:mouseUp()
+	sim:run(0.3)
+	t.ok(bobEntry.session.gateHp[1] < 250, "둘째 사람의 성문이 깎인다")
+	t.ok(aliceEntry.profile.kills[1] >= 1, "첫째 사람의 기록은 그대로")
+
+	-- 한 사람이 나가도 다른 사람은 계속한다
+	sim:removeClient(alice)
+	sim:run(1)
+	faceStage(bob, 1)
+	bob:mouseDown()
+	t.ok(
+		sim:runUntil(function()
+			return bob:state().profile.gates[1] == true
+		end, 60),
+		"남은 사람은 계속 진행한다"
+	)
+	bob:mouseUp()
+end)
+
+test("신호를 미뤄 부르는 방식(Deferred)에서도 똑같이 동작한다", function(t)
+	local sim, client = start(t, { deferred = true, patch = shrink(10) })
+	local entry = entryOf(sim, client)
+	faceStage(client, 1)
+	client:mouseDown()
+	t.ok(
+		sim:runUntil(function()
+			return client:state().profile.owned[2] == true
+		end, 200),
+		"강철 화살까지 얻는다"
+	)
+	client:mouseUp()
+	sim:run(0.5)
+	t.eq(client:state().profile, entry.profile, "양쪽 자료 일치")
+	t.ok(targetsFolder(client):FindFirstChild("Boss1"), "보스 모형")
+	client:keyPress(Enum.KeyCode.E)
+	t.eq(client:find(HUD .. "UpgradePanel").Visible, true, "강화 창")
+	local bought = buyUpgrades(sim, client)
+	t.ok(bought >= 1, "강화를 산다")
+end)
+
+test("다시 태어나면 활을 다시 받는다", function(t)
+	local sim, client = start(t)
+	sim:run(1)
+	local first = client.serverCharacter
+	client:spawnCharacter(Vector3.new(0, 3, 22))
+	sim:run(1)
+	t.ok(client.serverCharacter ~= first, "새 캐릭터")
+	t.eq(countChildren(client.serverCharacter, "활"), 1, "새 캐릭터도 활을 든다")
+	faceStage(client, 1)
+	client:mouseDown()
+	sim:run(2)
+	client:mouseUp()
+	sim:run(0.3)
+	t.ok(entryOf(sim, client).session.gateHp[1] < 250, "다시 태어난 뒤에도 쏠 수 있다")
+end)
+
+test("쓰러져 있는 동안에는 쏠 수 없다", function(t)
+	local sim, client = start(t)
+	local entry = entryOf(sim, client)
+	faceStage(client, 1)
+	client.character:FindFirstChildOfClass("Humanoid").Health = 0
+	client.serverCharacter:FindFirstChildOfClass("Humanoid").Health = 0
+	client:mouseDown()
+	sim:run(2)
+	t.eq(client.world.stats.sent.Shoot, nil, "클라이언트가 쏘지 않는다")
+	-- 클라이언트를 속여 보내도 서버가 받지 않는다
+	local Layout = layoutOf(client)
+	local x, y, z = Layout.targetCenter(1, false)
+	client:require("ReplicatedStorage.Shared.Net").Shoot:FireServer(1, Vector3.new(x, y, z))
+	sim:run(0.5)
+	t.eq(entry.session.gateHp[1], 250, "서버도 받지 않는다")
+	client:mouseUp()
+end)
+
+test("스튜디오가 아니면 시험 도구가 없고 시험용 요청도 듣지 않는다", function(t)
+	local sim, client = start(t, { studio = false })
+	local entry = entryOf(sim, client)
+	sim:run(1)
+	t.eq(client:state().studio, false, "스튜디오 아님")
+	t.eq(client:find(HUD .. "StudioTools").Visible, false, "시험 도구가 보이지 않는다")
+	t.eq(client:click(HUD .. "StudioTools.DebugGold"), false, "보이지 않는 버튼은 눌러지지 않는다")
+	local Net = client:require("ReplicatedStorage.Shared.Net")
+	Net.Action:FireServer("DebugGold")
+	Net.Action:FireServer("DebugArrow")
+	Net.Action:FireServer("DebugReset")
+	sim:run(0.5)
+	t.eq(entry.profile.gold, 0, "골드를 받지 못한다")
+	t.eq(entry.profile.owned[2], false, "화살도 받지 못한다")
+end)

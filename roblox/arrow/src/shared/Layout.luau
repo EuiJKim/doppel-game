@@ -1,0 +1,194 @@
+--!strict
+-- 맵의 배치를 숫자로만 정한다. 서버(맞았는지 판정, 맵 만들기)와 클라이언트(성문/보스 그리기)가 같이 쓴다.
+-- 좌표: 땅 윗면이 y = 0, 성은 모두 +Z(남쪽)를 보고 X축을 따라 한 줄로 서 있다.
+
+local Config = require(script.Parent:WaitForChild("Config"))
+
+export type Box = {
+	minX: number,
+	minY: number,
+	minZ: number,
+	maxX: number,
+	maxY: number,
+	maxZ: number,
+}
+
+local Layout = {}
+
+Layout.WALL_Z = -50 -- 성벽 앞면의 z
+Layout.WALL_THICK = 10 -- 성벽 두께
+Layout.ALCOVE_DEPTH = 22 -- 성문 안쪽 통로 깊이(보스가 나오기 전 숨어 있는 곳)
+Layout.FIRST_X = 96 -- 첫 성의 가운데 x
+Layout.CASTLE_GAP = 26 -- 성과 성 사이 빈틈
+Layout.ZONE_DEPTH = 120 -- 성 앞에서 "이 성 구역"으로 치는 깊이
+Layout.PLAZA_Z = 14 -- 성 앞 돌바닥이 끝나는 z(길과 맞닿는다)
+Layout.ROAD_Z = 22 -- 길의 가운데 z
+Layout.ROAD_WIDTH = 16
+Layout.SPAWN_X = 0
+Layout.SPAWN_Z = 22
+
+-- 각 성의 가운데 x를 미리 계산한다.
+local stageX: { number } = {}
+do
+	local x = Layout.FIRST_X
+	for i, stage in Config.Stages do
+		if i > 1 then
+			local prev = Config.Stages[i - 1]
+			x += (prev.castleW + stage.castleW) / 2 + Layout.CASTLE_GAP
+		end
+		stageX[i] = x
+	end
+end
+
+local last = Config.Stages[#Config.Stages]
+Layout.ISLAND_MIN_X = -70
+Layout.ISLAND_MAX_X = stageX[#stageX] + last.castleW / 2 + 50
+Layout.ISLAND_MIN_Z = -122
+Layout.ISLAND_MAX_Z = 80
+
+function Layout.stageX(stage: number): number
+	return stageX[stage]
+end
+
+-- 성문(문짝)이 차지하는 상자.
+function Layout.gateBox(stage: number): Box
+	local def = Config.Stages[stage]
+	local x = stageX[stage]
+	return {
+		minX = x - def.gateW / 2,
+		maxX = x + def.gateW / 2,
+		minY = 0,
+		maxY = def.gateH,
+		minZ = Layout.WALL_Z - 1.5,
+		maxZ = Layout.WALL_Z + 1.5,
+	}
+end
+
+-- 보스의 폭, 키, 두께.
+function Layout.bossSize(stage: number): (number, number, number)
+	local h = Config.Stages[stage].bossH
+	return h * 0.62, h, h * 0.36
+end
+
+-- 보스가 서 있는 자리(발 가운데).
+function Layout.bossFeet(stage: number): (number, number, number)
+	local _, _, depth = Layout.bossSize(stage)
+	return stageX[stage], 0, Layout.WALL_Z + 5 + depth / 2
+end
+
+-- 보스가 나오기 전에 숨어 있는 자리의 z.
+function Layout.bossHideZ(stage: number): number
+	local _, _, depth = Layout.bossSize(stage)
+	return Layout.WALL_Z - Layout.ALCOVE_DEPTH + depth / 2 + 2
+end
+
+function Layout.bossBox(stage: number): Box
+	local w, h, d = Layout.bossSize(stage)
+	local x, y, z = Layout.bossFeet(stage)
+	return {
+		minX = x - w / 2,
+		maxX = x + w / 2,
+		minY = y,
+		maxY = y + h,
+		minZ = z - d / 2,
+		maxZ = z + d / 2,
+	}
+end
+
+-- 지금 쏴야 하는 목표의 상자: 성문이 남아 있으면 성문, 부서졌으면 보스.
+function Layout.targetBox(stage: number, gateBroken: boolean): Box
+	if gateBroken then
+		return Layout.bossBox(stage)
+	end
+	return Layout.gateBox(stage)
+end
+
+-- 자동 조준이 겨누는 점.
+function Layout.targetCenter(stage: number, gateBroken: boolean): (number, number, number)
+	local box = Layout.targetBox(stage, gateBroken)
+	local y = if gateBroken then box.minY + (box.maxY - box.minY) * 0.6 else (box.minY + box.maxY) / 2
+	return (box.minX + box.maxX) / 2, y, (box.minZ + box.maxZ) / 2
+end
+
+-- 플레이어가 서 있는 성 구역 번호. 어느 성 앞도 아니면 nil.
+function Layout.zoneOf(x: number, z: number): number?
+	if z < Layout.WALL_Z - Layout.ALCOVE_DEPTH or z > Layout.WALL_Z + Layout.ZONE_DEPTH then
+		return nil
+	end
+	for i, def in Config.Stages do
+		local half = def.castleW / 2 + Layout.CASTLE_GAP / 2
+		if x >= stageX[i] - half and x < stageX[i] + half then
+			return i
+		end
+	end
+	return nil
+end
+
+-- 광선(시작점 o, 방향 d)이 상자에 닿는 거리. 방향은 길이 1이어야 한다. 닿지 않으면 nil.
+function Layout.rayBox(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, box: Box, pad: number): number?
+	local tMin = 0
+	local tMax = math.huge
+
+	local function slab(origin: number, dir: number, lo: number, hi: number): boolean
+		if math.abs(dir) < 1e-9 then
+			return origin >= lo and origin <= hi
+		end
+		local t1 = (lo - origin) / dir
+		local t2 = (hi - origin) / dir
+		if t1 > t2 then
+			t1, t2 = t2, t1
+		end
+		if t1 > tMin then
+			tMin = t1
+		end
+		if t2 < tMax then
+			tMax = t2
+		end
+		return tMin <= tMax
+	end
+
+	if not slab(ox, dx, box.minX - pad, box.maxX + pad) then
+		return nil
+	end
+	if not slab(oy, dy, box.minY - pad, box.maxY + pad) then
+		return nil
+	end
+	if not slab(oz, dz, box.minZ - pad, box.maxZ + pad) then
+		return nil
+	end
+	return tMin
+end
+
+-- 시작점에서 겨눈 점 쪽으로 쏜 화살이 어느 성의 목표에 맞는지 고른다.
+-- gates[n]은 그 플레이어가 n번 성문을 부쉈는지. 맞으면 성 번호와 거리, 아니면 nil.
+function Layout.pickStage(
+	ox: number,
+	oy: number,
+	oz: number,
+	ax: number,
+	ay: number,
+	az: number,
+	gates: { boolean },
+	range: number,
+	pad: number
+): (number?, number)
+	local dx, dy, dz = ax - ox, ay - oy, az - oz
+	local length = math.sqrt(dx * dx + dy * dy + dz * dz)
+	if length < 1e-6 or length ~= length then
+		return nil, 0
+	end
+	dx, dy, dz = dx / length, dy / length, dz / length
+
+	local best: number? = nil
+	local bestT = range
+	for i = 1, #Config.Stages do
+		local t = Layout.rayBox(ox, oy, oz, dx, dy, dz, Layout.targetBox(i, gates[i] == true), pad)
+		if t and t <= bestT then
+			best = i
+			bestT = t
+		end
+	end
+	return best, bestT
+end
+
+return Layout
