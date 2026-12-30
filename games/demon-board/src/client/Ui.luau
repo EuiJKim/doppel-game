@@ -112,7 +112,8 @@ function Ui.setEnabled(button: TextButton, enabled: boolean, onColor: Color3?)
 end
 
 -- 화면 크기에 맞춰 전체를 줄이거나 키우는 뿌리 프레임. 1280x720을 기준으로 그린다.
-function Ui.scaledRoot(gui: ScreenGui): Frame
+-- factorOf 를 주면 배율을 그 함수가 정한다(좁은 배치처럼 배치가 배율을 정할 때). 둘째 값은 "다시 맞추기" 함수다.
+function Ui.scaledRoot(gui: ScreenGui, factorOf: ((size: Vector2) -> number?)?): (Frame, () -> ())
 	local root = Instance.new("Frame")
 	root.Name = "Root"
 	root.BackgroundTransparency = 1
@@ -133,12 +134,16 @@ function Ui.scaledRoot(gui: ScreenGui): Frame
 		local base = math.min(size.X / 1280, size.Y / 720)
 		local fit = math.min(size.X / 900, size.Y / 540)
 		local factor = math.clamp(math.max(base, math.min(0.8, fit)), 0.4, 1.4)
+		local forced = if factorOf then factorOf(size) else nil
+		if forced and forced > 0 then
+			factor = forced
+		end
 		scale.Scale = factor
 		root.Size = UDim2.fromScale(1 / factor, 1 / factor)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 	update()
-	return root
+	return root, update
 end
 
 return Ui

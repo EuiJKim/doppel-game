@@ -18,6 +18,7 @@ local DemonView = require(Client:WaitForChild("DemonView"))
 local Hud = require(Client:WaitForChild("Hud"))
 local Input = require(Client:WaitForChild("Input"))
 local InputMode = require(Client:WaitForChild("InputMode"))
+local Layout = require(Client:WaitForChild("Layout"))
 local Sfx = require(Client:WaitForChild("Sfx"))
 
 local Main = {}
@@ -50,7 +51,12 @@ end
 local function cameraCFrame(): CFrame
 	local c = Config.Room.camera
 	local at = CFrame.lookAt(Vector3.new(c.pos[1], c.pos[2], c.pos[3]), Vector3.new(c.look[1], c.look[2], c.look[3]))
-	return at * CFrame.Angles(0, math.rad(c.yaw or 0), 0)
+	-- 마왕이 왼쪽 기둥(판 옆)의 가운데에 서도록, 화면비에 맞춰 카메라를 돌린다.
+	local camera = Workspace.CurrentCamera
+	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+	local l = BoardView.layout()
+	local x = if l then Layout.demonX(l, view.X) else -0.8
+	return at * CFrame.Angles(0, math.rad(Layout.cameraYaw(view.X, view.Y, c.fov, x)), 0)
 end
 
 local function holdCamera()

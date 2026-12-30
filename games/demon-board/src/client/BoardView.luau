@@ -25,12 +25,15 @@ local Ui = require(Client:WaitForChild("Ui"))
 local BoardView = {}
 
 -- 그림 하나에 그리는 사각형의 한도.
-BoardView.CAPS = { ground = 4, tower = 40, wall = 12, post = 60, enemy = 24, boss = 60, shot = 8, fx = 16 }
+BoardView.CAPS = { ground = 3, tower = 40, wall = 12, post = 40, enemy = 24, boss = 60, shot = 8, fx = 16 }
 -- 한꺼번에 날아다니는 것의 한도.
+-- 바닥 장식 타일은 이만큼의 칸마다 둘쯤 놓는다.
+BoardView.DECOR_EVERY = 8
 BoardView.POOL = { shot = 24, boom = 8, coin = 14, text = 14 }
 
 BoardView.cellClicked = Signal.new() :: Signal.Signal<number>
 BoardView.cellHovered = Signal.new() :: Signal.Signal<number>
+BoardView.rebuilt = Signal.new() :: Signal.Signal<> -- 판을 다시 그렸다(배치가 바뀌었을 수 있다)
 
 local TOWER_SPRITE = { arrow = "TowerArrow", cannon = "TowerCannon", magic = "TowerMagic", sniper = "TowerSniper" }
 local LEVEL_SPRITE = { "1", "3", "5" }
@@ -108,7 +111,7 @@ function BoardView.cellCenter(cell: number): Vector2
 	return Vector2.new(origin.X + x + layout.cell / 2, origin.Y + y + layout.cell / 2)
 end
 
-function BoardView.layout(): Layout.Result
+function BoardView.layout(): Layout.Result?
 	return layout
 end
 
@@ -189,11 +192,16 @@ local function drawGround()
 	base.BackgroundColor3 = Theme.Board.ground
 	base.Size = UDim2.fromScale(1, 1)
 	base.Parent = ground
+	-- 바닥은 큰 색 판 하나다. 칸마다 그리지 않고, 드문드문 장식 타일만 얹는다(Frame 수를 줄인다).
+	base.BackgroundColor3 = MosaicView.mainColor("TileGround1", Theme.Board.ground)
 	for cell = 1, g.cells do
 		local col, row = Grid.colRow(g, cell)
-		local tile = MosaicView.create("TileGround" .. ((col * 7 + row * 13) % 3 + 1), { px = layout.k, maxRects = BoardView.CAPS.ground })
-		tile.Position = UDim2.fromOffset((col - 1) * layout.cell, (row - 1) * layout.cell)
-		tile.Parent = ground
+		local pick = (col * 7 + row * 13) % BoardView.DECOR_EVERY
+		if pick < 1 and not g.reserved[cell] then
+			local tile = MosaicView.create("TileGround" .. (cell % 2 + 2), { px = layout.k, maxRects = BoardView.CAPS.ground })
+			tile.Position = UDim2.fromOffset((col - 1) * layout.cell, (row - 1) * layout.cell)
+			tile.Parent = ground
+		end
 	end
 	-- 문과 성(16×32 그림: 그 칸과 바로 위 칸을 차지한다).
 	for _, pair in { { "Gate", g.gate }, { "Castle", g.castle } } :: { { any } } do
@@ -224,14 +232,18 @@ local function drawPath()
 			used += 1
 			local tile: Frame = pathTiles[used]
 			if not tile then
-				-- 길 바닥 그림은 만들어 두고 자리만 옮겨 다시 쓴다.
-				local made = MosaicView.create("TilePath", { px = layout.k, maxRects = BoardView.CAPS.ground })
+				-- 길은 칸마다 색 판 하나다(만들어 두고 자리만 옮겨 다시 쓴다). 칸 사이에 가는 틈을 둬 돌길처럼 보인다.
+				local made = Instance.new("Frame")
+				made.Name = "Path"
+				made.BorderSizePixel = 0
+				made.BackgroundColor3 = MosaicView.mainColor("TilePath", Theme.Board.path)
+				made.Size = UDim2.fromOffset(layout.cell - layout.k, layout.cell - layout.k)
 				made.Parent = layers.Path
 				pathTiles[used] = made
 				tile = made
 			end
 			local x, y = cellPos(cell)
-			tile.Position = UDim2.fromOffset(x, y)
+			tile.Position = UDim2.fromOffset(x + layout.k // 2, y + layout.k // 2)
 			tile.Visible = true
 		end
 	end
@@ -341,6 +353,7 @@ function BoardView.rebuild()
 		button.Parent = buttons
 	end
 	built = true
+	BoardView.rebuilt:Fire()
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -573,6 +586,21 @@ local function onEvent(event: { any })
 				popText("+" .. tostring(math.max(1, math.floor(event[4] + 0.5))), x, y, Theme.Ui.text)
 			end
 		end
+	elseif name == "crack" then
+		-- 튼튼한 적의 갑옷이 깨졌다: 불꽃이 튀고 골드가 조금 나온다.
+		local enemy = state.enemies[event[2]]
+		if enemy then
+			local x, y = enemyPx(enemy)
+			local spark = borrow("spark", function()
+				local made = MosaicView.create("Spark", { px = layout.k, maxRects = BoardView.CAPS.fx })
+				made.Parent = layers.Fx
+				return made
+			end, 6)
+			if spark then
+				fly("spark", spark, x - layout.cell / 2, y - layout.cell / 2, x - layout.cell / 2, y - layout.cell / 2, 0.25)
+			end
+			popText("갑옷 깨짐 +" .. tostring(math.max(1, math.floor(event[3] + 0.5))), x, y, Theme.Ui.accent)
+		end
 	elseif name == "leak" then
 		castleFlash.Visible = true
 		castleFlashUntil = os.clock() + 0.3
@@ -737,7 +765,7 @@ function BoardView.start(playerGui: Instance)
 	gui = Instance.new("ScreenGui")
 	gui.Name = "DemonBoard"
 	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
+	-- 여백은 기본값을 둔다(HUD 와 같은 좌표를 쓴다).
 	gui.DisplayOrder = 1
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	area = Instance.new("ScrollingFrame")

@@ -207,9 +207,10 @@ end)
 
 test("게임 패스를 사면 로블록스에 확인한 뒤에 주고, 겉모습(판 테두리)만 바뀐다", function(t)
 	local sim, client = Play.start(t, { studio = false, patch = withPasses, data = Play.hard })
-	local rulesBefore = serde.encode("json", Play.match(sim).rules.towers)
 	Play.autoplay(sim, { client }, { idle = true })
 	sim:run(0.3)
+	-- 판이 끝난 때의 규칙(이 판에 고른 카드까지 든 것)을 적어 두고, 구매 뒤와 견준다.
+	local rulesBefore = serde.encode("json", Play.match(sim).rules.towers)
 	t.ok(client:find(Play.HUD .. "Result.Shop").Visible, "가게 줄이 보인다")
 	t.ok(client:sees("불씨 테두리 (구매)"), "살 수 있는 것")
 	t.eq(client:click(Play.HUD .. "Result.Shop.Frame_ember"), true, "누른다")
@@ -237,4 +238,33 @@ test("게임 패스를 사면 로블록스에 확인한 뒤에 주고, 겉모습
 	sim:run(0.5)
 	t.eq(Play.entryOf(sim, client).profile.frame, "ember", "안 산 것은 못 쓴다")
 	t.eq(serde.encode("json", Play.match(sim).rules.towers), rulesBefore, "규칙 수치는 그대로(돈으로 세지지 않는다)")
+end)
+
+test("저장은 고쳐 쓰기(UpdateAsync)로 하고, 저장소의 자료가 더 앞서 있으면 덮어쓰지 않는다", function(t)
+	local store = Sim.newStore("ok")
+	local sim, client = Play.start(t, { store = store, data = Play.easy })
+	t.ok(Play.autoplay(sim, { client }), "한 판")
+	sim:run(0.3)
+	-- 그사이 다른 서버가 더 뒤의 자료를 저장했다고 하자(판 수와 받은 조각이 더 많다).
+	local profile = Play.entryOf(sim, client).profile
+	local ahead = veteran()
+	ahead.shards = 999
+	ahead.runs = profile.runs + 3
+	ahead.earned = profile.earned + 500
+	put(store, client.userId, ahead)
+	local kept = store.kept or 0
+	sim:removeClient(client)
+	sim:run(3)
+	t.ok((store.kept or 0) > kept, "뒤로 가는 저장은 버렸다")
+	local data = saved(store, client.userId)
+	t.eq(data.runs, profile.runs + 3, "더 앞선 자료가 그대로 남았다")
+	t.eq(data.shards, 999, "조각도 그대로")
+	-- 보통 때는 그대로 쓴다.
+	local store2 = Sim.newStore("ok")
+	local sim2, client2 = Play.start(t, { store = store2, data = Play.easy })
+	t.ok(Play.autoplay(sim2, { client2 }), "한 판")
+	sim2:removeClient(client2)
+	sim2:run(3)
+	t.eq(saved(store2, client2.userId).runs, 1, "앞선 자료가 없으면 저장된다")
+	t.eq(store2.kept or 0, 0, "버린 저장 없음")
 end)

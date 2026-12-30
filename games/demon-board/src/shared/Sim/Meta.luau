@@ -11,17 +11,26 @@ export type Node = {
 	name: string,
 	text: string,
 	levels: number,
-	base: number, -- 첫 칸의 값
-	growth: number, -- 칸마다 값이 이 배수로 는다
+	costs: { number }, -- 칸마다의 값
+	icon: number, -- 그림 번호(TreeIconNN)
 }
 
--- 가지 다섯, 모두 12칸.
+-- 가지 다섯, 모두 15칸.
 Meta.NODES = {
-	{ id = "gold", name = "시작 골드", text = "칸마다 시작 골드 +10", levels = 3, base = 20, growth = 1.35 },
-	{ id = "dmg", name = "탑 피해", text = "칸마다 모든 탑 피해 +4%", levels = 3, base = 30, growth = 1.25 },
-	{ id = "castle", name = "성 체력", text = "칸마다 성 체력 +1", levels = 2, base = 100, growth = 2 },
-	{ id = "shards", name = "조각 수입", text = "칸마다 기억 조각 +5%", levels = 2, base = 60, growth = 1.45 },
-	{ id = "counter", name = "받아침 골드", text = "칸마다 받아침 골드 +10%p", levels = 2, base = 50, growth = 1.8 },
+	-- 값은 한 판에 버는 조각(로봇 평균 160쯤)으로 한 칸쯤 살 수 있게 고르게 올렸다. 열다섯 칸을 다 사려면 열 판쯤 걸린다.
+	-- 그래야 판이 끝날 때마다 "지금 찍을 것"이 있다. 가장 싼 칸(20)은 진 첫 판의 조각으로도 산다.
+	{ id = "gold", name = "시작 골드", text = "칸마다 시작 골드 +10", levels = 3, costs = { 20, 80, 130 }, icon = 1 },
+	{ id = "dmg", name = "탑 피해", text = "칸마다 모든 탑 피해 +3%", levels = 3, costs = { 40, 100, 150 }, icon = 4 },
+	{ id = "castle", name = "성 체력", text = "칸마다 성 체력 +2", levels = 3, costs = { 110, 150, 170 }, icon = 7 },
+	{ id = "shards", name = "조각 수입", text = "칸마다 기억 조각 +5%", levels = 3, costs = { 90, 130, 160 }, icon = 9 },
+	{
+		id = "counter",
+		name = "받아침 골드",
+		text = "칸마다 받아침 골드 +10%p",
+		levels = 3,
+		costs = { 60, 120, 150 },
+		icon = 11,
+	},
 } :: { Node }
 
 Meta.SLOTS = 0
@@ -64,7 +73,7 @@ function Meta.cost(tree: Tree?, id: string): number?
 	if level >= node.levels then
 		return nil
 	end
-	return math.floor(node.base * node.growth ^ level + 0.5)
+	return node.costs[level + 1]
 end
 
 -- 살 수 있는 가장 싼 칸과, 아직 못 사는 것 가운데 가장 가까운 칸(다음 목표).
@@ -95,11 +104,11 @@ function Meta.mods(tree: Tree?): { Mods.Mod }
 	end
 	local dmg = Meta.level(tree, "dmg")
 	if dmg > 0 then
-		table.insert(mods, { target = "flag", stat = "dmgAll", op = "add", value = 0.04 * dmg })
+		table.insert(mods, { target = "flag", stat = "dmgAll", op = "add", value = 0.03 * dmg })
 	end
 	local castle = Meta.level(tree, "castle")
 	if castle > 0 then
-		table.insert(mods, { target = "board", stat = "castleHp", op = "add", value = castle })
+		table.insert(mods, { target = "board", stat = "castleHp", op = "add", value = 2 * castle })
 	end
 	local counter = Meta.level(tree, "counter")
 	if counter > 0 then
@@ -129,6 +138,14 @@ function Meta.shards(tally: Tally, tree: Tree?): number
 	end
 	sum = math.max(Meta.MIN, sum)
 	return math.floor(sum * (1 + 0.05 * Meta.level(tree, "shards")) + 0.5)
+end
+
+-- 한 사람이 받는 조각. 그 판에 한 번도 누르지 않은 사람은 받지 못한다(켜 두기만 해서는 쌓이지 않는다).
+function Meta.award(tally: Tally, inputs: number, tree: Tree?): number
+	if inputs <= 0 then
+		return 0
+	end
+	return Meta.shards(tally, tree)
 end
 
 return Meta

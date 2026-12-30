@@ -63,7 +63,17 @@ function DataService.save(userId: number, data: any): boolean
 	end
 	for attempt = 1, ATTEMPTS do
 		local ok, result = pcall(function()
-			ds:SetAsync(keyFor(userId), data)
+			-- 덮어쓰지 않고 고쳐 쓴다. 저장소의 자료가 더 앞서 있으면(다른 서버가 뒤에 저장했으면) 그대로 둔다.
+			-- 판 수와 받은 조각의 합은 늘기만 하는 값이라, 이것이 뒤로 가는 저장은 옛 자료다.
+			ds:UpdateAsync(keyFor(userId), function(old: any): any
+				if type(old) == "table" and type(data) == "table" then
+					local oldRuns, oldEarned = tonumber(old.runs) or 0, tonumber(old.earned) or 0
+					if oldRuns > (tonumber(data.runs) or 0) or oldEarned > (tonumber(data.earned) or 0) then
+						return nil
+					end
+				end
+				return data
+			end)
 		end)
 		if ok then
 			return true

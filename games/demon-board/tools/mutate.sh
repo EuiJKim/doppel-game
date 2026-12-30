@@ -55,6 +55,28 @@ mutate "진 판에는 조각을 주지 않는다" src/shared/Sim/Meta.luau \
 mutate "공짜 대포를 썼다는 것을 화면에 알리지 않는다" src/shared/Sim/Match.luau \
 	'emit(m, "seat", slot) -- 공짜 탑을 썼다는 것을 화면에 알린다' '' "넷이서"
 
+mutate "처음부터 있던 탑과 벽을 팔 수 있다" src/shared/Sim/Board.luau \
+	'if s.start then
+		return false, "start"
+	end' '' "팔기"
+mutate "나간 사람의 탑을 팔면 골드를 받는다" src/shared/Sim/Board.luau \
+	'if s.owner == slot then
+		state.gold[slot] += Board.sellValue(state, s)
+	end' 'state.gold[slot] += Board.sellValue(state, s)' "팔기"
+mutate "파괴병이 처음부터 있던 벽도 부순다" src/shared/Sim/Grid.luau \
+	'return (s ~= nil and (s.kind ~= "wall" or s.start == true)) or g.post[n] == true' 'return (s ~= nil and s.kind ~= "wall") or g.post[n] == true' "파괴병"
+mutate "한 번도 누르지 않은 사람도 조각을 받는다" src/shared/Sim/Meta.luau \
+	'if inputs <= 0 then' 'if false then' "기억의 나무"
+mutate "굳은 뒤에도 선언이 바뀐다" src/shared/Sim/Match.luau \
+	'if not m.frozen and m.planVersion ~= board.gridVersion then' 'if m.planVersion ~= board.gridVersion then' "선언은 준비의"
+mutate "나갔다 들어오면 지원군 보상을 또 받는다" src/shared/Sim/Match.luau \
+	'board.gold[slot] = old.gold or 0' 'board.gold[slot] = (old.gold or 0) + m.rules.econ.lateGold * math.max(1, m.wave)' "나갔다 들어와도"
+mutate "아무도 누르지 않아도 새 판이 열린다" src/shared/Sim/Match.luau \
+	'if not someone then
+			return
+		end
+		m.timer -= 1' 'm.timer -= 1' "지는 판"
+
 # 마왕
 mutate "마왕이 예산을 넘겨 보낸다" src/shared/Director/init.luau \
 	'mixPool(rules, read, maxCost, primary), budget - spent)' 'mixPool(rules, read, maxCost, primary), budget - spent + 20)' "아무 판"
@@ -81,6 +103,14 @@ mutate "샀다는 신호만 믿고 게임 패스를 준다" src/server/ShopServi
 mutate "캐릭터가 세계에 놓이기 전에 자리를 잡는다" src/server/WorldBuilder.luau \
 	'while not character:IsDescendantOf(Workspace) do' 'while false do' "발코니"
 
+mutate "화면이 준비되기 전에 판이 간다" src/server/MatchService.luau \
+	'if waited < Config.Net.readyWait then' 'if false then' "새 판은"
+mutate "결과의 조각 표를 빈 칸이 있는 표로 보낸다" src/server/MatchService.luau \
+	'table.insert(bySlot, { slot, shards })' 'bySlot[slot] = shards :: any' "앞자리가"
+mutate "남의 처치로도 첫 처치 단계를 적는다" src/server/MatchService.luau \
+	'if slot == tower.owner then' 'if true then' "첫걸음 3"
+mutate "저장소의 자료가 앞서 있어도 덮어쓴다" src/server/DataService.luau \
+	'if oldRuns > (tonumber(data.runs) or 0) or oldEarned > (tonumber(data.earned) or 0) then' 'if false then' "고쳐 쓰기"
 mutate "처음 온 사람의 단계를 여러 번 적는다" src/server/Funnel.luau \
 	'seen[index] = true' 'seen[index] = false' "일곱 단계"
 mutate "다시 온 사람의 단계도 적는다" src/server/Funnel.luau \
@@ -95,6 +125,19 @@ mutate "터치에서 한 번 눌러도 놓인다" src/client/Input.luau \
 	'if InputMode.get() == "touch" and pendingCell ~= cell then' 'if false then' "터치"
 mutate "적 묶음을 돌려쓰지 않고 매번 새로 만든다" src/client/BoardView.luau \
 	'local view = pool and table.remove(pool)' 'local view = nil :: any' "60마리"
+
+mutate "휴대전화에서도 넓은 배치를 쓴다(판이 잘린다)" src/client/Layout.luau \
+	'if touch and k < minK then' 'if false then' "휴대전화"
+mutate "마왕 창을 채팅 창 자리(왼쪽 위)에 둔다" src/client/Hud.luau \
+	'setBox(demonPanel, 1, 0, UDim2.new(1, -8, 0, 56), UDim2.fromOffset(COLUMN, 330))' 'setBox(demonPanel, 0, 0, UDim2.new(0, 8, 0, 66), UDim2.fromOffset(COLUMN, 330))' "표시는"
+mutate "카메라 각도를 화면비와 상관없이 고정한다" src/client/Layout.luau \
+	'local tanH = math.tan(halfV) * (width / math.max(1, height))' 'local tanH = math.tan(halfV) * (16 / 9)' "화면 크기"
+mutate "게임패드로 창의 단추를 고를 수 없다" src/client/Hud.luau \
+	'GuiService.SelectedObject = want' '' "게임패드"
+mutate "카드·결과 창 뒤에 깔개가 없다" src/client/Hud.luau \
+	'dim.Visible = cardPanel.Visible or resultPanel.Visible' 'dim.Visible = false' "깔개"
+mutate "바닥을 칸마다 그린다" src/client/BoardView.luau \
+	'if pick < 1 and not g.reserved[cell] then' 'if true then' "60마리"
 
 rojo build default.project.json -o build/DemonBoard.rbxl >/dev/null
 echo

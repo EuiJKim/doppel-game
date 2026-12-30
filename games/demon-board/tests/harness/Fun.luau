@@ -90,24 +90,42 @@ Fun.spend = spend
 -- seeds 개의 씨앗으로 모든 줄을 잰다. 돌려주는 값: 줄 목록, 원자료.
 function Fun.measure(P, seeds: number, progress: ((string) -> ())?)
 	local say = progress or function() end
-	local function batch(bot, runs, tree, offset)
+	local function batch(bot, runs, tree, offset, count)
 		local games = {}
+		local bots = {}
+		for index = 1, count or 1 do
+			bots[index] = bot
+		end
 		for seed = 1, seeds do
-			games[seed] = Runner.play(P, { seed = seed + (offset or 0), bots = { bot }, runs = runs, tree = tree })
+			games[seed] = Runner.play(P, { seed = seed + (offset or 0), bots = bots, runs = runs, tree = tree })
 		end
 		return games
 	end
+	-- 견줌은 봐주기가 끝난 판(넷째 판)에서, 강화 없이 한다.
+	local BASE = 3
 
 	say("가만 로봇(첫 판)")
 	local idle = batch("idle", 0)
 	say("느긋 로봇(첫 판)")
 	local relaxed = batch("relaxed", 0)
-	say("보통 로봇(둘째 판, 강화 없음)")
-	local normal = batch("normal", 1)
-	say("계산 로봇(둘째 판, 강화 없음)")
-	local calc = batch("calc", 1)
-	say("선언 무시 로봇(둘째 판, 강화 없음)")
-	local ignore = batch("ignore", 1)
+	say("느린 사람 로봇(첫 판)")
+	local slowFirst = batch("slow", 0)
+	say("보통 로봇(넷째 판, 강화 없음)")
+	local normal = batch("normal", BASE)
+	say("계산 로봇")
+	local calc = batch("calc", BASE)
+	say("눈가림 로봇(같은 추천, 선언만 가림)")
+	local blind = batch("blind", BASE)
+	say("선언 무시 로봇(고르게 짓기)")
+	local ignore = batch("ignore", BASE)
+	say("반대로 로봇")
+	local contrary = batch("contrary", BASE)
+	say("느린 사람 · 늦게 짓기 · 미로 로봇")
+	local slow = batch("slow", BASE)
+	local late = batch("late", BASE)
+	local maze = batch("maze", BASE)
+	say("둘 · 셋 · 넷이서(보통 로봇)")
+	local crowd = { normal, batch("normal", BASE, nil, nil, 2), batch("normal", BASE, nil, nil, 3), batch("normal", BASE, nil, nil, 4) }
 
 	say("보통 로봇의 열 판(판마다 조각으로 강화)")
 	local career = {} -- [판 번호] = 그 판들의 목록
@@ -137,7 +155,7 @@ function Fun.measure(P, seeds: number, progress: ((string) -> ())?)
 	end
 
 	local all = {}
-	for _, games in { relaxed, normal, calc, ignore, upgraded } do
+	for _, games in { relaxed, normal, calc, ignore, blind, slow, late, upgraded } do
 		for _, game in games do
 			table.insert(all, game)
 		end
@@ -197,32 +215,55 @@ function Fun.measure(P, seeds: number, progress: ((string) -> ())?)
 		"느긋 로봇"
 	)
 	-- 5
-	local rates = {
-		string.format("느긋 %.0f", mean(column(relaxed, "perMinute"))),
-		string.format("보통 %.0f", mean(column(normal, "perMinute"))),
-		string.format("계산 %.0f", mean(column(calc, "perMinute"))),
-	}
-	local lowest = math.min(mean(column(relaxed, "perMinute")), mean(column(normal, "perMinute")), mean(column(calc, "perMinute")))
-	row("분당 보상 사건", "판 평균 20 이상", table.concat(rates, ", "), lowest >= 20, "같은 종류 0.5초 안은 1번")
-	-- 6
-	local gaps, worst, over, played = {}, 0, 0, 0
-	for _, pair in { { "느긋", relaxed }, { "보통", normal }, { "계산", calc } } do
-		local list = column(pair[2], "longestGap")
-		worst = math.max(worst, maxOf(list))
-		for _, gap in list do
-			played += 1
-			if gap > 8 then
-				over += 1
-			end
-		end
-		table.insert(gaps, string.format("%s %.1f초", pair[1], maxOf(list)))
+	local trio = { { "느긋", relaxed }, { "보통", normal }, { "계산", calc }, { "느린 사람", slow } }
+	local withPress, withoutPress, lowest = {}, {}, math.huge
+	for _, pair in trio do
+		table.insert(withPress, string.format("%s %.0f", pair[1], mean(column(pair[2], "perMinute"))))
+		table.insert(withoutPress, string.format("%s %.0f", pair[1], mean(column(pair[2], "passivePerMinute"))))
+		lowest = math.min(lowest, mean(column(pair[2], "passivePerMinute")))
 	end
 	row(
-		"보상 사이 가장 긴 빈틈",
+		"분당 보상 사건",
+		"판 평균 20 이상(누름을 뺀 값으로 판정)",
+		string.format("누름을 뺀 값: %s. 누름까지 세면: %s", table.concat(withoutPress, ", "), table.concat(withPress, ", ")),
+		lowest >= 20,
+		"같은 종류 0.5초 안은 1번. 누름 = 놓기·강화, 카드 고르기, 일찍 부름"
+	)
+	-- 6
+	local function gapRow(key)
+		local parts, worst, over, played, over12 = {}, 0, 0, 0, 0
+		for _, pair in trio do
+			local list = column(pair[2], key)
+			worst = math.max(worst, maxOf(list))
+			for _, gap in list do
+				played += 1
+				if gap > 8 then
+					over += 1
+				end
+				if gap > 12 then
+					over12 += 1
+				end
+			end
+			table.insert(parts, string.format("%s %.1f초(중앙값 %.1f)", pair[1], maxOf(list), median(list)))
+		end
+		return string.format("%s. 8초를 넘긴 판 %d / %d, 12초를 넘긴 판 %d", table.concat(parts, ", "), over, played, over12),
+			worst
+	end
+	local pressText, pressWorst = gapRow("longestGap")
+	local passiveText, passiveWorst = gapRow("passiveGap")
+	row(
+		"보상 사이 가장 긴 빈틈(누름을 뺀 값)",
 		"8초 이하",
-		string.format("가장 긴 판: %s. 8초를 넘긴 판 %d / %d", table.concat(gaps, ", "), over, played),
-		worst <= 8,
-		"결과 화면은 빼고 잰다"
+		"가장 긴 판: " .. passiveText,
+		passiveWorst <= 8,
+		"결과 화면은 빼고 잰다. 판정은 이 줄로 한다"
+	)
+	row(
+		"보상 사이 가장 긴 빈틈(누름까지 세면)",
+		"8초 이하",
+		"가장 긴 판: " .. pressText,
+		pressWorst <= 8,
+		"놓기·강화·카드 고르기·일찍 부름도 보상으로 센 값"
 	)
 	-- 7
 	local lengths = {}
@@ -273,6 +314,27 @@ function Fun.measure(P, seeds: number, progress: ((string) -> ())?)
 		can / total >= 0.95,
 		"새로 짓거나, 지은 상성 탑을 올릴 골드"
 	)
+	local okFrozen, allFrozen, flips = 0, 0, 0
+	for _, games in { relaxed, normal, calc, slow } do
+		for _, game in games do
+			okFrozen += game.frozenOk
+			allFrozen += game.frozenDeclares
+			flips += game.flips
+		end
+	end
+	row(
+		"굳은 선언에 받아칠 수 있었나",
+		"95% 이상",
+		string.format(
+			"%.1f%% (%d / %d 습격). 처음 선언과 굳은 선언의 주력이 달랐던 습격 %.1f%%",
+			okFrozen / allFrozen * 100,
+			okFrozen,
+			allFrozen,
+			flips / allFrozen * 100
+		),
+		okFrozen / allFrozen >= 0.95,
+		"선언이 굳는 순간(일찍 불렀으면 그 순간) 상성 탑이 서 있거나 살 골드가 있었나"
+	)
 	-- 10
 	local overlaps = {}
 	for _, games in { normal, calc } do
@@ -301,7 +363,13 @@ function Fun.measure(P, seeds: number, progress: ((string) -> ())?)
 		"석 장 모두 붙을 탑이 없는 경우"
 	)
 	-- 12
-	row("느긋 봇의 첫 판 승률", "90% 이상", string.format("%.1f%%", winRate(relaxed)), winRate(relaxed) >= 90, "")
+	row(
+		"느긋 봇의 첫 판 승률",
+		"90% 이상",
+		string.format("%.1f%% (느린 사람 로봇의 첫 판 %.1f%%)", winRate(relaxed), winRate(slowFirst)),
+		winRate(relaxed) >= 90,
+		"느린 사람 = 첫 입력 8초, 1.5초에 한 번"
+	)
 	-- 13
 	local later = {}
 	local perGame = {}
@@ -314,10 +382,19 @@ function Fun.measure(P, seeds: number, progress: ((string) -> ())?)
 		table.insert(perGame, string.format("%.0f", winRate(career[index])))
 	end
 	local rate = winRate(later)
+	local wentBuyable = buyable / careerGames * 100
+	row(
+		"판 끝에 찍을 나무 칸이 있나",
+		"80% 이상",
+		string.format("%.0f%% (%d / %d 판)", wentBuyable, buyable, careerGames),
+		wentBuyable >= 80,
+		"보통 로봇의 열 판. 판이 끝난 순간 살 수 있는 칸이 하나라도 있는 판"
+	)
+	local drop = winRate(career[1]) - winRate(career[2])
 	row(
 		"보통 봇의 2~10판 승률",
 		"60~75%",
-		string.format("%.1f%% (판마다: %s)", rate, table.concat(perGame, " ")),
+		string.format("%.1f%% (판마다: %s). 첫 판에서 둘째 판으로의 낙차 %.0f%%p", rate, table.concat(perGame, " "), drop),
 		rate >= 60 and rate <= 75,
 		"판마다 조각으로 싼 칸부터 강화"
 	)
@@ -335,9 +412,15 @@ function Fun.measure(P, seeds: number, progress: ((string) -> ())?)
 	row(
 		"지는 판 포함, 판 끝 기억 조각",
 		"20 이상",
-		string.format("가장 적은 판 %d (진 판 %d개의 평균 %.0f)", least, #lostShards, mean(lostShards)),
-		least >= 20,
-		""
+		string.format(
+			"가장 적은 판 %d (진 판 %d개의 평균 %.0f). 한 번도 안 누른 가만 로봇은 %d",
+			least,
+			#lostShards,
+			mean(lostShards),
+			maxOf(column(idle, "shards"))
+		),
+		least >= 20 and maxOf(column(idle, "shards")) == 0,
+		"한 번이라도 누른 사람의 판. 가만히 있으면 0 이어야 한다"
 	)
 	-- 15
 	local hp0, hp1 = {}, {}
@@ -376,24 +459,112 @@ function Fun.measure(P, seeds: number, progress: ((string) -> ())?)
 		return reached, if reached > 0 then held / reached * 100 else 0
 	end
 	local nReach, nHold = fifth(normal)
+	local bReach, bHold = fifth(blind)
 	local iReach, iHold = fifth(ignore)
-	local diff = winRate(normal) - winRate(ignore)
+	local readGain = winRate(normal) - winRate(blind)
 	row(
 		"읽기가 살아 있나",
-		"받아친 봇의 승률이 15%p 이상 높다",
+		"선언을 본 봇이 선언만 가린 봇보다 15%p 이상 높다",
 		string.format(
 			"판 승률 %.1f%% 대 %.1f%% (%+.1f%%p). 다섯째 습격까지 간 판만: %.1f%% (%d판) 대 %.1f%% (%d판) (%+.1f%%p)",
 			winRate(normal),
+			winRate(blind),
+			readGain,
+			nHold,
+			nReach,
+			bHold,
+			bReach,
+			nHold - bHold
+		),
+		readGain >= 15 and bReach >= 50,
+		"보통 로봇 대 눈가림 로봇(같은 추천, 선언만 못 봄). 같은 씨앗, 넷째 판, 강화 없음"
+	)
+	local ignoreGain = winRate(normal) - winRate(ignore)
+	row(
+		"선언을 무시해도 판이 되나",
+		"무시 봇 승률 25~45%, 보통 봇이 15~35%p 높다",
+		string.format(
+			"무시(고르게) %.1f%%, 보통과의 차이 %+.1f%%p. 다섯째 습격까지 간 판만: %.1f%% (%d판) 대 %.1f%% (%d판). 반대로 짓는 봇 %.1f%%",
 			winRate(ignore),
-			diff,
+			ignoreGain,
 			nHold,
 			nReach,
 			iHold,
 			iReach,
-			nHold - iHold
+			winRate(contrary)
 		),
-		diff >= 15 and nHold - iHold >= 15,
-		"보통 로봇 대 선언 무시 로봇. 같은 씨앗, 둘째 판, 강화 없음"
+		winRate(ignore) >= 25 and winRate(ignore) <= 45 and ignoreGain >= 15 and ignoreGain <= 35 and iReach >= 50,
+		"무시 = 상성을 안 보고 네 종류에 골드를 고르게. 반대로 = 선언에 가장 안 듣는 탑만"
+	)
+	local function leaksOf(games)
+		return mean(column(games, "leaks"))
+	end
+	row(
+		"받아치면 더 벌고 덜 새나",
+		"(기준 없음. 읽어 볼 값)",
+		string.format(
+			"번 골드: 보통 %.0f, 눈가림 %.0f, 무시 %.0f. 샌 적: 보통 %.1f, 눈가림 %.1f, 무시 %.1f. 조각: 보통 %.0f, 눈가림 %.0f, 무시 %.0f",
+			mean(column(normal, "earned")),
+			mean(column(blind, "earned")),
+			mean(column(ignore, "earned")),
+			leaksOf(normal),
+			leaksOf(blind),
+			leaksOf(ignore),
+			mean(column(normal, "shards")),
+			mean(column(blind, "shards")),
+			mean(column(ignore, "shards"))
+		),
+		true,
+		"판 평균"
+	)
+	row(
+		"다르게 두는 사람들",
+		"(기준 없음. 읽어 볼 값)",
+		string.format("느린 사람 %.1f%%, 늦게 짓기 %.1f%%, 계산 %.1f%%", winRate(slow), winRate(late), winRate(calc)),
+		true,
+		'늦게 짓기 = 준비 때는 "덤벼"만 누르고 굳은 선언을 본 뒤 습격 중에 짓는다'
+	)
+	local mazeGain = winRate(maze) - winRate(normal)
+	row(
+		"벽을 더 지으면 이득인가",
+		"미로 봇이 보통 봇보다 낮지 않다",
+		string.format(
+			"미로 %.1f%% 대 보통 %.1f%% (%+.1f%%p). 샌 적 %.1f 대 %.1f",
+			winRate(maze),
+			winRate(normal),
+			mazeGain,
+			leaksOf(maze),
+			leaksOf(normal)
+		),
+		mazeGain >= 0,
+		"미로 = 보통처럼 하되 준비 때마다 탑이 덮는 길이 늘어나는 칸에 벽을 먼저 놓는다"
+	)
+	local crowdRates, crowdOk = {}, true
+	for count = 1, 4 do
+		local rate = winRate(crowd[count])
+		table.insert(crowdRates, string.format("%d명 %.1f%%", count, rate))
+		if math.abs(rate - winRate(normal)) > 15 then
+			crowdOk = false
+		end
+	end
+	row(
+		"여럿일 때의 승률",
+		"혼자와 ±15%p 안",
+		table.concat(crowdRates, ", "),
+		crowdOk,
+		"모두 보통 로봇. 넷째 판, 강화 없음"
+	)
+	local ownCounter = column(relaxed, "firstOwnCounter")
+	row(
+		"첫 받아침을 내 탑이 했나",
+		"(기준 없음. 읽어 볼 값)",
+		string.format(
+			"느긋 로봇 첫 판: 내가 놓은 탑의 첫 받아침 중앙값 %.1f초 (못 본 판 %d)",
+			median(ownCounter),
+			seeds - #ownCounter
+		),
+		true,
+		"처음부터 있던 화살탑이 한 받아침은 빼고"
 	)
 
 	local raw = {
@@ -407,6 +578,7 @@ function Fun.measure(P, seeds: number, progress: ((string) -> ())?)
 		buyable = buyable / careerGames * 100,
 		calcWin = winRate(calc),
 		ignoreWin = winRate(ignore),
+		blindWin = winRate(blind),
 	}
 	return rows, raw
 end

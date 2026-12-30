@@ -163,7 +163,9 @@ function Play.sameGrid(sim, client)
 	local mine = client:state().grid
 	for cell, s in server do
 		local c = mine[cell]
-		if not c or c.kind ~= s.kind or c.level ~= s.level or c.owner ~= s.owner then
+		-- 처음부터 있던 것은 화면에 주인 -1 로 간다(아무도 못 판다는 표시).
+		local owner = if s.start then -1 else s.owner
+		if not c or c.kind ~= s.kind or c.level ~= s.level or c.owner ~= owner then
 			return false, "칸 " .. cell
 		end
 	end

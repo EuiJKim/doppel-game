@@ -40,6 +40,26 @@ local function sizeOf(name)
 	return sizes[name][1], sizes[name][2], sizes[name][3]
 end
 
+local DECOR_EVERY = 8 -- BoardView.DECOR_EVERY 와 같다
+
+-- 그림에서 가장 넓은 사각형의 색(MosaicView.mainColor 와 같은 셈).
+local function mainColor(name, fallback)
+	local ok, sprite = pcall(P.get, "Sprites." .. name)
+	if not ok or type(sprite) ~= "table" then
+		return fallback
+	end
+	local frame = sprite.frames[1]
+	local best, bestArea = 0, 0
+	for at = 1, #frame, 5 do
+		local area = frame[at + 2] * frame[at + 3]
+		if area > bestArea then
+			best, bestArea = frame[at + 4], area
+		end
+	end
+	local c = sprite.palette[best]
+	return if c then { c[1], c[2], c[3] } else fallback
+end
+
 local function newGame(seed)
 	local m = Match.new({ seed = seed, mode = "quick" })
 	local memory = { name = "별이", runs = 1, wins = 0, openers = {}, mains = {} }
@@ -64,15 +84,34 @@ local function boardScene(name, note, m)
 	local function say(x, y, text, size, color)
 		table.insert(texts, { x = x, y = y, text = text, size = size or 8, color = color or WHITE })
 	end
+	-- 바닥과 길은 게임 화면(BoardView)과 같게 그린다: 바닥은 큰 색 판 하나에 드문 장식 타일, 길은 칸마다 색 판 하나.
+	local rects = {}
+	table.insert(
+		rects,
+		{ x = 0, y = 0, w = g.cols * CELL, h = g.rows * CELL, color = mainColor("TileGround1", { 46, 40, 60 }), alpha = 1, after = 0 }
+	)
 	for cell = 1, g.cells do
 		local col, row = Grid.colRow(g, cell)
-		put("TileGround" .. ((col * 7 + row * 13) % 3 + 1), (col - 1) * CELL, (row - 1) * CELL)
+		if (col * 7 + row * 13) % DECOR_EVERY < 1 and not g.reserved[cell] then
+			put("TileGround" .. (cell % 2 + 2), (col - 1) * CELL, (row - 1) * CELL)
+		end
 	end
+	local pathColor = mainColor("TilePath", { 88, 74, 70 })
+	local seen = {}
 	for _, gate in g.gate do
 		for _, cell in Grid.path(g, board.field, gate, 0) do
-			if not g.reserved[cell] then
+			if not g.reserved[cell] and not seen[cell] then
+				seen[cell] = true
 				local col, row = Grid.colRow(g, cell)
-				put("TilePath", (col - 1) * CELL, (row - 1) * CELL)
+				table.insert(rects, {
+					x = (col - 1) * CELL,
+					y = (row - 1) * CELL,
+					w = CELL - 1,
+					h = CELL - 1,
+					color = pathColor,
+					alpha = 1,
+					after = #layers,
+				})
 			end
 		end
 	end
@@ -180,6 +219,7 @@ local function boardScene(name, note, m)
 		margin = MARGIN,
 		layers = layers,
 		texts = texts,
+		rects = rects,
 	}
 end
 
@@ -192,46 +232,137 @@ local function cardNumber(id)
 	return nil
 end
 
--- 판 위에 카드 석 장을 얹는다.
+local RARITY = { common = { 170, 160, 190 }, rare = { 90, 150, 240 }, epic = { 180, 100, 240 } } -- Theme.Rarity 와 같은 색
+local PANEL = { 30, 24, 44 }
+
+-- 판(여백까지)을 어둡게 덮는 깔개. 지금까지의 그림 위에, 뒤에 얹는 것 아래에 그린다.
+local function dim(scene)
+	scene.rects = scene.rects or {}
+	local m = scene.margin
+	table.insert(scene.rects, {
+		x = 0 - m[1],
+		y = 0 - m[2],
+		w = scene.cols * CELL + m[1] + m[3],
+		h = scene.rows * CELL + m[2] + m[4],
+		color = { 0, 0, 0 },
+		alpha = 0.6,
+		after = #scene.layers,
+	})
+end
+
+-- 글을 width 글자쯤에서 낱말 단위로 줄을 나눈다. 줄 수가 넘치면 마지막 줄 끝에 … 를 붙인다.
+local function wrap(text, width, maxLines)
+	local lines, line = {}, ""
+	for word in string.gmatch(text, "%S+") do
+		if line ~= "" and utf8.len(line .. " " .. word) > width then
+			table.insert(lines, line)
+			line = word
+		else
+			line = if line == "" then word else line .. " " .. word
+		end
+	end
+	table.insert(lines, line)
+	if #lines > maxLines then
+		lines[maxLines] ..= "…"
+		for index = #lines, maxLines + 1, -1 do
+			lines[index] = nil
+		end
+	end
+	return lines
+end
+
+-- 판 위에 깔개를 깔고 카드 석 장을 얹는다. 카드 틀은 두 배(64×88)로 그린다.
+-- 이름은 틀의 글 자리(tags 의 text=7,28,18,11 → 두 배로 14,56,36,22) 안에, 희귀도와 효과는 카드 바로 아래에 가운데 정렬로 적는다.
 local function withCards(scene, offers)
+	dim(scene)
+	local width = scene.cols * CELL
+	local step = 80
+	local x0 = (width - (step * 2 + 64)) // 2
+	local y0 = 14
 	for index, id in offers do
 		local card = Cards.get(id)
 		if card then
-			local x = 40 + (index - 1) * 64
+			local x = x0 + (index - 1) * step
+			local center = x + 32
+			local color = RARITY[card.rarity] or RARITY.common
 			local frame = if card.rarity == "epic" then "CardEpic" elseif card.rarity == "rare" then "CardRare" else "CardCommon"
-			table.insert(scene.layers, { sprite = frame, x = x, y = 34 })
+			table.insert(scene.layers, { sprite = frame, x = x, y = y0, scale = 2 })
 			local number = cardNumber(id)
-			table.insert(scene.layers, { sprite = if number then string.format("CardIcon%02d", number) else "IconGold", x = x + 8, y = 42 })
-			table.insert(scene.texts, { x = x - 6, y = 82, text = card.name, size = 8, color = WHITE })
-			table.insert(scene.texts, { x = x - 6, y = 93, text = Cards.RARITY_NAME[card.rarity] or "", size = 6, color = DIM })
+			-- 그림 자리(picture=7,5,19,18 → 두 배로 14,10,38,36)의 가운데에 16×16 그림을 두 배로.
+			table.insert(scene.layers, {
+				sprite = if number then string.format("CardIcon%02d", number) else "IconGold",
+				x = x + 14 + (38 - 32) // 2,
+				y = y0 + 10 + (36 - 32) // 2,
+				scale = 2,
+			})
+			local nameLines = wrap(card.name, 6, 2)
+			for line, text in nameLines do
+				table.insert(scene.texts, {
+					x = center,
+					y = y0 + 56 + (22 - #nameLines * 9) // 2 + (line - 1) * 9,
+					text = text,
+					size = 7,
+					color = color,
+					align = "center",
+				})
+			end
+			table.insert(scene.texts, {
+				x = center,
+				y = y0 + 90,
+				text = Cards.RARITY_NAME[card.rarity] or "",
+				size = 6,
+				color = color,
+				align = "center",
+			})
+			for line, text in wrap(card.text, 12, 3) do
+				table.insert(
+					scene.texts,
+					{ x = center, y = y0 + 98 + (line - 1) * 8, text = text, size = 6, color = WHITE, align = "center" }
+				)
+			end
 		end
 	end
-	table.insert(scene.texts, { x = 70, y = 18, text = "강화를 하나 고르세요", size = 10, color = GOLD })
+	table.insert(scene.texts, { x = width // 2, y = 2, text = "강화를 하나 고르세요", size = 10, color = GOLD, align = "center" })
 	return scene
 end
 
+-- 판 위에 깔개를 깔고 결과 창(어두운 판)을 얹는다.
 local function withResult(scene, m)
+	dim(scene)
+	local width, height = scene.cols * CELL, scene.rows * CELL
+	local center = width // 2
+	table.insert(scene.rects, { x = 28, y = 14, w = width - 56, h = height - 28, color = PANEL, alpha = 0.96, after = #scene.layers })
 	local result = m.result
 	local shards = Meta.shards(result.tally, {})
 	local title = if result.won
 		then "마왕의 부관을 막아냈다!"
 		else string.format("성이 무너졌다 (습격 %d/%d)", result.wave, m.rules.waves)
-	table.insert(scene.texts, { x = 44, y = 30, text = title, size = 12, color = if result.won then GOLD else RED })
-	table.insert(scene.layers, { sprite = "Shard", x = 60, y = 54 })
-	table.insert(scene.texts, { x = 80, y = 58, text = string.format("기억 조각 +%d", shards), size = 10, color = { 120, 200, 230 } })
+	table.insert(scene.texts, { x = center, y = 24, text = title, size = 12, color = if result.won then GOLD else RED, align = "center" })
+	table.insert(scene.layers, { sprite = "Shard", x = center - 52, y = 48 })
+	table.insert(scene.texts, {
+		x = center + 8,
+		y = 52,
+		text = string.format("기억 조각 +%d", shards),
+		size = 10,
+		color = { 120, 200, 230 },
+		align = "center",
+	})
 	local buy, goal, short = Meta.next({}, shards)
 	local line = if buy
 		then string.format('지금 찍을 수 있다: "%s"', buy.name)
 		elseif goal then string.format('조각 %d개만 더 모으면 "%s"', short, goal.name)
 		else ""
-	table.insert(scene.texts, { x = 44, y = 80, text = line, size = 8, color = GREEN })
-	table.insert(scene.texts, { x = 100, y = 104, text = "다시!", size = 12, color = WHITE })
+	table.insert(scene.texts, { x = center, y = 76, text = line, size = 8, color = GREEN, align = "center" })
+	table.insert(scene.rects, { x = center - 36, y = 98, w = 72, h = 20, color = { 196, 70, 60 }, alpha = 1, after = #scene.layers })
+	table.insert(scene.texts, { x = center, y = 102, text = "다시!", size = 12, color = WHITE, align = "center" })
 	return scene
 end
 
 local function save(scene)
 	fs.writeFile(OUT .. "/" .. scene.name .. ".json", serde.encode("json", scene, true) .. "\n")
-	print(string.format("  %s.json  그림 %d개, 글 %d개", scene.name, #scene.layers, #scene.texts))
+	print(
+		string.format("  %s.json  그림 %d개, 글 %d개, 사각형 %d개", scene.name, #scene.layers, #scene.texts, #(scene.rects or {}))
+	)
 end
 
 local seed = tonumber(process.args[1]) or 4

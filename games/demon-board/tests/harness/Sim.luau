@@ -113,6 +113,26 @@ function Sim:attachStore(world, store)
 		store.lastSetAt[key] = sched.now
 		store.data[key] = serde.encode("json", value)
 	end
+	function handle.UpdateAsync(_self, key, transform)
+		assert(type(key) == "string" and type(transform) == "function", "UpdateAsync(키, 함수)")
+		sched:wait(store.setDelay or store.delay)
+		store.sets += 1
+		maybeFail()
+		local raw = store.data[key]
+		local value = transform(if raw == nil then nil else serde.decode("json", raw))
+		if value == nil then
+			store.kept = (store.kept or 0) + 1 -- 함수가 nil 을 돌려주면 쓰지 않는다
+			return nil
+		end
+		checkStorable(value, key)
+		local last = store.lastSetAt[key]
+		if last then
+			store.minInterval = math.min(store.minInterval, sched.now - last)
+		end
+		store.lastSetAt[key] = sched.now
+		store.data[key] = serde.encode("json", value)
+		return value
+	end
 	store.handle = handle
 	store.lastSetAt = {} -- 서버가 바뀌면 시계도 새로 시작한다
 	world.datastore = store

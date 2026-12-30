@@ -74,6 +74,12 @@ function Grid.field(g: Grid, blocked: { [number]: any }): { number }
 	return dist
 end
 
+-- 파괴병이 지나갈 수도 부술 수도 없는 칸인가. 탑, 기둥, 그리고 처음부터 있던 벽 뼈대가 그렇다.
+local function solid(g: Grid, grid: { [number]: any }, n: number): boolean
+	local s = grid[n]
+	return (s ~= nil and (s.kind ~= "wall" or s.start == true)) or g.post[n] == true
+end
+
 -- 파괴병의 거리 장. 벽은 wallCost 걸음을 더 치르고 지나갈 수 있다(부수는 시간). 탑은 못 지나간다.
 -- grid[칸] = { kind = ... } 또는 nil.
 function Grid.breakField(g: Grid, grid: { [number]: any }, wallCost: number): { number }
@@ -95,8 +101,7 @@ function Grid.breakField(g: Grid, grid: { [number]: any }, wallCost: number): { 
 		local structure = grid[at]
 		local d = dist[at] + (if structure and structure.kind == "wall" then 1 + wallCost else 1)
 		for _, n in neigh[at] do
-			local s = grid[n]
-			if (s and s.kind ~= "wall") or g.post[n] then
+			if solid(g, grid, n) then
 				continue
 			end
 			if d < dist[n] then
@@ -130,7 +135,7 @@ function Grid.nextBreak(g: Grid, field: { number }, grid: { [number]: any }, ind
 	local bestDist = Grid.FAR
 	for _, n in g.neigh[if variant == 1 then 2 else 1][index] do
 		local s = grid[n]
-		if (s and s.kind ~= "wall") or g.post[n] then
+		if solid(g, grid, n) then
 			continue
 		end
 		local d = field[n] + (if s then 1 + wallCost + 1e-3 else 1)

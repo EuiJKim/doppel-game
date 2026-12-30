@@ -38,6 +38,7 @@ local REASONS: { [string]: string } = {
 	enemy = "적이 서 있는 칸입니다.",
 	limit = "더 지을 수 없습니다.",
 	owner = "내가 놓은 것만 팔 수 있습니다.",
+	start = "처음부터 있던 것은 팔 수 없습니다.",
 	max = "이미 끝까지 올렸습니다.",
 	cell = "지을 수 없는 칸입니다.",
 	shards = "기억 조각이 모자랍니다.",
@@ -56,6 +57,7 @@ local buckets: { [Player]: Bucket } = {}
 local cursorBuckets: { [Player]: Bucket } = {}
 local extra: { { any } } = {} -- 규칙 밖의 사건(손가락 자리)
 local acc = 0
+local waited = 0 -- 새 판이 첫 화면을 기다린 시간
 local stepping = false
 
 -- 시험이 들여다보는 값.
@@ -154,7 +156,7 @@ local function gridFlat(): { any }
 			table.insert(flat, cell)
 			table.insert(flat, s.kind)
 			table.insert(flat, s.level)
-			table.insert(flat, s.owner)
+			table.insert(flat, if s.start then -1 else s.owner) -- -1: 처음부터 있던 것(아무도 못 판다)
 			table.insert(flat, math.floor(s.hp + 0.5))
 		end
 	end
@@ -194,6 +196,7 @@ local function snapshot(player: Player): any
 		offers = if seat and seat.offers then seat.offers else false,
 		combo = if board.tick <= board.comboUntil then board.combo else 0,
 		firstRun = Match.firstRun(match),
+		frozen = match.frozen,
 		result = if match.result then { match.result.won, match.result.wave } :: { any } else false,
 	}
 end
@@ -230,7 +233,9 @@ local function tryJoin(entry: PlayerService.Entry): boolean
 	slotOf[entry.player] = seat.slot
 	entry.player:SetAttribute("Seat", seat.slot)
 	Funnel.watch(entry.player, entry.profile.runs)
-	Funnel.step(entry.player, 1)
+	if entry.ready then
+		Funnel.step(entry.player, 1)
+	end
 	return true
 end
 
@@ -254,6 +259,7 @@ local function newMatch()
 	table.clear(slotOf)
 	table.clear(extra)
 	acc = 0
+	waited = 0
 	for _, entry in entries do
 		tryJoin(entry)
 	end
@@ -276,6 +282,9 @@ local function onLoaded(entry: PlayerService.Entry)
 end
 
 local function onReady(entry: PlayerService.Entry)
+	if slotOf[entry.player] then
+		Funnel.step(entry.player, 1) -- "조작 가능"은 화면이 뜬 때다
+	end
 	sendSnapshot(entry.player)
 end
 
@@ -296,15 +305,19 @@ end
 ----------------------------------------------------------------------------------------------------
 -- 한 틱
 
-local function award(result: Match.Result): { [number]: number }
-	local bySlot: { [number]: number } = {}
+-- 돌려주는 값: { {자리, 조각}, … }. 빈 칸이 있는 표는 통신으로 그대로 가지 않으므로 배열로 보낸다.
+local function award(result: Match.Result): { { number } }
+	local bySlot: { { number } } = {}
 	for player, slot in slotOf do
 		local entry = PlayerService.get(player)
 		local record = result.seats[player.UserId]
 		if entry and entry.loaded and record then
-			local shards = Meta.shards(result.tally, entry.profile.tree)
-			Profile.record(entry.profile, result.won, shards, record.first, record.main)
-			bySlot[slot] = shards
+			-- 자리에 있던 동안의 습격만 센다. 한 번도 누르지 않은 사람은 받지 못한다(판 수에도 넣지 않는다).
+			local shards = Meta.award(record.tally, record.inputs, entry.profile.tree)
+			if record.inputs > 0 then
+				Profile.record(entry.profile, result.won, shards, record.first, record.main)
+			end
+			table.insert(bySlot, { slot, shards })
 			PlayerService.changed(entry)
 		end
 	end
@@ -367,7 +380,7 @@ local function stepOnce()
 		elseif name == "grid" then
 			local s = board.grid[event[2]]
 			if s then
-				table.insert(out, { "grid", event[2], event[3], event[4], s.kind, s.level, s.owner } :: { any })
+				table.insert(out, { "grid", event[2], event[3], event[4], s.kind, s.level, if s.start then -1 else s.owner } :: { any })
 			else
 				table.insert(out, { "grid", event[2], event[3], event[4] })
 			end
@@ -375,10 +388,17 @@ local function stepOnce()
 			table.insert(out, event)
 			table.insert(out, { "seats", seatsPublic() } :: { any })
 		elseif name == "kill" then
-			-- 공용 판이라 처치는 모두의 것이다.
-			funnelAll(3)
-			if event[6] == true then
-				funnelAll(6)
+			-- "첫 처치"와 "첫 받아침"은 그 사람이 놓은 탑이 했을 때만 적는다(처음부터 있던 탑의 것은 사람이 한 일이 아니다).
+			local tower = board.grid[event[8]]
+			if tower and tower.owner > 0 then
+				for player, slot in slotOf do
+					if slot == tower.owner then
+						Funnel.step(player, 3)
+						if event[6] == true then
+							Funnel.step(player, 6)
+						end
+					end
+				end
 			end
 			table.insert(out, event)
 		else
@@ -426,6 +446,21 @@ local function onHeartbeat(dt: number)
 		acc = 0
 		return -- 아무도 없으면 판은 멈춰 있다
 	end
+	-- 새 판은 누군가의 화면이 준비될 때까지 0틱에서 기다린다(로딩 화면 뒤에서 첫 장면이 지나가지 않게).
+	if match.tick == 0 then
+		local someone = false
+		for player in slotOf do
+			local entry = PlayerService.get(player)
+			someone = someone or (entry ~= nil and entry.ready)
+		end
+		if not someone then
+			waited += dt
+			if waited < Config.Net.readyWait then
+				acc = 0
+				return
+			end
+		end
+	end
 	stepping = true
 	acc += dt
 	local steps = 0
@@ -447,7 +482,7 @@ local GAME_COMMANDS = { place = true, upgrade = true, sell = true, ready = true,
 
 local function validArgs(name: string, a: any, b: any): boolean
 	if name == "place" then
-		return type(a) == "string" and type(b) == "number"
+		return type(a) == "string" and #a <= 32 and type(b) == "number" and b == b
 	elseif name == "upgrade" or name == "sell" or name == "card" or name == "cursor" then
 		return type(a) == "number" and a == a and b == nil
 	elseif name == "tree" or name == "equip" or name == "buy" then

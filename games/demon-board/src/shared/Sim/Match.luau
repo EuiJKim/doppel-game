@@ -6,6 +6,7 @@
 -- 사건(Board 의 사건과 같은 목록에 쌓인다)
 --   phase 이름 / declare(선언이 새로 나왔거나 바뀌었다) / seat 자리 / ready 자리 / clear 습격 골드 / perfect 습격 골드
 --   cards 자리(카드 석 장을 받았다) / picked 자리 카드id / early 골드 / result 이겼는가 / again 자리
+--   frozen(선언이 굳었다. 이제 지어도 바뀌지 않는다)
 
 local Shared = script.Parent.Parent
 assert(Shared, "Sim 폴더는 Shared 안에 있어야 한다")
@@ -32,9 +33,19 @@ export type Seat = {
 	first: string?, -- 이번 판에 처음 지은 탑
 	built: { [string]: number }, -- 탑 종류별로 지은 수
 	picks: { string }, -- 이번 판에 고른 카드
+	inputs: number, -- 이번 판에 받아들여진 요청 수(한 번도 없으면 조각을 받지 못한다)
+	since: { number }, -- 들어올 때의 집계 {막은 습격, 받아침, 완벽}. 조각은 들어온 뒤의 것만 센다
 }
 
-export type Record = { id: number, first: string?, main: string?, picks: { string } }
+export type Record = {
+	id: number,
+	first: string?,
+	main: string?,
+	picks: { string },
+	inputs: number,
+	tally: Meta.Tally, -- 이 사람이 자리에 있던 동안의 집계
+	gold: number?, -- 나갈 때 들고 있던 골드(같은 판에 돌아오면 돌려받는다)
+}
 
 export type Result = {
 	won: boolean,
@@ -63,6 +74,7 @@ export type State = {
 	seats: { [number]: Seat },
 	plan: Director.Plan?,
 	planVersion: number, -- 선언을 만든 때의 판 모양 번호
+	frozen: boolean, -- 선언이 굳었다(준비의 끝부분)
 	plans: { Director.Plan }, -- 이번 판에 굳은 선언들(시험이 본다)
 	lastLeaks: { [string]: number }?,
 	lastDeclared: { string }?,
@@ -107,6 +119,7 @@ function Match.new(options: Options): State
 		seats = {},
 		plan = nil,
 		planVersion = -1,
+		frozen = false,
 		plans = {},
 		lastLeaks = nil,
 		lastDeclared = nil,
@@ -184,6 +197,8 @@ function Match.join(m: State, id: number, name: string, memory: Director.Memory?
 		first = nil,
 		built = {},
 		picks = {},
+		inputs = 0,
+		since = { m.cleared, m.counterShards, m.perfects },
 	}
 	m.seats[slot] = seat
 	local board = m.board
@@ -196,6 +211,24 @@ function Match.join(m: State, id: number, name: string, memory: Director.Memory?
 		if seat.memory.runs <= 0 then
 			seat.free = "cannon" -- 처음 하는 사람: 첫 대포는 공짜(첫 60초 각본)
 		end
+	elseif m.left[id] then
+		-- 이 판에서 나갔다 돌아온 사람: 나갈 때의 골드와 탑을 돌려받는다. 지원군 보상은 다시 주지 않는다.
+		local old = m.left[id]
+		board.gold[slot] = old.gold or 0
+		seat.first = old.first
+		seat.picks = table.clone(old.picks)
+		seat.inputs = old.inputs
+		for cell, s in board.grid do
+			if s.leftId == id then
+				s.leftId = nil
+				s.owner = slot
+				if s.kind ~= "wall" then
+					seat.built[s.kind] = (seat.built[s.kind] or 0) + 1
+				end
+				emit(m, "grid", cell, "owner", slot)
+			end
+		end
+		m.left[id] = nil
 	else
 		-- 지원군: 습격 번호만큼의 골드와 공짜 탑 하나.
 		board.gold[slot] = math.max(m.rules.econ.startGold, m.rules.econ.lateGold * m.wave)
@@ -218,8 +251,21 @@ local function mainOf(seat: Seat): string?
 	return top
 end
 
-local function recordOf(seat: Seat): Record
-	return { id = seat.id, first = seat.first, main = mainOf(seat), picks = table.clone(seat.picks) }
+local function recordOf(m: State, seat: Seat, won: boolean): Record
+	return {
+		id = seat.id,
+		first = seat.first,
+		main = mainOf(seat),
+		picks = table.clone(seat.picks),
+		inputs = seat.inputs,
+		tally = {
+			cleared = m.cleared - seat.since[1],
+			counters = m.counterShards - seat.since[2],
+			perfects = m.perfects - seat.since[3],
+			won = won,
+		},
+		gold = m.board.gold[seat.slot],
+	}
 end
 
 local function refreshRules(m: State)
@@ -258,8 +304,17 @@ function Match.firstRun(m: State): boolean
 	return true
 end
 
+-- 봐주기 표의 몇째 칸인가: 자리의 사람들 가운데 가장 적게 해 본 사람의 판 수 + 1.
+function Match.mercyRun(m: State): number
+	local least = math.huge
+	for _, seat in m.seats do
+		least = math.min(least, math.max(0, seat.memory.runs))
+	end
+	return if least == math.huge then 1 else least + 1
+end
+
 -- 지금 판을 읽어 선언을 만든다(굳히지 않는다). 판이 그대로면 같은 선언이 나온다.
-local function compose(m: State): Director.Plan
+local function extraOf(m: State): Director.Extra
 	local seedLine: { name: string, tower: string }? = nil
 	if m.wave == 2 then
 		for slot = 1, Data.MAX_PLAYERS do
@@ -270,14 +325,27 @@ local function compose(m: State): Director.Plan
 			end
 		end
 	end
-	return Director.compose(m.director, m.rules, m.wave, Director.read(m.board), m.seed, {
-		firstRun = Match.firstRun(m),
+	return {
+		mercyRun = Match.mercyRun(m),
 		opening = if m.wave == 1 then openingTarget(m) else nil,
 		seed = seedLine,
 		lastLeaks = m.lastLeaks,
 		lastDeclared = m.lastDeclared,
 		runLeaks = m.board.leaks,
-	})
+	}
+end
+
+local function compose(m: State): Director.Plan
+	return Director.compose(m.director, m.rules, m.wave, Director.read(m.board), m.seed, extraOf(m))
+end
+
+function Match.read(m: State): Director.Read
+	return Director.read(m.board)
+end
+
+-- 판이 read 처럼 읽힌다면 선언이 무엇이 되는가(추천이 "이것을 지으면 선언이 어떻게 바뀌나"를 내다볼 때 쓴다).
+function Match.preview(m: State, read: Director.Read): Director.Plan
+	return Director.compose(m.director, m.rules, m.wave, read, m.seed, extraOf(m))
 end
 
 local function redeclare(m: State)
@@ -293,7 +361,7 @@ end
 local function finish(m: State, won: boolean)
 	local seats = table.clone(m.left)
 	for _, seat in m.seats do
-		seats[seat.id] = recordOf(seat)
+		seats[seat.id] = recordOf(m, seat, won)
 		seat.again = false
 	end
 	m.result = {
@@ -363,6 +431,7 @@ end
 local function toDeclare(m: State)
 	m.wave += 1
 	m.plan = nil
+	m.frozen = false
 	for _, seat in m.seats do
 		seat.ready = false
 	end
@@ -376,12 +445,13 @@ function Match.leave(m: State, slot: number)
 	if not seat then
 		return
 	end
-	m.left[seat.id] = recordOf(seat)
+	m.left[seat.id] = recordOf(m, seat, false)
 	m.seats[slot] = nil
 	Board.removePlayer(m.board, slot)
 	for cell, s in m.board.grid do
 		if s.owner == slot then
 			s.owner = 0
+			s.leftId = seat.id
 			emit(m, "grid", cell, "owner", 0)
 		end
 	end
@@ -408,13 +478,18 @@ function Match.command(m: State, slot: number, name: any, a: any, b: any): (bool
 			return false, "phase"
 		end
 		seat.ready = true
+		seat.inputs += 1
 		emit(m, "ready", slot)
 		return true, nil
 	elseif name == "card" then
 		if phase ~= "card" or type(a) ~= "number" then
 			return false, "phase"
 		end
-		return pick(m, seat, a), "card"
+		local picked = pick(m, seat, a)
+		if picked then
+			seat.inputs += 1
+		end
+		return picked, "card"
 	end
 	if phase == "result" or phase == "over" then
 		return false, "phase"
@@ -423,6 +498,7 @@ function Match.command(m: State, slot: number, name: any, a: any, b: any): (bool
 		local free = seat.free ~= nil and seat.free == a
 		local ok, reason = Board.place(m.board, slot, a, b, free)
 		if ok then
+			seat.inputs += 1
 			if free then
 				seat.free = nil
 				emit(m, "seat", slot) -- 공짜 탑을 썼다는 것을 화면에 알린다
@@ -437,7 +513,11 @@ function Match.command(m: State, slot: number, name: any, a: any, b: any): (bool
 		end
 		return ok, reason
 	elseif name == "upgrade" then
-		return Board.upgrade(m.board, slot, a)
+		local ok, reason = Board.upgrade(m.board, slot, a)
+		if ok then
+			seat.inputs += 1
+		end
+		return ok, reason
 	elseif name == "sell" then
 		if phase == "raid" then
 			return false, "phase" -- 습격 중에 팔고 다시 지어 길을 흔드는 것을 막는다
@@ -514,10 +594,14 @@ function Match.step(m: State)
 		if next(m.seats) == nil and phase == "prep" then
 			return -- 아무도 없으면 기다린다
 		end
-		if m.planVersion ~= board.gridVersion then
-			redeclare(m) -- 준비 중에 지으면 선언이 바뀐다
+		if not m.frozen and m.planVersion ~= board.gridVersion then
+			redeclare(m) -- 준비의 앞부분에 지으면 선언이 바뀐다
 		end
 		m.timer -= 1
+		if m.phase == "prep" and not m.frozen and m.timer <= ticks(Data.Flow.freeze) then
+			m.frozen = true -- 여기서부터는 지어도 선언이 바뀌지 않는다. 굳은 선언을 보고 받아칠 시간이다
+			emit(m, "frozen")
+		end
 		if phase == "declare" then
 			if m.timer <= 0 then
 				setPhase(m, "prep", Data.Flow.prep)
@@ -538,12 +622,22 @@ function Match.step(m: State)
 			local plan = m.plan :: Director.Plan
 			Director.commit(m.director, plan)
 			table.insert(m.plans, plan)
-			local hp = Mods.hpScale(m.rules, m.wave) * (if Match.firstRun(m) then m.rules.mode.firstRunHp else 1)
+			local hp = Mods.hpScale(m.rules, m.wave)
+				* (m.rules.mode.firstRunHp[Match.mercyRun(m)] or 1)
+				* Data.PLAYER_HP[math.clamp(board.players, 1, Data.MAX_PLAYERS)]
 			Board.startWave(board, plan.units, plan.gap, plan.bossScale, plan.declared, hp, m.rules.mode.ramp)
 			m.phase = "raid"
 			emit(m, "phase", "raid")
 		end
 	elseif phase == "result" then
+		-- 새 판은 누군가 "다시"를 눌러야 시작한다(가만히 켜 둔 판이 저절로 되풀이되지 않게).
+		local someone = false
+		for _, seat in m.seats do
+			someone = someone or seat.again
+		end
+		if not someone then
+			return
+		end
 		m.timer -= 1
 		local again = all(m, function(seat)
 			return seat.again

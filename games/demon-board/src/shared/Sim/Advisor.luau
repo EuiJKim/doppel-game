@@ -84,9 +84,9 @@ function Advisor.bestSpot(board: Board.State, slot: number, kind: string, free: 
 end
 
 -- 이번에 오는 것들에게 그 탑이 골드 1 만큼 얼마나 듣는가(클수록 좋다). 선언된 편성을 그대로 읽는다.
-function Advisor.worth(m: Match.State, kind: string): number
+function Advisor.worth(m: Match.State, kind: string, against: any?): number
 	local rules = m.rules
-	local plan = m.plan
+	local plan = against or m.plan
 	local def = rules.towers[kind]
 	local dmg = Mods.damage(rules, kind, 1)
 	local scale = Mods.hpScale(rules, math.max(1, m.wave))
@@ -156,8 +156,44 @@ function Advisor.suggest(m: Match.State, slot: number): Advice?
 			return { action = "place", kind = seat.free, cell = cell, free = true, counter = false }
 		end
 	end
+	-- 처음 하는 판의 정찰대 동안에는 공짜 대포 말고는 권하지 않는다(첫 선언이 "화살 → 철갑"으로 읽히게 둔다).
+	if m.wave == 0 and Match.firstRun(m) then
+		return nil
+	end
 	-- 지을 것과 올릴 것 가운데, 이번에 오는 것들에게 골드 값을 가장 잘하는 하나.
 	local answers = Advisor.answers(m)
+	-- 내다보기: 선언이 아직 살아 있을 때는 "이것을 사면 선언이 무엇으로 바뀌는가"까지 보고 값을 매긴다.
+	-- (가장 많이 투자한 탑이 바뀌면 마왕이 다른 것을 보낸다. 권한 탑이 그 바뀐 선언에 무력해지면 안 된다.)
+	local live = m.plan ~= nil and not m.frozen and (m.phase == "declare" or m.phase == "prep")
+	local read = if live then Match.read(m) else nil
+	local after: { [string]: any } = {}
+	local function planAfter(kind: string, cost: number): any
+		if not read then
+			return m.plan
+		end
+		local invest = table.clone(read.invest)
+		invest[kind] += cost
+		local newTop, most = read.top, 0
+		for _, name in Data.ATTACKERS do
+			if invest[name] > most then
+				most = invest[name]
+				newTop = name
+			end
+		end
+		if newTop == read.top or not newTop then
+			return m.plan
+		end
+		if not after[newTop] then
+			local changed = table.clone(read)
+			changed.invest = invest
+			changed.top = newTop
+			changed.total += cost
+			after[newTop] = Match.preview(m, changed)
+		end
+		return after[newTop]
+	end
+	-- 첫 판의 첫 선언(철갑병)에는 대포를 먼저 권한다(첫 60초 각본: "철갑엔 대포!").
+	local scripted = m.wave == 1 and Match.firstRun(m)
 	-- 가장 좋은 것을 살 골드가 모자라면, 그보다 많이 못한 것을 사지 않고 기다린다(싼 탑만 쌓이지 않게).
 	local best: Advice? = nil
 	local bestValue = 0
@@ -170,11 +206,12 @@ function Advisor.suggest(m: Match.State, slot: number): Advice?
 		end
 	end
 	for _, kind in Data.ATTACKERS do
-		local worth = Advisor.worth(m, kind)
 		local counter = table.find(answers, kind) ~= nil
-		if board.towerCount < rules.board.maxTowers then
+		local bias = if scripted and kind == "cannon" then 1.3 else 1
+		if board.towerCount < Board.towerLimit(board) then
 			local cell, cover = Advisor.bestSpot(board, slot, kind, true)
 			if cell then
+				local worth = Advisor.worth(m, kind, planAfter(kind, rules.towers[kind].cost)) * bias
 				consider(
 					worth * math.min(1, cover / (2 * rules.towers[kind].range + 1)),
 					rules.towers[kind].cost,
@@ -189,6 +226,7 @@ function Advisor.suggest(m: Match.State, slot: number): Advice?
 		if cell then
 			local level = board.grid[cell].level
 			local cost = Mods.upgradeCost(rules, kind, level)
+			local worth = Advisor.worth(m, kind, planAfter(kind, cost)) * bias
 			consider(
 				worth * (Data.LEVEL_DMG[level + 1] - Data.LEVEL_DMG[level]) * rules.towers[kind].cost / cost,
 				cost,

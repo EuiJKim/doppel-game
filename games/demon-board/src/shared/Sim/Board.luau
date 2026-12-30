@@ -5,7 +5,7 @@
 -- 사건(state.events 에 쌓인다. 서버가 화면으로 보낸다)
 --   spawn id 종류 칸 체력 / shot 탑칸 적id 남은체력 치명타 / shell 탑칸 x y 떨어지는틱 / boom 탑칸 x y {id,체력,…}
 --   kill id 종류 골드 연속수 받아침 탑종류 탑칸 / combo 단계 골드 / multi 마릿수 골드 / leak id 종류 성체력
---   stagger id 골드(우두머리가 휘청임) / break id 벽칸 / wallgone 칸 / grid 칸 / gold / key(적의 자리를 다시 맞춰라)
+--   stagger id 골드(우두머리가 휘청임) / crack id 골드(튼튼한 적의 갑옷이 깨짐) / break id 벽칸 / wallgone 칸 / grid 칸 / gold / key(적의 자리를 다시 맞춰라)
 
 local Data = require(script.Parent:WaitForChild("Data"))
 local Grid = require(script.Parent:WaitForChild("Grid"))
@@ -23,6 +23,8 @@ export type Structure = {
 	hp: number, -- 벽의 남은 내구도
 	cd: number, -- 다음 공격까지 남은 시간
 	shots: number,
+	start: boolean?, -- 처음부터 놓여 있던 것(팔 수 없다)
+	leftId: number?, -- 나간 사람의 것이면 그 사람의 번호(돌아오면 주인을 되돌린다)
 }
 
 export type Enemy = Motion.Mover & {
@@ -190,6 +192,7 @@ function Board.new(rules: Mods.Rules): State
 			hp = rules.towers.wall.hp or 60,
 			cd = 0,
 			shots = 0,
+			start = true,
 		}
 	end
 	for _, at in mode.startTowers do
@@ -203,6 +206,7 @@ function Board.new(rules: Mods.Rules): State
 			hp = 0,
 			cd = mode.startDelay,
 			shots = 0,
+			start = true,
 		}
 	end
 	refreshTowers(state)
@@ -219,6 +223,11 @@ function Board.setRules(state: State, rules: Mods.Rules)
 	state.ctx.wallCost = rules.units.breaker.wallCost or 6
 	state.castle = math.clamp(state.castle + math.max(0, grew), 0, rules.board.castleHp)
 	refreshFields(state)
+end
+
+-- 탑 한도. 사람이 늘면 는다.
+function Board.towerLimit(state: State): number
+	return state.rules.board.maxTowers + Data.TOWER_CAP_ADD[math.clamp(state.players, 1, Data.MAX_PLAYERS)]
 end
 
 function Board.share100(state: State): number
@@ -309,7 +318,7 @@ function Board.canPlace(state: State, slot: number, kind: any, cell: any, free: 
 		if state.walls >= state.rules.board.maxWalls then
 			return false, "limit"
 		end
-	elseif state.towerCount >= state.rules.board.maxTowers then
+	elseif state.towerCount >= Board.towerLimit(state) then
 		return false, "limit"
 	end
 	for _, enemy in state.enemies do
@@ -332,7 +341,8 @@ function Board.place(state: State, slot: number, kind: any, cell: any, free: boo
 	if not free then
 		state.gold[slot] -= def.cost
 	end
-	state.grid[cell] = { cell = cell, kind = kind, level = 1, owner = slot, invested = def.cost, hp = def.hp or 0, cd = 0, shots = 0 }
+	state.grid[cell] =
+		{ cell = cell, kind = kind, level = 1, owner = slot, invested = if free then 0 else def.cost, hp = def.hp or 0, cd = 0, shots = 0 }
 	state.rubble[cell] = nil
 	refreshTowers(state)
 	refreshFields(state)
@@ -369,16 +379,22 @@ function Board.sellValue(state: State, s: Structure): number
 	return math.floor(s.invested * state.rules.econ.sellRate)
 end
 
--- 판매는 놓은 사람만 한다. 주인 없는 것(owner 0)은 누구나 판다. 까닭: "cell" "owner"
+-- 판매는 놓은 사람만 한다. 나간 사람의 것(owner 0)은 누구나 치울 수 있지만 값은 받지 못한다. 처음부터 있던 것은 못 판다. 까닭: "cell" "owner" "start"
 function Board.sell(state: State, slot: number, cell: any): (boolean, string?)
 	local s = if Grid.inside(state.g, cell) then state.grid[cell] else nil
 	if not s then
 		return false, "cell"
 	end
+	if s.start then
+		return false, "start"
+	end
 	if (s.owner ~= slot and s.owner ~= 0) or state.gold[slot] == nil then
 		return false, "owner"
 	end
-	state.gold[slot] += Board.sellValue(state, s)
+	-- 나간 사람의 것은 치울 수만 있다(값을 받지 못한다. 나갔다 들어오며 골드를 불리는 길을 막는다).
+	if s.owner == slot then
+		state.gold[slot] += Board.sellValue(state, s)
+	end
 	state.grid[cell] = nil
 	refreshTowers(state)
 	refreshFields(state)
@@ -522,7 +538,12 @@ local function hurt(state: State, enemy: Enemy, towerKind: string, amount: numbe
 	end
 	local before = enemy.hp
 	enemy.hp -= dmg
-	-- 우두머리는 체력이 5분의 1 깎일 때마다 휘청인다(골드를 흘린다).
+	-- 튼튼한 적은 체력이 절반이 되는 순간 갑옷이 깨진다(골드를 조금 흘린다). 잘 안 죽는 무리와 싸울 때도 손에 들어오는 것이 있다.
+	local half = enemy.maxHp / 2
+	if rules.units[enemy.kind].tough and before > half and enemy.hp <= half and enemy.hp > EPS then
+		emit(state, "crack", enemy.id, pay(state, rules.econ.crackGold))
+	end
+	-- 우두머리는 체력이 25분의 1(Data.STAGGER_PARTS) 깎일 때마다 휘청인다(골드를 흘린다).
 	if rules.units[enemy.kind].boss and enemy.hp > EPS then
 		local step = enemy.maxHp / Data.STAGGER_PARTS
 		local crossed = math.floor((enemy.maxHp - enemy.hp) / step) - math.floor((enemy.maxHp - before) / step)

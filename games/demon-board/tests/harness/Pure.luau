@@ -29,6 +29,7 @@ function Pure.load()
 		Match = get("Sim.Match"),
 		Advisor = get("Sim.Advisor"),
 		Director = get("Director"),
+		Lines = get("Director.Lines"),
 		Korean = get("Korean"),
 		get = get,
 	}

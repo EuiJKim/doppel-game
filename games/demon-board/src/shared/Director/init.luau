@@ -69,7 +69,7 @@ export type DState = {
 }
 
 export type Extra = {
-	firstRun: boolean?, -- 모두가 처음 하는 판인가(예산을 봐준다)
+	mercyRun: number?, -- 봐주기 표의 몇째 칸인가(자리에서 가장 적게 해 본 사람의 판 수 + 1). 없으면 봐주지 않는다
 	opening: Memory?, -- 첫 습격에서 짚을 사람
 	seed: { name: string, tower: string }?, -- 둘째 습격에 심는 "네 첫 수는 …"
 	lastLeaks: { [string]: number }?, -- 지난 습격에서 뚫은 수
@@ -110,9 +110,9 @@ function Director.read(board: Board.State): Read
 end
 
 -- 이 습격의 예산 한도. 사람 수와 첫 습격의 자비, 첫 판의 자비가 모두 들어간 값이다.
-function Director.budget(rules: Mods.Rules, wave: number, players: number, firstRun: boolean?): number
+function Director.budget(rules: Mods.Rules, wave: number, players: number, mercyRun: number?): number
 	local pm = Data.PLAYER_MUL[math.clamp(players, 1, Data.MAX_PLAYERS)]
-	local mercy = (rules.mode.mercy[wave] or 1) * (if firstRun then rules.mode.firstRun else 1)
+	local mercy = (rules.mode.mercy[wave] or 1) * (if mercyRun then rules.mode.firstRun[mercyRun] or 1 else 1)
 	return math.floor(Mods.baseBudget(rules, wave) * pm * mercy + 0.5)
 end
 
@@ -202,7 +202,7 @@ end
 function Director.compose(d: DState, rules: Mods.Rules, wave: number, read: Read, seed: number, extra: Extra?): Plan
 	local x: Extra = extra or {}
 	local rng = Rng.new(seed * 131 + wave * 7919)
-	local budget = Director.budget(rules, wave, read.players, x.firstRun)
+	local budget = Director.budget(rules, wave, read.players, x.mercyRun)
 	local maxCost = Mods.maxUnitCost(rules, wave)
 	local pm = Data.PLAYER_MUL[math.clamp(read.players, 1, Data.MAX_PLAYERS)]
 	local parts: { string } = {}

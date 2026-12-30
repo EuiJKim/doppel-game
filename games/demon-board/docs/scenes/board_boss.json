@@ -4,62 +4,7 @@
   "layers": [
     {
       "sprite": "TileGround3",
-      "x": 0,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 16,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 32,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 48,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround1",
       "x": 64,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 80,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 96,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 112,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 128,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 144,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 160,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 176,
       "y": 0
     },
     {
@@ -68,599 +13,69 @@
       "y": 0
     },
     {
-      "sprite": "TileGround1",
-      "x": 208,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 224,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 240,
-      "y": 0
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 0,
-      "y": 16
-    },
-    {
       "sprite": "TileGround2",
       "x": 16,
       "y": 16
     },
     {
-      "sprite": "TileGround3",
-      "x": 32,
-      "y": 16
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 48,
-      "y": 16
-    },
-    {
       "sprite": "TileGround2",
-      "x": 64,
-      "y": 16
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 80,
-      "y": 16
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 96,
-      "y": 16
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 112,
-      "y": 16
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 128,
-      "y": 16
-    },
-    {
-      "sprite": "TileGround1",
       "x": 144,
       "y": 16
     },
     {
-      "sprite": "TileGround2",
-      "x": 160,
-      "y": 16
-    },
-    {
       "sprite": "TileGround3",
-      "x": 176,
-      "y": 16
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 192,
-      "y": 16
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 208,
-      "y": 16
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 224,
-      "y": 16
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 240,
-      "y": 16
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 0,
-      "y": 32
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 16,
-      "y": 32
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 32,
-      "y": 32
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 48,
-      "y": 32
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 64,
-      "y": 32
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 80,
-      "y": 32
-    },
-    {
-      "sprite": "TileGround2",
       "x": 96,
       "y": 32
     },
     {
       "sprite": "TileGround3",
-      "x": 112,
-      "y": 32
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 128,
+      "x": 224,
       "y": 32
     },
     {
       "sprite": "TileGround2",
-      "x": 144,
-      "y": 32
+      "x": 48,
+      "y": 48
+    },
+    {
+      "sprite": "TileGround2",
+      "x": 176,
+      "y": 48
+    },
+    {
+      "sprite": "TileGround3",
+      "x": 128,
+      "y": 64
+    },
+    {
+      "sprite": "TileGround2",
+      "x": 80,
+      "y": 80
+    },
+    {
+      "sprite": "TileGround2",
+      "x": 208,
+      "y": 80
+    },
+    {
+      "sprite": "TileGround3",
+      "x": 32,
+      "y": 96
     },
     {
       "sprite": "TileGround3",
       "x": 160,
-      "y": 32
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 176,
-      "y": 32
+      "y": 96
     },
     {
       "sprite": "TileGround2",
-      "x": 192,
-      "y": 32
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 208,
-      "y": 32
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 224,
-      "y": 32
+      "x": 112,
+      "y": 112
     },
     {
       "sprite": "TileGround2",
       "x": 240,
-      "y": 32
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 0,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 16,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 32,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 48,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 64,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 80,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 96,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 112,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 128,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 144,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 160,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 176,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 192,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 208,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 224,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 240,
-      "y": 48
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 0,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 16,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 32,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 48,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 64,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 80,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 96,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 112,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 128,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 144,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 160,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 176,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 192,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 208,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 224,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 240,
-      "y": 64
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 0,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 16,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 32,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 48,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 64,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 80,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 96,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 112,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 128,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 144,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 160,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 176,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 192,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 208,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 224,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 240,
-      "y": 80
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 0,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 16,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 32,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 48,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 64,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 80,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 96,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 112,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 128,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 144,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 160,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 176,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 192,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 208,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 224,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 240,
-      "y": 96
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 0,
       "y": 112
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 16,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 32,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 48,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 64,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 80,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 96,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 112,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 128,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 144,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 160,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 176,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 192,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 208,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 224,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 240,
-      "y": 112
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 0,
-      "y": 128
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 16,
-      "y": 128
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 32,
-      "y": 128
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 48,
-      "y": 128
     },
     {
       "sprite": "TileGround3",
@@ -668,169 +83,9 @@
       "y": 128
     },
     {
-      "sprite": "TileGround1",
-      "x": 80,
-      "y": 128
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 96,
-      "y": 128
-    },
-    {
       "sprite": "TileGround3",
-      "x": 112,
-      "y": 128
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 128,
-      "y": 128
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 144,
-      "y": 128
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 160,
-      "y": 128
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 176,
-      "y": 128
-    },
-    {
-      "sprite": "TileGround2",
       "x": 192,
       "y": 128
-    },
-    {
-      "sprite": "TileGround3",
-      "x": 208,
-      "y": 128
-    },
-    {
-      "sprite": "TileGround1",
-      "x": 224,
-      "y": 128
-    },
-    {
-      "sprite": "TileGround2",
-      "x": 240,
-      "y": 128
-    },
-    {
-      "sprite": "TilePath",
-      "x": 16,
-      "y": 64
-    },
-    {
-      "sprite": "TilePath",
-      "x": 32,
-      "y": 64
-    },
-    {
-      "sprite": "TilePath",
-      "x": 48,
-      "y": 64
-    },
-    {
-      "sprite": "TilePath",
-      "x": 48,
-      "y": 80
-    },
-    {
-      "sprite": "TilePath",
-      "x": 48,
-      "y": 96
-    },
-    {
-      "sprite": "TilePath",
-      "x": 64,
-      "y": 96
-    },
-    {
-      "sprite": "TilePath",
-      "x": 80,
-      "y": 96
-    },
-    {
-      "sprite": "TilePath",
-      "x": 96,
-      "y": 96
-    },
-    {
-      "sprite": "TilePath",
-      "x": 112,
-      "y": 96
-    },
-    {
-      "sprite": "TilePath",
-      "x": 128,
-      "y": 96
-    },
-    {
-      "sprite": "TilePath",
-      "x": 128,
-      "y": 80
-    },
-    {
-      "sprite": "TilePath",
-      "x": 128,
-      "y": 64
-    },
-    {
-      "sprite": "TilePath",
-      "x": 128,
-      "y": 48
-    },
-    {
-      "sprite": "TilePath",
-      "x": 128,
-      "y": 32
-    },
-    {
-      "sprite": "TilePath",
-      "x": 144,
-      "y": 32
-    },
-    {
-      "sprite": "TilePath",
-      "x": 160,
-      "y": 32
-    },
-    {
-      "sprite": "TilePath",
-      "x": 176,
-      "y": 32
-    },
-    {
-      "sprite": "TilePath",
-      "x": 192,
-      "y": 32
-    },
-    {
-      "sprite": "TilePath",
-      "x": 208,
-      "y": 32
-    },
-    {
-      "sprite": "TilePath",
-      "x": 224,
-      "y": 32
-    },
-    {
-      "sprite": "TilePath",
-      "x": 224,
-      "y": 48
-    },
-    {
-      "sprite": "TilePath",
-      "x": 224,
-      "y": 64
     },
     {
       "sprite": "Gate",
@@ -853,17 +108,17 @@
       "y": 16
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerCannon3",
       "x": 144,
       "y": 16
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerCannon3",
       "x": 160,
       "y": 16
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerCannon3",
       "x": 176,
       "y": 16
     },
@@ -873,7 +128,7 @@
       "y": 16
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerArrow3",
       "x": 208,
       "y": 16
     },
@@ -883,12 +138,12 @@
       "y": 32
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerMagic5",
       "x": 240,
       "y": 32
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerArrow3",
       "x": 32,
       "y": 48
     },
@@ -898,17 +153,17 @@
       "y": 48
     },
     {
-      "sprite": "TowerSniper3",
+      "sprite": "TowerSniper5",
       "x": 80,
       "y": 48
     },
     {
-      "sprite": "TowerSniper3",
+      "sprite": "TowerSniper5",
       "x": 96,
       "y": 48
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerArrow3",
       "x": 112,
       "y": 48
     },
@@ -933,7 +188,7 @@
       "y": 48
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerMagic3",
       "x": 208,
       "y": 48
     },
@@ -943,12 +198,12 @@
       "y": 64
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerSniper3",
       "x": 80,
       "y": 64
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerArrow3",
       "x": 96,
       "y": 64
     },
@@ -968,7 +223,12 @@
       "y": 64
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerSniper3",
+      "x": 176,
+      "y": 64
+    },
+    {
+      "sprite": "TowerArrow3",
       "x": 192,
       "y": 64
     },
@@ -998,12 +258,12 @@
       "y": 80
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerArrow3",
       "x": 96,
       "y": 80
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerMagic3",
       "x": 112,
       "y": 80
     },
@@ -1011,6 +271,16 @@
       "sprite": "Wall",
       "x": 144,
       "y": 80
+    },
+    {
+      "sprite": "TowerSniper3",
+      "x": 176,
+      "y": 80
+    },
+    {
+      "sprite": "TowerArrow1",
+      "x": 16,
+      "y": 96
     },
     {
       "sprite": "TowerArrow3",
@@ -1023,6 +293,11 @@
       "y": 96
     },
     {
+      "sprite": "TowerCannon3",
+      "x": 64,
+      "y": 112
+    },
+    {
       "sprite": "Wall",
       "x": 144,
       "y": 112
@@ -1033,105 +308,117 @@
       "y": 128
     },
     {
-      "frame": 0,
-      "sprite": "EnemyArmor",
-      "x": 43,
+      "frame": 1,
+      "sprite": "EnemyShield",
+      "x": 144,
+      "y": 32
+    },
+    {
+      "frame": 1,
+      "sprite": "EnemyShield",
+      "x": 45,
       "y": 64
     },
     {
       "frame": 0,
       "sprite": "EnemyShield",
-      "x": 26,
-      "y": 64
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyBreaker",
-      "x": 8,
+      "x": 35,
       "y": 64
     },
     {
       "frame": 1,
       "sprite": "EnemyShield",
-      "x": 48,
-      "y": 69
+      "x": 24,
+      "y": 64
+    },
+    {
+      "frame": 0,
+      "sprite": "EnemyShield",
+      "x": 13,
+      "y": 64
     },
     {
       "frame": 1,
-      "sprite": "EnemyBreaker",
+      "sprite": "EnemyShield",
+      "x": 2,
+      "y": 64
+    },
+    {
+      "frame": 0,
+      "sprite": "EnemyShield",
       "x": 48,
+      "y": 72
+    },
+    {
+      "frame": 1,
+      "sprite": "EnemyShield",
+      "x": 128,
       "y": 81
     },
     {
-      "frame": 0,
-      "sprite": "EnemyShield",
-      "x": 48,
-      "y": 84
-    },
-    {
       "frame": 1,
-      "sprite": "EnemyRunner",
+      "sprite": "EnemyShield",
       "x": 48,
-      "y": 86
+      "y": 83
     },
     {
       "frame": 0,
       "sprite": "EnemyShield",
-      "x": 118,
-      "y": 96
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyBreaker",
-      "x": 98,
-      "y": 96
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyLieutenant",
-      "x": 100,
+      "x": 128,
       "y": 92
     },
     {
       "frame": 0,
       "sprite": "EnemyShield",
-      "x": 99,
-      "y": 96
+      "x": 48,
+      "y": 94
+    },
+    {
+      "frame": 0,
+      "sprite": "EnemyLieutenant",
+      "x": 102,
+      "y": 92
     },
     {
       "frame": 1,
       "sprite": "EnemyShield",
-      "x": 105,
+      "x": 121,
       "y": 96
     },
     {
       "frame": 0,
       "sprite": "EnemyShield",
-      "x": 98,
+      "x": 111,
       "y": 96
     },
     {
       "frame": 1,
       "sprite": "EnemyShield",
-      "x": 95,
+      "x": 100,
       "y": 96
     },
     {
       "frame": 0,
       "sprite": "EnemyShield",
-      "x": 90,
-      "y": 96
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyGrunt",
       "x": 89,
       "y": 96
     },
     {
+      "frame": 1,
+      "sprite": "EnemyShield",
+      "x": 78,
+      "y": 96
+    },
+    {
       "frame": 0,
       "sprite": "EnemyShield",
-      "x": 54,
+      "x": 67,
+      "y": 96
+    },
+    {
+      "frame": 1,
+      "sprite": "EnemyShield",
+      "x": 57,
       "y": 96
     },
     {
@@ -1199,6 +486,307 @@
   ],
   "name": "board_boss",
   "note": "다섯째 습격: 부관이 판 가운데를 지난다",
+  "rects": [
+    {
+      "after": 0,
+      "alpha": 1,
+      "color": [
+        42,
+        27,
+        61
+      ],
+      "h": 144,
+      "w": 256,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 16,
+      "y": 64
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 32,
+      "y": 64
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 48,
+      "y": 64
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 48,
+      "y": 80
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 48,
+      "y": 96
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 64,
+      "y": 96
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 80,
+      "y": 96
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 96,
+      "y": 96
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 112,
+      "y": 96
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 128,
+      "y": 96
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 128,
+      "y": 80
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 128,
+      "y": 64
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 128,
+      "y": 48
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 128,
+      "y": 32
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 144,
+      "y": 32
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 160,
+      "y": 32
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 176,
+      "y": 32
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 192,
+      "y": 32
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 208,
+      "y": 32
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 224,
+      "y": 32
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 224,
+      "y": 48
+    },
+    {
+      "after": 17,
+      "alpha": 1,
+      "color": [
+        68,
+        48,
+        94
+      ],
+      "h": 15,
+      "w": 15,
+      "x": 224,
+      "y": 64
+    }
+  ],
   "rows": 9,
   "texts": [
     {
@@ -1208,7 +796,7 @@
         61
       ],
       "size": 10,
-      "text": "4",
+      "text": "64",
       "x": 20,
       "y": -32
     },
@@ -1219,7 +807,7 @@
         216
       ],
       "size": 10,
-      "text": "5/10",
+      "text": "19/20",
       "x": 82,
       "y": -32
     },
@@ -1247,17 +835,6 @@
     },
     {
       "color": [
-        242,
-        179,
-        61
-      ],
-      "size": 8,
-      "text": "3연속!",
-      "x": 196,
-      "y": -18
-    },
-    {
-      "color": [
         244,
         236,
         216
@@ -1274,7 +851,7 @@
         216
       ],
       "size": 8,
-      "text": "앞장선다. 네게 통했던 놈이다. 흩어져서 간다.",
+      "text": "앞장선다. 네게 통했던 놈이다. 한꺼번에 간다.",
       "x": 56,
       "y": 161
     },
@@ -1285,7 +862,7 @@
         190
       ],
       "size": 8,
-      "text": "×7",
+      "text": "×8",
       "x": 73,
       "y": 192
     },
@@ -1296,7 +873,7 @@
         190
       ],
       "size": 8,
-      "text": "×7",
+      "text": "×5",
       "x": 115,
       "y": 192
     },
@@ -1318,7 +895,7 @@
         70
       ],
       "size": 8,
-      "text": "×36",
+      "text": "×34",
       "x": 199,
       "y": 192
     },

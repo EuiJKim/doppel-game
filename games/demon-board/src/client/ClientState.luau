@@ -67,6 +67,7 @@ export type State = {
 	combo: number,
 	result: any,
 	firstRun: boolean,
+	frozen: boolean, -- 선언이 굳었다(준비의 끝부분)
 	cursors: { [number]: number },
 	serverTick: number,
 }
@@ -105,6 +106,7 @@ local state: State = {
 	combo = 0,
 	result = nil,
 	firstRun = false,
+	frozen = false,
 	cursors = {},
 	serverTick = 0,
 }
@@ -252,6 +254,7 @@ function ClientState.applySnapshot(data: any)
 	state.combo = data.combo or 0
 	state.result = nil
 	state.firstRun = data.firstRun == true
+	state.frozen = data.frozen == true
 	table.clear(state.cursors)
 	state.live = true
 	ClientState.reset:Fire()
@@ -283,8 +286,25 @@ local function applySlow(cell: number, enemy: Enemy)
 	enemy.slowUntil = os.clock() + (def.slowTime or 1)
 end
 
+-- 결과의 조각 표는 { {자리, 조각}, … } 로 온다.
+local function shardsFor(list: any, slot: number): number
+	if type(list) == "table" then
+		for _, pair in list do
+			if type(pair) == "table" and pair[1] == slot then
+				return tonumber(pair[2]) or 0
+			end
+		end
+	end
+	return 0
+end
+
 local function applyEvent(event: { any })
 	local name = event[1]
+	if name == "frozen" then
+		state.frozen = true
+	elseif name == "phase" and event[2] ~= "raid" then
+		state.frozen = false
+	end
 	if name == "spawn" then
 		local def = state.rules.units[event[3]]
 		if def and not state.enemies[event[2]] then
@@ -376,7 +396,7 @@ local function applyEvent(event: { any })
 		state.result = {
 			won = event[2] == true,
 			wave = event[3],
-			shards = (event[4] or {})[state.you] or 0,
+			shards = shardsFor(event[4], state.you),
 			cleared = event[5],
 			counters = event[6],
 			perfects = event[7],

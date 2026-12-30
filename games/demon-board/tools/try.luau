@@ -19,7 +19,11 @@ local hp, len = 0, 0
 local lost = { 0, 0, 0, 0, 0 }
 local leaksBy = { 0, 0, 0, 0, 0 }
 for seed = 1, n do
-	local s = Runner.play(P, { seed = seed, bots = { kind }, runs = runs, tree = tree })
+	local bots = {}
+	for index = 1, tonumber(process.env.COUNT) or 1 do
+		bots[index] = kind
+	end
+	local s = Runner.play(P, { seed = seed, bots = bots, runs = runs, tree = tree })
 	if s.won then
 		wins += 1
 	end

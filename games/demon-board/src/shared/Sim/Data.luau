@@ -13,6 +13,10 @@ Data.MAX_PLAYERS = 4
 -- 몫 × 사람 수 ≒ 배수 × 100 이 되게 맞췄다(모두 합친 벌이가 예산과 같은 비율로 는다).
 Data.PLAYER_MUL = { 1, 1.7, 2.3, 2.8 }
 Data.SHARE100 = { 100, 85, 77, 70 }
+-- 사람 수에 따른 적 체력 배수. 여럿이면 손이 많고 범위 공격이 더 잘 먹혀, 마릿수만 늘려서는 훨씬 쉬워진다(로봇으로 맞춘 값).
+Data.PLAYER_HP = { 1, 1.5, 1.5, 1.65 }
+-- 사람이 늘면 탑 한도도 는다(적이 느는 만큼 지을 자리가 있어야 한다).
+Data.TOWER_CAP_ADD = { 0, 6, 12, 18 }
 
 -- 수정자로 바꿀 수 있는 판의 숫자.
 Data.Econ = {
@@ -22,23 +26,24 @@ Data.Econ = {
 	clearBase = 40, -- 습격을 막았을 때 받는 골드 = clearBase + clearStep × 습격 번호(정찰대는 0번)
 	clearStep = 20,
 	perfectStep = 20, -- 하나도 안 샜을 때 더 받는 골드 = perfectStep × 습격 번호
-	counterMul = 1.5, -- 받아침: 선언된 유닛을 상성 탑으로 잡았을 때의 처치 골드 배수
+	counterMul = 2, -- 받아침: 선언된 유닛을 상성 탑으로 잡았을 때의 처치 골드 배수
 	earlyCall = 3, -- 준비를 일찍 끝내면 남은 1초마다 받는 골드
 	comboWindow = 1.5, -- 이 시간 안에 이어 잡으면 연속 처치로 센다
 	multiBonus = 1, -- 한 방에 셋 이상 잡으면 마리마다 더 받는 골드
-	staggerGold = 4, -- 우두머리가 휘청일 때마다(체력 10분의 1) 받는 골드
+	crackGold = 1, -- 튼튼한 적(철갑병·방패병·파괴병)의 갑옷이 깨질 때(체력 절반) 받는 골드
+	staggerGold = 2, -- 우두머리가 휘청일 때마다(체력 25분의 1) 받는 골드
 	lateGold = 60, -- 늦게 들어온 사람의 골드 = lateGold × 습격 번호
 }
 
 -- 연속 처치의 단계: 이 수에 닿을 때마다 골드를 더 준다.
 Data.COMBO_TIERS = { { 5, 5 }, { 10, 12 }, { 25, 30 }, { 50, 80 } }
 Data.MULTI_MIN = 3
-Data.STAGGER_PARTS = 10
+Data.STAGGER_PARTS = 25 -- 잘게 나눈 까닭: 화력이 모자란 판에서 우두머리만 남았을 때 보상 사이가 8초를 넘지 않게
 -- 상성 배수가 이 값 이상인 탑이 그 유닛의 "상성 탑"이다(받아침의 기준).
 Data.COUNTER_AT = 1.2
 
 Data.Board = {
-	castleHp = 10,
+	castleHp = 20, -- 새는 것이 곧 죽음이 아니라 "덜 버는 것"이 되게 넉넉히 둔다
 	maxWalls = 60, -- 화면에 그리는 사각형 수와 마왕이 읽는 양을 묶어 두려고 둔 한도
 	maxTowers = 30,
 	maxAlive = 60, -- 판 위에 동시에 살아 있는 적의 한도. 넘으면 문 뒤에서 기다린다
@@ -65,10 +70,10 @@ Data.ATTACKERS = { "arrow", "cannon", "magic", "sniper" }
 
 Data.Towers = {
 	wall = { name = "벽", cost = 5, range = 0, cooldown = 0, dmg = 0, hp = 60, key = "1" },
-	arrow = { name = "화살탑", cost = 30, range = 2.6, cooldown = 0.5, dmg = 4, key = "2" },
+	arrow = { name = "화살탑", cost = 30, range = 2.6, cooldown = 0.5, dmg = 4.4, key = "2" },
 	cannon = { name = "대포", cost = 45, range = 2.4, cooldown = 1.6, dmg = 14, splash = 1.1, shell = 0.5, key = "3" },
-	magic = { name = "마법탑", cost = 40, range = 2.2, cooldown = 0.8, dmg = 6, slow = 0.55, slowMax = 0.4, slowTime = 1.4, key = "4" },
-	sniper = { name = "저격탑", cost = 60, range = 4.6, cooldown = 2.4, dmg = 40, strongest = true, key = "5" },
+	magic = { name = "마법탑", cost = 40, range = 2.2, cooldown = 0.8, dmg = 9, slow = 0.55, slowMax = 0.4, slowTime = 1.4, key = "4" },
+	sniper = { name = "저격탑", cost = 60, range = 4.6, cooldown = 2.3, dmg = 40, strongest = true, key = "5" },
 } :: { [string]: TowerDef }
 
 -- 강화: 단계별 피해 배수, 다음 단계로 올리는 값(기본 값의 배수), 단계마다 느는 사거리.
@@ -89,26 +94,28 @@ export type UnitDef = {
 	wallDps: number?, -- 벽을 부수는 빠르기
 	wallCost: number?, -- 길을 고를 때 벽 한 칸을 걷는 칸 몇 개로 치는가
 	boss: boolean?,
+	tough: boolean?, -- 체력이 절반이 되면 갑옷이 깨진다(골드를 조금 흘린다)
 }
 
 Data.UNIT_ORDER = { "grunt", "armor", "runner", "shield", "breaker", "lieutenant", "king" }
 
 Data.Units = {
 	grunt = { name = "잡졸", cost = 5, hp = 16, speed = 1.5, bounty = 2, leak = 1 },
-	armor = { name = "철갑병", cost = 9, hp = 30, speed = 1.15, bounty = 3, leak = 1 },
+	armor = { name = "철갑병", cost = 9, hp = 30, speed = 1.15, bounty = 3, leak = 1, tough = true },
 	runner = { name = "질주병", cost = 8, hp = 18, speed = 2.7, bounty = 3, leak = 1 },
-	shield = { name = "방패병", cost = 12, hp = 44, speed = 1.35, bounty = 4, leak = 1, slowImmune = true },
-	breaker = { name = "파괴병", cost = 14, hp = 50, speed = 1.05, bounty = 4, leak = 1, wallDps = 12, wallCost = 6 },
-	lieutenant = { name = "부관", cost = 110, hp = 670, speed = 1.0, bounty = 30, leak = 5, slowResist = 0.5, boss = true },
-	king = { name = "마왕", cost = 120, hp = 800, speed = 0.75, bounty = 50, leak = 20, slowResist = 0.5, boss = true },
+	shield = { name = "방패병", cost = 12, hp = 44, speed = 1.35, bounty = 4, leak = 1, slowImmune = true, tough = true },
+	breaker = { name = "파괴병", cost = 14, hp = 50, speed = 1.05, bounty = 4, leak = 1, wallDps = 12, wallCost = 6, tough = true },
+	lieutenant = { name = "부관", cost = 110, hp = 670, speed = 1.0, bounty = 30, leak = 10, slowResist = 0.5, boss = true },
+	king = { name = "마왕", cost = 120, hp = 800, speed = 0.75, bounty = 50, leak = 40, slowResist = 0.5, boss = true },
 } :: { [string]: UnitDef }
 
+-- 가장 안 맞는 짝도 0.35배는 듣는다(처음 값은 0.2, 0.3). 더 무르게 하면 읽기의 값이 사라진다(README "수치를 고친 까닭").
 -- 상성: 적이 탑 종류별로 받는 피해의 배수. 강화해도 상성은 그대로다. COUNTER_AT 이상이 "상성 탑".
 Data.RESIST = {
-	grunt = { arrow = 1.2, cannon = 1.4, magic = 0.8, sniper = 0.5 },
-	armor = { arrow = 0.3, cannon = 1.4, magic = 1.4, sniper = 0.6 },
-	runner = { arrow = 1.4, cannon = 0.5, magic = 1.4, sniper = 0.5 },
-	shield = { arrow = 0.7, cannon = 0.5, magic = 0.2, sniper = 1.8 },
+	grunt = { arrow = 1.2, cannon = 1.4, magic = 0.8, sniper = 0.55 },
+	armor = { arrow = 0.4, cannon = 1.4, magic = 1.4, sniper = 0.6 },
+	runner = { arrow = 1.4, cannon = 0.5, magic = 1.4, sniper = 0.55 },
+	shield = { arrow = 0.7, cannon = 0.5, magic = 0.35, sniper = 1.8 },
 	breaker = { arrow = 0.8, cannon = 0.8, magic = 0.8, sniper = 1.5 },
 	lieutenant = { arrow = 0.6, cannon = 0.7, magic = 0.7, sniper = 1.6 },
 	king = { arrow = 0.6, cannon = 0.7, magic = 0.7, sniper = 1.6 },
@@ -139,8 +146,8 @@ export type Mode = {
 	knee: number,
 	late: number,
 	mercy: { number },
-	firstRun: number, -- 모두가 처음 하는 판일 때의 예산 배수
-	firstRunHp: number, -- 그때의 적 체력 배수
+	firstRun: { number }, -- 봐주기: 예산 배수. 자리의 사람들 가운데 가장 적게 해 본 사람의 판 수로 고른다(첫 판, 둘째 판, …)
+	firstRunHp: { number }, -- 봐주기: 적 체력 배수
 	unitBase: number, -- 살 수 있는 가장 비싼 유닛 = unitBase + unitStep × 습격 번호
 	unitStep: number,
 	window: number, -- 적이 다 나올 때까지의 시간(초) = window + windowStep × 습격 번호. 간격은 여기서 나온다
@@ -176,13 +183,13 @@ Data.Modes = {
 		knee = 5,
 		late = 40,
 		mercy = { 0.85 },
-		firstRun = 0.8,
-		firstRunHp = 0.65,
+		firstRun = { 0.8, 0.95, 0.98 },
+		firstRunHp = { 0.65, 0.9, 0.97 },
 		unitBase = 6,
 		unitStep = 3,
 		window = 16,
 		windowStep = 4,
-		hp = { 1.45, 2.8, 5.3, 9.6, 13.5 },
+		hp = { 1.45, 2.9, 5.6, 10.2, 14.3 },
 		hpStep = 1,
 		ramp = 0.5,
 		-- ㄹ자 길 하나: 위에서 내려온 벽과 아래에서 올라온 벽.
@@ -223,8 +230,8 @@ Data.Modes = {
 		knee = 6,
 		late = 44,
 		mercy = { 0.85 },
-		firstRun = 1,
-		firstRunHp = 1,
+		firstRun = {},
+		firstRunHp = {},
 		unitBase = 6,
 		unitStep = 3,
 		window = 14,
@@ -261,7 +268,8 @@ Data.Modes = {
 -- 단계의 길이(초).
 Data.Flow = {
 	declare = 2, -- 눈이 판을 훑고 선언이 나오는 시간
-	prep = 10, -- 준비. 이 동안 지으면 선언이 바뀌고, 끝날 때 굳는다
+	prep = 10, -- 준비. 앞부분에 지으면 선언이 바뀐다
+	freeze = 4, -- 준비가 이만큼 남으면 선언이 굳는다(그 뒤에 지어도 바뀌지 않는다). 굳은 선언을 보고 받아칠 시간이다
 	card = 8, -- 카드를 고르는 시간(모두 고르면 바로 넘어간다)
 	result = 15,
 	restart = 2, -- 모두가 "다시"를 누른 뒤 새 판까지

@@ -8,6 +8,7 @@
 --             X = 덤벼!, Y = 강화, B = 취소. 카드는 좌우로 고르고 A.
 -- 서버가 모든 요청을 다시 검사한다. 여기서는 안 될 것이 뻔한 요청을 미리 거르고 알려 줄 뿐이다.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
@@ -295,11 +296,42 @@ local DPAD: { [Enum.KeyCode]: { number } } = {
 	[Enum.KeyCode.DPadDown] = { 0, 1 },
 }
 
+local NAV_KEYS: { [Enum.KeyCode]: boolean } = {
+	[Enum.KeyCode.DPadLeft] = true,
+	[Enum.KeyCode.DPadRight] = true,
+	[Enum.KeyCode.DPadUp] = true,
+	[Enum.KeyCode.DPadDown] = true,
+	[Enum.KeyCode.ButtonA] = true,
+}
+
+local PAD_KEYS: { [Enum.KeyCode]: boolean } = {
+	[Enum.KeyCode.DPadLeft] = true,
+	[Enum.KeyCode.DPadRight] = true,
+	[Enum.KeyCode.DPadUp] = true,
+	[Enum.KeyCode.DPadDown] = true,
+	[Enum.KeyCode.ButtonA] = true,
+	[Enum.KeyCode.ButtonB] = true,
+	[Enum.KeyCode.ButtonX] = true,
+	[Enum.KeyCode.ButtonY] = true,
+	[Enum.KeyCode.ButtonL1] = true,
+	[Enum.KeyCode.ButtonR1] = true,
+}
+
 -- 키보드·게임패드의 단추 하나.
 function Input.key(code: Enum.KeyCode)
 	local state = ClientState.get()
 	if not state.live then
 		return
+	end
+	-- 게임패드로 창의 단추를 고르고 있는 동안(결과·탑 창)에는 십자키와 A 가 그 단추의 것이다. 판 조작은 쉰다.
+	-- (Y·X·어깨 단추 같은 지름길은 그대로 듣는다.)
+	if GuiService.SelectedObject ~= nil then
+		if code == Enum.KeyCode.ButtonB and state.phase ~= "result" then
+			Input.cancel()
+			return
+		elseif NAV_KEYS[code] then
+			return
+		end
 	end
 	if state.phase == "card" then
 		local number = NUMBER_KEYS[code]
@@ -407,6 +439,9 @@ function Input.start()
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if processed and input.UserInputType == Enum.UserInputType.Keyboard then
 			return -- 채팅에 글을 쓰는 중
+		end
+		if processed and PAD_KEYS[input.KeyCode] then
+			return -- 엔진이 화면 단추에 쓴 게임패드 입력
 		end
 		if input.KeyCode.Name ~= "Unknown" then
 			Input.key(input.KeyCode)

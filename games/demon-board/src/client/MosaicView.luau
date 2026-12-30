@@ -99,6 +99,27 @@ function MosaicView.size(name: string, fallbackW: number?, fallbackH: number?): 
 	return fallbackW or 16, fallbackH or 16, 1
 end
 
+-- 그림에서 가장 넓은 사각형의 색(바닥처럼 한 색 판으로 대신 그릴 때 쓴다). 자료가 없으면 fallback.
+function MosaicView.mainColor(name: string, fallback: Color3): Color3
+	local sprite = MosaicView.sprite(name)
+	if not sprite then
+		return fallback
+	end
+	local frame = sprite.frames[1]
+	local best, bestArea = 0, 0
+	for at = 1, #frame, 5 do
+		local area = frame[at + 2] * frame[at + 3]
+		if area > bestArea then
+			best, bestArea = frame[at + 4], area
+		end
+	end
+	local c = sprite.palette[best]
+	if not c then
+		return fallback
+	end
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+
 local function standInColor(name: string): Color3
 	for prefix, color in Theme.StandIn :: { [string]: Color3 } do
 		if string.sub(name, 1, #prefix) == prefix then

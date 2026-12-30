@@ -66,6 +66,24 @@ test("골드 없이 놓기, 길 막기, 남의 탑 팔기, 없는 칸은 모두 
 	Play.cmd(clients[1], "again")
 	sim:run(0.5)
 	t.ok(Play.stats(sim).rejected - rejected >= 15, "모두 거절로 센다")
+	-- 처음부터 있던 벽과 탑은 팔 수 없다(한 사람이 다 팔아 길을 뚫지 못한다).
+	local starts, goldBefore = 0, m.board.gold[1]
+	for cell, s in m.board.grid do
+		if s.start then
+			starts += 1
+			Play.cmd(clients[1], "sell", cell)
+			sim:run(0.15)
+		end
+	end
+	t.ok(starts >= 10, "시작 벽과 탑 " .. starts .. "개")
+	local still = 0
+	for _, s in m.board.grid do
+		if s.start then
+			still += 1
+		end
+	end
+	t.eq(still, starts, "하나도 팔리지 않았다")
+	t.ok(m.board.gold[1] < goldBefore + 40, "판 값(78골드)을 받지 않았다")
 	t.ok(Play.sameGrid(sim, clients[1]), "판은 그대로")
 end)
 

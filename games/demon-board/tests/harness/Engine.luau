@@ -713,30 +713,77 @@ end
 -- 화면 배치(아주 단순하게): 크기와 위치를 부모 기준으로만 계산한다. 목록 배치나 UIScale 은 반영하지 않는다.
 
 Engine.TOPBAR_INSET = 58
+Engine.TOPBAR_LEFT = 150 -- 왼쪽 로블록스 단추들이 차지하는 너비로 본다(실제 값은 기기마다 다르다)
 
+-- 이 화면에서 코어 UI 가 차지하는 사각형들(화면 픽셀): 위쪽 단추 줄의 단추 자리, 열린 채팅 창.
+function Engine:coreRects(world)
+	local view = world.viewport or R.Vector2.new(1280, 720)
+	local rects = {
+		topbar = { x = 0, y = 0, w = Engine.TOPBAR_LEFT, h = Engine.TOPBAR_INSET },
+	}
+	if not (world.input and world.input.TouchEnabled) then
+		-- 채팅 창: 왼쪽 위, 단추 줄 바로 아래. 크기는 어림이다.
+		rects.chat = { x = 8, y = Engine.TOPBAR_INSET + 4, w = math.floor(view.X * 0.4), h = math.floor(view.Y * 0.3) }
+	end
+	return rects
+end
+
+-- 돌려주는 값: 크기, 자리, 자손에게 곱해지는 배율(UIScale 의 곱).
 function Engine:absolute(real)
 	local state = self.state[real]
 	if state and state.absSize then
-		return state.absSize, state.absPosition
+		return state.absSize, state.absPosition, 1
 	end
 	if isA(real.ClassName, "LayerCollector") then
-		-- 화면 GUI 는 로블록스 위쪽 메뉴 줄(높이 58로 본다)을 뺀 영역을 쓴다. 좌표도 그 영역 기준이다.
 		local world = self:worldOf(real)
 		local view = world and world.viewport or R.Vector2.new(1280, 720)
-		return R.Vector2.new(view.X, view.Y - Engine.TOPBAR_INSET), R.Vector2.new(0, 0)
+		local safe = world and world.safe or { left = 0, top = 0, right = 0, bottom = 0 }
+		local insets = "CoreUISafeInsets"
+		if real.ClassName == "ScreenGui" then
+			local okInsets, value = pcall(function()
+				return real.ScreenInsets.Name
+			end)
+			local okIgnore, ignore = pcall(function()
+				return real.IgnoreGuiInset
+			end)
+			if okInsets then
+				insets = value
+			end
+			if okIgnore and ignore == true then
+				insets = "None"
+			end
+		end
+		if insets == "None" then
+			return R.Vector2.new(view.X, view.Y), R.Vector2.new(0, 0), 1
+		end
+		-- 기기의 홈(노치)을 빼고, 기본값이면 위쪽 단추 줄(높이 58로 본다)도 뺀다. 좌표는 그 영역 기준이다.
+		local top = safe.top
+		if insets == "CoreUISafeInsets" then
+			top = math.max(top, Engine.TOPBAR_INSET)
+		end
+		return R.Vector2.new(view.X - safe.left - safe.right, view.Y - top - safe.bottom), R.Vector2.new(safe.left, top), 1
 	end
 	local parent = real.Parent
-	local parentSize, parentPosition = R.Vector2.new(1280, 720), R.Vector2.new(0, 0)
+	local parentSize, parentPosition, parentScale = R.Vector2.new(1280, 720), R.Vector2.new(0, 0), 1
 	if parent and isA(parent.ClassName, "GuiBase2d") then
-		parentSize, parentPosition = self:absolute(parent)
+		parentSize, parentPosition, parentScale = self:absolute(parent)
+	end
+	local own = 1
+	for _, child in real:GetChildren() do
+		if child.ClassName == "UIScale" then
+			own *= child.Scale
+		end
 	end
 	local size, position, anchor = real.Size, real.Position, real.AnchorPoint
-	local abs = R.Vector2.new(size.X.Scale * parentSize.X + size.X.Offset, size.Y.Scale * parentSize.Y + size.Y.Offset)
-	local pos = R.Vector2.new(
-		parentPosition.X + position.X.Scale * parentSize.X + position.X.Offset - anchor.X * abs.X,
-		parentPosition.Y + position.Y.Scale * parentSize.Y + position.Y.Offset - anchor.Y * abs.Y
+	local abs = R.Vector2.new(
+		(size.X.Scale * parentSize.X + size.X.Offset * parentScale) * own,
+		(size.Y.Scale * parentSize.Y + size.Y.Offset * parentScale) * own
 	)
-	return abs, pos
+	local pos = R.Vector2.new(
+		parentPosition.X + position.X.Scale * parentSize.X + position.X.Offset * parentScale - anchor.X * abs.X,
+		parentPosition.Y + position.Y.Scale * parentSize.Y + position.Y.Offset * parentScale - anchor.Y * abs.Y
+	)
+	return abs, pos, parentScale * own
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -768,6 +815,18 @@ function Engine:installOverrides()
 	self:getter("GuiBase2d", "AbsoluteSize", function(_proxy, real)
 		local size = engine:absolute(real)
 		return size
+	end)
+
+	-- 위쪽 단추 줄에서 비어 있는 곳(화면 픽셀).
+	self:getter("GuiService", "TopbarInset", function(_proxy, real)
+		local world = engine:worldOf(real)
+		local view = world.viewport or R.Vector2.new(1280, 720)
+		local safe = world.safe or { left = 0, top = 0, right = 0, bottom = 0 }
+		return R.Rect.new(safe.left + Engine.TOPBAR_LEFT, 0, view.X - safe.right - 12, Engine.TOPBAR_INSET)
+	end)
+	self:getter("Camera", "ViewportSize", function(_proxy, real)
+		local world = engine:worldOf(real)
+		return world and world.viewport or R.Vector2.new(1280, 720)
 	end)
 	self:getter("GuiBase2d", "AbsolutePosition", function(_proxy, real)
 		local _, position = engine:absolute(real)

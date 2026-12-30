@@ -2,9 +2,14 @@
 -- 판 둘레의 표시: 골드·성 체력·습격, 탑 고르기 줄, "덤벼!" 단추와 남은 시간, 마왕의 얼굴과 선언,
 -- 다음 습격 미리 보기, 탑 창(강화·판매), 카드 고르기, 결과 화면(기억 조각과 나무), 처음 안내, 알림.
 -- 기준 화면은 1280×720 이고 Ui.scaledRoot 가 화면 크기에 맞춰 줄이거나 키운다.
--- 판은 가운데에, 마왕과 선언은 왼쪽 기둥에, 탑 창과 자리 목록은 오른쪽 기둥에 둔다.
--- 왼쪽 위(로블록스 단추와 채팅 창)와 오른쪽 위(접속자 목록 자리)는 비워 둔다. 접속자 목록은 Main 이 끈다.
+-- 화면 GUI 는 로블록스 기본 여백(위쪽 단추 줄과 기기의 홈을 피한다)을 그대로 쓴다.
+-- 넓은 배치: 판은 가운데, 마왕과 선언은 오른쪽 기둥, 골드·성·습격은 오른쪽 위 줄.
+--   왼쪽 위는 채팅 창의 자리라 비워 둔다(3D 마왕이 그 뒤에 선다). 탑 창과 자리 목록은 왼쪽 기둥의 아래쪽.
+-- 좁은 배치(휴대전화): 위쪽 줄이 없다. 골드·성·습격·덤벼 단추는 왼쪽 기둥, 탑 단추는 오른쪽 기둥에 세로로,
+--   마왕의 말은 로블록스 단추 줄의 빈 곳(GuiService.TopbarInset)에 한 줄 띠로, 탑 창은 고른 칸의 반대쪽에 겹쳐 뜬다.
+-- 접속자 목록은 Main 이 끈다.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -14,6 +19,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local SimFolder = Shared:WaitForChild("Sim")
 local Cards = require(SimFolder:WaitForChild("Cards"))
 local Data = require(SimFolder:WaitForChild("Data"))
+local Grid = require(SimFolder:WaitForChild("Grid"))
 local Meta = require(SimFolder:WaitForChild("Meta"))
 local Mods = require(SimFolder:WaitForChild("Mods"))
 
@@ -21,6 +27,7 @@ local Client = script.Parent
 local BoardView = require(Client:WaitForChild("BoardView"))
 local ClientState = require(Client:WaitForChild("ClientState"))
 local InputMode = require(Client:WaitForChild("InputMode"))
+local Layout = require(Client:WaitForChild("Layout"))
 local MosaicView = require(Client:WaitForChild("MosaicView"))
 local Ui = require(Client:WaitForChild("Ui"))
 
@@ -43,6 +50,17 @@ local COLUMN = 236
 
 local gui: ScreenGui = nil :: any
 local root: Frame = nil :: any
+local refit: () -> () = nil :: any
+local layoutNow: Layout.Result? = nil
+-- 로블록스 단추 줄의 빈 곳에 놓는 띠(좁은 배치에서 마왕의 말이 여기로 간다). 누르는 것은 두지 않는다.
+local topGui: ScreenGui = nil :: any
+local topHolder: Frame = nil :: any
+local topRoot: Frame = nil :: any
+local topScale: UIScale = nil :: any
+local dim: Frame = nil :: any -- 카드 고르기·결과 화면 뒤에서 판을 어둡게 덮는 깔개
+local cardScale: UIScale = nil :: any
+local resultScale: UIScale = nil :: any
+local portraitPx = 2
 
 local goldLabel: TextLabel = nil :: any
 local heartLabel: TextLabel = nil :: any
@@ -99,8 +117,16 @@ local bannerUntil = 0
 local stamp: Frame = nil :: any
 local saveLabel: TextLabel = nil :: any
 
+local place: () -> ()
+local syncSelection: () -> ()
+
+-- 표시에 쓰는 작은 그림의 사각형 한도(Frame 수를 줄인다).
+local ICON_RECTS = 28
+-- 결과 창의 그림은 창이 처음 뜰 때 만든다(판을 하는 동안에는 없다).
+local resultArt: { () -> () } = {}
+
 local function icon(name: string, px: number, parent: Instance, w: number?, h: number?): Frame
-	local bundle = MosaicView.create(name, { px = px, w = w, h = h })
+	local bundle = MosaicView.create(name, { px = px, w = w, h = h, maxRects = ICON_RECTS })
 	bundle.Parent = parent
 	return bundle
 end
@@ -133,7 +159,7 @@ end
 -- 만들기
 
 local function buildTop()
-	-- 왼쪽 위 190픽셀은 로블록스 단추의 자리라 비운다.
+	-- 자리는 place() 가 배치에 맞춰 정한다.
 	goldLabel = chip("Gold", "IconGold", 196, 120, root)
 	heartLabel = chip("Castle", "IconHeart", 322, 110, root)
 	waveLabel = chip("Wave", "IconWave", 438, 130, root)
@@ -421,6 +447,18 @@ local function buildTowerPanel()
 end
 
 local function buildCards()
+	-- 판을 어둡게 덮는 깔개. 창의 글자가 벽·탑과 겹쳐 보이지 않게 하고, 그동안 판이 눌리지 않게 한다.
+	dim = Ui.frame({
+		Name = "Dim",
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.4,
+		Position = UDim2.fromScale(-0.5, -0.5),
+		Size = UDim2.fromScale(2, 2),
+		Active = true,
+		Visible = false,
+		ZIndex = 19,
+		Parent = root,
+	})
 	cardPanel = Ui.panel({
 		Name = "Cards",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -430,6 +468,8 @@ local function buildCards()
 		ZIndex = 20,
 		Parent = root,
 	})
+	cardScale = Instance.new("UIScale")
+	cardScale.Parent = cardPanel
 	Ui.label({
 		Name = "Title",
 		Text = "강화를 하나 고르세요",
@@ -482,6 +522,8 @@ local function buildResult()
 		ZIndex = 20,
 		Parent = root,
 	})
+	resultScale = Instance.new("UIScale")
+	resultScale.Parent = resultPanel
 	resultTitle = Ui.label({
 		Name = "Title",
 		Font = Ui.FONT_BLACK,
@@ -501,9 +543,11 @@ local function buildResult()
 		Parent = resultPanel,
 	})
 	limitText(resultLine, 16)
-	local shardIcon = icon("Shard", 2, resultPanel)
-	shardIcon.Position = UDim2.fromOffset(24, 84)
-	shardIcon.ZIndex = 21
+	table.insert(resultArt, function()
+		local shardIcon = icon("Shard", 2, resultPanel)
+		shardIcon.Position = UDim2.fromOffset(24, 84)
+		shardIcon.ZIndex = 21
+	end)
 	shardLabel = Ui.label({
 		Name = "Shards",
 		Font = Ui.FONT_BOLD,
@@ -527,7 +571,6 @@ local function buildResult()
 		ZIndex = 21,
 		Parent = resultPanel,
 	})
-	local slotIndex = 0
 	for index, node in Meta.NODES do
 		local row = Ui.frame({
 			Name = "Node_" .. node.id,
@@ -538,10 +581,12 @@ local function buildResult()
 			Parent = resultPanel,
 		})
 		Ui.corner(row, 6)
-		local art = icon(string.format("TreeIcon%02d", slotIndex + 1), 2, row)
-		art.Position = UDim2.fromOffset(6, 6)
-		art.ZIndex = 22
-		slotIndex += node.levels
+		local iconName = string.format("TreeIcon%02d", node.icon)
+		table.insert(resultArt, function()
+			local art = icon(iconName, 2, row)
+			art.Position = UDim2.fromOffset(6, 6)
+			art.ZIndex = 22
+		end)
 		Ui.label({
 			Name = "Name",
 			Text = node.name,
@@ -673,6 +718,155 @@ local function buildTexts()
 end
 
 ----------------------------------------------------------------------------------------------------
+-- 배치
+
+-- 로블록스 단추 줄에서 비어 있는 곳(화면 픽셀): x, y, 너비, 높이.
+local function topbarRect(): (number, number, number, number)
+	local ok, rect = pcall(function()
+		return GuiService.TopbarInset
+	end)
+	if ok and typeof(rect) == "Rect" and rect.Width >= 160 and rect.Height >= 24 then
+		return rect.Min.X, rect.Min.Y, rect.Width, rect.Height
+	end
+	-- 값을 읽지 못하면 왼쪽 단추 자리를 넉넉히 비운다.
+	local view = topGui.AbsoluteSize
+	return 200, 0, math.max(160, view.X - 208), 48
+end
+
+local function setBox(object: GuiObject, anchorX: number, anchorY: number, position: UDim2, size: UDim2)
+	object.AnchorPoint = Vector2.new(anchorX, anchorY)
+	object.Position = position
+	object.Size = size
+end
+
+-- 지금의 배치(넓은·좁은)에 맞춰 모든 표시를 놓는다. 판이 다시 그려질 때마다 부른다.
+function place()
+	local l = BoardView.layout()
+	layoutNow = l
+	refit()
+	local compact = l ~= nil and l.compact
+	local chips: { GuiObject } = { goldLabel.Parent :: any, heartLabel.Parent :: any, waveLabel.Parent :: any }
+	local yes = confirmBar:FindFirstChild("Yes") :: GuiObject
+	local no = confirmBar:FindFirstChild("No") :: GuiObject
+	local name = demonPanel:FindFirstChild("Name") :: GuiObject
+	local seatLayout = seatList:FindFirstChildOfClass("UIListLayout")
+	local px = if compact then 1 else 2
+	if px ~= portraitPx then
+		portraitPx = px
+		for _, frame in portraits do
+			frame:Destroy()
+		end
+		table.clear(portraits)
+	end
+	if compact then
+		for index, box in chips do
+			setBox(box, 0, 0, UDim2.fromOffset(4, 4 + (index - 1) * 44), UDim2.fromOffset(116, 40))
+		end
+		setBox(phaseLabel, 0, 0, UDim2.fromOffset(4, 136), UDim2.fromOffset(116, 44))
+		phaseLabel.TextXAlignment = Enum.TextXAlignment.Left
+		setBox(seatList, 0, 0, UDim2.fromOffset(4, 184), UDim2.fromOffset(116, 40))
+		setBox(saveLabel, 0, 0, UDim2.fromOffset(4, 228), UDim2.fromOffset(116, 16))
+		saveLabel.TextXAlignment = Enum.TextXAlignment.Left
+		setBox(readyButton, 0, 1, UDim2.new(0, 4, 1, -4), UDim2.fromOffset(116, 56))
+		setBox(confirmBar, 0, 1, UDim2.new(0, 4, 1, -64), UDim2.fromOffset(116, 84))
+		setBox(yes, 0, 0, UDim2.fromOffset(0, 0), UDim2.fromOffset(116, 48))
+		setBox(no, 0, 0, UDim2.fromOffset(0, 52), UDim2.fromOffset(116, 32))
+		setBox(towerBar, 1, 0.5, UDim2.new(1, -4, 0.5, 0), UDim2.fromOffset(92, #Data.TOWER_ORDER * 84))
+		for index, kind in Data.TOWER_ORDER do
+			towerButtons[kind].Position = UDim2.fromOffset(0, (index - 1) * 84 + 2)
+			towerButtons[kind].Size = UDim2.fromOffset(92, 80)
+		end
+		setBox(guideLabel, 0.5, 1, UDim2.new(0.5, 0, 1, -6), UDim2.fromOffset(420, 24))
+		setBox(noticeLabel, 0.5, 0, UDim2.new(0.5, 0, 0, 6), UDim2.fromOffset(420, 30))
+		setBox(bannerLabel, 0.5, 0, UDim2.new(0.5, 0, 0, 44), UDim2.fromOffset(460, 48))
+		-- 마왕의 말은 단추 줄의 빈 곳으로.
+		local x, y, w, h = topbarRect()
+		local s = math.clamp((h - 6) / 52, 0.5, 1.5)
+		topHolder.Position = UDim2.fromOffset(x + 4, y + 3)
+		topHolder.Size = UDim2.fromOffset(w - 8, h - 6)
+		topScale.Scale = s
+		topRoot.Size = UDim2.fromScale(1 / s, 1 / s)
+		demonPanel.Parent = topRoot
+		setBox(demonPanel, 0, 0, UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1))
+		setBox(portraitHolder, 0, 0, UDim2.fromOffset(2, 2), UDim2.fromOffset(48, 48))
+		name.Visible = false
+		comboLabel.Visible = false
+		setBox(bubble, 0, 0, UDim2.fromOffset(56, 2), UDim2.new(1, -238, 0, 30))
+		setBox(answerLabel, 0, 0, UDim2.fromOffset(56, 32), UDim2.new(1, -238, 0, 18))
+		setBox(previewRow, 1, 0, UDim2.new(1, -4, 0, 4), UDim2.fromOffset(174, 44))
+	else
+		-- 오른쪽 위 줄: 단계 글, 골드, 성, 습격. 왼쪽 위는 채팅 창의 자리라 비운다.
+		setBox(phaseLabel, 1, 0, UDim2.new(1, -388, 0, 8), UDim2.fromOffset(240, 40))
+		phaseLabel.TextXAlignment = Enum.TextXAlignment.Right
+		setBox(chips[1], 0, 0, UDim2.new(1, -380, 0, 8), UDim2.fromOffset(120, 40))
+		setBox(chips[2], 0, 0, UDim2.new(1, -254, 0, 8), UDim2.fromOffset(110, 40))
+		setBox(chips[3], 0, 0, UDim2.new(1, -138, 0, 8), UDim2.fromOffset(130, 40))
+		setBox(saveLabel, 1, 0, UDim2.new(1, -636, 0, 20), UDim2.fromOffset(120, 16))
+		saveLabel.TextXAlignment = Enum.TextXAlignment.Right
+		-- 왼쪽 기둥의 아래쪽: 자리 목록, 그 위에 탑 창.
+		setBox(seatList, 0, 1, UDim2.new(0, 8, 1, -76), UDim2.fromOffset(COLUMN, 40))
+		setBox(towerPanel, 0, 1, UDim2.new(0, 8, 1, -124), UDim2.fromOffset(COLUMN, 210))
+		setBox(readyButton, 1, 1, UDim2.new(1, -8, 1, -8), UDim2.fromOffset(170, 76))
+		setBox(confirmBar, 0, 1, UDim2.new(0, 8, 1, -8), UDim2.fromOffset(236, 60))
+		setBox(yes, 0, 0, UDim2.fromOffset(0, 0), UDim2.fromOffset(150, 60))
+		setBox(no, 0, 0, UDim2.fromOffset(156, 0), UDim2.fromOffset(80, 60))
+		setBox(towerBar, 0.5, 1, UDim2.new(0.5, 0, 1, -6), UDim2.fromOffset(#Data.TOWER_ORDER * 96, 84))
+		for index, kind in Data.TOWER_ORDER do
+			towerButtons[kind].Position = UDim2.fromOffset((index - 1) * 96 + 2, 0)
+			towerButtons[kind].Size = UDim2.fromOffset(92, 84)
+		end
+		setBox(guideLabel, 0.5, 1, UDim2.new(0.5, 0, 1, -98), UDim2.fromOffset(620, 28))
+		setBox(noticeLabel, 0.5, 0, UDim2.new(0.5, 0, 0, 62), UDim2.fromOffset(460, 32))
+		setBox(bannerLabel, 0.5, 0, UDim2.new(0.5, 0, 0, 110), UDim2.fromOffset(620, 52))
+		-- 마왕 창은 오른쪽 기둥.
+		demonPanel.Parent = root
+		setBox(demonPanel, 1, 0, UDim2.new(1, -8, 0, 56), UDim2.fromOffset(COLUMN, 330))
+		setBox(portraitHolder, 0, 0, UDim2.fromOffset(8, 8), UDim2.fromOffset(96, 96))
+		name.Visible = true
+		comboLabel.Visible = true
+		setBox(bubble, 0, 0, UDim2.fromOffset(10, 112), UDim2.fromOffset(COLUMN - 20, 118))
+		setBox(previewRow, 0, 0, UDim2.fromOffset(10, 236), UDim2.fromOffset(COLUMN - 20, 44))
+		setBox(answerLabel, 0, 0, UDim2.fromOffset(10, 284), UDim2.fromOffset(COLUMN - 20, 38))
+	end
+	if seatLayout then
+		seatLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	end
+	-- 가운데 창(카드·결과)은 화면보다 크면 줄인다.
+	local size = gui.AbsoluteSize
+	local factor = if l then l.hud else Layout.hudScale(size.X, size.Y)
+	local w, h = size.X / factor, size.Y / factor
+	cardScale.Scale = math.clamp(math.min((w - 8) / 700, (h - 8) / 400), 0.3, 1)
+	resultScale.Scale = math.clamp(math.min((w - 8) / 720, (h - 8) / 520), 0.3, 1)
+	if ClientState.get().live then
+		Hud.refresh()
+	end
+end
+
+-- 게임패드: 창(결과·탑 창)이 뜨면 그 안의 단추를 고른 상태로 만들어, 십자키와 A 로 누를 수 있게 한다.
+-- 고른 단추가 있는 동안 Input 은 판 조작을 쉰다. 창이 닫히면 고른 것을 푼다.
+function syncSelection()
+	local want: GuiObject? = nil
+	local within: Instance? = nil
+	if InputMode.get() == "pad" then
+		if resultPanel.Visible then
+			want, within = againButton, resultPanel
+		elseif towerPanel.Visible then
+			want = if upgradeButton.Visible and upgradeButton.Active then upgradeButton else sellButton
+			within = towerPanel
+		end
+	end
+	local current = GuiService.SelectedObject
+	local ours = current ~= nil and (current:IsDescendantOf(gui) or current:IsDescendantOf(topGui))
+	if not want then
+		if ours then
+			GuiService.SelectedObject = nil
+		end
+	elseif not (current and within and current:IsDescendantOf(within)) then
+		GuiService.SelectedObject = want
+	end
+end
+
+----------------------------------------------------------------------------------------------------
 -- 바뀐 것을 그린다
 
 local function showPortrait(mood: string)
@@ -681,7 +875,7 @@ local function showPortrait(mood: string)
 		frame.Visible = key == name
 	end
 	if not portraits[name] then
-		local art = MosaicView.create(name, { px = 2, maxRects = 220, w = 48, h = 48 })
+		local art = MosaicView.create(name, { px = portraitPx, maxRects = if portraitPx > 1 then 110 else 70, w = 48, h = 48 })
 		art.Parent = portraitHolder
 		portraits[name] = art
 	end
@@ -844,6 +1038,15 @@ local function refreshPanel(state: ClientState.State)
 		return
 	end
 	towerPanel.Visible = true
+	if layoutNow and layoutNow.compact and panelCell then
+		-- 좁은 배치: 고른 칸의 반대쪽에 겹쳐 띄운다(고른 탑을 가리지 않게).
+		local col = Grid.colRow(state.g, panelCell)
+		local onLeft = col > state.g.cols / 2
+		towerPanel.AnchorPoint = Vector2.new(if onLeft then 0 else 1, 1)
+		towerPanel.Position = if onLeft
+			then UDim2.new(0, Layout.COMPACT_LEFT + 4, 1, -4)
+			else UDim2.new(1, -(Layout.COMPACT_RIGHT + 4), 1, -4)
+	end
 	local rules = state.rules
 	local def = rules.towers[s.kind]
 	if s.kind == "wall" then
@@ -869,8 +1072,11 @@ local function refreshPanel(state: ClientState.State)
 		end
 	end
 	local mine = s.owner == state.you or s.owner == 0
-	local value = math.floor(def.cost * rules.econ.sellRate)
-	if not mine then
+	local value = if s.owner == state.you then math.floor(def.cost * rules.econ.sellRate) else 0 -- 나간 사람의 것은 치울 수만 있다
+	if s.owner < 0 then
+		sellButton.Text = "처음부터 있던 것"
+		Ui.setEnabled(sellButton, false)
+	elseif not mine then
 		sellButton.Text = "남이 놓은 것"
 		Ui.setEnabled(sellButton, false)
 	elseif state.phase == "raid" then
@@ -948,6 +1154,7 @@ local function refreshCards(state: ClientState.State)
 				Text = card.name,
 				Font = Ui.FONT_BLACK,
 				TextSize = 22,
+				TextColor3 = color, -- 희귀도는 틀의 색과 글자 색이 함께 갈린다
 				Position = UDim2.fromOffset(6, 166),
 				Size = UDim2.fromOffset(200, 30),
 				ZIndex = 23,
@@ -1030,6 +1237,10 @@ local function refreshResult(state: ClientState.State)
 		return
 	end
 	resultPanel.Visible = true
+	for _, make in resultArt do
+		make()
+	end
+	table.clear(resultArt)
 	local waves = state.rules.waves
 	if result.won then
 		resultTitle.Text = "마왕의 부관을 막아냈다!"
@@ -1130,6 +1341,8 @@ function Hud.refresh()
 	refreshCards(state)
 	refreshResult(state)
 	refreshGuide(state)
+	dim.Visible = cardPanel.Visible or resultPanel.Visible
+	syncSelection()
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -1204,6 +1417,8 @@ local function onEvent(event: { any })
 		end
 	elseif name == "early" then
 		Hud.notice('마왕: "성급하군."  골드 +' .. tostring(math.floor(event[2] + 0.5)), 2)
+	elseif name == "frozen" then
+		Hud.notice("선언이 굳었다. 이제 지어도 바뀌지 않는다!", 2.5)
 	elseif name == "stagger" then
 		Hud.banner("부관이 휘청인다!  +" .. tostring(math.floor(event[3] + 0.5)), Theme.Ui.accent, 0.9)
 	elseif name == "kill" and event[6] == true then
@@ -1249,15 +1464,33 @@ function Hud.gui(): ScreenGui
 	return gui
 end
 
+function Hud.topGui(): ScreenGui
+	return topGui
+end
+
 function Hud.start(playerGui: Instance)
 	gui = Instance.new("ScreenGui")
 	gui.Name = "DemonHud"
 	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
+	-- 여백은 기본값(CoreUISafeInsets)을 둔다: 로블록스 위쪽 단추 줄과 기기의 홈을 엔진이 피해 준다.
 	gui.DisplayOrder = 5
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
-	root = Ui.scaledRoot(gui)
+	root, refit = Ui.scaledRoot(gui, function(_size: Vector2): number?
+		return if layoutNow then layoutNow.hud else nil
+	end)
+	-- 단추 줄의 빈 곳에 놓는 띠. 화면 전체 좌표를 쓴다(여백 없음). 보여 주기만 하고 누르는 것은 없다.
+	topGui = Instance.new("ScreenGui")
+	topGui.Name = "DemonTop"
+	topGui.ResetOnSpawn = false
+	topGui.ScreenInsets = Enum.ScreenInsets.None
+	topGui.DisplayOrder = 4
+	topGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	topGui.Parent = playerGui
+	topHolder = Ui.frame({ Name = "Strip", BackgroundTransparency = 1, Parent = topGui })
+	topRoot = Ui.frame({ Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = topHolder })
+	topScale = Instance.new("UIScale")
+	topScale.Parent = topRoot
 	buildTop()
 	buildDemon()
 	buildTowerBar()
@@ -1276,6 +1509,11 @@ function Hud.start(playerGui: Instance)
 		Parent = root,
 	})
 	modal.AutoButtonColor = false
+	place()
+	BoardView.rebuilt:Connect(place)
+	pcall(function()
+		GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
+	end)
 
 	ClientState.changed:Connect(Hud.refresh)
 	ClientState.profileChanged:Connect(Hud.refresh)

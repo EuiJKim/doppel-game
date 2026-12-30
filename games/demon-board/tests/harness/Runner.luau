@@ -9,7 +9,8 @@ Runner.DEDUPE = 0.5
 
 -- 보상으로 세는 사건의 종류.
 --   kill 처치 / combo 연속 단계 상승 / multi 한 방 여럿 / counter 받아침 / perfect 완벽 방어 / clear 습격 완료
---   stagger 우두머리 휘청임 / card 카드를 받음·고름 / build 놓기·강화 / early 일찍 부름 / shards 판 끝 기억 조각
+--   stagger 우두머리 휘청임 / crack 갑옷 깨짐 / card 카드를 받음·고름 / build 놓기·강화 / early 일찍 부름
+-- "누름을 뺀" 값은 자기 단추 누름에서 바로 나오는 것(build, 카드 고름, early)을 빼고 센다.
 
 export type Options = {
 	seed: number,
@@ -42,6 +43,13 @@ function Runner.play(P, options: Options)
 		firstCounter = nil,
 		longestGap = 0,
 		gapAt = 0,
+		passive = 0, -- 누름을 뺀 보상 수
+		passiveGap = 0, -- 누름을 뺀 가장 긴 빈틈
+		passiveGapAt = 0,
+		frozenDeclares = 0, -- 굳은 선언의 수
+		frozenOk = 0, -- 굳는 순간 상성 탑이 서 있거나 살 수 있었던 수
+		flips = 0, -- 처음 선언과 굳은 선언의 주력이 달랐던 습격 수
+		firstOwnCounter = nil, -- 내가 놓거나 올린 탑의 첫 받아침
 		raids = {}, -- 습격마다: 길이, 샌 수
 		waves = {}, -- 습격마다: 선언과 실행, 살 수 있었나
 		honest = true, -- 선언 = 실행
@@ -59,6 +67,8 @@ function Runner.play(P, options: Options)
 	}
 	local last = {}
 	local lastReward = 0
+	local lastPassive = 0
+	local PRESS = { build = true, pick = true, early = true }
 	local mine = {} -- 사람이 놓거나 올린 탑의 칸
 	local spawned = {}
 	local current = nil
@@ -68,6 +78,24 @@ function Runner.play(P, options: Options)
 			return
 		end
 		last[kind] = now
+		if not PRESS[kind] then
+			stats.passive += 1
+			if m.phase ~= "result" and m.phase ~= "over" then
+				local gap = now - lastPassive
+				if gap > stats.passiveGap then
+					stats.passiveGap = gap
+					stats.passiveGapAt = now
+				end
+			end
+			lastPassive = now
+		end
+		if kind == "pick" then
+			kind = "card"
+			if last.card and now - last.card < Runner.DEDUPE - 1e-9 then
+				return
+			end
+			last.card = now
+		end
 		stats.rewards += 1
 		stats.byKind[kind] = (stats.byKind[kind] or 0) + 1
 		stats.firstReward = stats.firstReward or now
@@ -119,6 +147,32 @@ function Runner.play(P, options: Options)
 		current = nil
 	end
 
+	-- 이 선언에 받아칠 수 있는가: 상성 탑을 새로 사거나 올릴 골드가 있는가. buyOnly 가 아니면 이미 서 있는 상성 탑도 쳐 준다.
+	local firstPrimary = nil
+	local frozenCan = nil
+	local function canAnswer(plan, buyOnly)
+		local answers = P.Mods.answers(m.rules, plan.boss or plan.primary)
+		for slot in bots do
+			local gold = m.board.gold[slot] or 0
+			for _, kind in answers do
+				if gold >= m.rules.towers[kind].cost then
+					return true
+				end
+				for _, tower in m.board.towers do
+					if tower.kind == kind then
+						if not buyOnly then
+							return true
+						end
+						if tower.level < m.rules.maxLevel and gold >= P.Mods.upgradeCost(m.rules, kind, tower.level) then
+							return true
+						end
+					end
+				end
+			end
+		end
+		return false
+	end
+
 	local maxTicks = options.maxTicks or 12000
 	local events = m.board.events
 	local prevPhase = m.phase
@@ -127,26 +181,8 @@ function Runner.play(P, options: Options)
 		-- 선언이 처음 나온 때: 가진 골드로 상성 탑을 하나라도 살 수 있는가.
 		if m.phase == "declare" and prevPhase ~= "declare" then
 			local plan = m.plan
-			local answers = P.Mods.answers(m.rules, plan.boss or plan.primary)
-			local can = false
-			for slot in bots do
-				local gold = m.board.gold[slot] or 0
-				for _, kind in answers do
-					if gold >= m.rules.towers[kind].cost then
-						can = true
-					end
-					-- 이미 지은 상성 탑을 올릴 수 있어도 받아칠 수 있다.
-					for _, tower in m.board.towers do
-						if
-							tower.kind == kind
-							and tower.level < m.rules.maxLevel
-							and gold >= P.Mods.upgradeCost(m.rules, kind, tower.level)
-						then
-							can = true
-						end
-					end
-				end
-			end
+			local can = canAnswer(plan, true)
+			firstPrimary = plan.primary
 			stats.declares += 1
 			if can then
 				stats.affordable += 1
@@ -178,8 +214,11 @@ function Runner.play(P, options: Options)
 				end
 				if mine[event[8]] then
 					stats.firstOwn = stats.firstOwn or now
+					if event[6] then
+						stats.firstOwnCounter = stats.firstOwnCounter or now
+					end
 				end
-			elseif name == "combo" or name == "multi" or name == "perfect" or name == "early" or name == "stagger" then
+			elseif name == "combo" or name == "multi" or name == "perfect" or name == "early" or name == "stagger" or name == "crack" then
 				reward(name, now)
 			elseif name == "clear" then
 				reward("clear", now)
@@ -192,6 +231,8 @@ function Runner.play(P, options: Options)
 					current.finished = true
 				end
 				checkWave()
+			elseif name == "frozen" then
+				frozenCan = canAnswer(m.plan)
 			elseif name == "leak" then
 				stats.leaks += 1
 				local raid = stats.raids[#stats.raids]
@@ -216,14 +257,28 @@ function Runner.play(P, options: Options)
 					stats.uselessOffers += 1
 				end
 			elseif name == "picked" then
-				reward("card", now)
+				reward("pick", now)
 			elseif name == "grid" then
 				if (event[3] == "place" or event[3] == "upgrade") and bots[event[4]] then
 					mine[event[2]] = true
 					reward("build", now)
 				end
 			elseif name == "phase" and event[2] == "raid" then
-				current = { plan = m.plans[#m.plans], finished = false }
+				-- 굳은 선언: 상성 탑이 서 있었거나, 굳는 순간(또는 일찍 불렀으면 그 순간) 살 수 있었는가.
+				local final = m.plans[#m.plans]
+				stats.frozenDeclares += 1
+				if firstPrimary and firstPrimary ~= final.primary then
+					stats.flips += 1
+				end
+				local okNow = frozenCan
+				if okNow == nil then
+					okNow = canAnswer(final)
+				end
+				if okNow then
+					stats.frozenOk += 1
+				end
+				frozenCan = nil
+				current = { plan = final, finished = false }
 				spawned = {}
 				table.insert(
 					stats.raids,
@@ -242,7 +297,13 @@ function Runner.play(P, options: Options)
 	stats.castleMax = m.rules.board.castleHp
 	stats.seconds = m.tick * Data.TICK
 	stats.cards = table.clone(m.cards)
-	stats.shards = if result then P.Meta.shards(result.tally, tree) else 0
+	stats.shards = 0
+	if result then
+		-- 첫 자리 사람이 받는 조각(가만히 있었으면 0).
+		local record = result.seats[1001]
+		stats.shards = if record then P.Meta.award(record.tally, record.inputs, tree) else 0
+	end
+	stats.passivePerMinute = stats.passive / math.max(1, stats.seconds) * 60
 	stats.perMinute = stats.rewards / math.max(1, stats.seconds) * 60
 	stats.plans = m.plans
 	stats.earned = m.board.earned100 / 100
