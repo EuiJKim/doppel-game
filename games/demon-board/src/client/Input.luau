@@ -202,6 +202,10 @@ function Input.ready()
 	local state = ClientState.get()
 	local seat = ClientState.mySeat()
 	if state.phase == "prep" and seat and not seat.ready then
+		if state.offers then
+			Hud.showCards(true) -- 카드를 먼저 고른다
+			return
+		end
 		send("ready")
 		Sfx.play("click")
 	end
@@ -244,7 +248,7 @@ end
 
 function Input.card(index: number)
 	local state = ClientState.get()
-	if state.phase == "card" and state.offers and state.offers[index] then
+	if state.offers and state.offers[index] then
 		send("card", index)
 		Sfx.play("card")
 	end
@@ -333,7 +337,12 @@ function Input.key(code: Enum.KeyCode)
 			return
 		end
 	end
-	if state.phase == "card" then
+	-- 카드: 판은 멈추지 않는다. C(게임패드는 Select)로 카드 창을 여닫고, 열려 있을 때만 1~3 과 십자키가 카드를 고른다.
+	if state.offers and (code == Enum.KeyCode.C or code == Enum.KeyCode.ButtonSelect) then
+		Hud.showCards(not Hud.cardsOpen())
+		return
+	end
+	if Hud.cardsOpen() then
 		local number = NUMBER_KEYS[code]
 		if number and number <= 3 then
 			Input.card(number)
@@ -343,6 +352,8 @@ function Input.key(code: Enum.KeyCode)
 			Hud.focusCard(1)
 		elseif code == Enum.KeyCode.ButtonA then
 			Input.card(Hud.focusCard(0))
+		elseif code == Enum.KeyCode.Escape or code == Enum.KeyCode.ButtonB or code == Enum.KeyCode.Q then
+			Hud.showCards(false) -- 나중에 고른다
 		end
 		return
 	end

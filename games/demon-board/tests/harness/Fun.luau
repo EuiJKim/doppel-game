@@ -567,6 +567,168 @@ function Fun.measure(P, seeds: number, progress: ((string) -> ())?)
 		"처음부터 있던 화살탑이 한 받아침은 빼고"
 	)
 
+	-- 검토 문서 4절에서 아직 재지 않던 줄들.
+	do
+		local firstParts, firstWorst = {}, 0
+		for _, pair in { { "느긋", relaxed }, { "느린 사람", slowFirst } } do
+			local list = column(pair[2], "passiveGap")
+			firstWorst = math.max(firstWorst, maxOf(list))
+			local over = 0
+			for _, gap in list do
+				over += if gap > 6 then 1 else 0
+			end
+			table.insert(
+				firstParts,
+				string.format(
+					"%s 가장 긴 판 %.1f초(중앙값 %.1f, 6초를 넘긴 판 %d / %d)",
+					pair[1],
+					maxOf(list),
+					median(list),
+					over,
+					#list
+				)
+			)
+		end
+		row(
+			"첫 판의 가장 긴 빈틈(누름을 뺀 값)",
+			"6초 이하",
+			table.concat(firstParts, ". "),
+			firstWorst <= 6,
+			"처음 온 사람의 판. 느긋 로봇과 느린 사람 로봇"
+		)
+
+		local fightParts, prepParts, fightLow, prepLow = {}, {}, math.huge, math.huge
+		for _, pair in trio do
+			local fight, prep, fightSec, prepSec = 0, 0, 0, 0
+			for _, game in pair[2] do
+				fight += game.raidPassive
+				prep += game.prepPassive
+				fightSec += game.raidSeconds
+				prepSec += game.prepSeconds
+			end
+			local f = fight / math.max(1, fightSec) * 60
+			local q = prep / math.max(1, prepSec) * 60
+			fightLow, prepLow = math.min(fightLow, f), math.min(prepLow, q)
+			table.insert(fightParts, string.format("%s %.0f", pair[1], f))
+			table.insert(prepParts, string.format("%s %.0f", pair[1], q))
+		end
+		row(
+			"싸움 중 · 준비 중의 분당 보상(누름을 뺀 값)",
+			"싸움 중 40 이상, 준비 중 6 이상",
+			string.format("싸움 중: %s. 선언·준비 중: %s", table.concat(fightParts, ", "), table.concat(prepParts, ", ")),
+			fightLow >= 40 and prepLow >= 6,
+			"준비 중의 보상은 선발대를 잡아서 나온다(처치, 받아침, 연속 처치, 갑옷 깨짐)"
+		)
+
+		local windows, ok, least = 0, 0, math.huge
+		local worstParts = {}
+		for _, pair in trio do
+			local w, k, low = 0, 0, math.huge
+			for _, game in pair[2] do
+				w += game.windows
+				k += game.windowsOk
+				if game.windows > 0 then
+					low = math.min(low, game.windowMin)
+				end
+			end
+			windows += w
+			ok += k
+			least = math.min(least, low)
+			table.insert(worstParts, string.format("%s %.1f%%(가장 적은 창 %d종)", pair[1], k / math.max(1, w) * 100, low))
+		end
+		row(
+			"30초 창마다 보상 종류 수",
+			"어느 창에서나 3종 이상",
+			string.format(
+				"3종 이상인 창 %.1f%% (%d / %d). %s",
+				ok / math.max(1, windows) * 100,
+				ok,
+				windows,
+				table.concat(worstParts, ", ")
+			),
+			ok == windows,
+			"판을 30초씩 끊어(끝의 자투리는 뺀다) 그 안에 나온 보상의 종류를 센다. 누름(놓기·카드·일찍 부름)도 종류로 센다"
+		)
+
+		local lostGames, lostLate = 0, 0
+		local byWave = { 0, 0, 0, 0, 0 }
+		for _, games in { normal, slow, calc } do
+			for _, game in games do
+				if not game.won then
+					lostGames += 1
+					byWave[math.clamp(game.wave, 1, 5)] += 1
+					lostLate += if game.wave >= 3 then 1 else 0
+				end
+			end
+		end
+		row(
+			"지는 판의 진행",
+			"진 판의 80%가 습격 3 이후에 진다",
+			string.format(
+				"%.1f%% (%d / %d판). 진 습격: 1번 %d, 2번 %d, 3번 %d, 4번 %d, 5번 %d",
+				lostLate / math.max(1, lostGames) * 100,
+				lostLate,
+				lostGames,
+				byWave[1],
+				byWave[2],
+				byWave[3],
+				byWave[4],
+				byWave[5]
+			),
+			lostGames == 0 or lostLate / lostGames >= 0.8,
+			"보통·느린 사람·계산 로봇의 넷째 판"
+		)
+
+		-- "읽기"의 다섯째 습격 비교를 같은 씨앗끼리 짝지어 본다(살아남은 판만 고르면 생기는 치우침을 걷어 낸다).
+		local both, nWin, bWin, onlyNormal, onlyBlind, neither = 0, 0, 0, 0, 0, 0
+		local nCastle, bCastle, nInvest, bInvest = {}, {}, {}, {}
+		local soloCastle, soloInvest, soloWin = {}, {}, 0
+		for seed = 1, seeds do
+			local a, b = normal[seed], blind[seed]
+			if a.at5 and b.at5 then
+				both += 1
+				nWin += if a.won then 1 else 0
+				bWin += if b.won then 1 else 0
+				table.insert(nCastle, a.at5.castle)
+				table.insert(bCastle, b.at5.castle)
+				table.insert(nInvest, a.at5.invest)
+				table.insert(bInvest, b.at5.invest)
+			elseif a.at5 then
+				onlyNormal += 1
+				soloWin += if a.won then 1 else 0
+				table.insert(soloCastle, a.at5.castle)
+				table.insert(soloInvest, a.at5.invest)
+			elseif b.at5 then
+				onlyBlind += 1
+			else
+				neither += 1
+			end
+		end
+		row(
+			"읽기: 다섯째 습격을 같은 씨앗끼리 짝지어",
+			"(기준 없음. 읽어 볼 값)",
+			string.format(
+				"둘 다 다섯째 습격에 닿은 씨앗 %d개: 보통 %.1f%% 대 눈가림 %.1f%%. 그때의 성 체력 %.1f 대 %.1f, 탑에 들인 골드 %.0f 대 %.0f. "
+					.. "보통만 닿은 씨앗 %d개(그 판의 보통 승률 %.1f%%, 성 체력 %.1f, 들인 골드 %.0f), 눈가림만 닿은 씨앗 %d개, 둘 다 못 닿은 씨앗 %d개",
+				both,
+				nWin / math.max(1, both) * 100,
+				bWin / math.max(1, both) * 100,
+				mean(nCastle),
+				mean(bCastle),
+				mean(nInvest),
+				mean(bInvest),
+				onlyNormal,
+				soloWin / math.max(1, onlyNormal) * 100,
+				mean(soloCastle),
+				mean(soloInvest),
+				onlyBlind,
+				neither
+			),
+			true,
+			"보통 로봇과 눈가림 로봇의 같은 씨앗. 넷째 판, 강화 없음"
+		)
+	end
+
 	local raw = {
 		idle = idle,
 		relaxed = relaxed,

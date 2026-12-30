@@ -25,10 +25,13 @@ local Ui = require(Client:WaitForChild("Ui"))
 local BoardView = {}
 
 -- 그림 하나에 그리는 사각형의 한도.
-BoardView.CAPS = { ground = 3, tower = 40, wall = 12, post = 40, enemy = 24, boss = 60, shot = 8, fx = 16 }
+BoardView.CAPS = { ground = 5, tower = 40, wall = 12, post = 40, enemy = 24, boss = 60, shot = 8, fx = 16 }
 -- 한꺼번에 날아다니는 것의 한도.
 -- 바닥 장식 타일은 이만큼의 칸마다 둘쯤 놓는다.
-BoardView.DECOR_EVERY = 8
+BoardView.DECOR_EVERY = 6
+BoardView.STONE_EVERY = 4 -- 길 칸 넷에 하나꼴로 가운데에 디딤돌을 그린다
+local STONE = Color3.fromRGB(107, 82, 144)
+local EDGE = Color3.fromRGB(18, 12, 28) -- 판 가장자리의 테두리
 BoardView.POOL = { shot = 24, boom = 8, coin = 14, text = 14 }
 
 BoardView.cellClicked = Signal.new() :: Signal.Signal<number>
@@ -82,6 +85,11 @@ local built = false
 local structures: { [number]: Frame } = {}
 local enemyViews: { [number]: EnemyView } = {}
 local enemyPool: { [string]: { EnemyView } } = {}
+local enemyIdle = 0 -- 풀에서 쉬고 있는 적 그림 묶음의 수(모든 종류를 합쳐)
+-- 쉬는 묶음은 이만큼만 둔다. 넘치면 가장 많이 쌓인 종류의 것부터 없앤다.
+-- (한도가 없으면 판마다 다른 유닛이 몰려올 때마다 종류별 풀이 그 판의 최대치만큼 남아, 오래 켜 둔 화면의 Frame 이 계속 는다.)
+local ENEMY_IDLE_MAX = 24
+local enemyMade = 0 -- 지금까지 새로 만든 적 그림 묶음의 수(시험이 본다)
 local flying: { Flying } = {}
 local pools: { [string]: { GuiObject } } = {}
 local poolCount: { [string]: number } = {}
@@ -109,6 +117,12 @@ function BoardView.cellCenter(cell: number): Vector2
 	local x, y = cellPos(cell)
 	local origin = board.AbsolutePosition
 	return Vector2.new(origin.X + x + layout.cell / 2, origin.Y + y + layout.cell / 2)
+end
+
+-- 시험이 본다: 풀에서 쉬는 적 그림 묶음의 수, 적 층에 실제로 있는 묶음의 수, 지금까지 새로 만든 묶음의 수.
+function BoardView.enemyIdle(): (number, number, number)
+	local layer = layers.Enemies
+	return enemyIdle, if layer then #layer:GetChildren() else 0, enemyMade
 end
 
 function BoardView.layout(): Layout.Result?
@@ -194,6 +208,12 @@ local function drawGround()
 	base.Parent = ground
 	-- 바닥은 큰 색 판 하나다. 칸마다 그리지 않고, 드문드문 장식 타일만 얹는다(Frame 수를 줄인다).
 	base.BackgroundColor3 = MosaicView.mainColor("TileGround1", Theme.Board.ground)
+	local edge = Instance.new("UIStroke")
+	edge.Name = "Edge"
+	edge.Color = EDGE
+	edge.Thickness = layout.k
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Parent = base
 	for cell = 1, g.cells do
 		local col, row = Grid.colRow(g, cell)
 		local pick = (col * 7 + row * 13) % BoardView.DECOR_EVERY
@@ -242,6 +262,22 @@ local function drawPath()
 				pathTiles[used] = made
 				tile = made
 			end
+			-- 디딤돌: 길 칸 넷에 하나꼴. 필요한 칸에서만 만든다(Frame 수를 아낀다).
+			local col, row = Grid.colRow(g, cell)
+			local wantStone = (col * 3 + row * 5) % BoardView.STONE_EVERY == 0
+			local stone = tile:FindFirstChild("Stone")
+			if wantStone and not stone then
+				local made = Instance.new("Frame")
+				made.Name = "Stone"
+				made.BorderSizePixel = 0
+				made.BackgroundColor3 = STONE
+				made.AnchorPoint = Vector2.new(0.5, 0.5)
+				made.Position = UDim2.fromScale(0.5, 0.5)
+				made.Size = UDim2.fromOffset(layout.k * 3, layout.k * 3)
+				made.Parent = tile
+			elseif stone and stone:IsA("Frame") then
+				stone.Visible = wantStone
+			end
 			local x, y = cellPos(cell)
 			tile.Position = UDim2.fromOffset(x + layout.k // 2, y + layout.k // 2)
 			tile.Visible = true
@@ -260,6 +296,7 @@ local function clearAll()
 	table.clear(structures)
 	table.clear(enemyViews)
 	table.clear(enemyPool)
+	enemyIdle = 0
 	table.clear(flying)
 	table.clear(pools)
 	table.clear(poolCount)
@@ -622,10 +659,12 @@ local function enemyView(enemy: ClientState.Enemy): EnemyView
 	local pool = enemyPool[enemy.kind]
 	local view = pool and table.remove(pool)
 	if view then
+		enemyIdle -= 1
 		view.bundle.Visible = true
 		view.hp = -1
 		return view
 	end
+	enemyMade += 1
 	local name = ENEMY_SPRITE[enemy.kind] or "EnemyGrunt"
 	local boss = ClientState.get().rules.units[enemy.kind].boss == true
 	local side = if boss then 24 else 16
@@ -647,6 +686,7 @@ local function enemyView(enemy: ClientState.Enemy): EnemyView
 	fill.BackgroundColor3 = if boss then Theme.Board.hpBoss else Theme.Board.hp
 	fill.Size = UDim2.fromScale(1, 1)
 	fill.Parent = back
+	bundle.ZIndex = if boss then 2 else 1 -- 우두머리는 다른 적 위에 그린다(무리에 가려 안 보이지 않게)
 	bundle.Parent = layers.Enemies
 	return { bundle = bundle, fill = fill, kind = enemy.kind, hp = -1, w = w, h = h }
 end
@@ -685,6 +725,20 @@ function BoardView.update(_dt: number)
 				enemyPool[view.kind] = pool
 			end
 			table.insert(pool, view)
+			enemyIdle += 1
+			if enemyIdle > ENEMY_IDLE_MAX then
+				local most: { EnemyView } = pool
+				for _, other in enemyPool do
+					if #other > #most then
+						most = other
+					end
+				end
+				local extra = table.remove(most, 1)
+				if extra then
+					extra.bundle:Destroy()
+					enemyIdle -= 1
+				end
+			end
 		end
 	end
 	-- 걷는 그림: 1초에 네 번, 두 묶음의 Visible 만 바꾼다.

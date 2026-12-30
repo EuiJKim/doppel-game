@@ -28,6 +28,7 @@ export type Structure = {
 }
 
 export type Enemy = Motion.Mover & {
+	stunFree: number, -- 이 틱부터 다시 멈출 수 있다
 	id: number,
 	kind: string,
 	hp: number,
@@ -423,15 +424,15 @@ function Board.startWave(
 	state.bossScale = bossScale or 1
 	state.hpScale = hpScale or 1
 	state.ramp = ramp or 1
+	Board.setDeclared(state, declared or {})
+end
+
+-- 선언된 유닛(받아침의 대상)을 정한다. 준비 중에 선언이 바뀌면 다시 부른다.
+function Board.setDeclared(state: State, declared: { string })
 	state.declared = {}
-	for _, kind in (declared or {}) :: { string } do
+	for _, kind in declared do
 		state.declared[kind] = true
 	end
-	state.waveKills = {}
-	state.waveLeaks = {}
-	state.waveCounters = 0
-	state.combo = 0
-	state.comboUntil = -1
 end
 
 local function spawn(state: State)
@@ -466,11 +467,24 @@ local function spawn(state: State)
 		blocked = nil,
 		slowUntil = -1,
 		slowFactor = 1,
+		stunFree = 0,
 		cursed = false,
 		dead = false,
 	}
 	table.insert(state.enemies, enemy)
 	emit(state, "spawn", id, kind, gate, hp)
+end
+
+-- 줄 밖에서 한 마리를 문에 내보낸다(선발대). 체력 배수는 따로 받는다. 습격의 줄과 간격은 건드리지 않는다.
+function Board.spawnOne(state: State, kind: string, hpScale: number)
+	local queue, at, scale = state.queue, state.queueAt, state.hpScale
+	state.queue = { kind }
+	state.queueAt = 1
+	state.hpScale = hpScale
+	spawn(state)
+	state.queue = queue
+	state.queueAt = at
+	state.hpScale = scale
 end
 
 -- 미리 걷고 있는 적을 놓는다(들어오자마자 싸우고 있는 판). 문에서 steps 걸음 나아간 자리.
@@ -640,10 +654,12 @@ local function blast(state: State, shell: Shell, x: number, y: number, radius: n
 		local ex, ey = Motion.position(g, enemy)
 		local dx, dy = ex - x, ey - y
 		if dx * dx + dy * dy <= radius * radius then
-			if stun > 0 then
+			-- 멈춤은 풀린 뒤 STUN_REST 초 동안 다시 걸리지 않는다(대포 여럿이 번갈아 쏴 적을 끝없이 세워 두지 못하게).
+			if stun > 0 and state.tick >= enemy.stunFree then
 				local resist = rules.units[enemy.kind].slowResist or 0
 				enemy.slowFactor = 0.05
 				enemy.slowUntil = math.max(enemy.slowUntil, state.tick + math.floor(stun * (1 - resist) / TICK + 0.5))
+				enemy.stunFree = enemy.slowUntil + math.floor(Data.STUN_REST / TICK + 0.5)
 			end
 			local hp = hurt(state, enemy, shell.kind, amount)
 			table.insert(hits, enemy.id)
@@ -717,6 +733,10 @@ local function applySlow(state: State, tower: Structure, enemy: Enemy)
 			factor = 1 - (1 - factor) * (1 - unit.slowResist)
 		end
 		local untilTick = state.tick + math.floor((def.slowTime or 1) / TICK + 0.5)
+		if state.tick <= enemy.slowUntil and enemy.slowFactor < factor and enemy.stunFree > enemy.slowUntil then
+			-- 지진포로 멈춰 있는 동안에는 느려짐이 그 멈춤을 늘이지 못한다(늘이면 마법탑 곁에서 끝없이 서 있게 된다).
+			return
+		end
 		if state.tick > enemy.slowUntil or factor <= enemy.slowFactor then
 			enemy.slowFactor = factor
 		end
@@ -870,6 +890,12 @@ function Board.endWave(state: State)
 		tower.cd = 0
 	end
 	state.declared = {}
+	-- 습격마다 세는 것은 여기서 비운다(다음 습격의 선발대가 준비 중에 나오므로, 습격이 시작할 때 비우면 늦다).
+	state.waveKills = {}
+	state.waveLeaks = {}
+	state.waveCounters = 0
+	state.combo = 0
+	state.comboUntil = -1
 end
 
 -- 탑 종류별 투자액과 개수, 종류마다 가장 많이 투자한 탑의 칸.

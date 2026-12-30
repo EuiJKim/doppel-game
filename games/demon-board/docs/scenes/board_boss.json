@@ -9,12 +9,12 @@
     },
     {
       "sprite": "TileGround3",
-      "x": 192,
+      "x": 160,
       "y": 0
     },
     {
       "sprite": "TileGround2",
-      "x": 16,
+      "x": 48,
       "y": 16
     },
     {
@@ -23,8 +23,18 @@
       "y": 16
     },
     {
+      "sprite": "TileGround2",
+      "x": 240,
+      "y": 16
+    },
+    {
       "sprite": "TileGround3",
-      "x": 96,
+      "x": 32,
+      "y": 32
+    },
+    {
+      "sprite": "TileGround3",
+      "x": 128,
       "y": 32
     },
     {
@@ -34,17 +44,27 @@
     },
     {
       "sprite": "TileGround2",
-      "x": 48,
+      "x": 16,
       "y": 48
     },
     {
       "sprite": "TileGround2",
-      "x": 176,
+      "x": 112,
+      "y": 48
+    },
+    {
+      "sprite": "TileGround2",
+      "x": 208,
       "y": 48
     },
     {
       "sprite": "TileGround3",
-      "x": 128,
+      "x": 96,
+      "y": 64
+    },
+    {
+      "sprite": "TileGround3",
+      "x": 192,
       "y": 64
     },
     {
@@ -54,12 +74,12 @@
     },
     {
       "sprite": "TileGround2",
-      "x": 208,
+      "x": 176,
       "y": 80
     },
     {
       "sprite": "TileGround3",
-      "x": 32,
+      "x": 64,
       "y": 96
     },
     {
@@ -69,7 +89,12 @@
     },
     {
       "sprite": "TileGround2",
-      "x": 112,
+      "x": 48,
+      "y": 112
+    },
+    {
+      "sprite": "TileGround2",
+      "x": 144,
       "y": 112
     },
     {
@@ -79,12 +104,17 @@
     },
     {
       "sprite": "TileGround3",
-      "x": 64,
+      "x": 32,
       "y": 128
     },
     {
       "sprite": "TileGround3",
-      "x": 192,
+      "x": 128,
+      "y": 128
+    },
+    {
+      "sprite": "TileGround3",
+      "x": 224,
       "y": 128
     },
     {
@@ -113,22 +143,22 @@
       "y": 16
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerArrow5",
       "x": 160,
       "y": 16
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerArrow5",
       "x": 176,
       "y": 16
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerArrow5",
       "x": 192,
       "y": 16
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerArrow5",
       "x": 208,
       "y": 16
     },
@@ -153,12 +183,12 @@
       "y": 48
     },
     {
-      "sprite": "TowerSniper5",
+      "sprite": "TowerSniper3",
       "x": 80,
       "y": 48
     },
     {
-      "sprite": "TowerSniper5",
+      "sprite": "TowerSniper3",
       "x": 96,
       "y": 48
     },
@@ -178,7 +208,7 @@
       "y": 48
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerArrow3",
       "x": 176,
       "y": 48
     },
@@ -188,7 +218,7 @@
       "y": 48
     },
     {
-      "sprite": "TowerMagic3",
+      "sprite": "TowerMagic5",
       "x": 208,
       "y": 48
     },
@@ -208,7 +238,7 @@
       "y": 64
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerCannon3",
       "x": 112,
       "y": 64
     },
@@ -223,11 +253,6 @@
       "y": 64
     },
     {
-      "sprite": "TowerSniper3",
-      "x": 176,
-      "y": 64
-    },
-    {
       "sprite": "TowerArrow3",
       "x": 192,
       "y": 64
@@ -238,7 +263,7 @@
       "y": 64
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerCannon3",
       "x": 16,
       "y": 80
     },
@@ -258,7 +283,7 @@
       "y": 80
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerCannon3",
       "x": 96,
       "y": 80
     },
@@ -273,12 +298,7 @@
       "y": 80
     },
     {
-      "sprite": "TowerSniper3",
-      "x": 176,
-      "y": 80
-    },
-    {
-      "sprite": "TowerArrow1",
+      "sprite": "TowerArrow3",
       "x": 16,
       "y": 96
     },
@@ -295,6 +315,16 @@
     {
       "sprite": "TowerCannon3",
       "x": 64,
+      "y": 112
+    },
+    {
+      "sprite": "TowerCannon3",
+      "x": 80,
+      "y": 112
+    },
+    {
+      "sprite": "TowerCannon3",
+      "x": 96,
       "y": 112
     },
     {
@@ -309,117 +339,69 @@
     },
     {
       "frame": 1,
-      "sprite": "EnemyShield",
-      "x": 144,
-      "y": 32
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyShield",
-      "x": 45,
+      "sprite": "EnemyBreaker",
+      "x": 44,
       "y": 64
     },
     {
       "frame": 0,
-      "sprite": "EnemyShield",
-      "x": 35,
+      "sprite": "EnemyArmor",
+      "x": 37,
       "y": 64
     },
     {
       "frame": 1,
       "sprite": "EnemyShield",
-      "x": 24,
+      "x": 30,
       "y": 64
     },
     {
       "frame": 0,
-      "sprite": "EnemyShield",
-      "x": 13,
+      "sprite": "EnemyArmor",
+      "x": 15,
       "y": 64
     },
     {
       "frame": 1,
-      "sprite": "EnemyShield",
-      "x": 2,
+      "sprite": "EnemyBreaker",
+      "x": 3,
       "y": 64
     },
     {
-      "frame": 0,
-      "sprite": "EnemyShield",
+      "frame": 1,
+      "sprite": "EnemyArmor",
       "x": 48,
-      "y": 72
+      "y": 86
+    },
+    {
+      "frame": 0,
+      "sprite": "EnemyGrunt",
+      "x": 48,
+      "y": 93
+    },
+    {
+      "frame": 0,
+      "sprite": "EnemyArmor",
+      "x": 71,
+      "y": 96
     },
     {
       "frame": 1,
       "sprite": "EnemyShield",
-      "x": 128,
-      "y": 81
+      "x": 76,
+      "y": 96
+    },
+    {
+      "frame": 0,
+      "sprite": "EnemyArmor",
+      "x": 49,
+      "y": 96
     },
     {
       "frame": 1,
-      "sprite": "EnemyShield",
-      "x": 48,
-      "y": 83
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyShield",
-      "x": 128,
-      "y": 92
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyShield",
-      "x": 48,
-      "y": 94
-    },
-    {
-      "frame": 0,
       "sprite": "EnemyLieutenant",
       "x": 102,
       "y": 92
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyShield",
-      "x": 121,
-      "y": 96
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyShield",
-      "x": 111,
-      "y": 96
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyShield",
-      "x": 100,
-      "y": 96
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyShield",
-      "x": 89,
-      "y": 96
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyShield",
-      "x": 78,
-      "y": 96
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyShield",
-      "x": 67,
-      "y": 96
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyShield",
-      "x": 57,
-      "y": 96
     },
     {
       "sprite": "IconGold",
@@ -501,7 +483,7 @@
       "y": 0
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -514,7 +496,7 @@
       "y": 64
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -527,7 +509,7 @@
       "y": 64
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -540,7 +522,7 @@
       "y": 64
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -553,7 +535,7 @@
       "y": 80
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -566,7 +548,7 @@
       "y": 96
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -579,7 +561,7 @@
       "y": 96
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -592,7 +574,7 @@
       "y": 96
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -605,7 +587,20 @@
       "y": 96
     },
     {
-      "after": 17,
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        107,
+        82,
+        144
+      ],
+      "h": 3,
+      "w": 3,
+      "x": 102,
+      "y": 102
+    },
+    {
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -618,7 +613,7 @@
       "y": 96
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -631,7 +626,7 @@
       "y": 96
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -644,7 +639,7 @@
       "y": 80
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -657,7 +652,20 @@
       "y": 64
     },
     {
-      "after": 17,
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        107,
+        82,
+        144
+      ],
+      "h": 3,
+      "w": 3,
+      "x": 134,
+      "y": 70
+    },
+    {
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -670,7 +678,7 @@
       "y": 48
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -683,7 +691,7 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -696,7 +704,7 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -709,7 +717,20 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        107,
+        82,
+        144
+      ],
+      "h": 3,
+      "w": 3,
+      "x": 166,
+      "y": 38
+    },
+    {
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -722,7 +743,7 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -735,7 +756,7 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -748,7 +769,7 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -761,7 +782,20 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        107,
+        82,
+        144
+      ],
+      "h": 3,
+      "w": 3,
+      "x": 230,
+      "y": 38
+    },
+    {
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -774,7 +808,7 @@
       "y": 48
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -785,6 +819,58 @@
       "w": 15,
       "x": 224,
       "y": 64
+    },
+    {
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        18,
+        12,
+        28
+      ],
+      "h": 1,
+      "w": 256,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        18,
+        12,
+        28
+      ],
+      "h": 1,
+      "w": 256,
+      "x": 0,
+      "y": 143
+    },
+    {
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        18,
+        12,
+        28
+      ],
+      "h": 144,
+      "w": 1,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        18,
+        12,
+        28
+      ],
+      "h": 144,
+      "w": 1,
+      "x": 255,
+      "y": 0
     }
   ],
   "rows": 9,
@@ -796,7 +882,7 @@
         61
       ],
       "size": 10,
-      "text": "64",
+      "text": "25",
       "x": 20,
       "y": -32
     },
@@ -807,7 +893,7 @@
         216
       ],
       "size": 10,
-      "text": "19/20",
+      "text": "20/20",
       "x": 82,
       "y": -32
     },
@@ -835,12 +921,23 @@
     },
     {
       "color": [
+        242,
+        179,
+        61
+      ],
+      "size": 8,
+      "text": "9연속!",
+      "x": 196,
+      "y": -18
+    },
+    {
+      "color": [
         244,
         236,
         216
       ],
       "size": 8,
-      "text": "제법이군. 부관이 간다. 나는 뒤에서 보지. 방패병이",
+      "text": "여기까지 막았군. 부관을 보낸다. 다음엔 내가 간다.",
       "x": 56,
       "y": 150
     },
@@ -851,7 +948,7 @@
         216
       ],
       "size": 8,
-      "text": "앞장선다. 네게 통했던 놈이다. 한꺼번에 간다.",
+      "text": "철갑병이 앞장선다.",
       "x": 56,
       "y": 161
     },
@@ -868,12 +965,12 @@
     },
     {
       "color": [
-        170,
-        160,
-        190
+        230,
+        80,
+        70
       ],
       "size": 8,
-      "text": "×5",
+      "text": "×45",
       "x": 115,
       "y": 192
     },
@@ -884,18 +981,18 @@
         190
       ],
       "size": 8,
-      "text": "×11",
+      "text": "×4",
       "x": 157,
       "y": 192
     },
     {
       "color": [
-        230,
-        80,
-        70
+        170,
+        160,
+        190
       ],
       "size": 8,
-      "text": "×34",
+      "text": "×11",
       "x": 199,
       "y": 192
     },
@@ -906,7 +1003,7 @@
         190
       ],
       "size": 8,
-      "text": "×6",
+      "text": "×4",
       "x": 241,
       "y": 192
     },

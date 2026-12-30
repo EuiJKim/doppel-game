@@ -215,8 +215,18 @@ test("추천 칸(금빛)을 그냥 누르면 추천 탑이 놓이고, 카드 창
 	t.eq(m.board.gold[1], 30, "공짜라 골드는 그대로")
 	Play.untilPhase(sim, "card", 60)
 	sim:run(0.2)
-	t.ok(client:find(HUD .. "Cards").Visible, "카드 창")
-	t.eq(client:find(HUD .. "TowerBar").Visible, false, "카드를 고르는 동안에는 탑 줄을 감춘다")
+	t.ok(client:find(HUD .. "Cards").Visible, "습격이 끝나면 카드 창이 한 번 저절로 펼쳐진다")
+	t.eq(client:find(HUD .. "CardTab").Visible, false, "펼친 동안 단추는 숨는다")
+	-- 판은 멈추지 않는다. "나중에"로 접고 먼저 지을 수 있다.
+	t.eq(client:click(HUD .. "Cards.Later"), true, "나중에")
+	sim:run(0.2)
+	t.eq(client:find(HUD .. "Cards").Visible, false, "창이 접힌다")
+	t.ok(client:find(HUD .. "CardTab").Visible, "카드가 와 있다는 단추가 보인다")
+	t.ok(client:find(HUD .. "TowerBar").Visible, "접어 둔 동안에는 탑을 고를 수 있다")
+	t.ok(m.seats[1].offers ~= nil, "카드는 아직 들고 있다")
+	t.eq(client:click(HUD .. "CardTab"), true, "단추를 누르면")
+	sim:run(0.2)
+	t.ok(client:find(HUD .. "Cards").Visible, "다시 펼쳐진다")
 	local offers = table.clone(m.seats[1].offers)
 	t.eq(client:click(HUD .. "Cards.Card3"), true, "셋째 카드")
 	sim:run(0.3)
@@ -321,15 +331,24 @@ test("적 60마리가 한꺼번에 떠도 화면의 Frame 수가 한도 안이�
 	-- 빈 판(시작 벽·탑과 정찰대 몇 마리)은 예전 2012개의 절반 아래다: 바닥은 색 판 하나, 길은 칸마다 하나.
 	t.ok(base <= EMPTY_CAP, string.format("빈 판 Frame %d개, 한도 %d", base, EMPTY_CAP))
 	t.eq(#client:find(BOARD .. "Ground"):GetChildren() <= 40, true, "바닥 층은 큰 판 하나와 드문 장식뿐")
+	local stones, tiles = 0, 0
 	for _, tile in client:find(BOARD .. "Path"):GetChildren() do
-		t.eq(#tile:GetChildren(), 0, "길은 칸마다 Frame 하나")
+		tiles += 1
+		stones += #tile:GetChildren()
+		t.ok(#tile:GetChildren() <= 1, "길은 칸마다 Frame 하나(디딤돌이 있으면 둘)")
 	end
+	t.ok(stones >= 1 and stones <= tiles / 2, string.format("디딤돌은 드문드문(%d / %d칸)", stones, tiles))
 	print(string.format("        (잰 값) 빈 판 Frame %d개, 적 60마리일 때 %d개", base, peak))
 	-- 적이 사라지면 묶음은 풀로 돌아가 다시 쓰인다(Frame 수가 더 늘지 않는다).
 	local enemies = client:find(BOARD .. "Enemies")
 	local bundles = #enemies:GetChildren()
 	t.ok(#m.board.enemies == 0 or m.board.nextId > 150, "200마리가 거의 다 지나갔다")
 	t.ok(bundles <= 90, "적 묶음은 돌려쓴다: 200마리가 지나가도 " .. bundles .. "개")
+	local _, _, made = client:require("ReplicatedStorage.Client.BoardView").enemyIdle()
+	print(
+		string.format("        (잰 값) 적 %d마리가 지나가는 동안 새로 만든 그림 묶음 %d개", m.board.nextId - 1, made)
+	)
+	t.ok(made <= (m.board.nextId - 1) * 0.6, "새로 만든 묶음은 지나간 적 수보다 훨씬 적다: " .. made .. "개")
 end)
 
 test(
@@ -756,7 +775,10 @@ test("세 판을 이어서 해도 화면과 서버의 인스턴스 수가 늘지
 	for game = 1, 3 do
 		t.ok(Play.autoplay(sim, { client }), game .. "째 판")
 		sim:run(0.5)
+		local idle, bundles = client:require("ReplicatedStorage.Client.BoardView").enemyIdle()
 		counts[game] = {
+			idle = idle,
+			bundles = bundles,
 			gui = Play.instances(client:gui()),
 			world = Play.instances(client.world.dm:GetService("Workspace")),
 			server = Play.instances(sim.server.dm:GetService("Workspace")),
@@ -775,7 +797,14 @@ test("세 판을 이어서 해도 화면과 서버의 인스턴스 수가 늘지
 			counts[3].gui
 		)
 	)
-	t.ok(counts[3].gui <= counts[2].gui * 1.1 + 50, string.format("화면 %d → %d", counts[2].gui, counts[3].gui))
+	-- 판 끝의 수는 판마다 다르다(남은 탑과 벽, 풀에서 쉬는 적 그림 묶음). 다만 위로 한없이 늘지는 않는다:
+	-- 쉬는 적 그림 묶음은 모든 종류를 합쳐 24개까지만 둔다(BoardView.ENEMY_IDLE_MAX).
+	for game = 1, 3 do
+		t.ok(counts[game].idle <= 24, game .. "째 판 끝: 쉬는 적 그림 묶음 " .. counts[game].idle .. "개(한도 24)")
+		t.ok(counts[game].bundles <= 24 + 60, game .. "째 판 끝: 적 그림 묶음 " .. counts[game].bundles .. "개")
+	end
+	local most = math.max(counts[1].gui, counts[2].gui, counts[3].gui)
+	t.ok(most <= 6500, "세 판 가운데 가장 많을 때도 한도 안(" .. most .. ")")
 	t.eq(counts[3].world, counts[2].world, "화면 쪽 3D")
 	t.eq(counts[3].server, counts[1].server, "서버 쪽 3D")
 	-- 소리 틀은 종류마다 하나만 만든다(처음 날 때 만든다). 판을 거듭해도 종류 수를 넘지 않는다.

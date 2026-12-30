@@ -287,18 +287,18 @@ function Bots.act(P, self, m, slot, now)
 	if not seat or style.every == math.huge then
 		return
 	end
-	if m.phase == "card" then
-		if seat.offers then
-			self.cardAt = self.cardAt or now + style.cardAfter
-			if now >= self.cardAt then
-				self.cardAt = nil
-				self.inputs += 1
-				P.Match.command(m, slot, "card", chooseCard(P, m, slot, style.card))
-			end
+	-- 카드는 단계가 아니다: 습격 끝 무렵에 뜨고 판은 계속 간다. 뜬 뒤 cardAfter 초에 고른다.
+	if seat.offers and m.phase ~= "result" then
+		self.cardAt = self.cardAt or now + style.cardAfter
+		if now >= self.cardAt then
+			self.cardAt = nil
+			self.inputs += 1
+			P.Match.command(m, slot, "card", chooseCard(P, m, slot, style.card))
+			return
 		end
-		return
+	else
+		self.cardAt = nil
 	end
-	self.cardAt = nil
 	if m.phase ~= "prep" then
 		self.idleSince = nil
 	end

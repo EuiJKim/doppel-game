@@ -14,7 +14,7 @@ Data.MAX_PLAYERS = 4
 Data.PLAYER_MUL = { 1, 1.7, 2.3, 2.8 }
 Data.SHARE100 = { 100, 85, 77, 70 }
 -- 사람 수에 따른 적 체력 배수. 여럿이면 손이 많고 범위 공격이 더 잘 먹혀, 마릿수만 늘려서는 훨씬 쉬워진다(로봇으로 맞춘 값).
-Data.PLAYER_HP = { 1, 1.5, 1.5, 1.65 }
+Data.PLAYER_HP = { 1, 1.42, 1.62, 1.52 }
 -- 사람이 늘면 탑 한도도 는다(적이 느는 만큼 지을 자리가 있어야 한다).
 Data.TOWER_CAP_ADD = { 0, 6, 12, 18 }
 
@@ -38,6 +38,7 @@ Data.Econ = {
 -- 연속 처치의 단계: 이 수에 닿을 때마다 골드를 더 준다.
 Data.COMBO_TIERS = { { 5, 5 }, { 10, 12 }, { 25, 30 }, { 50, 80 } }
 Data.MULTI_MIN = 3
+Data.STUN_REST = 1.5 -- 멈춤(지진포)이 풀린 뒤 다시 멈출 수 없는 시간(초)
 Data.STAGGER_PARTS = 25 -- 잘게 나눈 까닭: 화력이 모자란 판에서 우두머리만 남았을 때 보상 사이가 8초를 넘지 않게
 -- 상성 배수가 이 값 이상인 탑이 그 유닛의 "상성 탑"이다(받아침의 기준).
 Data.COUNTER_AT = 1.2
@@ -112,10 +113,11 @@ Data.Units = {
 -- 가장 안 맞는 짝도 0.35배는 듣는다(처음 값은 0.2, 0.3). 더 무르게 하면 읽기의 값이 사라진다(README "수치를 고친 까닭").
 -- 상성: 적이 탑 종류별로 받는 피해의 배수. 강화해도 상성은 그대로다. COUNTER_AT 이상이 "상성 탑".
 Data.RESIST = {
-	grunt = { arrow = 1.2, cannon = 1.4, magic = 0.8, sniper = 0.55 },
-	armor = { arrow = 0.4, cannon = 1.4, magic = 1.4, sniper = 0.6 },
-	runner = { arrow = 1.4, cannon = 0.5, magic = 1.4, sniper = 0.55 },
-	shield = { arrow = 0.7, cannon = 0.5, magic = 0.35, sniper = 1.8 },
+	-- 맞는 짝은 1.6배 안팎으로 세게 듣는다(1.4 였다). 선발대와 느슨해진 습격 간격 뒤에도 "읽고 받아치는 값"이 남게 올렸다.
+	grunt = { arrow = 1.35, cannon = 1.6, magic = 0.8, sniper = 0.55 },
+	armor = { arrow = 0.4, cannon = 1.6, magic = 1.6, sniper = 0.6 },
+	runner = { arrow = 1.6, cannon = 0.5, magic = 1.6, sniper = 0.55 },
+	shield = { arrow = 0.7, cannon = 0.5, magic = 0.35, sniper = 2.05 },
 	breaker = { arrow = 0.8, cannon = 0.8, magic = 0.8, sniper = 1.5 },
 	lieutenant = { arrow = 0.6, cannon = 0.7, magic = 0.7, sniper = 1.6 },
 	king = { arrow = 0.6, cannon = 0.7, magic = 0.7, sniper = 1.6 },
@@ -187,9 +189,9 @@ Data.Modes = {
 		firstRunHp = { 0.65, 0.9, 0.97 },
 		unitBase = 6,
 		unitStep = 3,
-		window = 16,
+		window = 22,
 		windowStep = 4,
-		hp = { 1.45, 2.9, 5.6, 10.2, 14.3 },
+		hp = { 1.65, 3.3, 6.4, 11.6, 16.3 },
 		hpStep = 1,
 		ramp = 0.5,
 		-- ㄹ자 길 하나: 위에서 내려온 벽과 아래에서 올라온 벽.
@@ -267,10 +269,14 @@ Data.Modes = {
 
 -- 단계의 길이(초).
 Data.Flow = {
-	declare = 2, -- 눈이 판을 훑고 선언이 나오는 시간
+	declare = 4, -- 눈이 판을 훑고 선언이 나오는 시간. 이 동안에도 지을 수 있고 선발대가 걸어 나온다("덤벼"는 아직 못 누른다)
 	prep = 10, -- 준비. 앞부분에 지으면 선언이 바뀐다
 	freeze = 4, -- 준비가 이만큼 남으면 선언이 굳는다(그 뒤에 지어도 바뀌지 않는다). 굳은 선언을 보고 받아칠 시간이다
-	card = 8, -- 카드를 고르는 시간(모두 고르면 바로 넘어간다)
+	cardAt = 0.8, -- 습격의 적이 이만큼 나오면 카드 석 장이 뜬다(판은 멈추지 않는다). 다음 습격이 시작할 때까지 안 고르면 가장 왼쪽
+	vanGap = 2.4, -- 선발대: 선언이 나온 순간부터 준비가 끝날 때까지 이 간격으로 한 마리씩 걸어 나온다
+	vanMax = 5, -- 선발대의 가장 많은 수
+	vanHp = 1, -- 선발대의 체력 배수(습격의 평균과 같다. 상성 탑이 없으면 준비 중에 샌다)
+	vanShare = 0.2, -- 선발대에 쓰는 몫(습격 예산 가운데). 미리 나올 뿐 습격 예산 안이다
 	result = 15,
 	restart = 2, -- 모두가 "다시"를 누른 뒤 새 판까지
 }

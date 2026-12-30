@@ -67,7 +67,7 @@ export type State = {
 	offered: { { string } }, -- 이번 판에 나온 카드 묶음들(시험이 본다)
 	board: Board.State,
 	director: Director.DState,
-	phase: string, -- "raid" | "card" | "declare" | "prep" | "result" | "over"
+	phase: string, -- "raid" | "declare" | "prep" | "result" | "over". 카드는 단계가 아니다(습격 끝 무렵에 뜨고 판은 계속 간다)
 	timer: number, -- 이 단계가 끝날 때까지 남은 틱
 	wave: number, -- 0 은 정찰대
 	tick: number,
@@ -75,6 +75,10 @@ export type State = {
 	plan: Director.Plan?,
 	planVersion: number, -- 선언을 만든 때의 판 모양 번호
 	frozen: boolean, -- 선언이 굳었다(준비의 끝부분)
+	sent: { string }, -- 다음 습격의 선발대로 이미 걸어 나온 유닛
+	vanIn: number, -- 다음 선발대까지 남은 틱
+	vanMissing: number, -- 굳은 편성에 없는데 이미 나온 선발대의 수. 늘 0 이어야 한다
+	dealt: boolean, -- 이번 습격의 카드를 나눠 줬다
 	plans: { Director.Plan }, -- 이번 판에 굳은 선언들(시험이 본다)
 	lastLeaks: { [string]: number }?,
 	lastDeclared: { string }?,
@@ -120,6 +124,10 @@ function Match.new(options: Options): State
 		plan = nil,
 		planVersion = -1,
 		frozen = false,
+		sent = {},
+		vanIn = 0,
+		vanMissing = 0,
+		dealt = false,
 		plans = {},
 		lastLeaks = nil,
 		lastDeclared = nil,
@@ -332,6 +340,7 @@ local function extraOf(m: State): Director.Extra
 		lastLeaks = m.lastLeaks,
 		lastDeclared = m.lastDeclared,
 		runLeaks = m.board.leaks,
+		sent = m.sent,
 	}
 end
 
@@ -348,11 +357,19 @@ function Match.preview(m: State, read: Director.Read): Director.Plan
 	return Director.compose(m.director, m.rules, m.wave, read, m.seed, extraOf(m))
 end
 
+-- 이번 습격의 적 체력 배수. 예산 밖의 배수 셋(습격, 봐주기, 사람 수)을 곱한 것이다.
+local function waveHp(m: State): number
+	return Mods.hpScale(m.rules, m.wave)
+		* (m.rules.mode.firstRunHp[Match.mercyRun(m)] or 1)
+		* Data.PLAYER_HP[math.clamp(m.board.players, 1, Data.MAX_PLAYERS)]
+end
+
 local function redeclare(m: State)
 	local old = m.plan
 	local plan = compose(m)
 	m.plan = plan
 	m.planVersion = m.board.gridVersion
+	Board.setDeclared(m.board, plan.declared) -- 선발대를 상성 탑으로 잡으면 준비 중에도 받아침이다
 	if not old or old.text ~= plan.text or old.primary ~= plan.primary or old.wave ~= plan.wave then
 		emit(m, "declare")
 	end
@@ -376,8 +393,9 @@ local function finish(m: State, won: boolean)
 	emit(m, "result", won)
 end
 
--- 카드 석 장씩을 나눠 준다.
+-- 카드 석 장씩을 나눠 준다. 판은 멈추지 않는다. 다음 습격이 시작할 때까지 고르면 된다.
 local function dealCards(m: State)
+	m.dealt = true
 	local _, counts = Board.census(m.board)
 	local shown = table.clone(m.taken)
 	for slot = 1, Data.MAX_PLAYERS do
@@ -402,7 +420,6 @@ local function dealCards(m: State)
 		table.insert(m.offered, offers)
 		emit(m, "cards", slot)
 	end
-	setPhase(m, "card", Data.Flow.card)
 end
 
 local function pick(m: State, seat: Seat, index: number): boolean
@@ -432,6 +449,8 @@ local function toDeclare(m: State)
 	m.wave += 1
 	m.plan = nil
 	m.frozen = false
+	m.sent = {}
+	m.vanIn = 0
 	for _, seat in m.seats do
 		seat.ready = false
 	end
@@ -477,12 +496,15 @@ function Match.command(m: State, slot: number, name: any, a: any, b: any): (bool
 		if phase ~= "prep" then
 			return false, "phase"
 		end
+		if seat.offers then
+			return false, "card" -- 카드를 먼저 고른다(안 고른 채 습격이 시작하면 가장 왼쪽이 골라진다)
+		end
 		seat.ready = true
 		seat.inputs += 1
 		emit(m, "ready", slot)
 		return true, nil
 	elseif name == "card" then
-		if phase ~= "card" or type(a) ~= "number" then
+		if phase == "result" or phase == "over" or type(a) ~= "number" then
 			return false, "phase"
 		end
 		local picked = pick(m, seat, a)
@@ -507,7 +529,7 @@ function Match.command(m: State, slot: number, name: any, a: any, b: any): (bool
 				seat.first = seat.first or a
 				seat.built[a] = (seat.built[a] or 0) + 1
 			end
-			if phase == "raid" then
+			if #m.board.enemies > 0 then
 				emit(m, "key") -- 길이 바뀌었다: 화면의 적 자리를 서버와 다시 맞춘다
 			end
 		end
@@ -552,43 +574,39 @@ function Match.step(m: State)
 			finish(m, false)
 			return
 		end
+		if not m.dealt and m.wave < m.rules.waves and next(m.seats) ~= nil then
+			-- 마지막 무리가 아직 걷는 동안 카드가 뜬다(카드를 고르는 동안 판이 비지 않게).
+			local total = #board.queue
+			if total == 0 or board.queueAt - 1 >= total * Data.Flow.cardAt then
+				dealCards(m)
+			end
+		end
 		if not Board.raidActive(board) then
 			local leaks = 0
 			for _, n in board.waveLeaks do
 				leaks += n
 			end
+			local waveLeaks, waveCounters = board.waveLeaks, board.waveCounters
 			Board.endWave(board)
 			emit(m, "clear", m.wave, Board.pay(board, Mods.clearGold(m.rules, m.wave)))
 			if m.wave > 0 then
 				m.cleared += 1
-				m.counterShards += math.min(Meta.COUNTER_CAP, board.waveCounters)
+				m.counterShards += math.min(Meta.COUNTER_CAP, waveCounters)
 				if leaks == 0 then
 					m.perfects += 1
 					emit(m, "perfect", m.wave, Board.pay(board, m.rules.econ.perfectStep * m.wave))
 				end
-				m.lastLeaks = board.waveLeaks
+				m.lastLeaks = waveLeaks
 				m.lastDeclared = if m.plan then m.plan.declared else nil
 			end
 			if m.wave >= m.rules.waves then
 				finish(m, true)
-			elseif next(m.seats) == nil then
-				toDeclare(m)
 			else
-				dealCards(m)
-			end
-		end
-	elseif phase == "card" then
-		m.timer -= 1
-		local done = all(m, function(seat)
-			return seat.offers == nil
-		end)
-		if m.timer <= 0 or done or next(m.seats) == nil then
-			for _, seat in m.seats do
-				if seat.offers then
-					pick(m, seat, 1) -- 안 고르면 가장 왼쪽
+				if not m.dealt and next(m.seats) ~= nil then
+					dealCards(m)
 				end
+				toDeclare(m)
 			end
-			toDeclare(m)
 		end
 	elseif phase == "declare" or phase == "prep" then
 		if next(m.seats) == nil and phase == "prep" then
@@ -596,6 +614,31 @@ function Match.step(m: State)
 		end
 		if not m.frozen and m.planVersion ~= board.gridVersion then
 			redeclare(m) -- 준비의 앞부분에 지으면 선언이 바뀐다
+		end
+		-- 선발대: 선언한 유닛이 드문드문 먼저 걸어 나온다. 습격 예산에서 미리 쓰는 것이라 편성 안에 든다.
+		local plan = m.plan :: Director.Plan
+		m.vanIn -= 1
+		if m.vanIn <= 0 and #m.sent < Data.Flow.vanMax and #board.enemies < m.rules.board.maxAlive then
+			local kind = plan.primary
+			local def = m.rules.units[kind]
+			local inPlan, already, spent = 0, 0, 0
+			for _, other in plan.units do
+				inPlan += if other == kind then 1 else 0
+			end
+			for _, other in m.sent do
+				already += if other == kind then 1 else 0
+				spent += m.rules.units[other].cost
+			end
+			if not def.boss and inPlan > already and spent + def.cost <= plan.budget * Data.Flow.vanShare then
+				table.insert(m.sent, kind)
+				Board.spawnOne(board, kind, waveHp(m) * Data.Flow.vanHp)
+				m.vanIn = ticks(Data.Flow.vanGap)
+			end
+		end
+		Board.step(board)
+		if board.castle <= 0 then
+			finish(m, false)
+			return
 		end
 		m.timer -= 1
 		if m.phase == "prep" and not m.frozen and m.timer <= ticks(Data.Flow.freeze) then
@@ -618,14 +661,29 @@ function Match.step(m: State)
 					emit(m, "early", Board.pay(board, bonus))
 				end
 			end
-			-- 선언이 굳는다. 굳은 그대로 온다.
-			local plan = m.plan :: Director.Plan
+			for _, seat in m.seats do
+				if seat.offers then
+					pick(m, seat, 1) -- 습격이 시작할 때까지 안 골랐으면 가장 왼쪽
+				end
+			end
+			-- 선언이 굳는다. 굳은 그대로 온다. 선발대로 이미 나온 것은 편성의 앞자리로 옮겨 적고, 나머지가 이제 나온다.
+			local rest = table.clone(plan.units)
+			for _, kind in m.sent do
+				local index = table.find(rest, kind)
+				if index then
+					table.remove(rest, index)
+				else
+					m.vanMissing += 1 -- 있어서는 안 되는 일: 굳은 편성에 없는 것이 이미 나왔다(시험이 0 인지 본다)
+				end
+			end
+			local order = table.clone(m.sent)
+			table.move(rest, 1, #rest, #order + 1, order)
+			plan.units = order
+			plan.vanguard = #m.sent
 			Director.commit(m.director, plan)
 			table.insert(m.plans, plan)
-			local hp = Mods.hpScale(m.rules, m.wave)
-				* (m.rules.mode.firstRunHp[Match.mercyRun(m)] or 1)
-				* Data.PLAYER_HP[math.clamp(board.players, 1, Data.MAX_PLAYERS)]
-			Board.startWave(board, plan.units, plan.gap, plan.bossScale, plan.declared, hp, m.rules.mode.ramp)
+			m.dealt = false
+			Board.startWave(board, rest, plan.gap, plan.bossScale, plan.declared, waveHp(m), m.rules.mode.ramp)
 			m.phase = "raid"
 			emit(m, "phase", "raid")
 		end

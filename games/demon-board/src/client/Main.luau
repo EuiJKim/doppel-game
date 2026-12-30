@@ -39,7 +39,9 @@ local function onEvent(event: { any })
 	elseif name == "phase" then
 		if event[2] == "declare" then
 			Sfx.play("declare")
-		elseif event[2] == "card" then
+		end
+	elseif name == "cards" then
+		if event[2] == ClientState.get().you then
 			Sfx.play("card")
 		end
 	elseif name == "perfect" or name == "clear" then

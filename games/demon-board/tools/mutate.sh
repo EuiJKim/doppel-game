@@ -77,6 +77,25 @@ mutate "아무도 누르지 않아도 새 판이 열린다" src/shared/Sim/Match
 		end
 		m.timer -= 1' 'm.timer -= 1' "지는 판"
 
+mutate "선발대가 준비 중에 나오지 않는다" src/shared/Sim/Match.luau \
+	'if m.vanIn <= 0 and #m.sent < Data.Flow.vanMax and #board.enemies < m.rules.board.maxAlive then' 'if false then' "선발대: 준비 중에"
+mutate "선발대를 습격 예산 밖에서 더 보낸다(굳을 때 편성에서 빼지 않는다)" src/shared/Sim/Match.luau \
+	'local index = table.find(rest, kind)' 'local index = nil :: number?' "흐름: 정찰대"
+mutate "주력이 바뀌면 이미 나온 선발대를 편성에서 잊는다" src/shared/Sim/Match.luau \
+	'sent = m.sent,' 'sent = nil,' "선발대로 이미 나온"
+mutate "준비 중에는 받아침이 안 된다" src/shared/Sim/Match.luau \
+	'Board.setDeclared(m.board, plan.declared) -- 선발대를 상성 탑으로 잡으면 준비 중에도 받아침이다' '' "선발대: 준비 중에"
+mutate "카드가 뜨면 판이 멈춘다(습격이 끝난 뒤에야 나눠 준다)" src/shared/Sim/Match.luau \
+	'if total == 0 or board.queueAt - 1 >= total * Data.Flow.cardAt then' 'if false then' "흐름: 정찰대"
+mutate "카드를 든 채로 덤벼를 누를 수 있다" src/shared/Sim/Match.luau \
+	'if seat.offers then
+			return false, "card" -- 카드를 먼저 고른다(안 고른 채 습격이 시작하면 가장 왼쪽이 골라진다)
+		end' '' "카드를 안 골라도"
+mutate "대포 여럿이 번갈아 쏴 적을 끝없이 세워 둔다" src/shared/Sim/Board.luau \
+	'if stun > 0 and state.tick >= enemy.stunFree then' 'if stun > 0 then' "지진포"
+
+mutate "마법탑의 느려짐이 지진포의 멈춤을 늘인다" src/shared/Sim/Board.luau \
+	'if state.tick <= enemy.slowUntil and enemy.slowFactor < factor and enemy.stunFree > enemy.slowUntil then' 'if false then' "지진포"
 # 마왕
 mutate "마왕이 예산을 넘겨 보낸다" src/shared/Director/init.luau \
 	'mixPool(rules, read, maxCost, primary), budget - spent)' 'mixPool(rules, read, maxCost, primary), budget - spent + 20)' "아무 판"
@@ -85,7 +104,7 @@ mutate "선언한 유닛이 예산의 절반에 못 미친다" src/shared/Direct
 mutate "선언문의 탑 수가 판과 다르다" src/shared/Director/init.luau \
 	'table.insert(facts, fact("count", count, word, { tower = top }))' 'table.insert(facts, fact("count", count + 1, word, { tower = top }))' "아무 판"
 mutate "선언과 다른 것을 보낸다" src/shared/Sim/Match.luau \
-	'Board.startWave(board, plan.units, plan.gap,' 'Board.startWave(board, { "grunt" }, plan.gap,' "선언 = 실행"
+	'Board.startWave(board, rest, plan.gap,' 'Board.startWave(board, { "grunt" }, plan.gap,' "선언 = 실행"
 mutate "접속 이름으로 사람을 부른다" src/server/MatchService.luau \
 	'name = entry.player.DisplayName, -- 마왕이 사람을 부를 때는 표시 이름만 쓴다' 'name = entry.player.Name,' "표시 이름"
 
@@ -136,6 +155,10 @@ mutate "게임패드로 창의 단추를 고를 수 없다" src/client/Hud.luau 
 	'GuiService.SelectedObject = want' '' "게임패드"
 mutate "카드·결과 창 뒤에 깔개가 없다" src/client/Hud.luau \
 	'dim.Visible = cardPanel.Visible or resultPanel.Visible' 'dim.Visible = false' "깔개"
+mutate "쉬는 적 그림 묶음을 끝없이 쌓아 둔다" src/client/BoardView.luau \
+	'if enemyIdle > ENEMY_IDLE_MAX then' 'if false then' "세 판을"
+mutate "카드 창이 접히지 않는다" src/client/Hud.luau \
+	'cardsWanted = open and state.offers ~= nil' 'cardsWanted = state.offers ~= nil' "추천 칸"
 mutate "바닥을 칸마다 그린다" src/client/BoardView.luau \
 	'if pick < 1 and not g.reserved[cell] then' 'if true then' "60마리"
 

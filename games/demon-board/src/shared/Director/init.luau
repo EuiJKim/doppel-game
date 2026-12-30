@@ -58,6 +58,7 @@ export type Plan = {
 	pattern: string, -- "normal" | "spread" | "rush"
 	doubled: boolean,
 	picks: { [string]: number }, -- 이번에 고른 대사 번호(굳을 때 기억한다)
+	vanguard: number, -- units 의 앞에서 이만큼은 선발대로 준비 중에 먼저 걸어 나왔다(굳을 때 정해진다)
 }
 
 export type Memory = { name: string, runs: number, wins: number, openers: { string }, mains: { string } }
@@ -75,6 +76,7 @@ export type Extra = {
 	lastLeaks: { [string]: number }?, -- 지난 습격에서 뚫은 수
 	lastDeclared: { string }?,
 	runLeaks: { [string]: number }?, -- 이번 판에서 뚫은 수
+	sent: { string }?, -- 이 습격의 선발대로 이미 걸어 나온 유닛. 편성에 반드시 들어 있어야 한다(예산 안에서 미리 쓴 것이다)
 }
 
 function Director.newRun(): DState
@@ -230,6 +232,7 @@ function Director.compose(d: DState, rules: Mods.Rules, wave: number, read: Read
 		pattern = "normal",
 		doubled = false,
 		picks = picks,
+		vanguard = 0,
 	}
 
 	-- 같은 상황의 대사 묶음에서 바로 앞(지난 습격)과 다른 것을 뽑는다.
@@ -471,6 +474,44 @@ function Director.compose(d: DState, rules: Mods.Rules, wave: number, read: Read
 		table.insert(facts, fact("unit", nil, unitName, { unit = primary }))
 		if spacing then
 			table.insert(parts, spacing)
+		end
+	end
+
+	-- 이미 걸어 나온 선발대는 편성 안에 있어야 한다. 준비 중에 판이 바뀌어 주력이 달라졌으면,
+	-- 선언하지 않은 유닛을 값이 같거나 넘치게 빼고 그 자리에 넣는다(예산을 넘지 않는다).
+	if x.sent and #x.sent > 0 then
+		local need: { [string]: number } = {}
+		for _, kind in x.sent do
+			need[kind] = (need[kind] or 0) + 1
+		end
+		for _, kind in units do
+			if need[kind] and need[kind] > 0 then
+				need[kind] -= 1
+			end
+		end
+		for _, kind in Data.UNIT_ORDER do
+			for _ = 1, need[kind] or 0 do
+				local owed = rules.units[kind].cost
+				local index = #units
+				while owed > 0 and index >= 1 do
+					local other = units[index]
+					local keep = other == plan.boss or table.find(plan.declared, other) ~= nil or table.find(x.sent, other) ~= nil
+					if not keep then
+						owed -= rules.units[other].cost
+						table.remove(units, index)
+					end
+					index -= 1
+				end
+				index = #units
+				while owed > 0 and index >= 1 do -- 그래도 모자라면 선언한 유닛에서 뺀다(우두머리는 빼지 않는다)
+					if units[index] ~= plan.boss and table.find(x.sent, units[index]) == nil then
+						owed -= rules.units[units[index]].cost
+						table.remove(units, index)
+					end
+					index -= 1
+				end
+				table.insert(units, 1, kind)
+			end
 		end
 	end
 

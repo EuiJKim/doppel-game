@@ -52,7 +52,7 @@ TextLabel.TextXAlignment TextLabel.TextYAlignment TextLabel.TextStrokeTransparen
 TextButton.Text TextButton.TextSize TextButton.TextColor3 TextButton.TextScaled TextButton.Font
 ScrollingFrame.CanvasSize ScrollingFrame.CanvasPosition ScrollingFrame.ScrollingEnabled ScrollingFrame.ScrollBarThickness
 ScrollingFrame.ScrollBarImageColor3
-UIStroke.Color UIStroke.Thickness UICorner.CornerRadius UIScale.Scale
+UIStroke.Color UIStroke.Thickness UIStroke.ApplyStrokeMode UICorner.CornerRadius UIScale.Scale
 UITextSizeConstraint.MaxTextSize UITextSizeConstraint.MinTextSize
 UIListLayout.FillDirection UIListLayout.Padding UIListLayout.HorizontalAlignment UIListLayout.SortOrder
 AnalyticsService.LogOnboardingFunnelStepEvent

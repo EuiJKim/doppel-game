@@ -40,7 +40,10 @@ local function sizeOf(name)
 	return sizes[name][1], sizes[name][2], sizes[name][3]
 end
 
-local DECOR_EVERY = 8 -- BoardView.DECOR_EVERY 와 같다
+local DECOR_EVERY = 6 -- BoardView.DECOR_EVERY 와 같다
+local STONE_EVERY = 4 -- BoardView.STONE_EVERY 와 같다
+local STONE = { 107, 82, 144 }
+local EDGE = { 18, 12, 28 }
 
 -- 그림에서 가장 넓은 사각형의 색(MosaicView.mainColor 와 같은 셈).
 local function mainColor(name, fallback)
@@ -112,8 +115,20 @@ local function boardScene(name, note, m)
 					alpha = 1,
 					after = #layers,
 				})
+				-- 길 칸 넷에 하나꼴로 가운데에 3×3 디딤돌.
+				if (col * 3 + row * 5) % STONE_EVERY == 0 then
+					table.insert(
+						rects,
+						{ x = (col - 1) * CELL + 6, y = (row - 1) * CELL + 6, w = 3, h = 3, color = STONE, alpha = 1, after = #layers }
+					)
+				end
 			end
 		end
+	end
+	-- 판 가장자리의 1픽셀 테두리(바닥과 길 위, 문·성·탑 아래).
+	local bw, bh = g.cols * CELL, g.rows * CELL
+	for _, e in { { 0, 0, bw, 1 }, { 0, bh - 1, bw, 1 }, { 0, 0, 1, bh }, { bw - 1, 0, 1, bh } } do
+		table.insert(rects, { x = e[1], y = e[2], w = e[3], h = e[4], color = EDGE, alpha = 1, after = #layers })
 	end
 	for _, pair in { { "Gate", g.gate }, { "Castle", g.castle } } do
 		for _, cell in pair[2] do
@@ -138,6 +153,11 @@ local function boardScene(name, note, m)
 		at[enemy] = { x * CELL, y * CELL }
 	end
 	table.sort(enemies, function(a, b)
+		-- 우두머리는 맨 나중에(맨 위에) 그린다. 무리에 가려 안 보이지 않게.
+		local bossA, bossB = m.rules.units[a.kind].boss == true, m.rules.units[b.kind].boss == true
+		if bossA ~= bossB then
+			return bossB
+		end
 		if at[a][2] ~= at[b][2] then
 			return at[a][2] < at[b][2]
 		end
@@ -245,7 +265,7 @@ local function dim(scene)
 		w = scene.cols * CELL + m[1] + m[3],
 		h = scene.rows * CELL + m[2] + m[4],
 		color = { 0, 0, 0 },
-		alpha = 0.6,
+		alpha = 0.75,
 		after = #scene.layers,
 	})
 end
@@ -415,10 +435,25 @@ while m.phase ~= "over" and m.tick < 12000 do
 	step(m, bot)
 	if m.phase == "raid" and m.wave == 0 and m.tick == 25 and once("start") then
 		save(boardScene("board_start", "들어온 지 2.5초: 시작 판이 이미 정찰대와 싸우고 있다", m))
-	elseif m.phase == "card" and m.wave == 0 and seat.offers and once("cards") then
-		save(withCards(boardScene("board_cards", "정찰대 뒤의 첫 카드 석 장", m), seat.offers))
+	elseif m.wave == 0 and seat.offers and once("cards") then
+		save(
+			withCards(
+				boardScene(
+					"board_cards",
+					"정찰대의 끝 무렵에 온 첫 카드 석 장(카드 창을 펼친 모습. 판은 멈추지 않는다)",
+					m
+				),
+				seat.offers
+			)
+		)
 	elseif m.phase == "prep" and m.wave == 1 and once("declare") then
-		save(boardScene("board_declare", "첫 선언(준비가 막 시작된 때): 표적과 다음 습격 미리 보기", m))
+		save(
+			boardScene(
+				"board_declare",
+				"첫 선언(준비가 막 시작된 때): 표적, 다음 습격 미리 보기, 먼저 걸어 나온 선발대",
+				m
+			)
+		)
 	elseif m.phase == "raid" and busiest[3] and m.wave == 3 and m.tick == busiest[3][1] and once("raid3") then
 		save(boardScene("board_raid3", "셋째 습격에서 적이 가장 많은 순간(" .. busiest[3][2] .. "마리)", m))
 	elseif m.phase == "raid" and bossTick and m.tick == bossTick and once("boss") then

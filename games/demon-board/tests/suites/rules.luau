@@ -341,6 +341,53 @@ test("파괴병의 길 계산은 처음부터 있던 벽을 탑처럼(뚫을 수
 	t.ok(differs, "내가 놓은 벽이었다면 길 계산이 달라진다(이 시험이 빈 시험이 아니다)")
 end)
 
+test(
+	"지진포: 대포를 여럿 세워도 적을 끝없이 멈춰 세우지는 못한다(멈춤 뒤에는 쉬는 시간이 있다)",
+	function(t)
+		local board = newBoard(2000, Cards.get("quake").mods)
+		t.ok(board.rules.flags.stun > 0, "지진포를 들었다")
+		local placed = 0
+		for _, at in { { 2, 4 }, { 2, 6 }, { 3, 4 }, { 4, 4 }, { 2, 3 }, { 3, 3 }, { 4, 3 }, { 2, 7 } } do
+			if Board.place(board, 1, "cannon", cell(board, at[1], at[2])) then
+				placed += 1
+			end
+		end
+		t.ok(placed >= 4, "대포 " .. placed .. "문")
+		-- 마법탑의 느려짐이 멈춤을 늘이지도 못한다.
+		local magic = 0
+		for _, at in { { 3, 6 }, { 4, 6 }, { 5, 4 }, { 5, 3 }, { 3, 7 }, { 4, 7 }, { 5, 6 }, { 3, 2 }, { 4, 2 } } do
+			if magic < 2 and Board.place(board, 1, "magic", cell(board, at[1], at[2])) then
+				magic += 1
+			end
+		end
+		t.ok(magic >= 1, "마법탑 " .. magic .. "개")
+		-- 죽지 않을 만큼 단단한 잡졸 하나가 대포 사이를 지난다.
+		Board.startWave(board, { "grunt" }, 0.5, 1, {}, 5000, 1)
+		local stunned, seen, moved = 0, 0, 0
+		local lastX, lastY = nil, nil
+		for _ = 1, 150 do
+			table.clear(board.events)
+			Board.step(board)
+			local enemy = board.enemies[1]
+			if not enemy then
+				continue
+			end
+			local x, y = P.Motion.position(board.g, enemy)
+			if lastX and x > 1 and x < 6 then
+				seen += 1
+				if board.tick <= enemy.slowUntil and enemy.slowFactor <= 0.05 then
+					stunned += 1
+				end
+				moved += math.abs(x - lastX) + math.abs(y - lastY)
+			end
+			lastX, lastY = x, y
+		end
+		t.ok(seen >= 20 and stunned >= 3, string.format("대포 사이에서 멈춘 적이 있다(%d / %d틱)", stunned, seen))
+		t.ok(stunned <= seen * 0.5, string.format("멈춰 있는 시간이 절반을 넘지 않는다(%d / %d틱)", stunned, seen))
+		t.ok(moved >= 2, string.format("그래도 걸어 나간다(%.1f칸)", moved))
+	end
+)
+
 test("수정자: 카드와 영구 강화는 규칙의 사본만 바꾼다", function(t)
 	local base = Mods.resolve("quick", {})
 	local card = Cards.get("quick")
@@ -439,37 +486,194 @@ local function stepUntil(m, phase, limit)
 	return m.phase == phase
 end
 
-test("흐름: 정찰대 → 카드 → 선언 → 준비 10초 → 습격, 선언은 준비 전에 나온다", function(t)
+-- 카드가 올 때까지(카드는 단계가 아니다. 습격 끝 무렵에 오고 판은 계속 간다).
+local function stepUntilCards(m, limit)
+	for _ = 1, limit or 5000 do
+		for _, seat in m.seats do
+			if seat.offers then
+				return true
+			end
+		end
+		table.clear(m.board.events)
+		Match.step(m)
+	end
+	return false
+end
+
+local function sorted(list)
+	local copy = table.clone(list)
+	table.sort(copy)
+	return copy
+end
+
+test("흐름: 정찰대(끝 무렵에 카드) → 선언 → 준비 10초 → 습격, 선언은 준비 전에 나온다", function(t)
 	local m = Match.new({ seed = 5, mode = "quick" })
 	local seat = seatIn(m, 1)
 	t.eq(m.phase, "raid", "들어오자마자 싸움")
 	t.eq(m.wave, 0, "정찰대")
 	t.eq(seat.free, "cannon", "처음 온 사람은 공짜 대포")
 	t.eq(m.board.gold[1], Data.Econ.startGold, "시작 골드")
-	t.ok(stepUntil(m, "card"), "정찰대 뒤에 카드")
+	t.ok(stepUntilCards(m), "카드가 온다")
+	t.eq(m.phase, "raid", "카드는 정찰대의 끝 무렵, 아직 싸우는 중에 온다(판이 멈추지 않는다)")
+	t.ok(#m.board.enemies > 0 or m.board.queueAt <= #m.board.queue, "적이 아직 남아 있다")
 	t.eq(#seat.offers, 3, "석 장")
 	t.ok(Match.command(m, 1, "card", 2), "둘째 카드를 고른다")
 	t.eq(seat.offers, nil, "골랐다")
 	t.eq(#m.cards, 1, "판에 카드가 붙었다")
-	t.ok(stepUntil(m, "declare"), "모두 고르면 바로 선언")
+	t.ok(stepUntil(m, "declare"), "정찰대가 끝나면 바로 선언")
 	t.ok(m.plan ~= nil and #m.plan.units > 0, "선언이 준비보다 먼저 나온다")
 	t.eq(m.plan.wave, 1, "첫 습격")
 	t.ok(stepUntil(m, "prep"), "준비")
 	t.eq(m.timer, Data.Flow.prep / Data.TICK, "10초")
 	local declared = table.clone(m.plan.units)
+	local primary = m.plan.primary
 	t.ok(stepUntil(m, "raid"), "습격")
-	t.eq(m.plans[1].units, declared, "굳은 선언")
+	local plan = m.plans[1]
+	t.eq(sorted(plan.units), sorted(declared), "굳은 선언: 편성(종류와 수)은 그대로다")
+	-- 선발대: 선언한 유닛 몇이 준비 중에 먼저 걸어 나왔다. 편성의 앞자리로 옮겨 적힌다.
+	t.ok(plan.vanguard >= 3 and plan.vanguard <= Data.Flow.vanMax, "선발대 " .. plan.vanguard .. "마리")
+	local cost = 0
+	for index = 1, plan.vanguard do
+		t.eq(plan.units[index], primary, "선발대는 선언한 유닛이다")
+		cost += m.rules.units[primary].cost
+	end
+	t.ok(cost <= plan.budget * Data.Flow.vanShare, "선발대는 습격 예산의 5분의 1 안이다")
+	t.eq(#m.board.queue, #plan.units - plan.vanguard, "나머지가 이제 나온다")
+	t.ok(plan.spent <= plan.budget, "선발대까지 쳐도 예산 안")
 end)
+
+test("선발대: 준비 중에 걸어 나오고, 상성 탑으로 잡으면 그 자리에서 받아침이다", function(t)
+	local m = Match.new({ seed = 5, mode = "quick" })
+	seatIn(m, 1, 3)
+	m.board.record = true
+	stepUntilCards(m)
+	Match.command(m, 1, "card", 1)
+	stepUntil(m, "declare")
+	local primary = m.plan.primary
+	local answer = Mods.answers(m.rules, primary)[1]
+	m.board.gold[1] = 500
+	-- 문 앞 길가에 상성 탑을 둘 놓는다.
+	local placed = 0
+	for _, at in { { 2, 4 }, { 2, 6 }, { 3, 4 }, { 4, 4 }, { 2, 3 } } do
+		if placed < 2 and Match.command(m, 1, "place", answer, Grid.index(m.board.g, at[1], at[2])) then
+			placed += 1
+		end
+	end
+	t.eq(placed, 2, "상성 탑 둘")
+	local spawns, counters, gold = 0, 0, 0
+	local seenPhase = {}
+	while m.phase == "declare" or m.phase == "prep" do
+		table.clear(m.board.events)
+		Match.step(m)
+		for _, event in m.board.events do
+			if event[1] == "spawn" then
+				spawns += 1
+				seenPhase[m.phase] = true
+				t.eq(event[3], primary, "선발대는 선언한 유닛")
+			elseif event[1] == "kill" and event[6] == true then
+				counters += 1
+				gold += event[4]
+			end
+		end
+	end
+	t.ok(spawns >= 3, "준비가 끝나기 전에 선발대가 나왔다(" .. spawns .. "마리)")
+	t.ok(seenPhase.declare, "선언이 나오는 순간부터 나온다")
+	t.ok(counters >= 1, "준비 중에 받아침이 터졌다(" .. counters .. "번)")
+	t.ok(gold > 0, "받아침 골드가 들어왔다")
+	t.eq(m.plans[#m.plans].vanguard, spawns, "굳은 선언에 선발대 수가 적힌다")
+end)
+
+test("선발대가 나온 뒤 선언의 주력이 바뀌어도, 나온 것은 편성 안에 있고 예산을 넘지 않는다", function(t)
+	local flipped = 0
+	for seed = 1, 20 do
+		local m = Match.new({ seed = seed, mode = "quick" })
+		seatIn(m, 1, 3)
+		stepUntilCards(m)
+		Match.command(m, 1, "card", 1)
+		stepUntil(m, "declare")
+		local first = m.plan.primary
+		for _ = 1, 30 do -- 3초: 선발대가 둘 나온다
+			table.clear(m.board.events)
+			Match.step(m)
+		end
+		t.ok(#m.sent >= 2, "씨앗 " .. seed .. ": 선발대가 나왔다")
+		m.board.gold[1] = 600
+		for row = 1, 3 do
+			Match.command(m, 1, "place", "sniper", Grid.index(m.board.g, 8, row))
+			Match.command(m, 1, "place", "sniper", Grid.index(m.board.g, 9, row))
+		end
+		stepUntil(m, "raid")
+		local plan = m.plans[1]
+		if plan.primary ~= first then
+			flipped += 1
+		end
+		for index, kind in m.sent do
+			t.eq(plan.units[index], kind, "씨앗 " .. seed .. ": 이미 나온 선발대가 편성의 앞자리에 있다")
+		end
+		t.eq(m.vanMissing, 0, "씨앗 " .. seed .. ": 나온 선발대는 모두 굳은 편성 안에 있던 것이다")
+		local spent, declared = 0, 0
+		for _, kind in plan.units do
+			spent += m.rules.units[kind].cost
+			if table.find(plan.declared, kind) then
+				declared += m.rules.units[kind].cost
+			end
+		end
+		t.ok(spent <= plan.budget, "씨앗 " .. seed .. ": 예산 안(" .. spent .. " / " .. plan.budget .. ")")
+		t.ok(declared * 2 >= plan.budget, "씨앗 " .. seed .. ": 선언한 유닛이 예산의 절반 이상")
+	end
+	t.ok(flipped >= 8, "주력이 바뀐 판이 충분히 있었다(" .. flipped .. "/20)")
+end)
+
+test(
+	"선발대로 이미 나온 유닛이 새 선언에 없던 종류여도, 굳은 편성에는 들어 있고 예산을 넘지 않는다",
+	function(t)
+		local tried = 0
+		for seed = 1, 12 do
+			local m = Match.new({ seed = seed, mode = "quick" })
+			seatIn(m, 1, 3)
+			stepUntilCards(m)
+			Match.command(m, 1, "card", 1)
+			stepUntil(m, "prep")
+			-- 지금 편성에 없는 종류를 골라 "이미 나온 선발대"로 둔다(주력이 통째로 바뀐 가장 나쁜 경우).
+			local odd = nil
+			for _, kind in { "runner", "armor", "shield", "grunt" } do
+				if not table.find(m.plan.units, kind) and m.rules.units[kind].cost * 2 <= m.plan.budget then
+					odd = kind
+					break
+				end
+			end
+			if not odd then
+				continue
+			end
+			tried += 1
+			m.sent = { odd, odd }
+			m.vanIn = 1e9
+			m.board.gold[1] = 300
+			Match.command(m, 1, "place", "arrow", Grid.index(m.board.g, 8, 2)) -- 판이 바뀌어 선언을 다시 짠다
+			stepUntil(m, "raid")
+			local plan = m.plans[1]
+			t.eq(m.vanMissing, 0, "씨앗 " .. seed .. ": 굳은 편성에 없는 선발대는 없다")
+			t.eq({ plan.units[1], plan.units[2] }, { odd, odd }, "씨앗 " .. seed .. ": 나온 것이 편성의 앞자리에 있다")
+			t.eq(plan.vanguard, 2, "씨앗 " .. seed .. ": 선발대 수")
+			local spent = 0
+			for _, kind in plan.units do
+				spent += m.rules.units[kind].cost
+			end
+			t.ok(spent <= plan.budget, "씨앗 " .. seed .. ": 예산 안(" .. spent .. " / " .. plan.budget .. ")")
+		end
+		t.ok(tried >= 6, "해 본 씨앗 " .. tried .. "개")
+	end
+)
 
 test("준비 중에 판을 바꾸면 선언이 따라 바뀌고, 준비가 끝나면 굳는다", function(t)
 	local changed = 0
 	for seed = 1, 12 do
 		local m = Match.new({ seed = seed, mode = "quick" })
 		seatIn(m, 1, 3)
-		stepUntil(m, "card")
+		stepUntilCards(m)
 		Match.command(m, 1, "card", 1)
 		stepUntil(m, "prep")
-		local before = table.concat(m.plan.units, ",")
+		local before = m.plan.primary .. ":" .. table.concat(sorted(m.plan.units), ",")
 		m.board.gold[1] = 600
 		for row = 1, 3 do
 			Match.command(m, 1, "place", "sniper", Grid.index(m.board.g, 8, row))
@@ -477,13 +681,25 @@ test("준비 중에 판을 바꾸면 선언이 따라 바뀌고, 준비가 끝�
 		end
 		table.clear(m.board.events)
 		Match.step(m)
-		if table.concat(m.plan.units, ",") ~= before then
+		if m.plan.primary .. ":" .. table.concat(sorted(m.plan.units), ",") ~= before then
 			changed += 1
 		end
-		local frozen = table.clone(m.plan.units)
+		for _ = 1, (Data.Flow.prep - Data.Flow.freeze) / Data.TICK + 2 do
+			if m.phase == "prep" and not m.frozen then
+				table.clear(m.board.events)
+				Match.step(m)
+			end
+		end
+		t.eq(m.frozen, true, "씨앗 " .. seed .. ": 굳었다")
+		local frozen = sorted(m.plan.units)
 		stepUntil(m, "raid")
-		t.eq(m.plans[1].units, frozen, "씨앗 " .. seed .. ": 굳은 것이 그대로 나온다")
-		t.eq(m.board.queue, frozen, "씨앗 " .. seed .. ": 보내는 줄이 선언과 같다")
+		t.eq(sorted(m.plans[1].units), frozen, "씨앗 " .. seed .. ": 굳은 편성이 그대로 나온다")
+		local sent = m.plans[1].vanguard
+		local rest = table.clone(m.plans[1].units)
+		for _ = 1, sent do
+			table.remove(rest, 1)
+		end
+		t.eq(m.board.queue, rest, "씨앗 " .. seed .. ": 선발대를 뺀 나머지가 보내는 줄이다")
 	end
 	t.ok(changed >= 6, "저격탑을 잔뜩 지으면 선언이 바뀐다(" .. changed .. "/12)")
 end)
@@ -492,7 +708,7 @@ test("모두 '덤벼!'를 누르면 남은 시간만큼 골드를 받고 바로 
 	local m = Match.new({ seed = 5, mode = "quick" })
 	seatIn(m, 1)
 	seatIn(m, 2)
-	stepUntil(m, "card")
+	stepUntilCards(m)
 	Match.command(m, 1, "card", 1)
 	Match.command(m, 2, "card", 1)
 	stepUntil(m, "prep")
@@ -512,20 +728,32 @@ test("모두 '덤벼!'를 누르면 남은 시간만큼 골드를 받고 바로 
 	t.eq(why, "phase", "습격 중에는 못 판다")
 end)
 
-test("카드를 안 고르면 시간이 지나 첫 장이 골라진다", function(t)
-	local m = Match.new({ seed = 9, mode = "quick" })
-	local seat = seatIn(m, 1)
-	stepUntil(m, "card")
-	local first = seat.offers[1]
-	t.ok(stepUntil(m, "declare", Data.Flow.card / Data.TICK + 5), "기다리면 넘어간다")
-	t.eq(m.cards[1], first, "첫 장")
-end)
+test(
+	"카드를 안 골라도 판은 간다. 다음 습격이 시작할 때 첫 장이 골라지고, 고르기 전에는 '덤벼'를 못 누른다",
+	function(t)
+		local m = Match.new({ seed = 9, mode = "quick" })
+		local seat = seatIn(m, 1)
+		seatIn(m, 2)
+		stepUntilCards(m)
+		local first = seat.offers[1]
+		Match.command(m, 2, "card", 1) -- 옆 사람은 바로 고른다
+		t.ok(stepUntil(m, "prep"), "한 사람이 안 골라도 선언과 준비로 넘어간다(옆 사람이 기다리지 않는다)")
+		t.ok(seat.offers ~= nil, "아직 들고 있다")
+		local ok, why = Match.command(m, 1, "ready")
+		t.eq(ok, false, "카드를 든 채로는 '덤벼'를 못 누른다")
+		t.eq(why, "card", "까닭")
+		t.ok(stepUntil(m, "raid"), "준비가 끝나면 습격")
+		t.eq(seat.offers, nil, "골라졌다")
+		t.ok(table.find(m.cards, first) ~= nil, "첫 장")
+	end
+)
 
 test("늦게 온 사람은 따라잡는 골드와 공짜 대포를 받고, 나간 사람의 탑은 남는다", function(t)
 	local m = Match.new({ seed = 3, mode = "quick" })
 	seatIn(m, 1)
-	stepUntil(m, "card")
+	stepUntilCards(m)
 	Match.command(m, 1, "card", 1)
+	stepUntil(m, "prep")
 	stepUntil(m, "raid")
 	local late = seatIn(m, 2)
 	t.eq(late.slot, 2, "둘째 자리")

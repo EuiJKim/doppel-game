@@ -137,7 +137,7 @@ end
 
 function Advisor.suggest(m: Match.State, slot: number): Advice?
 	local seat = m.seats[slot]
-	if not seat or m.phase == "result" or m.phase == "over" or m.phase == "card" then
+	if not seat or m.phase == "result" or m.phase == "over" then
 		return nil
 	end
 	local board = m.board

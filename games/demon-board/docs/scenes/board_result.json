@@ -9,12 +9,12 @@
     },
     {
       "sprite": "TileGround3",
-      "x": 192,
+      "x": 160,
       "y": 0
     },
     {
       "sprite": "TileGround2",
-      "x": 16,
+      "x": 48,
       "y": 16
     },
     {
@@ -23,8 +23,18 @@
       "y": 16
     },
     {
+      "sprite": "TileGround2",
+      "x": 240,
+      "y": 16
+    },
+    {
       "sprite": "TileGround3",
-      "x": 96,
+      "x": 32,
+      "y": 32
+    },
+    {
+      "sprite": "TileGround3",
+      "x": 128,
       "y": 32
     },
     {
@@ -34,17 +44,27 @@
     },
     {
       "sprite": "TileGround2",
-      "x": 48,
+      "x": 16,
       "y": 48
     },
     {
       "sprite": "TileGround2",
-      "x": 176,
+      "x": 112,
+      "y": 48
+    },
+    {
+      "sprite": "TileGround2",
+      "x": 208,
       "y": 48
     },
     {
       "sprite": "TileGround3",
-      "x": 128,
+      "x": 96,
+      "y": 64
+    },
+    {
+      "sprite": "TileGround3",
+      "x": 192,
       "y": 64
     },
     {
@@ -54,12 +74,12 @@
     },
     {
       "sprite": "TileGround2",
-      "x": 208,
+      "x": 176,
       "y": 80
     },
     {
       "sprite": "TileGround3",
-      "x": 32,
+      "x": 64,
       "y": 96
     },
     {
@@ -69,7 +89,12 @@
     },
     {
       "sprite": "TileGround2",
-      "x": 112,
+      "x": 48,
+      "y": 112
+    },
+    {
+      "sprite": "TileGround2",
+      "x": 144,
       "y": 112
     },
     {
@@ -79,12 +104,17 @@
     },
     {
       "sprite": "TileGround3",
-      "x": 64,
+      "x": 32,
       "y": 128
     },
     {
       "sprite": "TileGround3",
-      "x": 192,
+      "x": 128,
+      "y": 128
+    },
+    {
+      "sprite": "TileGround3",
+      "x": 224,
       "y": 128
     },
     {
@@ -113,22 +143,22 @@
       "y": 16
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerArrow5",
       "x": 160,
       "y": 16
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerArrow5",
       "x": 176,
       "y": 16
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerArrow5",
       "x": 192,
       "y": 16
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerArrow5",
       "x": 208,
       "y": 16
     },
@@ -143,7 +173,7 @@
       "y": 32
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerArrow5",
       "x": 32,
       "y": 48
     },
@@ -153,17 +183,17 @@
       "y": 48
     },
     {
-      "sprite": "TowerSniper5",
+      "sprite": "TowerSniper3",
       "x": 80,
       "y": 48
     },
     {
-      "sprite": "TowerSniper5",
+      "sprite": "TowerSniper3",
       "x": 96,
       "y": 48
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerArrow5",
       "x": 112,
       "y": 48
     },
@@ -178,7 +208,7 @@
       "y": 48
     },
     {
-      "sprite": "TowerCannon3",
+      "sprite": "TowerArrow5",
       "x": 176,
       "y": 48
     },
@@ -188,7 +218,7 @@
       "y": 48
     },
     {
-      "sprite": "TowerMagic3",
+      "sprite": "TowerMagic5",
       "x": 208,
       "y": 48
     },
@@ -198,17 +228,17 @@
       "y": 64
     },
     {
-      "sprite": "TowerSniper5",
+      "sprite": "TowerSniper3",
       "x": 80,
       "y": 64
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerArrow5",
       "x": 96,
       "y": 64
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerCannon3",
       "x": 112,
       "y": 64
     },
@@ -218,32 +248,27 @@
       "y": 64
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerArrow5",
       "x": 160,
       "y": 64
     },
     {
-      "sprite": "TowerSniper3",
-      "x": 176,
-      "y": 64
-    },
-    {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerArrow5",
       "x": 192,
       "y": 64
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerArrow5",
       "x": 208,
       "y": 64
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerCannon3",
       "x": 16,
       "y": 80
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerArrow5",
       "x": 32,
       "y": 80
     },
@@ -253,12 +278,12 @@
       "y": 80
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerArrow5",
       "x": 80,
       "y": 80
     },
     {
-      "sprite": "TowerArrow3",
+      "sprite": "TowerCannon3",
       "x": 96,
       "y": 80
     },
@@ -273,12 +298,7 @@
       "y": 80
     },
     {
-      "sprite": "TowerSniper3",
-      "x": 176,
-      "y": 80
-    },
-    {
-      "sprite": "TowerArrow1",
+      "sprite": "TowerArrow5",
       "x": 16,
       "y": 96
     },
@@ -295,6 +315,16 @@
     {
       "sprite": "TowerCannon3",
       "x": 64,
+      "y": 112
+    },
+    {
+      "sprite": "TowerCannon3",
+      "x": 80,
+      "y": 112
+    },
+    {
+      "sprite": "TowerCannon3",
+      "x": 96,
       "y": 112
     },
     {
@@ -306,174 +336,6 @@
       "sprite": "Wall",
       "x": 144,
       "y": 128
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyShield",
-      "x": 217,
-      "y": 32
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyShield",
-      "x": 206,
-      "y": 32
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyGrunt",
-      "x": 133,
-      "y": 32
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyRunner",
-      "x": 178,
-      "y": 32
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyRunner",
-      "x": 206,
-      "y": 32
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyRunner",
-      "x": 185,
-      "y": 32
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyShield",
-      "x": 224,
-      "y": 36
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyGrunt",
-      "x": 224,
-      "y": 36
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyShield",
-      "x": 224,
-      "y": 47
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyGrunt",
-      "x": 128,
-      "y": 50
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyShield",
-      "x": 224,
-      "y": 58
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyArmor",
-      "x": 128,
-      "y": 63
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyShield",
-      "x": 239,
-      "y": 64
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyShield",
-      "x": 228,
-      "y": 64
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyArmor",
-      "x": 46,
-      "y": 64
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyBreaker",
-      "x": 17,
-      "y": 64
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyArmor",
-      "x": 9,
-      "y": 64
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyBreaker",
-      "x": 48,
-      "y": 75
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyRunner",
-      "x": 48,
-      "y": 81
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyRunner",
-      "x": 128,
-      "y": 83
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyGrunt",
-      "x": 48,
-      "y": 88
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyBreaker",
-      "x": 111,
-      "y": 96
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyBreaker",
-      "x": 102,
-      "y": 96
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyGrunt",
-      "x": 112,
-      "y": 96
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyGrunt",
-      "x": 100,
-      "y": 96
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyArmor",
-      "x": 60,
-      "y": 96
-    },
-    {
-      "frame": 1,
-      "sprite": "EnemyGrunt",
-      "x": 76,
-      "y": 96
-    },
-    {
-      "frame": 0,
-      "sprite": "EnemyRunner",
-      "x": 54,
-      "y": 96
     },
     {
       "sprite": "IconGold",
@@ -560,7 +422,7 @@
       "y": 0
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -573,7 +435,7 @@
       "y": 64
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -586,7 +448,7 @@
       "y": 64
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -599,7 +461,7 @@
       "y": 64
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -612,7 +474,7 @@
       "y": 80
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -625,7 +487,7 @@
       "y": 96
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -638,7 +500,7 @@
       "y": 96
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -651,7 +513,7 @@
       "y": 96
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -664,7 +526,20 @@
       "y": 96
     },
     {
-      "after": 17,
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        107,
+        82,
+        144
+      ],
+      "h": 3,
+      "w": 3,
+      "x": 102,
+      "y": 102
+    },
+    {
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -677,7 +552,7 @@
       "y": 96
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -690,7 +565,7 @@
       "y": 96
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -703,7 +578,7 @@
       "y": 80
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -716,7 +591,20 @@
       "y": 64
     },
     {
-      "after": 17,
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        107,
+        82,
+        144
+      ],
+      "h": 3,
+      "w": 3,
+      "x": 134,
+      "y": 70
+    },
+    {
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -729,7 +617,7 @@
       "y": 48
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -742,7 +630,7 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -755,7 +643,7 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -768,7 +656,20 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        107,
+        82,
+        144
+      ],
+      "h": 3,
+      "w": 3,
+      "x": 166,
+      "y": 38
+    },
+    {
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -781,7 +682,7 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -794,7 +695,7 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -807,7 +708,7 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -820,7 +721,20 @@
       "y": 32
     },
     {
-      "after": 17,
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        107,
+        82,
+        144
+      ],
+      "h": 3,
+      "w": 3,
+      "x": 230,
+      "y": 38
+    },
+    {
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -833,7 +747,7 @@
       "y": 48
     },
     {
-      "after": 17,
+      "after": 23,
       "alpha": 1,
       "color": [
         68,
@@ -846,8 +760,60 @@
       "y": 64
     },
     {
-      "after": 99,
-      "alpha": 0.6,
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        18,
+        12,
+        28
+      ],
+      "h": 1,
+      "w": 256,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        18,
+        12,
+        28
+      ],
+      "h": 1,
+      "w": 256,
+      "x": 0,
+      "y": 143
+    },
+    {
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        18,
+        12,
+        28
+      ],
+      "h": 144,
+      "w": 1,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "after": 23,
+      "alpha": 1,
+      "color": [
+        18,
+        12,
+        28
+      ],
+      "h": 144,
+      "w": 1,
+      "x": 255,
+      "y": 0
+    },
+    {
+      "after": 77,
+      "alpha": 0.75,
       "color": [
         0,
         0,
@@ -859,7 +825,7 @@
       "y": -40
     },
     {
-      "after": 99,
+      "after": 77,
       "alpha": 0.96,
       "color": [
         30,
@@ -872,7 +838,7 @@
       "y": 14
     },
     {
-      "after": 100,
+      "after": 78,
       "alpha": 1,
       "color": [
         196,
@@ -894,18 +860,18 @@
         61
       ],
       "size": 10,
-      "text": "53",
+      "text": "160",
       "x": 20,
       "y": -32
     },
     {
       "color": [
-        230,
-        80,
-        70
+        244,
+        236,
+        216
       ],
       "size": 10,
-      "text": "0/20",
+      "text": "5/20",
       "x": 82,
       "y": -32
     },
@@ -938,7 +904,7 @@
         216
       ],
       "size": 8,
-      "text": "제법이군. 부관이 간다. 나는 뒤에서 보지. 방패병이",
+      "text": "여기까지 막았군. 부관을 보낸다. 다음엔 내가 간다.",
       "x": 56,
       "y": 150
     },
@@ -949,7 +915,7 @@
         216
       ],
       "size": 8,
-      "text": "앞장선다. 네게 통했던 놈이다. 한꺼번에 간다.",
+      "text": "철갑병이 앞장선다.",
       "x": 56,
       "y": 161
     },
@@ -966,12 +932,12 @@
     },
     {
       "color": [
-        170,
-        160,
-        190
+        230,
+        80,
+        70
       ],
       "size": 8,
-      "text": "×5",
+      "text": "×45",
       "x": 115,
       "y": 192
     },
@@ -982,18 +948,18 @@
         190
       ],
       "size": 8,
-      "text": "×11",
+      "text": "×4",
       "x": 157,
       "y": 192
     },
     {
       "color": [
-        230,
-        80,
-        70
+        170,
+        160,
+        190
       ],
       "size": 8,
-      "text": "×34",
+      "text": "×11",
       "x": 199,
       "y": 192
     },
@@ -1004,7 +970,7 @@
         190
       ],
       "size": 8,
-      "text": "×6",
+      "text": "×4",
       "x": 241,
       "y": 192
     },
@@ -1022,12 +988,12 @@
     {
       "align": "center",
       "color": [
-        230,
-        80,
-        70
+        242,
+        179,
+        61
       ],
       "size": 12,
-      "text": "성이 무너졌다 (습격 5/5)",
+      "text": "마왕의 부관을 막아냈다!",
       "x": 128,
       "y": 24
     },
@@ -1039,7 +1005,7 @@
         230
       ],
       "size": 10,
-      "text": "기억 조각 +113",
+      "text": "기억 조각 +186",
       "x": 136,
       "y": 52
     },

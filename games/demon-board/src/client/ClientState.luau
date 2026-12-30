@@ -374,11 +374,18 @@ local function applyEvent(event: { any })
 					state.declared[kind] = true
 				end
 			end
-		elseif event[2] == "card" or event[2] == "declare" then
+		elseif event[2] == "declare" then
 			state.combo = 0
 		end
 	elseif name == "declare" then
 		state.plan = event[2] or nil
+		-- 선발대가 준비 중에 나오므로, 받아침의 대상은 선언이 나올 때부터 안다.
+		table.clear(state.declared)
+		if state.plan then
+			for _, kind in state.plan.declared do
+				state.declared[kind] = true
+			end
+		end
 	elseif name == "cards" then
 		if event[2] == state.you then
 			state.offers = { event[3], event[4], event[5] }

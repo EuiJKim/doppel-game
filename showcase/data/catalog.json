@@ -5,7 +5,7 @@
   "image": "이 폴더의 그림은 모두 AI 이미지 생성 모델이 만들었다. 비교용으로 줄였다(긴 변 512 이하, 모아 보기 한 장만 768)."
  },
  "counts": {
-  "game": 2,
+  "game": 3,
   "model": 11,
   "anim": 15,
   "image": 49,
@@ -142,6 +142,224 @@
     }
    ],
    "search": "arrow-grow 화살 키우기 성문을 부수고 보스를 잡아 더 센 화살을 얻는다 첫 버전에서 멈춤. 스튜디오에서 아직 실행해 보지 못함"
+  },
+  {
+   "id": "game-demon-board",
+   "kind": "game",
+   "title": "마왕의 판",
+   "label": "demon-board",
+   "summary": "마왕이 내 판을 읽고 선언한다. 받아친다. 2D 성벽 디펜스, 1~4명",
+   "intro": "로블록스 2D 타워 디펜스다. 마왕이 내 판을 읽고, 무엇을 보낼지 먼저 말하고, 말한 그대로 보낸다. 이 폴더는 설계(docs/design.md 2판)의 1단계(세로 한 조각) 만 담고 있다. 16×9 빠른 판, 습격 5번.",
+   "status": "1단계(세로 한 조각). 스튜디오에서 아직 실행해 보지 못함",
+   "notice": "",
+   "tags": [
+    "로블록스"
+   ],
+   "thumb": "thumbs/game/demon-board/board_boss.webp",
+   "tw": 480,
+   "th": 270,
+   "media": [
+    {
+     "src": "media/game/demon-board/board_boss.webp",
+     "w": 768,
+     "h": 744,
+     "caption": "",
+     "thumb": "thumbs/game/demon-board/board_boss.webp"
+    },
+    {
+     "src": "media/game/demon-board/board_cards.webp",
+     "w": 768,
+     "h": 744,
+     "caption": "",
+     "thumb": "thumbs/game/demon-board/board_cards.webp"
+    },
+    {
+     "src": "media/game/demon-board/board_declare.webp",
+     "w": 768,
+     "h": 744,
+     "caption": "",
+     "thumb": "thumbs/game/demon-board/board_declare.webp"
+    },
+    {
+     "src": "media/game/demon-board/board_raid3.webp",
+     "w": 768,
+     "h": 744,
+     "caption": "",
+     "thumb": "thumbs/game/demon-board/board_raid3.webp"
+    },
+    {
+     "src": "media/game/demon-board/board_result.webp",
+     "w": 768,
+     "h": 744,
+     "caption": "",
+     "thumb": "thumbs/game/demon-board/board_result.webp"
+    },
+    {
+     "src": "media/game/demon-board/board_start.webp",
+     "w": 768,
+     "h": 744,
+     "caption": "",
+     "thumb": "thumbs/game/demon-board/board_start.webp"
+    },
+    {
+     "src": "media/game/demon-board/demon_Declare.gif",
+     "w": 320,
+     "h": 300,
+     "caption": "",
+     "animated": true,
+     "frames": 28,
+     "thumb": "thumbs/game/demon-board/demon_Declare.webp"
+    },
+    {
+     "src": "media/game/demon-board/demon_Defeated.gif",
+     "w": 320,
+     "h": 300,
+     "caption": "",
+     "animated": true,
+     "frames": 27,
+     "thumb": "thumbs/game/demon-board/demon_Defeated.webp"
+    },
+    {
+     "src": "media/game/demon-board/demon_Flinch.gif",
+     "w": 320,
+     "h": 300,
+     "caption": "",
+     "animated": true,
+     "frames": 8,
+     "thumb": "thumbs/game/demon-board/demon_Flinch.webp"
+    },
+    {
+     "src": "media/game/demon-board/demon_Idle.gif",
+     "w": 320,
+     "h": 300,
+     "caption": "",
+     "animated": true,
+     "frames": 30,
+     "thumb": "thumbs/game/demon-board/demon_Idle.webp"
+    },
+    {
+     "src": "media/game/demon-board/demon_Laugh.gif",
+     "w": 320,
+     "h": 300,
+     "caption": "",
+     "animated": true,
+     "frames": 29,
+     "thumb": "thumbs/game/demon-board/demon_Laugh.webp"
+    },
+    {
+     "src": "media/game/demon-board/demon_Rage.gif",
+     "w": 320,
+     "h": 300,
+     "caption": "",
+     "animated": true,
+     "frames": 26,
+     "thumb": "thumbs/game/demon-board/demon_Rage.webp"
+    },
+    {
+     "src": "media/game/demon-board/demon_Slam.gif",
+     "w": 320,
+     "h": 300,
+     "caption": "",
+     "animated": true,
+     "frames": 19,
+     "thumb": "thumbs/game/demon-board/demon_Slam.webp"
+    },
+    {
+     "src": "media/game/demon-board/demon_poses.webp",
+     "w": 1280,
+     "h": 608,
+     "caption": "",
+     "thumb": "thumbs/game/demon-board/demon_poses.webp"
+    },
+    {
+     "src": "media/game/demon-board/flow.gif",
+     "w": 512,
+     "h": 496,
+     "caption": "",
+     "animated": true,
+     "frames": 20,
+     "thumb": "thumbs/game/demon-board/flow.webp"
+    },
+    {
+     "src": "media/game/demon-board/sprites.webp",
+     "w": 610,
+     "h": 1280,
+     "caption": "",
+     "thumb": "thumbs/game/demon-board/sprites.webp"
+    },
+    {
+     "src": "media/game/demon-board/throne_room.webp",
+     "w": 1280,
+     "h": 720,
+     "caption": "",
+     "thumb": "thumbs/game/demon-board/throne_room.webp"
+    }
+   ],
+   "flags": {
+    "approx": false
+   },
+   "approx_note": "",
+   "badge": "",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "Rojo 빌드, Lune 시험 (게임 폴더의 tools/)"
+      ],
+      [
+       "미리보기",
+       "문서에 적힌 그림"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "게임 코드",
+       "Luau 167개 파일, 15,562줄"
+      ],
+      [
+       "시험 코드",
+       "Luau 16개 파일 (tests/)"
+      ],
+      [
+       "미리보기",
+       "17장"
+      ],
+      [
+       "빌드 파일",
+       "DemonBoard.rbxl · 283.6 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "README (여는 방법, 확인 범위)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/games/demon-board/README.md"
+    },
+    {
+     "label": "「마왕의 판」 반대 검토",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/games/demon-board/docs/design-review.md"
+    },
+    {
+     "label": "마왕의 판 설계 (2판)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/games/demon-board/docs/design.md"
+    },
+    {
+     "label": "재미의 대리 지표: 잰 값",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/games/demon-board/docs/funmetrics.md"
+    },
+    {
+     "label": "게임 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/games/demon-board"
+    }
+   ],
+   "search": "demon-board 마왕의 판 마왕이 내 판을 읽고 선언한다. 받아친다. 2D 성벽 디펜스, 1~4명 1단계(세로 한 조각). 스튜디오에서 아직 실행해 보지 못함"
   },
   {
    "id": "game-popup-book",

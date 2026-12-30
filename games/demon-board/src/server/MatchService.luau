@@ -42,6 +42,7 @@ local REASONS: { [string]: string } = {
 	max = "이미 끝까지 올렸습니다.",
 	cell = "지을 수 없는 칸입니다.",
 	shards = "기억 조각이 모자랍니다.",
+	card = "카드를 먼저 고르세요.",
 }
 
 type Bucket = { tokens: number, at: number }
@@ -342,7 +343,7 @@ local function stepOnce()
 	MatchService.stats.ticks += 1
 	local board = match.board
 	local events = board.events
-	if match.phase == "raid" and match.tick % KEY_TICKS == 0 then
+	if #board.enemies > 0 and match.phase ~= "result" and match.tick % KEY_TICKS == 0 then
 		table.insert(events, { "key" })
 	end
 	local out: { { any } } = {}

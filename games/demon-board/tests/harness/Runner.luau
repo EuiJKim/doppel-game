@@ -64,7 +64,28 @@ function Runner.play(P, options: Options)
 		goldEarned = 0,
 		inputs = 0,
 		raidSeconds = 0,
+		prepSeconds = 0, -- 선언 + 준비
+		raidPassive = 0, -- 습격 중의 보상(누름을 뺀 것)
+		prepPassive = 0, -- 선언·준비 중의 보상(누름을 뺀 것)
+		windows = 0, -- 30초 창의 수(끝의 자투리는 뺀다)
+		windowsOk = 0, -- 보상 종류가 3종 이상인 창
+		windowMin = math.huge,
+		at5 = nil, -- 다섯째 습격이 시작할 때의 형편
 	}
+	local windowKinds, windowIndex = {}, 0
+	local function closeWindows(now)
+		while now >= (windowIndex + 1) * 30 do
+			local n = 0
+			for _ in windowKinds do
+				n += 1
+			end
+			stats.windows += 1
+			stats.windowsOk += if n >= 3 then 1 else 0
+			stats.windowMin = math.min(stats.windowMin, n)
+			windowKinds = {}
+			windowIndex += 1
+		end
+	end
 	local last = {}
 	local lastReward = 0
 	local lastPassive = 0
@@ -78,13 +99,21 @@ function Runner.play(P, options: Options)
 			return
 		end
 		last[kind] = now
+		closeWindows(now)
+		windowKinds[kind] = true
 		if not PRESS[kind] then
 			stats.passive += 1
+			if m.phase == "raid" then
+				stats.raidPassive += 1
+			elseif m.phase == "declare" or m.phase == "prep" then
+				stats.prepPassive += 1
+			end
 			if m.phase ~= "result" and m.phase ~= "over" then
 				local gap = now - lastPassive
 				if gap > stats.passiveGap then
 					stats.passiveGap = gap
 					stats.passiveGapAt = now
+					stats.passiveGapNote = string.format("%s 습격%d %s", m.phase, m.wave, kind)
 				end
 			end
 			lastPassive = now
@@ -199,6 +228,8 @@ function Runner.play(P, options: Options)
 		end
 		if m.phase == "raid" then
 			stats.raidSeconds += Data.TICK
+		elseif m.phase == "declare" or m.phase == "prep" then
+			stats.prepSeconds += Data.TICK
 		end
 		Match.step(m)
 		now = m.tick * Data.TICK
@@ -231,6 +262,7 @@ function Runner.play(P, options: Options)
 					current.finished = true
 				end
 				checkWave()
+				spawned = {} -- 여기서부터 나오는 것은 다음 습격의 것이다(선발대가 준비 중에 먼저 나온다)
 			elseif name == "frozen" then
 				frozenCan = canAnswer(m.plan)
 			elseif name == "leak" then
@@ -279,7 +311,13 @@ function Runner.play(P, options: Options)
 				end
 				frozenCan = nil
 				current = { plan = final, finished = false }
-				spawned = {}
+				if m.wave == 5 then
+					local invest = 0
+					for _, tower in m.board.towers do
+						invest += tower.invested
+					end
+					stats.at5 = { castle = m.board.castle, invest = invest, earned = m.board.earned100 / 100, counters = m.board.counters }
+				end
 				table.insert(
 					stats.raids,
 					{ wave = m.wave, from = now, to = nil, units = #current.plan.units, leaks = 0, gold = m.board.earned100 / 100 }
@@ -289,6 +327,10 @@ function Runner.play(P, options: Options)
 		table.clear(events)
 	end
 	checkWave()
+	closeWindows(m.tick * Data.TICK)
+	if stats.windowMin == math.huge then
+		stats.windowMin = 0
+	end
 	local result = m.result
 	stats.finished = result ~= nil
 	stats.won = result ~= nil and result.won

@@ -98,9 +98,23 @@ function Play.cmd(client, name, a, b)
 end
 
 -- 판이 name 단계가 될 때까지 돌린다.
+-- name 이 "card" 이면: 카드가 와 있고 습격이 끝난 때(카드 창이 저절로 펼쳐지는 때)까지 기다린다.
+-- 카드는 단계가 아니다. 습격 끝 무렵에 오고 판은 멈추지 않는다.
 function Play.untilPhase(sim, name, timeout)
 	return sim:runUntil(function()
-		return Play.match(sim).phase == name
+		local m = Play.match(sim)
+		if name == "card" then
+			if m.phase == "raid" then
+				return false
+			end
+			for _, seat in m.seats do
+				if seat.offers then
+					return true
+				end
+			end
+			return false
+		end
+		return m.phase == name
 	end, timeout or 120)
 end
 
@@ -124,10 +138,8 @@ function Play.autoplay(sim, clients, options)
 			local slot = Play.slotOf(sim, client)
 			local seat = slot and m.seats[slot]
 			if seat then
-				if m.phase == "card" and seat.offers then
-					if options.cards ~= false then
-						Play.input(client).card(1)
-					end
+				if seat.offers and options.cards ~= false then
+					Play.input(client).card(1)
 				elseif m.phase == "raid" or m.phase == "prep" then
 					local advice = if options.idle then nil else Advisor.suggest(m, slot)
 					if advice and advice.action == "place" then

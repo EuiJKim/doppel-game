@@ -95,8 +95,10 @@ local panelCell: number? = nil
 local cardPanel: Frame = nil :: any
 local cardSlots: { TextButton } = {}
 local cardKey = ""
-local cardTimer: TextLabel = nil :: any
 local cardFocus = 1
+local cardTab: TextButton = nil :: any -- 카드가 와 있다는 단추(카드 창을 접어 둔 동안 보인다)
+local cardsWanted = false -- 카드 창을 펼쳐 두는가
+local cardsSeen = "" -- 이 카드 묶음을 한 번 저절로 펼쳤다
 
 local resultPanel: Frame = nil :: any
 local resultTitle: TextLabel = nil :: any
@@ -451,7 +453,7 @@ local function buildCards()
 	dim = Ui.frame({
 		Name = "Dim",
 		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.4,
+		BackgroundTransparency = 0.25,
 		Position = UDim2.fromScale(-0.5, -0.5),
 		Size = UDim2.fromScale(2, 2),
 		Active = true,
@@ -476,23 +478,56 @@ local function buildCards()
 		Font = Ui.FONT_BLACK,
 		TextSize = 24,
 		Position = UDim2.fromOffset(20, 10),
-		Size = UDim2.fromOffset(460, 34),
+		Size = UDim2.fromOffset(300, 34),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 21,
 		Parent = cardPanel,
 	})
-	cardTimer = Ui.label({
+	Ui.label({
 		Name = "Timer",
 		Font = Ui.FONT_BOLD,
 		TextSize = 20,
 		TextColor3 = Theme.Ui.gold,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -20, 0, 10),
-		Size = UDim2.fromOffset(180, 34),
+		Position = UDim2.new(1, -150, 0, 10),
+		Size = UDim2.fromOffset(220, 34),
 		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = "다음 습격 전까지",
 		ZIndex = 21,
 		Parent = cardPanel,
 	})
+	-- 판은 멈추지 않는다. 창을 접고 먼저 지어도 된다.
+	local later = Ui.button({
+		Name = "Later",
+		Text = "나중에",
+		Font = Ui.FONT_BOLD,
+		TextSize = 18,
+		BackgroundColor3 = Theme.Ui.panelLight,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -20, 0, 8),
+		Size = UDim2.fromOffset(120, 38),
+		ZIndex = 21,
+		Parent = cardPanel,
+	})
+	Ui.corner(later, 8)
+	later.Activated:Connect(function()
+		Hud.showCards(false)
+	end)
+	cardTab = Ui.button({
+		Name = "CardTab",
+		Text = "카드 3장!",
+		Font = Ui.FONT_BLACK,
+		TextSize = 20,
+		BackgroundColor3 = Theme.Ui.gold,
+		TextColor3 = Color3.fromRGB(40, 28, 10),
+		Visible = false,
+		ZIndex = 12,
+		Parent = root,
+	})
+	Ui.corner(cardTab, 8)
+	cardTab.Activated:Connect(function()
+		Hud.showCards(true)
+	end)
 	for index = 1, 3 do
 		local slot = Ui.button({
 			Name = "Card" .. index,
@@ -768,6 +803,7 @@ function place()
 		setBox(saveLabel, 0, 0, UDim2.fromOffset(4, 228), UDim2.fromOffset(116, 16))
 		saveLabel.TextXAlignment = Enum.TextXAlignment.Left
 		setBox(readyButton, 0, 1, UDim2.new(0, 4, 1, -4), UDim2.fromOffset(116, 56))
+		setBox(cardTab, 0, 0, UDim2.fromOffset(4, 248), UDim2.fromOffset(116, 40))
 		setBox(confirmBar, 0, 1, UDim2.new(0, 4, 1, -64), UDim2.fromOffset(116, 84))
 		setBox(yes, 0, 0, UDim2.fromOffset(0, 0), UDim2.fromOffset(116, 48))
 		setBox(no, 0, 0, UDim2.fromOffset(0, 52), UDim2.fromOffset(116, 32))
@@ -807,6 +843,7 @@ function place()
 		setBox(seatList, 0, 1, UDim2.new(0, 8, 1, -76), UDim2.fromOffset(COLUMN, 40))
 		setBox(towerPanel, 0, 1, UDim2.new(0, 8, 1, -124), UDim2.fromOffset(COLUMN, 210))
 		setBox(readyButton, 1, 1, UDim2.new(1, -8, 1, -8), UDim2.fromOffset(170, 76))
+		setBox(cardTab, 1, 1, UDim2.new(1, -8, 1, -92), UDim2.fromOffset(170, 48))
 		setBox(confirmBar, 0, 1, UDim2.new(0, 8, 1, -8), UDim2.fromOffset(236, 60))
 		setBox(yes, 0, 0, UDim2.fromOffset(0, 0), UDim2.fromOffset(150, 60))
 		setBox(no, 0, 0, UDim2.fromOffset(156, 0), UDim2.fromOffset(80, 60))
@@ -1004,7 +1041,7 @@ end
 
 local function refreshTowers(state: ClientState.State)
 	local seat = ClientState.mySeat()
-	local playing = seat ~= nil and state.phase ~= "result" and state.phase ~= "card" and state.phase ~= ""
+	local playing = seat ~= nil and state.phase ~= "result" and state.phase ~= ""
 	towerBar.Visible = playing
 	for kind, button in towerButtons do
 		local def = state.rules.towers[kind]
@@ -1033,7 +1070,7 @@ end
 
 local function refreshPanel(state: ClientState.State)
 	local s = if panelCell then state.grid[panelCell] else nil
-	if not s or state.phase == "result" or state.phase == "card" then
+	if not s or state.phase == "result" then
 		towerPanel.Visible = false
 		return
 	end
@@ -1099,13 +1136,21 @@ end
 
 local function refreshCards(state: ClientState.State)
 	local offers = state.offers
-	if state.phase ~= "card" or not offers then
+	if not offers or state.phase == "result" then
 		cardPanel.Visible = false
+		cardTab.Visible = false
 		cardKey = ""
+		cardsWanted = false
 		return
 	end
-	cardPanel.Visible = true
 	local key = table.concat(offers, ",")
+	-- 카드는 습격 끝 무렵에 온다. 싸우는 동안에는 단추만 띄우고, 습격이 끝나면 한 번 저절로 펼친다.
+	if cardsSeen ~= key and state.phase ~= "raid" then
+		cardsSeen = key
+		cardsWanted = true
+	end
+	cardPanel.Visible = cardsWanted
+	cardTab.Visible = not cardsWanted
 	if key == cardKey then
 		return
 	end
@@ -1305,11 +1350,11 @@ local function refreshGuide(state: ClientState.State)
 				then "금빛 칸을 두 번 눌러 공짜 대포를 놓아요!"
 				else "금빛 칸을 눌러 공짜 대포를 놓아요!"
 			guideStep = math.max(guideStep, 1)
-		elseif state.phase == "card" then
-			text = "카드 한 장을 골라요. 판 전체가 세져요."
+		elseif state.offers and state.wave == 0 then
+			text = "카드가 왔어요! 한 장을 골라요. 판 전체가 세져요."
 			guideStep = math.max(guideStep, 2)
 		elseif (state.phase == "declare" or state.phase == "prep") and state.wave == 1 then
-			text = "마왕이 보낼 것을 말했어요. 금빛 칸에 받아칠 탑을 지어요!"
+			text = "마왕이 보낼 것을 말했어요. 선발대가 먼저 와요. 금빛 칸에 받아칠 탑을 지어요!"
 			guideStep = math.max(guideStep, 3)
 		elseif state.phase == "raid" and state.wave == 1 then
 			text = '선언된 적을 맞는 탑으로 잡으면 "받아침"! 골드를 더 받아요.'
@@ -1369,6 +1414,20 @@ end
 
 function Hud.setConfirm(visible: boolean)
 	confirmBar.Visible = visible
+end
+
+-- 카드 창을 펼치거나 접는다(카드가 와 있을 때만 펼쳐진다).
+function Hud.showCards(open: boolean)
+	local state = ClientState.get()
+	cardsWanted = open and state.offers ~= nil
+	if state.offers then
+		cardsSeen = table.concat(state.offers, ",")
+	end
+	Hud.refresh()
+end
+
+function Hud.cardsOpen(): boolean
+	return cardPanel.Visible
 end
 
 -- 카드 고르기에서 게임패드로 가리키는 카드.
@@ -1434,12 +1493,13 @@ function Hud.update(_dt: number)
 	local now = os.clock()
 	local left = ClientState.timeLeft()
 	local text = PHASE_TEXT[state.phase] or ""
-	if state.phase == "prep" or state.phase == "card" or state.phase == "result" then
+	if state.phase == "prep" or state.phase == "result" then
 		text ..= string.format("  %d초", math.ceil(left))
 	end
 	phaseLabel.Text = text
-	if cardPanel.Visible then
-		cardTimer.Text = string.format("남은 시간 %d초", math.ceil(left))
+	if cardTab.Visible then
+		-- 눈에 띄게 천천히 깜박인다.
+		cardTab.BackgroundTransparency = if now % 1 < 0.5 then 0 else 0.25
 	end
 	if readyButton.Visible then
 		local seat = ClientState.mySeat()

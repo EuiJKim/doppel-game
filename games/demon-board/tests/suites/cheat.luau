@@ -43,7 +43,13 @@ test("골드 없이 놓기, 길 막기, 남의 탑 팔기, 없는 칸은 모두 
 	Play.cmd(clients[2], "sell", 8 + 16)
 	sim:run(0.3)
 	t.eq(m.board.grid[8 + 16], nil, "주인은 판다")
-	-- 길 막기: 5열의 남은 칸.
+	-- 길 막기: 5열의 남은 칸. (선발대가 그 칸에 서 있으면 다른 까닭으로 거절되므로, 이 대목에서는 내보내지 않는다.)
+	m.vanIn = 1e9
+	m.timer = 6000
+	sim:runUntil(function()
+		return #m.board.enemies == 0
+	end, 30)
+	t.eq(m.phase, "prep", "아직 준비 중")
 	m.board.gold[1] = 100
 	local count = gridCount(sim)
 	Play.cmd(clients[1], "place", "wall", 5 + 16 * 6)
