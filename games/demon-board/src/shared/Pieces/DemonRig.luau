@@ -1,0 +1,33 @@
+-- 자동으로 만든 파일이다. 손으로 고치지 않는다. (games/demon-board/art/demon.py)
+-- stylua: ignore
+return {
+	format = "doppel-rig-rt",
+	version = 1,
+	name = "demon-king",
+	forward = "-Z",
+	height = 20.7,
+	joints = {
+		{ name = "Root", part = "Hips", offset = { 0, 6, 0 }, size = { 4.5, 2, 3 }, center = { 0, 0.5, 0 }, side = "C", role = "hips", piece = "DemonHips", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "Spine", part = "Belly", parent = "Root", offset = { 0, 1.5, 0 }, size = { 5, 2.5, 3.2 }, center = { 0, 1.2, 0 }, side = "C", role = "spine", piece = "DemonBelly", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "Chest", part = "Chest", parent = "Spine", offset = { 0, 2.5, 0 }, size = { 7, 3.5, 4 }, center = { 0, 1.6, -0.2 }, side = "C", role = "chest", piece = "DemonChest", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "Tail1", part = "CapeA", parent = "Chest", offset = { 0, 2.9, 2.35 }, size = { 7, 4.1, 0.5 }, center = { 0, -2.05, 0 }, side = "C", role = "tail", piece = "DemonCapeA", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "Tail2", part = "CapeB", parent = "Tail1", offset = { 0, -4, 0.25 }, size = { 8.2, 4.1, 0.5 }, center = { 0, -2.05, 0 }, side = "C", role = "tail", piece = "DemonCapeB", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "Tail3", part = "CapeC", parent = "Tail2", offset = { 0, -4, 0.25 }, size = { 9.4, 3.4, 0.5 }, center = { 0, -1.7, 0 }, side = "C", role = "tail", piece = "DemonCapeC", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "Neck", part = "NeckPart", parent = "Chest", offset = { 0, 3.3, -0.5 }, size = { 1.8, 1, 1.8 }, center = { 0, 0.4, 0 }, side = "C", role = "neck", piece = "DemonNeck", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "Head", part = "HeadPart", parent = "Neck", offset = { 0, 0.9, -0.3 }, size = { 3.2, 2.6, 3 }, center = { 0, 1.2, -0.3 }, side = "C", role = "head", piece = "DemonHead", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "Jaw", part = "JawPart", parent = "Head", offset = { 0, 0.3, -0.4 }, size = { 2.2, 0.6, 2.2 }, center = { 0, -0.3, -0.8 }, side = "C", role = "jaw", piece = "DemonJaw", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "LeftShoulder", part = "LeftUpperArm", parent = "Chest", offset = { -4.2, 2.6, 0 }, size = { 2.2, 4.2, 2.2 }, center = { 0, -1.9, 0 }, side = "L", role = "upper_arm", piece = "DemonUpperArm", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "LeftElbow", part = "LeftLowerArm", parent = "LeftShoulder", offset = { 0, -4, 0 }, size = { 2.6, 4.4, 2.6 }, center = { 0, -2, 0 }, side = "L", role = "lower_arm", piece = "DemonLowerArm", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "LeftWrist", part = "LeftFist", parent = "LeftElbow", offset = { 0, -4.2, 0 }, size = { 3.5, 2.5, 3.5 }, center = { 0, -1.3, 0 }, side = "L", role = "hand", piece = "DemonFist", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "LeftHip", part = "LeftUpperLeg", parent = "Root", offset = { -1.6, 0, 0 }, size = { 2.2, 3.2, 2.4 }, center = { 0, -1.4, 0 }, side = "L", role = "upper_leg", piece = "DemonUpperLeg", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "LeftKnee", part = "LeftLowerLeg", parent = "LeftHip", offset = { 0, -2.9, 0 }, size = { 2, 2.2, 2 }, center = { 0, -1, 0 }, side = "L", role = "lower_leg", piece = "DemonLowerLeg", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "LeftAnkle", part = "LeftFoot", parent = "LeftKnee", offset = { 0, -2.5, 0 }, size = { 2.4, 0.6, 3.4 }, center = { 0, -0.3, -0.5 }, side = "L", role = "foot", piece = "DemonFoot", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "RightShoulder", part = "RightUpperArm", parent = "Chest", offset = { 4.2, 2.6, 0 }, size = { 2.2, 4.2, 2.2 }, center = { 0, -1.9, 0 }, side = "R", role = "upper_arm", piece = "DemonUpperArm", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "RightElbow", part = "RightLowerArm", parent = "RightShoulder", offset = { 0, -4, 0 }, size = { 2.6, 4.4, 2.6 }, center = { 0, -2, 0 }, side = "R", role = "lower_arm", piece = "DemonLowerArm", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "RightWrist", part = "RightFist", parent = "RightElbow", offset = { 0, -4.2, 0 }, size = { 3.5, 2.5, 3.5 }, center = { 0, -1.3, 0 }, side = "R", role = "hand", piece = "DemonFist", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "RightHip", part = "RightUpperLeg", parent = "Root", offset = { 1.6, 0, 0 }, size = { 2.2, 3.2, 2.4 }, center = { 0, -1.4, 0 }, side = "R", role = "upper_leg", piece = "DemonUpperLeg", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "RightKnee", part = "RightLowerLeg", parent = "RightHip", offset = { 0, -2.9, 0 }, size = { 2, 2.2, 2 }, center = { 0, -1, 0 }, side = "R", role = "lower_leg", piece = "DemonLowerLeg", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+		{ name = "RightAnkle", part = "RightFoot", parent = "RightKnee", offset = { 0, -2.5, 0 }, size = { 2.4, 0.6, 3.4 }, center = { 0, -0.3, -0.5 }, side = "R", role = "foot", piece = "DemonFoot", pieceCFrame = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, pieceScale = 1 },
+	},
+	anims = { "Idle", "Declare", "Laugh", "Rage", "Defeated", "Flinch", "Slam" },
+}

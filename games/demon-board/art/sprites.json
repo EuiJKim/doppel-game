@@ -1,0 +1,822 @@
+[
+ {
+  "name": "TowerArrow1",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 23,
+  "bytes": 765,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "TowerArrow3",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 26,
+  "bytes": 800,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "TowerArrow5",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 29,
+  "bytes": 865,
+  "limit": 60,
+  "colors": 6
+ },
+ {
+  "name": "TowerCannon1",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 30,
+  "bytes": 830,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "TowerCannon3",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 29,
+  "bytes": 833,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "TowerCannon5",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 30,
+  "bytes": 860,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "TowerMagic1",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 23,
+  "bytes": 784,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "TowerMagic3",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 30,
+  "bytes": 880,
+  "limit": 60,
+  "colors": 6
+ },
+ {
+  "name": "TowerMagic5",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 33,
+  "bytes": 931,
+  "limit": 60,
+  "colors": 7
+ },
+ {
+  "name": "TowerSniper1",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 25,
+  "bytes": 803,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "TowerSniper3",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 29,
+  "bytes": 831,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "TowerSniper5",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 32,
+  "bytes": 879,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "Wall",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 30,
+  "bytes": 797,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "WallBroken",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 34,
+  "bytes": 856,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "EnemyGrunt",
+  "w": 16,
+  "h": 16,
+  "frames": 2,
+  "rects": 56,
+  "bytes": 1647,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "EnemyArmor",
+  "w": 16,
+  "h": 16,
+  "frames": 2,
+  "rects": 52,
+  "bytes": 1685,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "EnemyRunner",
+  "w": 16,
+  "h": 16,
+  "frames": 2,
+  "rects": 49,
+  "bytes": 1565,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "EnemyShield",
+  "w": 16,
+  "h": 16,
+  "frames": 2,
+  "rects": 58,
+  "bytes": 1822,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "EnemyBreaker",
+  "w": 16,
+  "h": 16,
+  "frames": 2,
+  "rects": 47,
+  "bytes": 1561,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "EnemyDemonKing",
+  "w": 24,
+  "h": 24,
+  "frames": 2,
+  "rects": 110,
+  "bytes": 3186,
+  "limit": 120,
+  "colors": 5
+ },
+ {
+  "name": "TileGround1",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 1,
+  "bytes": 436,
+  "limit": 60,
+  "colors": 1
+ },
+ {
+  "name": "TileGround2",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 13,
+  "bytes": 591,
+  "limit": 60,
+  "colors": 2
+ },
+ {
+  "name": "TileGround3",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 12,
+  "bytes": 574,
+  "limit": 60,
+  "colors": 2
+ },
+ {
+  "name": "TilePath",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 28,
+  "bytes": 795,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "Gate",
+  "w": 16,
+  "h": 32,
+  "frames": 1,
+  "rects": 80,
+  "bytes": 1471,
+  "limit": 120,
+  "colors": 5
+ },
+ {
+  "name": "Castle",
+  "w": 16,
+  "h": 32,
+  "frames": 1,
+  "rects": 69,
+  "bytes": 1349,
+  "limit": 120,
+  "colors": 6
+ },
+ {
+  "name": "ShotArrow",
+  "w": 8,
+  "h": 8,
+  "frames": 1,
+  "rects": 5,
+  "bytes": 493,
+  "limit": 60,
+  "colors": 2
+ },
+ {
+  "name": "ShotBall",
+  "w": 8,
+  "h": 8,
+  "frames": 1,
+  "rects": 12,
+  "bytes": 585,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "ShotMagic",
+  "w": 8,
+  "h": 8,
+  "frames": 1,
+  "rects": 12,
+  "bytes": 604,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "ShotSnipe",
+  "w": 8,
+  "h": 8,
+  "frames": 1,
+  "rects": 5,
+  "bytes": 493,
+  "limit": 60,
+  "colors": 2
+ },
+ {
+  "name": "Boom",
+  "w": 16,
+  "h": 16,
+  "frames": 3,
+  "rects": 59,
+  "bytes": 2219,
+  "limit": 60,
+  "colors": 6
+ },
+ {
+  "name": "Target",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 55,
+  "bytes": 1079,
+  "limit": 60,
+  "colors": 2
+ },
+ {
+  "name": "Eye",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 38,
+  "bytes": 931,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "IconGold",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 42,
+  "bytes": 983,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "IconHeart",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 47,
+  "bytes": 1025,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "IconWave",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 56,
+  "bytes": 1122,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "IconSell",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 46,
+  "bytes": 1022,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "IconUpgrade",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 27,
+  "bytes": 770,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "IconReady",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 56,
+  "bytes": 1111,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "DemonCalm",
+  "w": 48,
+  "h": 48,
+  "frames": 1,
+  "rects": 273,
+  "bytes": 3967,
+  "limit": 300,
+  "colors": 6
+ },
+ {
+  "name": "DemonSmirk",
+  "w": 48,
+  "h": 48,
+  "frames": 1,
+  "rects": 290,
+  "bytes": 4190,
+  "limit": 300,
+  "colors": 6
+ },
+ {
+  "name": "DemonAngry",
+  "w": 48,
+  "h": 48,
+  "frames": 1,
+  "rects": 296,
+  "bytes": 4282,
+  "limit": 300,
+  "colors": 7
+ },
+ {
+  "name": "DemonDefeated",
+  "w": 48,
+  "h": 48,
+  "frames": 1,
+  "rects": 280,
+  "bytes": 4072,
+  "limit": 300,
+  "colors": 6
+ },
+ {
+  "name": "Coin",
+  "w": 8,
+  "h": 8,
+  "frames": 2,
+  "rects": 15,
+  "bytes": 807,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "Spark",
+  "w": 8,
+  "h": 8,
+  "frames": 3,
+  "rects": 13,
+  "bytes": 681,
+  "limit": 60,
+  "colors": 2
+ },
+ {
+  "name": "Parry",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 57,
+  "bytes": 1120,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "Shard",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 41,
+  "bytes": 953,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "Lightning",
+  "w": 16,
+  "h": 32,
+  "frames": 2,
+  "rects": 80,
+  "bytes": 2097,
+  "limit": 120,
+  "colors": 3
+ },
+ {
+  "name": "PerfectStamp",
+  "w": 32,
+  "h": 16,
+  "frames": 1,
+  "rects": 91,
+  "bytes": 1599,
+  "limit": 120,
+  "colors": 5
+ },
+ {
+  "name": "EnemyLieutenant",
+  "w": 24,
+  "h": 24,
+  "frames": 2,
+  "rects": 113,
+  "bytes": 3275,
+  "limit": 120,
+  "colors": 7
+ },
+ {
+  "name": "CardCommon",
+  "w": 32,
+  "h": 44,
+  "frames": 1,
+  "rects": 41,
+  "bytes": 1048,
+  "limit": 200,
+  "colors": 5
+ },
+ {
+  "name": "CardRare",
+  "w": 32,
+  "h": 44,
+  "frames": 1,
+  "rects": 45,
+  "bytes": 1075,
+  "limit": 200,
+  "colors": 4
+ },
+ {
+  "name": "CardEpic",
+  "w": 32,
+  "h": 44,
+  "frames": 1,
+  "rects": 68,
+  "bytes": 1350,
+  "limit": 200,
+  "colors": 4
+ },
+ {
+  "name": "CardLegend",
+  "w": 32,
+  "h": 44,
+  "frames": 1,
+  "rects": 71,
+  "bytes": 1410,
+  "limit": 200,
+  "colors": 5
+ },
+ {
+  "name": "CardIcon01",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 46,
+  "bytes": 991,
+  "limit": 60,
+  "colors": 2
+ },
+ {
+  "name": "CardIcon02",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 33,
+  "bytes": 848,
+  "limit": 60,
+  "colors": 2
+ },
+ {
+  "name": "CardIcon03",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 52,
+  "bytes": 1076,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "CardIcon04",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 39,
+  "bytes": 923,
+  "limit": 60,
+  "colors": 2
+ },
+ {
+  "name": "CardIcon05",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 17,
+  "bytes": 653,
+  "limit": 60,
+  "colors": 2
+ },
+ {
+  "name": "CardIcon06",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 43,
+  "bytes": 973,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "CardIcon07",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 48,
+  "bytes": 1022,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "CardIcon08",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 29,
+  "bytes": 784,
+  "limit": 60,
+  "colors": 2
+ },
+ {
+  "name": "CardIcon09",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 37,
+  "bytes": 886,
+  "limit": 60,
+  "colors": 2
+ },
+ {
+  "name": "CardIcon10",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 53,
+  "bytes": 1082,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "CardIcon11",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 52,
+  "bytes": 1108,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "CardIcon12",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 29,
+  "bytes": 852,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "CardIcon13",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 34,
+  "bytes": 867,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "CardIcon14",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 42,
+  "bytes": 990,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "CardIcon15",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 33,
+  "bytes": 879,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "TreeIcon01",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 40,
+  "bytes": 938,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "TreeIcon02",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 55,
+  "bytes": 1154,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "TreeIcon03",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 55,
+  "bytes": 1135,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "TreeIcon04",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 57,
+  "bytes": 1179,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "TreeIcon05",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 42,
+  "bytes": 998,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "TreeIcon06",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 35,
+  "bytes": 889,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "TreeIcon07",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 58,
+  "bytes": 1160,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "TreeIcon08",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 40,
+  "bytes": 958,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "TreeIcon09",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 60,
+  "bytes": 1217,
+  "limit": 60,
+  "colors": 5
+ },
+ {
+  "name": "TreeIcon10",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 28,
+  "bytes": 797,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "TreeIcon11",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 40,
+  "bytes": 961,
+  "limit": 60,
+  "colors": 4
+ },
+ {
+  "name": "TreeIcon12",
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "rects": 55,
+  "bytes": 1119,
+  "limit": 60,
+  "colors": 3
+ },
+ {
+  "name": "DemonFlinch",
+  "w": 48,
+  "h": 48,
+  "frames": 1,
+  "rects": 277,
+  "bytes": 4040,
+  "limit": 300,
+  "colors": 6
+ }
+]

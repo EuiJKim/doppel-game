@@ -1,0 +1,204 @@
+{
+ "name": "throne_room",
+ "note": "조각 배치 예. demon 은 DemonRig 의 원점 자리(Declare 0.95초 자세로 그렸다)",
+ "items": [
+  {
+   "piece": "ThroneRoomFloor",
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "Throne",
+   "pos": [
+    0,
+    1,
+    21
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "ThronePillar",
+   "pos": [
+    -30,
+    1,
+    -18
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "Banner",
+   "pos": [
+    -30,
+    9,
+    -21.4
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "ThronePillar",
+   "pos": [
+    30,
+    1,
+    -18
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "Banner",
+   "pos": [
+    30,
+    9,
+    -21.4
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "ThronePillar",
+   "pos": [
+    -30,
+    1,
+    2
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "Banner",
+   "pos": [
+    -30,
+    9,
+    -1.4
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "ThronePillar",
+   "pos": [
+    30,
+    1,
+    2
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "Banner",
+   "pos": [
+    30,
+    9,
+    -1.4
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "ThronePillar",
+   "pos": [
+    -30,
+    1,
+    22
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "Banner",
+   "pos": [
+    -30,
+    9,
+    18.6
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "ThronePillar",
+   "pos": [
+    30,
+    1,
+    22
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "Banner",
+   "pos": [
+    30,
+    9,
+    18.6
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "Brazier",
+   "pos": [
+    -12,
+    1,
+    12
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "Brazier",
+   "pos": [
+    -18,
+    1,
+    -8
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "Brazier",
+   "pos": [
+    12,
+    1,
+    12
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "Brazier",
+   "pos": [
+    18,
+    1,
+    -8
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "BoardFrame",
+   "pos": [
+    0,
+    3,
+    -24
+   ],
+   "yaw": 0
+  },
+  {
+   "piece": "Balcony",
+   "pos": [
+    0,
+    -4,
+    -44
+   ],
+   "yaw": 0
+  }
+ ],
+ "demon": [
+  0,
+  1,
+  9
+ ],
+ "camera": {
+  "pos": [
+   0,
+   15,
+   -66
+  ],
+  "look": [
+   0,
+   13,
+   6
+  ],
+  "fov": 44
+ }
+}

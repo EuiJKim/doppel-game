@@ -14,7 +14,9 @@ API 에 대해 알아낸 것과 요령은 `knowledge/imagegen/` 에 있다. 여�
 | `post.py` | 후처리: 투명 정리, 여백 자르기, 크기 맞추기, 시트 자르기·아틀라스, 타일 이음매, 팔레트, 외곽선 |
 | `styles/*.json` | 스타일 프리셋(프롬프트 앞뒤 문구 + 기본 매개변수 + 기본 후처리) |
 | `examples/` | 작업 파일 예제, 스타일 키트 예제, 이음매 수리·GIF 스크립트 |
+| `mosaic.py` | 그림을 색 사각형 모자이크(Luau)로 바꾼다. 그림을 올리지 않고 게임에 넣을 때 쓴다. 형식은 `MOSAIC_FORMAT.md` |
 | `tests/test_offline.py` | 네트워크 없이 도는 시험 39개 |
+| `tests/test_mosaic.py` | `mosaic.py` 의 시험 24개(네트워크 안 씀) |
 | `.cache/` | 캐시와 호출 장부 `calls.jsonl` (git 에 안 들어간다) |
 | `out/` | 결과물 (git 에 안 들어간다) |
 
@@ -121,6 +123,44 @@ $PY post.py info x.png
 아틀라스 좌표 JSON 의 `x, y, w, h` 는 로블록스 `ImageRectOffset` / `ImageRectSize` 에 그대로 넣는 값이다.
 「미확인」 로블록스가 1024 를 넘는 그림을 줄인다는 것과 이 좌표가 엔진에서 맞게 보이는지는 스튜디오가 없어 확인하지 못했다.
 
+## 모자이크 (`mosaic.py`)
+
+그림을 `w×h` 칸의 색 사각형 목록으로 바꾼다. 결과는 Luau 모듈 하나다(형식: `MOSAIC_FORMAT.md`).
+`games/popup-book/art/mosaic.py` 를 여러 게임이 쓰게 다듬어 옮긴 것이다. 그쪽 파일은 그대로 있다.
+
+```bash
+$PY mosaic.py convert hero.png --name Hero --w 16 --h 16 --palette kit.json --outline 0 --out Hero.luau
+$PY mosaic.py convert walk.png --name Walk --sheet 2x1 --fps 4 --colors 6 --out Walk.luau   # 칸마다 프레임
+$PY mosaic.py render Hero.luau --scale 16 --out hero_x16.png     # 다시 그려서 눈으로 확인
+$PY mosaic.py bench 그림폴더                                      # 합치기 방법별 사각형 수
+```
+
+| 단계 | 함수 | 메모 |
+|---|---|---|
+| 시트 자르기 | `slice_sheet` | 투명 틈으로 칸을 찾는다. 타일처럼 꽉 찬 시트는 `auto=False` |
+| 두꺼운 외곽선 벗기기 | `strip_outline` → 나중에 `add_outline` | 생성 그림의 외곽선은 2~3칸 두께가 되기 쉽다. 벗기고 1칸으로 다시 두른다 |
+| 자리 잡기 | `place`, `cell_size` | 여러 그림(탑 1·3·5단계, 걷는 프레임)을 같은 배율로 줄일 때 `cell_size` |
+| 칸으로 줄이기 | `to_grid(method=, palette=, bias=)` | 방법 `vote`(기본), `median`, `nearest`, `average` |
+| 다듬기 | `despeckle`, `add_outline`, `flip_h`, `remap` | 칸 단위 손질은 번호 배열을 직접 고친다 |
+| 사각형으로 합치기 | `merge_rects(method=)` | `best`(기본, 안 겹침), `chord`, `greedy`, `strips`, `layered`(겹침, 순서대로 그려야 함) |
+| 쓰기·읽기·그리기 | `Sprite.write`, `parse_luau`, `render` | 프레임 여럿과 `fps`, `tags` |
+
+고른 까닭(모두 「확인」, `tests/test_mosaic.py --numbers` 와 `mosaic.py bench` 로 쟀다):
+
+- **줄이는 방법은 `vote`**. 도트 그림 12장을 일부러 망가뜨려(번짐 7화소, 0.2칸 어긋남, 잡음) 16×16 으로 되돌렸을 때 원래와 같은 칸의 비율:
+  vote 98.1%, median 97.3%, nearest 96.3%, average 95.6%. 깨끗한 그림에서는 넷 다 100% 다.
+  `vote` 는 화소를 먼저 팔레트 색으로 바꾼 뒤 칸마다 다수결을 한다. 그래서 경계에 중간색이 생기지 않는다.
+- **합치는 방법은 `best`**. 색마다, 이어진 덩어리마다 세 방법 가운데 가장 적은 것을 쓴다.
+  핵심은 `chord`(오목한 꼭짓점을 잇는 선 가운데 서로 안 만나는 것을 가장 많이 고른 뒤 나머지를 자른다. 구멍 없는 모양에서는 최소 개수다).
+
+  | 재료 | greedy(예전) | strips | chord | best | layered |
+  |---|---|---|---|---|---|
+  | popup-book 스티커 15장(24×24, 6색) | 858 | 829 | 744 | **744 (−13%)** | 566 (−34%) |
+  | demon-board 그림 95프레임 | 5633 | 5646 | 5259 | **5259 (−7%)** | 3695 (−34%) |
+
+  `layered` 는 큰 색을 먼저 칠하고 그 위에 작은 색을 덮는다. 가장 적지만 그리는 순서를 지켜야 한다. 게임 자료는 `best` 로 만든다.
+- 「미확인」 로블록스 엔진에서 `Frame` 수천 개의 성능은 재지 못했다(스튜디오 없음).
+
 ## 예제
 
 | 파일 | 내용 | 호출 수 |
@@ -135,7 +175,7 @@ $PY post.py info x.png
 
 ## 확인한 것과 못 한 것
 
-- 「확인」 시험 39개 통과. CLI(generate, styles, usage), `batch.py`(실행·미리 보기·캐시 재사용), `post.py`(run, seam, sheet, info), 예제 스크립트를 실제 API 와 캐시로 돌려 봤다.
+- 「확인」 시험 63개 통과(`test_offline.py` 39개 + `test_mosaic.py` 24개). CLI(generate, styles, usage), `batch.py`(실행·미리 보기·캐시 재사용), `post.py`(run, seam, sheet, info), 예제 스크립트를 실제 API 와 캐시로 돌려 봤다.
 - 「확인」 병렬: 아이콘 8개를 동시 8로 7.9초에 만들었다(한 장씩이면 약 40초).
 - 「미확인」 429 재시도는 가짜 서버로만 시험했다. 실제 한도에 걸려 본 적은 없다.
 - 「미확인」 `examples/character_sheet.yaml`, `sprite_sheet.yaml` 은 같은 프롬프트를 스크립트로 먼저 돌려 결과를 확인했고, 이 YAML 파일 자체는 미리 보기(`--dry-run`)만 했다.

@@ -1,0 +1,130 @@
+{
+ "_note": "스프라이트 시트 주문서. gen_sheets.py 가 읽는다. 시트마다 한 번 호출한다. variant 를 바꾸면 다시 뽑는다.",
+ "common_suffix": "Strict grid of equal-size cells with a wide empty transparent gap between cells, one sprite centered in each cell, every sprite the same scale. Each sprite is a tiny 16x16 pixel sprite enlarged: very large chunky square pixels, thick near-black violet outline, flat colors, hard edges, no anti-aliasing, no gradients, no glow, no blur. No grid lines, no labels, no text, no numbers, no ground shadows, no background.",
+ "sheets": {
+  "towers": {
+   "size": "1024x1024",
+   "cols": 3,
+   "rows": 4,
+   "model": "flare",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet of defense towers for a tower defense game, front view. Exactly 3 columns by 4 rows, 12 sprites. Each row is one tower type shown at three upgrade levels from left to right: level 1 is small, short and plain; level 3 is taller with cream trim and a mint flag; level 5 is the tallest and most ornate, with gold ornaments, a bigger weapon and a glowing mint gem.\nRow 1: arrow tower - a teal stone turret with a crossbow on top and an arrow slit.\nRow 2: cannon tower - a squat teal and cream base with a big black round cannon barrel pointing up-right.\nRow 3: magic tower - a teal pedestal holding a floating violet-magenta crystal.\nRow 4: sniper tower - a very thin tall teal watchtower with a pointed roof and a long rifle barrel sticking out to the right.\nAll towers use teal, mint, cream and stone gray; no crimson."
+  },
+  "enemies": {
+   "size": "1536x1024",
+   "cols": 5,
+   "rows": 2,
+   "model": "flare",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet of demon army soldiers walking to the right, side view. Exactly 5 columns by 2 rows, 10 sprites. Each column is one enemy type; the top row is walk frame A (left leg forward, right leg back, body up), the bottom row is walk frame B of the same enemy (right leg forward, left leg back, body one pixel lower, arms swapped). The legs must clearly differ between the two rows.\nColumn 1: grunt - a small crimson imp with two tiny gold horns and a short gold dagger.\nColumn 2: armored soldier - a wide heavy demon fully covered in dark gray iron plate armor with a crimson plume and a big square body.\nColumn 3: runner - a thin lean orange-red demon leaning far forward in a sprint, long legs, a trailing gold scarf.\nColumn 4: shield bearer - a crimson demon hiding behind a huge round gold shield with a violet rune that covers most of its body.\nColumn 5: wall breaker - a bulky crimson ogre carrying a giant gold-headed hammer over its shoulder.\nEnemies use crimson, ember orange, gold and dark gray only; no teal."
+  },
+  "structs": {
+   "size": "1536x1024",
+   "cols": 3,
+   "rows": 2,
+   "model": "flare",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet. Exactly 3 columns by 2 rows, 6 sprites.\nTop row, cell 1: the Demon King boss, a big 24x24 pixel sprite walking right, frame A: a hulking crimson demon lord with two large curved gold horns, a spiked gold crown, glowing gold eyes, a dark violet cape, left foot forward.\nTop row, cell 2: the same Demon King, walk frame B: right foot forward, cape swung the other way, body slightly lower.\nTop row, cell 3: a single square gray stone wall block made of four bricks, seen from the front, filling its cell.\nBottom row, cell 1: the demon gate, a tall narrow crimson and gold portal twice as tall as wide, with two gold horns on top, a fanged arch and an ember-orange fire glow inside.\nBottom row, cell 2: the players' castle, a tall narrow teal and cream castle keep twice as tall as wide, with a pointed teal roof, a mint banner and a wooden door.\nBottom row, cell 3: the same stone wall block but broken: cracked in half with rubble and a missing corner."
+  },
+  "tiles": {
+   "size": "1024x1024",
+   "cols": 2,
+   "rows": 2,
+   "model": "flare",
+   "quality": "low",
+   "opaque": true,
+   "prompt": "Pixel art tile sheet, flat top-down. Exactly 2 columns by 2 rows, 4 square floor tiles that fill their cells edge to edge with no gap. Each tile is a 16x16 pixel tile enlarged with very large chunky square pixels, very simple, only 3 colors per tile, hard edges.\nTop left: plain dark violet stone floor tile with a slightly darker 1-pixel border on the right and bottom.\nTop right: the same dark violet floor tile with two small lighter violet pebbles.\nBottom left: the same dark violet floor tile with one short crack line.\nBottom right: a dark navy-blue worn footpath tile with three small crimson footprints.\nNo text, no objects.",
+   "no_suffix": true
+  },
+  "effects": {
+   "size": "1024x1024",
+   "cols": 3,
+   "rows": 3,
+   "model": "flare",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet of projectile and effect sprites. Exactly 3 columns by 3 rows, 9 tiny sprites, each an 8x8 pixel sprite enlarged.\nRow 1: a wooden arrow with a cream tip flying to the right; a round black iron cannonball with one white highlight pixel; a violet-magenta magic bolt orb with a short trail to the left.\nRow 2: a thin long mint-white sniper bullet streak flying right; explosion frame 1: a small gold-white spark; explosion frame 2: a medium ember-orange and gold burst.\nRow 3: explosion frame 3: a large ring of crimson and gray smoke puffs with an empty center; a crimson crosshair target reticle (a circle with four tick marks); a single glaring crimson demon eye with a gold slit pupil."
+  },
+  "icons": {
+   "size": "1536x1024",
+   "cols": 3,
+   "rows": 2,
+   "model": "flare",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet of game UI icons. Exactly 3 columns by 2 rows, 6 icons.\nRow 1: a gold coin with a darker gold rim; a crimson heart with a white highlight; a crimson horned demon skull (meaning enemy wave).\nRow 2: a gold coin with a mint arrow curving back out of it (meaning sell); a bold mint arrow pointing up with a gold star above it (meaning upgrade); a bold mint check mark inside a cream round badge (meaning ready)."
+  },
+  "portraits": {
+   "size": "1024x1024",
+   "cols": 2,
+   "rows": 2,
+   "model": "sunburst",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet of four face portraits of the same Demon King. Exactly 2 columns by 2 rows. Each portrait is a 48x48 pixel bust enlarged, front view, head and shoulders: crimson skin, two large gold horns curving upward and inward, a spiked gold crown between the horns, glowing gold eyes, a pointed chin, a high dark violet cape collar with a gold clasp. The same face, horns, crown and collar in all four; only the expression changes.\nTop left: calm - stern closed mouth, half-lidded eyes.\nTop right: smirk - one eyebrow raised, a crooked grin showing one fang.\nBottom left: angry - roaring wide open mouth with fangs, furious slanted eyes, ember-orange glow in the mouth.\nBottom right: defeated - eyes squeezed shut, a frown, the crown tilted and cracked, one horn tip broken, a sweat drop.",
+   "suffix": "Strict 2 by 2 grid with a wide empty transparent gap between portraits, every portrait the same size and framing. Large chunky square pixels, thick near-black violet outline, flat colors with one shade step, hard edges, no anti-aliasing, no gradients, no blur. No frames, no labels, no text, no background."
+  },
+  "towers2": {
+   "size": "1024x1024",
+   "cols": 3,
+   "rows": 4,
+   "model": "sunburst",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet of defense towers for a tower defense game, front view. Exactly 3 columns by 4 rows, 12 sprites. Design rule: every sprite is drawn on a tiny 14x14 pixel grid, like a classic 8-bit console sprite. One pixel is one big square block about 1/14 of the sprite width. Extremely simple shapes, only 4 or 5 colors per sprite, no small details, no dithering, no texture. The outline is exactly one block thick.\nEach row is one tower type at three upgrade levels, all standing on the same baseline. Left column, level 1: short and plain, only about half the height of the level 5 tower, teal and gray only. Middle column, level 3: three quarters of the height, adds a cream band. Right column, level 5: full height, adds a gold top and a gold band. The towers grow clearly taller from left to right.\nRow 1: arrow tower - a teal castle turret with a notched battlement top and one big cream arrow pointing up above it.\nRow 2: cannon tower - a teal block base with one big round black cannon ball-shaped barrel on top, its dark muzzle hole facing the viewer.\nRow 3: magic tower - a teal pedestal with one big magenta-violet diamond crystal floating above it.\nRow 4: sniper tower - a thin teal pole tower with a pointed roof and one long horizontal cream rifle barrel sticking far out to the right.\nTowers use teal, mint, cream, stone gray, and (level 5 only) gold; no crimson."
+  },
+  "enemies2": {
+   "size": "1536x1024",
+   "cols": 5,
+   "rows": 2,
+   "model": "sunburst",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet of demon army soldiers walking to the right, side view. Exactly 5 columns by 2 rows, 10 sprites. Design rule: every sprite is drawn on a tiny 14x14 pixel grid, like a classic 8-bit console sprite. One pixel is one big square block about 1/14 of the sprite width. Extremely simple shapes, only 4 or 5 colors per sprite, no small details, no dithering, no texture. The outline is exactly one block thick. Chibi proportions: the head is half of the body height, two stubby legs.\nEach column is one enemy type. Top row is walk frame A: legs spread wide apart in a full stride like an upside-down V, arms swung. Bottom row is walk frame B of the same enemy: both legs together straight down under the body, body raised by one block. The leg shapes must be obviously different between the two rows.\nColumn 1: grunt - a small crimson imp with two gold horns and big gold eyes.\nColumn 2: armored soldier - a boxy demon in dark gray iron armor with a gray helmet, a crimson visor slit and a crimson plume.\nColumn 3: runner - a thin ember-orange demon leaning forward with a long gold scarf streaming behind to the left.\nColumn 4: shield bearer - a crimson demon carrying a big round gold shield in front (on the right side) that covers its body.\nColumn 5: wall breaker - a fat crimson ogre holding a big gold hammer raised above its head.\nEnemies use crimson, ember orange, gold and dark gray only; no teal."
+  },
+  "structs2": {
+   "size": "1536x1024",
+   "cols": 4,
+   "rows": 1,
+   "model": "sunburst",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet. Exactly 4 columns in 1 row, 4 sprites side by side, all standing on the same baseline. Design rule: every sprite is drawn like a classic 8-bit console sprite with very big square blocks as pixels. Extremely simple bold shapes, only 5 colors per sprite, no small details, no dithering, no texture. The outline is exactly one block thick.\nSprite 1: the Demon King boss walking to the right, drawn on a 22x22 block grid, walk frame A: a big broad crimson demon lord with chibi proportions (huge head), two big gold horns curving up, a gold spiked crown, two gold eyes, a dark violet cape hanging behind him on the left, legs spread wide in a stride.\nSprite 2: the same Demon King, walk frame B: identical head, horns, crown and cape, but both legs together straight under the body and the body raised by one block.\nSprite 3: the demon gate, drawn on a 14 wide by 30 tall block grid, a tall narrow portal: two crimson pillars, a crimson arch with two gold horns on top and two gold eyes, and an ember-orange fire glow filling the dark doorway.\nSprite 4: the players' castle keep, drawn on a 14 wide by 30 tall block grid, a tall narrow tower: cream stone walls with battlements, a big teal pointed roof, a mint flag on top, one teal window and a dark arched door at the bottom.\nThe demon things use crimson, ember orange, gold and violet only. The castle uses teal, mint, cream and gray only."
+  },
+  "rewards": {
+   "size": "1536x1024",
+   "cols": 4,
+   "rows": 2,
+   "model": "sunburst",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet of small reward effect sprites. Exactly 4 columns by 2 rows, 8 sprites. Design rule: every icon is drawn on a tiny 14x14 pixel grid, like a classic 8-bit console sprite. One pixel is one big square block about 1/14 of the icon width. Extremely simple bold shapes, only 4 or 5 colors per icon, no small details, no dithering, no texture. The outline is exactly one block thick.\nRow 1: a round gold coin seen from the front with a pale gold shine; the same gold coin turned halfway so it looks like a narrow tall oval with a white sparkle; a tiny gold four-point twinkle star; a medium gold and white four-point sparkle star with four small dots around it.\nRow 2: a large burst of eight thin gold rays with an empty center (the sparkle fading out); a parry emblem: a gold round shield with a white diagonal slash across it and two gold sparks; a memory shard: a jagged mint and teal crystal shard with a white glint; a second memory shard icon: three small mint crystal shards in a cluster."
+  },
+  "rewards2": {
+   "size": "1536x1024",
+   "cols": 5,
+   "rows": 1,
+   "model": "sunburst",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet. Exactly 5 columns in 1 row, 5 sprites side by side. Design rule: classic 8-bit console sprites made of very big square blocks, extremely simple bold shapes, only 4 or 5 colors per sprite, no small details, no dithering. The outline is exactly one block thick.\nSprite 1: a tall vertical lightning bolt striking downward, twice as tall as wide, zigzag, pale gold with a white core.\nSprite 2: the same lightning bolt in a second frame: zigzag mirrored and forked into two branches at the bottom, with a small burst at the ground.\nSprite 3: a wide 'perfect defense' stamp badge, twice as wide as tall: a teal and cream shield in the middle with a gold star on it and one gold laurel wing on each side. No letters.\nSprite 4: the demon lieutenant, a mini boss walking to the right, drawn on a 22x22 block grid: a tall crimson demon knight with chibi proportions, one big gold horn on a dark iron helmet, a violet shoulder cape and a big gold halberd axe; walk frame A with legs spread wide in a stride.\nSprite 5: the same demon lieutenant, walk frame B: both legs together straight under the body, body raised one block, halberd tilted the other way."
+  },
+  "cards": {
+   "size": "1536x1024",
+   "cols": 4,
+   "rows": 1,
+   "model": "sunburst",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet of four empty collectible card frames for a game, front view. Exactly 4 columns in 1 row. Each card is a portrait rectangle drawn on a 32 wide by 44 tall pixel grid with big square pixels: a thick colored border, a dark violet empty square picture window in the upper half, and an empty dark navy text panel in the lower half. No pictures and no text inside. The rarity is obvious from color and ornament:\nCard 1, common: plain stone gray border, no ornaments.\nCard 2, rare: bright blue border with small light-blue square studs at the four corners.\nCard 3, epic: violet-magenta border with pointed corner ornaments and a small magenta gem at the top center.\nCard 4, legendary: shining gold border with pale gold corner flourishes, a gold crown ornament on top and a crimson gem at the top center.\nVery simple bold shapes, at most 5 colors per card, flat colors, hard edges, thick near-black violet outline, no dithering, no gradients.",
+   "suffix": "Strict grid with a wide empty transparent gap between cards, all four cards exactly the same size. No labels, no text, no letters, no numbers, no background."
+  },
+  "cardicons": {
+   "size": "1536x1024",
+   "cols": 5,
+   "rows": 3,
+   "model": "sunburst",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet of 15 upgrade card icons for a tower defense game. Exactly 5 columns by 3 rows. Design rule: every icon is drawn on a tiny 14x14 pixel grid, like a classic 8-bit console sprite. One pixel is one big square block about 1/14 of the icon width. Extremely simple bold shapes, only 4 or 5 colors per icon, no small details, no dithering, no texture. The outline is exactly one block thick.\nRow 1: three cream arrows fanning out from one point (split shot); three short cream arrows stacked in a row with speed lines (rapid fire); one cream arrow piercing through a gray ring (pierce); a black cannonball bursting into four gray fragments (shrapnel); one huge black cannonball with a white highlight (big shell).\nRow 2: an ember-orange and gold flame (fire); a mint and white snowflake ice crystal (ice); a gold zigzag lightning bolt linking two dots (chain lightning); a violet skull mark (curse); a crimson crosshair with a gold star in the center (critical hit).\nRow 3: a brass spyglass telescope pointing up-right (long range); a mint bullet punching through a gray plate (armor piercing); a gray stone wall block with three gold spikes on top (spiked wall); a gray stone wall block with a teal shield on it (sturdy wall); a crimson demon eye covered by a violet blindfold band (blind the demon's eye)."
+  },
+  "treeicons": {
+   "size": "1536x1024",
+   "cols": 4,
+   "rows": 3,
+   "model": "sunburst",
+   "quality": "low",
+   "prompt": "Pixel art sprite sheet of 12 permanent-upgrade icons for a tower defense game. Exactly 4 columns by 3 rows. Design rule: every icon is drawn on a tiny 14x14 pixel grid, like a classic 8-bit console sprite. One pixel is one big square block about 1/14 of the icon width. Extremely simple bold shapes, only 4 or 5 colors per icon, no small details, no dithering, no texture. The outline is exactly one block thick.\nRow 1: a stack of three gold coins (starting gold); a small teal and cream castle with a crimson heart above it (castle health); a cream price tag with a mint down-arrow (tower discount); a cream arrow with a gold plus sign (arrow tower damage).\nRow 2: a black cannonball with a gold plus sign (cannon damage); a magenta crystal with a gold plus sign (magic damage); a mint crosshair with a gold plus sign (sniper damage); a cream card with two mint circular arrows around it (card reroll).\nRow 3: two mint crystal shards with a gold plus sign (shard bonus); a gray brick with a gold coin in front (wall cost); a cream and gold hourglass (preparation time); a gold round shield with a white spark (parry bonus)."
+  }
+ }
+}

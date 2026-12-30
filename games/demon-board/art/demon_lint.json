@@ -1,0 +1,233 @@
+[
+ {
+  "name": "Idle",
+  "score": 100,
+  "issues": [],
+  "metrics": {
+   "frames": 121,
+   "length": 4.0,
+   "fps": 30.0,
+   "loop_pose_deg": 0.0,
+   "loop_vel_ratio": 0.0659,
+   "limit_violations": 0,
+   "foot_slide": 0.0,
+   "max_step_deg": 0.45,
+   "peakRatio": 1.388,
+   "silhouette": 0.683,
+   "silhouette_frame": 48,
+   "silhouette_view": "front"
+  },
+  "bytes": 4122,
+  "roundtrip_deg": 0.251,
+  "markers": []
+ },
+ {
+  "name": "Declare",
+  "score": 97,
+  "issues": [
+   {
+    "rule": "joint_limit",
+    "severity": "info",
+    "message": "관절 한계를 넘는다: Jaw.x +14°",
+    "value": 14.0
+   }
+  ],
+  "metrics": {
+   "frames": 84,
+   "length": 2.7667,
+   "fps": 30.0,
+   "limit_violations": 1,
+   "max_step_deg": 62.73,
+   "peakRatio": 5.153,
+   "antiRatio": 0.492,
+   "antiTime": 0.181,
+   "windup": 0.78,
+   "active": 1.23,
+   "twin_time": 0.067,
+   "silhouette": 0.686,
+   "silhouette_frame": 20,
+   "silhouette_view": "side"
+  },
+  "bytes": 20149,
+  "roundtrip_deg": 0.25,
+  "markers": [
+   {
+    "t": 0.0,
+    "name": "Inhale",
+    "value": ""
+   },
+   {
+    "t": 0.78,
+    "name": "Roar",
+    "value": ""
+   },
+   {
+    "t": 2.01,
+    "name": "RoarEnd",
+    "value": ""
+   }
+  ]
+ },
+ {
+  "name": "Laugh",
+  "score": 100,
+  "issues": [],
+  "metrics": {
+   "frames": 86,
+   "length": 2.8333,
+   "fps": 30.0,
+   "limit_violations": 0,
+   "max_step_deg": 19.8,
+   "peakRatio": 3.855,
+   "silhouette": 0.663,
+   "silhouette_frame": 28,
+   "silhouette_view": "front"
+  },
+  "bytes": 15268,
+  "roundtrip_deg": 0.249,
+  "markers": [
+   {
+    "t": 0.62,
+    "name": "LaughStart",
+    "value": ""
+   },
+   {
+    "t": 2.12,
+    "name": "LaughEnd",
+    "value": ""
+   }
+  ]
+ },
+ {
+  "name": "Rage",
+  "score": 97,
+  "issues": [
+   {
+    "rule": "twinning",
+    "severity": "info",
+    "message": "두 팔이 0.37초 동안 똑같이 움직인다. 한쪽을 몇 도 틀거나 몇 프레임 늦춘다.",
+    "value": 0.3667
+   }
+  ],
+  "metrics": {
+   "frames": 76,
+   "length": 2.5,
+   "fps": 30.0,
+   "limit_violations": 0,
+   "max_step_deg": 35.07,
+   "peakRatio": 4.46,
+   "antiRatio": 0.0,
+   "antiTime": 0.0,
+   "twin_time": 0.367,
+   "silhouette": 0.659,
+   "silhouette_frame": 37,
+   "silhouette_view": "front"
+  },
+  "bytes": 19185,
+  "roundtrip_deg": 0.249,
+  "markers": [
+   {
+    "t": 0.6,
+    "name": "Stomp",
+    "value": "R"
+   },
+   {
+    "t": 1.4,
+    "name": "Stomp",
+    "value": "L"
+   }
+  ]
+ },
+ {
+  "name": "Defeated",
+  "score": 100,
+  "issues": [],
+  "metrics": {
+   "frames": 79,
+   "length": 2.6,
+   "fps": 30.0,
+   "limit_violations": 0,
+   "max_step_deg": 41.02,
+   "peakRatio": 5.449,
+   "silhouette": 0.577,
+   "silhouette_frame": 36,
+   "silhouette_view": "front"
+  },
+  "bytes": 13660,
+  "roundtrip_deg": 0.25,
+  "markers": [
+   {
+    "t": 0.0,
+    "name": "Defeat",
+    "value": ""
+   },
+   {
+    "t": 1.2,
+    "name": "Kneel",
+    "value": ""
+   }
+  ]
+ },
+ {
+  "name": "Flinch",
+  "score": 100,
+  "issues": [],
+  "metrics": {
+   "frames": 22,
+   "length": 0.7,
+   "fps": 30.0,
+   "limit_violations": 0,
+   "max_step_deg": 73.83,
+   "peakRatio": 6.036,
+   "silhouette": 0.687,
+   "silhouette_frame": 2,
+   "silhouette_view": "front"
+  },
+  "bytes": 7613,
+  "roundtrip_deg": 0.246,
+  "markers": [
+   {
+    "t": 0.0,
+    "name": "Flinch",
+    "value": ""
+   }
+  ]
+ },
+ {
+  "name": "Slam",
+  "score": 100,
+  "issues": [],
+  "metrics": {
+   "frames": 57,
+   "length": 1.8667,
+   "fps": 30.0,
+   "limit_violations": 0,
+   "max_step_deg": 60.89,
+   "peakRatio": 3.565,
+   "antiRatio": 0.969,
+   "antiTime": 0.107,
+   "windup": 0.82,
+   "active": 0.18,
+   "twin_time": 0.1,
+   "effector_lag": 0.0,
+   "arc_ratio": 9.5077,
+   "silhouette": 0.646,
+   "silhouette_frame": 27,
+   "silhouette_view": "front"
+  },
+  "bytes": 13201,
+  "roundtrip_deg": 0.25,
+  "markers": [
+   {
+    "t": 0.0,
+    "name": "Telegraph",
+    "value": ""
+   },
+   {
+    "t": 0.88,
+    "name": "Hit",
+    "value": "11.6,9.6,-2.5"
+   }
+  ]
+ }
+]
