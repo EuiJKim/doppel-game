@@ -177,6 +177,8 @@ class Paper:
         return self
 
 
+
+
 # ------------------------------------------------------------------ 등록
 
 PIECES: list[dict] = []
@@ -912,6 +914,59 @@ def dragon_tab(p):
 def slam_shadow(p):
     p.cyl(0.2, 14, (0, 0.1, 0), "y", NAVY, "Shadow", False, 0.55)
     p.cyl(0.21, 9, (0, 0.105, 0), "y", shade(NAVY, 0.6), "Core", False, 0.45)
+
+# ------------------------------------------------------------------ 배경막 (쪽 뒤에 세우는 큰 종이)
+
+
+@piece("HillBack", 40, 14, note="쪽 뒤에 세우는 둥근 언덕 배경막")
+def hill_back(p):
+    far = mix(FOREST, TEAL, 0.35)
+    p.rect(0, 2.5, 40, 5.0, B, far)
+    p.disc(-12.5, 6.6, 14.6, B, far)
+    p.disc(0.5, 7.0, 14.0, B, far)
+    p.disc(12.8, 6.4, 14.2, B, far)
+    near = shade(GRASS, 1.12)
+    p.rect(0, 1.6, 38, 3.2, F, near)
+    p.disc(-13, 4.6, 9.2, F, near)
+    p.disc(-3, 5.0, 10.0, F, GRASS)
+    p.disc(7, 4.4, 8.8, F, near)
+    p.disc(15, 3.6, 7.2, F, GRASS)
+    p.disc(-12, 7.2, 2.0, FF, shade(GRASS, 1.3), 0.3)
+    p.disc(-2, 8.0, 2.4, FF, shade(GRASS, 1.3), 0.3)
+    p.rect(0, 0.3, 36, 0.6, FF, shade(CREAM, 0.88), 0.3)
+
+
+@piece("Volcano", 44, 30, note="마지막 쪽의 화산 배경막")
+def volcano(p):
+    dark = mix(NAVY, CORAL, 0.35)
+    mid = mix(NAVY, CORAL, 0.55)
+    # 뒤 겹: 큰 산
+    p.tri3((-22, 0), (22, 0), (-5, 27), B, dark)
+    p.tri3((-5, 27), (22, 0), (6, 27), B, dark)
+    # 앞 겹: 밝은 비탈
+    p.tri3((-18, 0), (6, 0), (-4, 22), M, mid)
+    p.tri3((2, 0), (20, 0), (7, 20), M, shade(mid, 0.9))
+    # 분화구와 용암
+    p.rect(0.5, 26.6, 8.6, 1.4, F, CORAL)
+    p.disc(0.5, 28.2, 3.6, F, MUSTARD)
+    p.seg((-2, 26.4), (-7, 14), 1.8, F, CORAL)
+    p.seg((2, 26.4), (5, 12), 2.2, F, CORAL)
+    p.seg((5, 12), (3, 5), 1.6, F, CORAL)
+    p.seg((2.2, 26.2), (4.6, 14), 0.8, FF, MUSTARD, 0.3)
+    p.seg((-2.2, 26.0), (-5.6, 17), 0.7, FF, MUSTARD, 0.3)
+    p.rect(0, 0.3, 40, 0.6, FF, shade(CREAM, 0.88), 0.3)
+
+
+@piece("Flame", 6, 10, note="색종이 불꽃")
+def flame(p):
+    p.disc(0, 3.0, 6.0, B, CORAL)
+    p.tri3((-2.9, 3.6), (2.9, 3.6), (0.6, 10.0), B, CORAL)
+    p.tri3((-2.6, 4.2), (-0.4, 4.2), (-2.4, 7.6), B, shade(CORAL, 0.85))
+    p.disc(0.1, 2.5, 4.0, F, MUSTARD)
+    p.tri3((-1.8, 3.2), (2.0, 3.2), (0.3, 7.4), F, MUSTARD)
+    p.disc(0.1, 1.9, 2.0, FF, WHITE, 0.3)
+    p.tri3((-0.8, 2.4), (1.0, 2.4), (0.2, 4.6), FF, WHITE, 0.3)
+    p.rect(0, 0.3, 3.4, 0.6, FF, shade(CREAM, 0.88), 0.3)
 
 
 # ================================================================== 환경

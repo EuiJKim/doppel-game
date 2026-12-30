@@ -6,6 +6,8 @@
 
 local Types = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Types"))
 
+local Ground = require(script.Parent:WaitForChild("Ground"))
+
 local function p(piece: string, x: number, z: number, yaw: number?, scale: number?): Types.PieceDef
 	return { piece = piece, at = { x, 0, z }, yaw = yaw, scale = scale }
 end
@@ -15,13 +17,18 @@ local NIGHT: Types.Cond = { night = true }
 
 local pieces: { Types.PieceDef } = {
 	{ id = "hill", piece = "Hill", at = { 28, 0, -4 }, yaw = -90 },
-	{ piece = "WindmillBody", at = { 33, 12, -10 } },
-	{ piece = "WindmillBlades", at = { 33, 33.5, -9 }, when = DAY, spin = 50, spinWhen = DAY },
-	-- 하늘
-	{ piece = "Sun", at = { -44, 30, -52 }, when = DAY },
-	{ piece = "Moon", at = { -44, 30, -52 }, when = NIGHT },
-	{ piece = "Cloud", at = { -66, 22, -50 } },
-	{ piece = "Cloud", at = { -14, 26, -52 }, scale = 0.8 },
+	-- 풍차는 이 쪽의 얼굴이다. 크게 세운다(발판은 언덕이 맡으므로 크기를 바꿔도 된다).
+	{ piece = "WindmillBody", at = { 33, 12, -10 }, scale = 1.4 },
+	{ piece = "WindmillBlades", at = { 33, 42.1, -9 }, scale = 1.4, when = DAY, spin = 50, spinWhen = DAY },
+	-- 하늘과 배경막
+	p("HillBack", -54, -54, nil, 1.4),
+	p("HillBack", 0, -54.5, nil, 1.4),
+	p("HillBack", 54, -54, nil, 1.4),
+	{ piece = "Sun", at = { -44, 36, -54 }, scale = 1.6, when = DAY },
+	{ piece = "Moon", at = { -44, 36, -54 }, scale = 1.6, when = NIGHT },
+	{ piece = "Cloud", at = { -68, 26, -53 }, scale = 1.3 },
+	{ piece = "Cloud", at = { -14, 32, -53 }, scale = 1.1 },
+	{ piece = "Cloud", at = { 66, 34, -53 }, scale = 1.2 },
 	{ piece = "Cloud", at = { 70, 3, -6 }, scale = 0.9 },
 	-- 구름 다리
 	{ id = "cloud1", piece = "CloudBridge", at = { 50, 10, -4 }, when = NIGHT },
@@ -33,22 +40,42 @@ local pieces: { Types.PieceDef } = {
 	p("Sheep", -66, -22),
 	p("Sheep", -54, -16),
 	p("Sheep", -72, -10),
-	p("Bush", -30, -44),
-	p("RoundTree", -74, -48),
-	p("PineS", -16, -46),
+	p("RoundTree", -74, -48, nil, 1.5),
+	p("PineL", -58, -50, nil, 1.2),
+	p("Bush", -30, -46, nil, 1.4),
+	p("PineS", -16, -47, nil, 1.4),
+	p("RoundTree", -2, -48, nil, 1.3),
 	p("Flower", -40, 4),
 	p("Flower", -24, 30),
 	p("Flower", -62, 8),
+	p("PineS", -78, 14, nil, 1.2),
+	p("RoundTree", -30, 49, nil, 1.1),
 	p("Signpost", -58, 34),
+	p("Bush", -76, 48, nil, 1.3),
 	p("Bush", -6, 40),
 	p("Rock", 8, 34),
 	p("Fence", 30, 46),
-	p("Bush", 60, -44),
-	p("RoundTree", 48, -48),
+	p("Bush", 60, -44, nil, 1.3),
+	p("RoundTree", 48, -48, nil, 1.4),
+	p("PineL", 76, -46, nil, 1.3),
 	p("Flower", 66, -30),
 	p("Fence", 68, 26),
 	p("Flower", 74, 34),
 }
+
+-- 바닥 색종이(보이기만 한다).
+local g = Ground.new()
+g:blob("grass", 0, -73, -49, 73, 49, 5)
+g:discs("grassLight", 1, { { -48, 22, 13 }, { -64, -18, 12 }, { -20, -12, 9 }, { 8, 36, 8 }, { 64, -30, 9 }, { 68, 38, 8 } })
+g:discs("grassDark", 1, { { 28, -4, 27 }, { -30, 42, 7 }, { -72, 44, 6 }, { -40, -36, 7 } })
+g:rect("gapEdge", 2, 42, 3, 44, 55)
+g:rect("gapEdge", 2, 44, 3, 80, 5)
+g:rect("gapEdge", 2, 58, 19, 80, 21)
+g:rect("gapEdge", 2, 58, 21, 60, 55)
+g:path("path", 3, 5, { { -66, 38 }, { -52, 26 } })
+g:path("path", 3, 5, { { -42, 16 }, { -12, 4 }, { 14, -4 } })
+g:path("path", 3, 4, { { 68, 25 }, { 70, 44 } })
+g:discs("stone", 3, { { 20, -32, 2 }, { 12, -22, 2.2 }, { -36, -28, 2 }, { -30, -18, 2.2 } })
 
 local page: Types.Page = {
 	index = 2,
@@ -83,6 +110,7 @@ local page: Types.Page = {
 		{ at = { 63, 13, -4 }, from = "isle" },
 		{ at = { -40, 1, -36 }, when = NIGHT },
 	},
+	ground = g.list,
 	solution = {
 		{ sticker = 1 },
 		{ press = "wheel" },

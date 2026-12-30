@@ -5,6 +5,8 @@
 
 local Types = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Types"))
 
+local Ground = require(script.Parent:WaitForChild("Ground"))
+
 local function p(piece: string, x: number, z: number, yaw: number?, scale: number?): Types.PieceDef
 	return { piece = piece, at = { x, 0, z }, yaw = yaw, scale = scale }
 end
@@ -12,22 +14,29 @@ end
 local LIT: Types.Cond = { min = { lamp1 = 0.9, lamp2 = 0.9, lamp3 = 0.9 } }
 
 local pieces: { Types.PieceDef } = {
-	-- 성 앞마당의 무너진 담
+	-- 하늘
+	{ piece = "Moon", at = { -30, 38, -54 }, scale = 1.8 },
+	{ piece = "Cloud", at = { 6, 32, -53 }, scale = 1.1 },
+	{ piece = "Cloud", at = { -66, 30, -53 }, scale = 0.9 },
+	{ piece = "HangingStar", at = { -62, 22, -36 } },
+	{ piece = "HangingStar", at = { -20, 24, -46 } },
+	{ piece = "HangingStar", at = { -46, 40, -50 }, scale = 1.3 },
+	{ piece = "HangingStar", at = { 22, 26, -52 }, scale = 1.2 },
+	{ piece = "HangingStar", at = { 44, 44, -52 } },
+	{ piece = "HangingStar", at = { 76, 46, -52 }, scale = 1.2 },
+	-- 성 앞마당의 무너진 담: 탑이 담과 담을 잇는다
 	p("CastleWall", -62, -34),
+	p("CastleTower", -43, -39, nil, 1.1),
 	p("CastleWall", -24, -44),
+	p("CastleTower", -5, -46),
 	p("CastleWall", 2, 36, nil, 0.7),
-	p("CastleTower", -44, -48),
 	p("Banner", -74, -20),
 	p("Banner", -8, -38),
 	p("Rock", -50, 8),
-	p("Bush", -70, 48),
+	p("Bush", -72, 48, nil, 1.2),
 	p("Signpost", -58, 30),
 	p("Lantern", -30, 44),
-	{ piece = "HangingStar", at = { -62, 20, -36 } },
-	{ piece = "HangingStar", at = { -20, 22, -46 } },
-	{ piece = "HangingStar", at = { 60, 26, -40 } },
-	{ piece = "Moon", at = { -30, 34, -53 } },
-	{ piece = "Cloud", at = { 10, 30, -52 }, scale = 0.8 },
+	p("Lantern", -76, 6),
 	-- 도개교: 서쪽 끝(x 19)을 축으로 해자 속에서 올라온다
 	{
 		id = "draw",
@@ -36,21 +45,48 @@ local pieces: { Types.PieceDef } = {
 		yaw = 90,
 		drive = { mech = "string", kind = "hinge", pivot = { 19, 0, 0 }, axis = "z", a0 = -75, a1 = 0 },
 	},
-	-- 성
-	{ piece = "CastleGate", at = { 44, 0, 0 }, yaw = 90 },
-	{ piece = "CastleWall", at = { 44, 0, -24 }, yaw = 90 },
-	{ piece = "CastleWall", at = { 44, 0, 24 }, yaw = 90 },
-	{ piece = "CastleTower", at = { 46, 0, -44 } },
-	{ piece = "CastleTower", at = { 46, 0, 40 }, scale = 0.8 },
-	p("CastleWall", 62, -50),
-	p("CastleTower", 76, -50),
-	p("Banner", 54, -46),
-	p("Banner", 70, -46),
+	-- 성: 뒤쪽에 본채(큰 탑과 담), 다리 끝에 문루(문과 두 탑). 모두 정면을 보게 세운다.
+	p("CastleTower", 60, -54, nil, 1.7),
+	p("CastleWall", 60, -51, nil, 1.3),
+	p("CastleTower", 42, -49, nil, 1.3),
+	p("CastleTower", 78, -49, nil, 1.3),
+	p("Banner", 52, -47, nil, 1.3),
+	p("Banner", 68, -47, nil, 1.3),
+	{ piece = "CastleGate", at = { 45, 0, 0 }, yaw = 40, scale = 1.2 },
+	p("CastleTower", 44, -15),
+	p("Lantern", 47, 15),
+	p("Bush", 76, 30, nil, 1.2),
 	p("Lantern", 52, -10),
 	p("Lantern", 52, 10),
+	p("Lantern", 74, -18),
 	p("CrenelStep", 68, -30),
 	p("Rock", 72, 12),
 }
+
+-- 바닥 색종이(보이기만 한다).
+local g = Ground.new()
+g:blob("night", 0, -73, -49, 20, 49, 5, "nsw")
+g:blob("night", 0, 40, -49, 73, 49, 5, "nse")
+g:discs("nightDark", 1, { { -66, 10, 9 }, { -14, 30, 10 }, { -44, -14, 9 }, { 4, -24, 8 }, { -62, 46, 6 } })
+g:rect("nightLight", 1, 46, -44, 74, 14)
+g:discs("nightLight", 1, { { -62, -27, 7 }, { -24, -37, 7 }, { 2, 43, 6 }, { -30, 45, 5 } })
+g:rect("stoneDark", 1, 17.5, -52, 20, 52)
+g:rect("stoneDark", 1, 40, -52, 42.5, 52)
+g:bars("waterLight", 2, 1.2, { { 26, -42, 7 }, { 33, -28, 6 }, { 25, -14, 7 }, { 34, 16, 6 }, { 26, 30, 7 }, { 33, 44, 6 } })
+g:path("cobble", 3, 5, { { -66, 36 }, { -42, 26 }, { -18, 10 }, { 10, 3 }, { 19, 0 } })
+g:path("cobble", 3, 5, { { 42, 0 }, { 56, 0 }, { 64, 24 }, { 68, 42 } })
+g:path("cobble", 3, 4, { { 56, 0 }, { 62, -20 }, { 70, -34 } })
+g:discs("cobble", 3, {
+	{ -50, 14, 2 },
+	{ -56, 2, 2.2 },
+	{ -60, -10, 2 },
+	{ -61, -20, 2.2 },
+	{ -20, -2, 2 },
+	{ -22, -14, 2.2 },
+	{ -23, -26, 2 },
+	{ -2, 20, 2 },
+	{ 1, 31, 2.2 },
+})
 
 local page: Types.Page = {
 	index = 4,
@@ -81,6 +117,7 @@ local page: Types.Page = {
 		{ at = { 72, 1, -38 } },
 		{ at = { 30, 4, 7 }, from = "draw" },
 	},
+	ground = g.list,
 	solution = {
 		{ press = "nook" },
 		{ sticker = 1 },

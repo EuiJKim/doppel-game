@@ -5,25 +5,33 @@
 
 local Types = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Types"))
 
+local Ground = require(script.Parent:WaitForChild("Ground"))
+
 local function p(piece: string, x: number, z: number, yaw: number?, scale: number?): Types.PieceDef
 	return { piece = piece, at = { x, 0, z }, yaw = yaw, scale = scale }
 end
 
+-- 문이 선 방향(도). 90 이면 길을 정면으로 막고 카메라에서는 모서리만 보인다.
+local GATE_YAW = 45
+
 local pieces: { Types.PieceDef } = {
+	-- 배경막: 쪽 뒤에 세운 언덕
+	p("HillBack", -54, -54, nil, 1.4),
+	p("HillBack", 0, -54.5, nil, 1.4),
+	p("HillBack", 54, -54, nil, 1.4),
 	-- 서쪽 둑
-	p("PineL", -74, -48),
-	p("PineS", -62, -50),
-	p("RoundTree", -50, -44),
-	p("PineL", -38, -50),
-	p("Bush", -72, -40),
-	p("PineS", -76, -18),
+	p("PineL", -74, -48, nil, 1.5),
+	p("PineS", -63, -50, nil, 1.4),
+	p("RoundTree", -51, -45, nil, 1.5),
+	p("PineL", -38, -50, nil, 1.3),
+	p("Bush", -72, -38, nil, 1.4),
+	p("PineS", -77, -16, nil, 1.3),
 	p("Rock", -58, -12),
 	p("Flower", -64, 14),
 	p("Flower", -48, 30),
 	p("Signpost", -58, 30),
-	p("Bush", -74, 50),
-	p("RoundTree", -40, 46),
-	p("Flower", -36, -20),
+	p("Bush", -75, 50, nil, 1.3),
+	p("RoundTree", -40, 46, nil, 1.2),
 	-- 강 위의 다리: 서쪽 둑 끝에 서 있다가 강 위로 눕는다
 	{
 		id = "bridge",
@@ -33,34 +41,34 @@ local pieces: { Types.PieceDef } = {
 		drive = { mech = "tab", kind = "hinge", pivot = { -31, 0, 0 }, axis = "z", a0 = 85, a1 = 0 },
 	},
 	-- 가운데 숲
-	p("PineL", -4, -50),
-	p("RoundTree", 10, -46),
-	p("PineS", 22, -50),
-	p("Bush", 16, -34),
+	p("PineL", -4, -50, nil, 1.4),
+	p("RoundTree", 10, -47, nil, 1.5),
+	p("PineS", 22, -50, nil, 1.4),
+	p("Bush", 17, -37, nil, 1.2),
 	p("Rock", -2, -12),
 	p("PineS", 2, 20),
 	p("Flower", 14, 8),
 	p("Flower", 24, -6),
-	p("Bush", 22, 44),
-	p("RoundTree", 4, 48),
-	p("Flower", -4, 34),
-	-- 소나무 울타리와 문
-	p("PineL", 32, -50),
+	p("Bush", 22, 44, nil, 1.2),
+	p("RoundTree", 4, 48, nil, 1.1),
+	-- 소나무 울타리와 문. 문은 카메라 쪽으로 조금 돌려 세워 얼굴이 보이게 한다.
+	p("PineL", 32, -50, nil, 1.2),
 	p("PineL", 33, -40),
 	p("PineL", 31, -30),
 	p("PineL", 33, -20),
 	p("PineS", 32, -13),
-	{ piece = "Gate", at = { 32, 0, 0 }, yaw = 90 },
-	{ piece = "GateDoor", at = { 32, 0, 0 }, yaw = 90, drive = { mech = "key", kind = "fold", a0 = 0, a1 = 88 } },
+	{ piece = "Gate", at = { 32, 0, 0 }, yaw = GATE_YAW },
+	{ piece = "GateDoor", at = { 32, 0, 0 }, yaw = GATE_YAW, drive = { mech = "key", kind = "fold", a0 = 0, a1 = 88 } },
 	p("PineS", 32, 13),
 	p("PineL", 33, 20),
 	p("PineL", 31, 30),
 	p("PineL", 33, 40),
 	p("PineL", 32, 50),
 	-- 문 너머
-	p("RoundTree", 72, -46),
-	p("PineL", 56, -50),
-	p("PineS", 44, -44),
+	p("RoundTree", 72, -47, nil, 1.5),
+	p("PineL", 56, -50, nil, 1.4),
+	p("PineS", 44, -45, nil, 1.3),
+	p("PineL", 78, -28, nil, 1.2),
 	p("Bush", 60, -30),
 	p("Flower", 50, -8),
 	p("Rock", 74, -10),
@@ -68,6 +76,34 @@ local pieces: { Types.PieceDef } = {
 	p("Bush", 46, 40),
 	p("Signpost", 56, 40),
 }
+
+-- 바닥 색종이(보이기만 한다).
+local g = Ground.new()
+g:blob("grass", 0, -73, -49, 73, 49, 5)
+g:discs(
+	"grassDark",
+	1,
+	{ { -60, -30, 9 }, { -52, 44, 6 }, { 4, -34, 8 }, { 20, 22, 8 }, { 1, 44, 6 }, { 62, -22, 9 }, { 48, 30, 8 }, { 72, 12, 6 } }
+)
+g:rect("sand", 1, -33, -52, -30, 52)
+g:rect("sand", 1, -10, -52, -7, 52)
+g:bars("waterLight", 2, 1.2, { { -22, -40, 8 }, { -17, -24, 6 }, { -24, -10, 7 }, { -16, 14, 8 }, { -23, 30, 6 }, { -18, 44, 7 } })
+g:path("path", 3, 5, { { -66, 36 }, { -52, 28 }, { -44, 12 }, { -34, 0 } })
+g:path("path", 3, 5, { { -6, 0 }, { 30, 0 } })
+g:path("path", 3, 4, { { 8, 0 }, { 8, -26 } })
+g:path("path", 3, 4, { { 14, 0 }, { 20, 32 } })
+g:path("path", 3, 5, { { 34, 0 }, { 52, 8 }, { 66, 40 } })
+g:discs("stone", 3, {
+	{ 58, -4, 2 },
+	{ 63, -14, 2.2 },
+	{ 68, -25, 2 },
+	{ 71, -34, 2.2 },
+	{ -69, 22, 2 },
+	{ -71, 8, 2.2 },
+	{ -71, -8, 2 },
+	{ -72, -24, 2.2 },
+	{ -72, -36, 2 },
+})
 
 local page: Types.Page = {
 	index = 1,
@@ -102,6 +138,7 @@ local page: Types.Page = {
 		{ at = { 20, 1, 32 }, when = { min = { flap2 = 0.9 } } },
 		{ at = { 72, 1, -40 } },
 	},
+	ground = g.list,
 	solution = {
 		{ sticker = 1 },
 		{ hold = "tab" },

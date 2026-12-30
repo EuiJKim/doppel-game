@@ -72,6 +72,9 @@ local function teardown()
 	table.clear(solids)
 end
 
+-- 지금 없는 발판을 치워 두는 자리. 책상 밑이다(너무 낮은 곳의 파트는 엔진이 지울 수 있어 깊이 두지 않는다).
+local HIDDEN = CFrame.new(0, -60, 0)
+
 local function invisibleBox(name: string, size: Vector3, cf: CFrame, parent: Instance): Part
 	local part = Instance.new("Part")
 	part.Name = name
@@ -122,7 +125,7 @@ local function build(index: number)
 			local r = platform.rect
 			local base = platform.base or (platform.y - 1)
 			local size = Vector3.new(r[3] - r[1], platform.y - base, r[4] - r[2])
-			local part = invisibleBox("Platform_" .. platform.id, size, CFrame.new(0, -500, 0), parent)
+			local part = invisibleBox("Platform_" .. platform.id, size, HIDDEN, parent)
 			table.insert(solids, { part = part, platform = platform, key = -1 })
 		end
 	end
@@ -163,6 +166,29 @@ local function build(index: number)
 		paint.Color = if hazard.kind == "water" then Theme.Ground.water else Theme.Ground.gap
 		paint.Parent = parent
 	end
+	-- 바닥 색종이: 쪽에 붙어 있다(접히지 않는다). 보이기만 한다.
+	local ground = Instance.new("Folder")
+	ground.Name = "Ground"
+	for number, shape in Pages.groundParts(index) do
+		local part = Instance.new("Part")
+		part.Name = "Paper" .. number
+		if shape.disc then
+			part.Shape = Enum.PartType.Cylinder
+		end
+		part.Size = Vector3.new(shape.size[1], shape.size[2], shape.size[3])
+		local at = CFrame.new(shape.at[1], shape.at[2], shape.at[3])
+		-- 원기둥은 축이 X 다. 세워서 원판으로 쓴다.
+		part.CFrame = if shape.disc then at * CFrame.Angles(0, 0, math.pi / 2) else at * CFrame.Angles(0, math.rad(shape.yaw), 0)
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.CastShadow = false
+		part.Material = Enum.Material.SmoothPlastic
+		part.Color = Color3.fromRGB(shape.color[1], shape.color[2], shape.color[3])
+		part.Parent = ground
+	end
+	ground.Parent = parent
 	parent.Parent = folder
 end
 
@@ -239,7 +265,7 @@ local function updateSolids(snap: Types.Snap, enabled: boolean)
 					solid.part.CanCollide = true
 				else
 					solid.part.CanCollide = false
-					solid.part.CFrame = CFrame.new(0, -500, 0)
+					solid.part.CFrame = HIDDEN
 				end
 			end
 		elseif barrier then
@@ -351,6 +377,7 @@ function PageView.start()
 	closedCover.Size = Vector3.new(Config.Page.width + 6, 0.6, Config.Page.depth + 6)
 	closedCover.CFrame = CFrame.new(0, 0.3, 0)
 	closedCover.Anchored = true
+	closedCover.CanCollide = false
 	closedCover.CanTouch = false
 	closedCover.CanQuery = false
 	closedCover.Color = Theme.Paper.coral

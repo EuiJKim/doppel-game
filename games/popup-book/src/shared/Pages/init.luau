@@ -6,6 +6,7 @@ local Config = require(script.Parent:WaitForChild("Config"))
 local Fold = require(script.Parent:WaitForChild("Fold"))
 local PieceInfo = require(script.Parent:WaitForChild("PieceInfo"))
 local Types = require(script.Parent:WaitForChild("Types"))
+local Ground = require(script:WaitForChild("Ground"))
 
 type Page = Types.Page
 type PieceDef = Types.PieceDef
@@ -168,6 +169,12 @@ Pages.count = #list
 
 function Pages.get(index: number): Page?
 	return list[index]
+end
+
+-- 바닥 색종이를 파트 목록으로 푼 것.
+function Pages.groundParts(index: number): { Types.GroundPart }
+	local page = list[index]
+	return Ground.parts(if page then page.ground else nil)
 end
 
 -- 책등에서의 거리 비율(0~1). 접히는 차례를 정한다.

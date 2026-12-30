@@ -103,6 +103,10 @@ stand("DragonWing", 22, 16, MUSTARD)
 stand("DragonTail", 6, 6, CORAL, 14)
 flat("DragonTab", 6, 1, 8, MUSTARD)
 flat("SlamShadow", 14, 0.2, 14, NAVY)
+-- 배경막
+stand("HillBack", 40, 14, FOREST)
+stand("Volcano", 44, 30, CORAL)
+stand("Flame", 6, 10, CORAL)
 -- 환경
 flat("BookCover", 174, 2, 124, CORAL)
 flat("PageSheet", 160, 1, 110, CREAM)

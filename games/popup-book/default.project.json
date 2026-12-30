@@ -33,6 +33,11 @@
 			}
 		},
 		"StarterPlayer": {
+			"$properties": {
+				"CharacterUseJumpPower": false,
+				"CharacterJumpHeight": 7.2,
+				"CharacterWalkSpeed": 16
+			},
 			"StarterPlayerScripts": {
 				"PopupClient": {
 					"$path": "src/loader/PopupClient.client.luau"
@@ -41,7 +46,8 @@
 		},
 		"Workspace": {
 			"$properties": {
-				"StreamingEnabled": false
+				"StreamingEnabled": false,
+				"Gravity": 196.2
 			}
 		}
 	}

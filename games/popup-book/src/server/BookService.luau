@@ -31,6 +31,7 @@ export type Seat = {
 	zoneBox: Rules.Box?,
 	legit: boolean, -- 길을 따라 온 자리에 있는가
 	strayAt: number, -- 길이 아닌 곳에 있기 시작한 때(0 이면 아님)
+	lowTicks: number, -- 발이 쪽 아래로 내려가 있던 판정 횟수(이어서)
 	holding: string?, -- 잡고 있는 장치
 	tokens: number,
 	tokenAt: number,
@@ -149,6 +150,20 @@ local function orderOf(player: Player): number
 		end
 	end
 	return order
+end
+
+-- 책장이 넘어가는 동안과 책이 덮인 동안에는 모두 종이비행기에 타고 있다.
+local function isFlying(): boolean
+	return book.phase == "flip" or book.page == 0
+end
+
+-- 몸을 고정하거나 푼다. 고정된 몸은 서버의 것이 되어, 각 화면이 같은 식으로 옮겨 그릴 수 있다.
+local function setHeld(player: Player, held: boolean)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") and root.Anchored ~= held then
+		root.Anchored = held
+	end
 end
 
 local function placeAtStart(player: Player)
@@ -382,14 +397,23 @@ end
 
 local function tickSeat(seat: Seat, page: Page, snap: Snap, at: number)
 	local player = seat.player
+	if not Body.alive(player.Character) then
+		return -- 죽은 캐릭터는 몸이 바닥을 뚫고 떨어진다. 다시 태어날 때까지 판정하지 않는다
+	end
 	local x, feet, z = Body.feet(player.Character)
 	if not x then
 		return
 	end
+	-- 높은 곳에서 뛰어내려 닿는 순간 몸이 잠깐 내려앉을 수 있다. 두 번 이어서 낮을 때만 떨어진 것으로 본다.
 	if feet < Config.Server.fallY then
-		BookService.crumple(player, "fall")
+		seat.lowTicks += 1
+		if seat.lowTicks >= 2 then
+			seat.lowTicks = 0
+			BookService.crumple(player, "fall")
+		end
 		return
 	end
+	seat.lowTicks = 0
 	local id = Rules.locate(page, snap, x, feet, z)
 	local platform = if id then Rules.findPlatform(page, id) else nil
 	local hazard = Rules.hazardAt(page, x, z)
@@ -492,6 +516,9 @@ local function startFlip(to: number, at: number)
 	if to == 1 then
 		book.startedAt = times.playAt
 	end
+	for player in seats do
+		setHeld(player, true)
+	end
 	changed = true
 end
 
@@ -512,15 +539,9 @@ local function endFlip(at: number)
 		book.phase = "play"
 		book.dragon = Dragon.new(at, book.page == Config.PAGES)
 		for player in seats do
-			-- 화면 쪽이 캐릭터를 시작점에 내려 준다. 내려 주지 않은 캐릭터만 서버가 옮긴다.
-			local page = currentPage()
-			local x, _, z = Body.feet(player.Character)
-			if page and x then
-				local sx, sz = Pages.spot(page, orderOf(player))
-				if (x - sx) ^ 2 + (z - sz) ^ 2 > 15 * 15 then
-					placeAtStart(player)
-				end
-			end
+			-- 각 화면이 그려 준 내리는 자리와 같은 곳(시작점)에 서버가 놓고, 고정을 푼다.
+			placeAtStart(player)
+			setHeld(player, false)
 		end
 	end
 	changed = true
@@ -549,7 +570,7 @@ local function tickDragon(at: number)
 	local targets: { Dragon.Target } = {}
 	local byId: { [number]: Player } = {}
 	for _, player in Players:GetPlayers() do
-		if seats[player] then
+		if seats[player] and Body.alive(player.Character) then
 			local x, _, z = Body.feet(player.Character)
 			if x then
 				table.insert(targets, { id = player.UserId, x = x, z = z })
@@ -651,6 +672,7 @@ local function addSeat(player: Player)
 		zoneBox = nil,
 		legit = true,
 		strayAt = 0,
+		lowTicks = 0,
 		holding = nil,
 		tokens = Config.Interact.requestsPerSecond,
 		tokenAt = at,
@@ -666,12 +688,26 @@ local function addSeat(player: Player)
 			end
 			task.wait()
 		end
-		if seats[player] and book.phase == "play" then
+		-- 세계에 놓인 바로 뒤에 엔진이 몸 크기(배율)를 맞추고 시작 자리로 옮긴다. 그 뒤에 손대도록 한 박자 더 기다린다.
+		task.wait()
+		if player.Character ~= character then
+			return
+		end
+		if not seats[player] then
+			return
+		end
+		if isFlying() then
+			setHeld(player, true)
+		else
 			placeAtStart(player)
 		end
 	end)
-	if player.Character and book.phase == "play" then
-		placeAtStart(player)
+	if player.Character then
+		if isFlying() then
+			setHeld(player, true)
+		else
+			placeAtStart(player)
+		end
 	end
 end
 

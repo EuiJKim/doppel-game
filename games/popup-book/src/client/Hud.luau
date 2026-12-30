@@ -171,6 +171,7 @@ function Hud.start()
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = false
 	gui.DisplayOrder = 5
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 	local root = Ui.scaledRoot(gui)
 
@@ -219,7 +220,7 @@ function Hud.start()
 		Name = "Hint",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -96),
-		Size = UDim2.fromOffset(560, 34),
+		Size = UDim2.fromOffset(600, 58), -- 두 줄이 들어가는 높이. 세로로 넘친 줄은 아예 그려지지 않기 때문이다
 		BackgroundTransparency = 0.15,
 		BackgroundColor3 = Theme.Ui.panelLight,
 		TextSize = 16,
@@ -232,11 +233,12 @@ function Hud.start()
 		Name = "Notice",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 96),
-		Size = UDim2.fromOffset(460, 34),
+		Size = UDim2.fromOffset(560, 52),
 		BackgroundTransparency = 0.05,
 		BackgroundColor3 = Theme.Ui.stroke,
 		TextColor3 = Theme.Ui.onAccent,
 		TextSize = 16,
+		TextWrapped = true,
 		Visible = false,
 		Parent = root,
 	})
@@ -254,27 +256,51 @@ function Hud.start()
 		Parent = root,
 	})
 
-	-- 오른쪽 위: 수첩, 꾸미기
+	-- 왼쪽 가운데: 수첩, 꾸미기.
+	-- 오른쪽 위에는 로블록스의 접속자 목록(순위표)이, 왼쪽 위에는 채팅이, 왼쪽 아래에는 터치 조이스틱이 온다.
+	-- 로블록스의 화면(CoreGui)이 위에 그려지고 입력도 먼저 받으므로 그 자리들을 피한다.
 	local buttons = Ui.frame({
 		Name = "Buttons",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 8),
-		Size = UDim2.fromOffset(190, 44),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		Size = UDim2.fromOffset(96, 100),
 		BackgroundTransparency = 1,
 		Parent = root,
 	})
-	local list = Ui.list(buttons, Enum.FillDirection.Horizontal, 8)
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	local bookButton =
-		Ui.button({ Name = "Book", Text = "수첩", Size = UDim2.fromOffset(88, 44), BackgroundColor3 = Theme.Ui.good, Parent = buttons })
+	Ui.list(buttons, Enum.FillDirection.Vertical, 8)
+	local bookButton = Ui.button({
+		Name = "Book",
+		Text = "수첩 (B)",
+		Size = UDim2.fromOffset(96, 44),
+		BackgroundColor3 = Theme.Ui.good,
+		Parent = buttons,
+	})
 	Ui.corner(bookButton, 10)
-	local shopButton = Ui.button({ Name = "Shop", Text = "꾸미기", Size = UDim2.fromOffset(88, 44), Parent = buttons })
+	local shopButton = Ui.button({ Name = "Shop", Text = "꾸미기 (N)", Size = UDim2.fromOffset(96, 44), Parent = buttons })
 	Ui.corner(shopButton, 10)
 	bookButton.Activated:Connect(function()
 		Hud.openBook:Fire(nil)
 	end)
 	shopButton.Activated:Connect(function()
 		Hud.openShop:Fire(nil)
+	end)
+	-- 키보드와 게임패드로도 연다(화면 버튼에 닿기 어려운 기기를 위해).
+	local function labels()
+		local keys = InputMode.get() == "mouse"
+		bookButton.Text = if keys then "수첩 (B)" else "수첩"
+		shopButton.Text = if keys then "꾸미기 (N)" else "꾸미기"
+	end
+	labels()
+	InputMode.changed:Connect(labels)
+	game:GetService("UserInputService").InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.B or input.KeyCode == Enum.KeyCode.ButtonY then
+			Hud.openBook:Fire(nil)
+		elseif input.KeyCode == Enum.KeyCode.N then
+			Hud.openShop:Fire(nil)
+		end
 	end)
 
 	-- 터치용 장치 버튼: 점프 버튼(오른쪽 아래)의 왼쪽 위.
@@ -320,7 +346,7 @@ function Hud.start()
 	billboard.Name = "PopupPrompt"
 	billboard.Adornee = anchor
 	billboard.AlwaysOnTop = true
-	billboard.Size = UDim2.fromOffset(230, 36)
+	billboard.Size = UDim2.fromOffset(300, 36)
 	billboard.Enabled = false
 	billboard.ResetOnSpawn = false
 	billboard.Parent = playerGui

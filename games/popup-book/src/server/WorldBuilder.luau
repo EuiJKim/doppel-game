@@ -98,6 +98,7 @@ function WorldBuilder.build()
 	spawn.CanTouch = false
 	spawn.CanQuery = false
 	spawn.Neutral = true
+	spawn.Duration = 0 -- 0 이 아니면 태어날 때마다 보호막(ForceField)이 이 시간만큼 붙는다(기본 10초)
 	spawn.Parent = folder
 
 	folder.Parent = Workspace

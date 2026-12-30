@@ -131,6 +131,11 @@ local function watch(player: Player)
 			end
 			task.wait()
 		end
+		-- 세계에 놓인 바로 뒤에 엔진이 몸 크기(배율)를 맞추고 시작 자리로 옮긴다. 그 뒤에 손대도록 한 박자 더 기다린다.
+		task.wait()
+		if player.Character ~= character then
+			return
+		end
 		refresh(player)
 	end)
 	refresh(player)

@@ -91,6 +91,27 @@ export type Step = {
 	sticker: number?, -- 이 번호의 스티커를 줍는다
 }
 
+-- 바닥 색종이 한 장. 네모(w, d, yaw) 또는 원판(r). 겹(layer)이 높을수록 위에 놓인다.
+export type GroundShape = {
+	disc: boolean,
+	x: number,
+	z: number,
+	w: number,
+	d: number,
+	yaw: number,
+	layer: number,
+	color: { number },
+}
+
+-- 바닥 색종이를 실제 파트로 풀어 쓴 것.
+export type GroundPart = {
+	disc: boolean,
+	size: { number }, -- 네모: {w, 두께, d}. 원판: {두께, 지름, 지름}
+	at: { number }, -- 가운데 {x, y, z}
+	yaw: number,
+	color: { number },
+}
+
 export type Page = {
 	index: number,
 	name: string,
@@ -105,6 +126,7 @@ export type Page = {
 	mechs: { MechDef },
 	stickers: { StickerDef },
 	solution: { Step },
+	ground: { GroundShape }?, -- 바닥에 깐 색종이(보이기만 한다. 규칙과는 상관없다)
 }
 
 -- 서버가 들고 있는 장치 상태.

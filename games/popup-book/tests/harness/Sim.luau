@@ -269,14 +269,21 @@ function Sim:replicate()
 		end
 		-- 자기 캐릭터의 위치는 클라이언트가 정하고 서버가 받는다.
 		-- 다만 서버가 캐릭터를 옮겼으면(PivotTo) 그 자리가 클라이언트에 전해진다.
+		-- 고정된(Anchored) 파트는 늘 서버의 것이다: 클라이언트가 고정된 몸을 옮겨도 서버로 가지 않는다.
+		-- (화면 쪽에서만 고정한 경우도 같다. 그 화면의 물리 계산에서 빠지므로 움직임을 보내지 않는다.)
+		-- 서버가 바꾼 Anchored 는 클라이언트로 전해지고, 클라이언트가 바꾼 Anchored 는 서버로 가지 않는다.
 		if owner.character and owner.serverCharacter then
 			local root = owner.character:FindFirstChild("HumanoidRootPart")
 			local serverRoot = owner.serverCharacter:FindFirstChild("HumanoidRootPart")
 			if root and serverRoot then
+				if owner.lastServerAnchored ~= serverRoot.Anchored then
+					owner.lastServerAnchored = serverRoot.Anchored
+					root.Anchored = serverRoot.Anchored
+				end
 				if owner.lastServerCFrame and serverRoot.CFrame ~= owner.lastServerCFrame then
 					root.CFrame = serverRoot.CFrame
 					owner.teleports = (owner.teleports or 0) + 1
-				else
+				elseif not root.Anchored and not serverRoot.Anchored then
 					serverRoot.CFrame = root.CFrame
 				end
 				owner.lastServerCFrame = serverRoot.CFrame
@@ -311,7 +318,22 @@ function Sim:replicate()
 					local from = owner.serverCharacter:FindFirstChild("HumanoidRootPart")
 					local to = mirrorCharacter:FindFirstChild("HumanoidRootPart")
 					if from and to then
-						to.CFrame = from.CFrame
+						-- 서버의 값이 바뀌었을 때만 보낸다. 고정된 몸은 서버가 옮기지 않는 한 새 자리가 오지 않으므로,
+						-- 보는 화면이 그 몸을 제 화면에서만 옮겨 그릴 수 있다.
+						viewer.sent = viewer.sent or {}
+						local sent = viewer.sent[owner.serverPlayer]
+						if not sent or sent.character ~= owner.serverCharacter then
+							sent = { character = owner.serverCharacter }
+							viewer.sent[owner.serverPlayer] = sent
+						end
+						if sent.cframe ~= from.CFrame then
+							sent.cframe = from.CFrame
+							to.CFrame = from.CFrame
+						end
+						if sent.anchored ~= from.Anchored then
+							sent.anchored = from.Anchored
+							to.Anchored = from.Anchored
+						end
 					end
 				end
 			end

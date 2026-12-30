@@ -5,31 +5,81 @@
 
 local Types = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Types"))
 
+local Ground = require(script.Parent:WaitForChild("Ground"))
+
 local function p(piece: string, x: number, z: number, yaw: number?, scale: number?): Types.PieceDef
 	return { piece = piece, at = { x, 0, z }, yaw = yaw, scale = scale }
 end
 
 local pieces: { Types.PieceDef } = {
+	-- 배경막: 화산
+	p("Volcano", -38, -54.5, nil, 1.5),
+	p("Volcano", 40, -54, nil, 1.3),
+	{ piece = "Cloud", at = { -66, 40, -54 }, scale = 0.9 },
+	{ piece = "Cloud", at = { 6, 50, -54 }, scale = 1.1 },
 	-- 무너진 성터
 	p("CastleWall", -56, -48),
 	p("CastleWall", 56, -48),
-	p("CastleTower", -76, -46),
-	p("CastleTower", 76, -46),
+	p("CastleTower", -76, -46, nil, 1.2),
+	p("CastleTower", 76, -46, nil, 1.2),
 	p("Banner", -40, -46),
 	p("Banner", 40, -46),
+	p("Lantern", -30, -40),
+	p("Lantern", 30, -40),
+	-- 불꽃
+	p("Flame", -66, -40, nil, 1.6),
+	p("Flame", 66, -40, nil, 1.6),
+	p("Flame", -24, -47, nil, 1.3),
+	p("Flame", 24, -47, nil, 1.3),
+	p("Flame", -77, -22),
+	p("Flame", 77, -20),
+	p("Flame", -78, 12, nil, 1.2),
+	p("Flame", 78, 8, nil, 1.2),
+	p("Flame", -46, 50, nil, 0.8),
+	p("Flame", 50, 51, nil, 0.8),
+	-- 바위
 	p("Rock", -44, 12),
 	p("Rock", 44, 12),
 	p("Rock", 0, 36),
-	p("Rock", -70, -10),
-	p("Rock", 70, -10),
-	p("Bush", -72, 48),
-	p("Bush", 70, 44),
+	p("Rock", -70, -8, nil, 1.3),
+	p("Rock", 70, -8, nil, 1.3),
+	p("Rock", -60, 50),
+	p("Rock", 70, 44, nil, 1.2),
+	p("Rock", -52, -38, nil, 0.8),
+	p("Rock", 50, -36, nil, 0.8),
 	p("Signpost", -52, 36),
-	p("Lantern", -30, -40),
-	p("Lantern", 30, -40),
-	{ piece = "Cloud", at = { -50, 30, -53 } },
-	{ piece = "Cloud", at = { 48, 32, -53 }, scale = 0.8 },
 }
+
+-- 바닥 색종이(보이기만 한다).
+local g = Ground.new()
+g:blob("scorch", 0, -73, -49, 73, 49, 5)
+g:discs("scorchDark", 1, { { -54, -22, 14 }, { 56, -20, 14 }, { -58, 34, 12 }, { 60, 32, 12 }, { 0, 46, 8 }, { 0, -30, 16 } })
+g:discs("scorchLight", 2, { { 0, 10, 30 } })
+g:bars("lava", 3, 1.2, {
+	{ -14, -6, 18, 40 },
+	{ 15, -5, 18, -42 },
+	{ 0, 6, 16, 90 },
+	{ -30, -20, 14, 14 },
+	{ 30, -20, 14, -14 },
+	{ -24, 20, 12, 62 },
+	{ 25, 22, 12, -60 },
+})
+g:bars(
+	"ember",
+	4,
+	0.7,
+	{ { -22, 2, 8, 100 }, { 22, 4, 8, 80 }, { -6, 20, 7, 30 }, { 8, 22, 7, -34 }, { -40, -14, 8, 120 }, { 40, -12, 8, 62 } }
+)
+g:discs("ember", 4, {
+	{ -34, 34, 1.4 },
+	{ 36, 30, 1.2 },
+	{ -12, 40, 1 },
+	{ 20, 44, 1.3 },
+	{ -60, 6, 1.2 },
+	{ 62, 4, 1.4 },
+	{ 46, -30, 1 },
+	{ -44, -32, 1.2 },
+})
 
 local page: Types.Page = {
 	index = 5,
@@ -81,6 +131,7 @@ local page: Types.Page = {
 		{ at = { 72, 1, -38 } },
 		{ at = { 0, 1, 16 }, when = { tabs = 2 } },
 	},
+	ground = g.list,
 	solution = {
 		{ sticker = 1 },
 		{ sticker = 2 },

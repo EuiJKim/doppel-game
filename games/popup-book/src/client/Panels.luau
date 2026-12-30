@@ -371,6 +371,7 @@ function Panels.start()
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	gui = Instance.new("ScreenGui")
 	gui.Name = "PopupPanels"
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 10
 	gui.Parent = playerGui

@@ -95,6 +95,37 @@ local function pageParts(page, snap, people)
 		local color = if hazard.kind == "water" then rgb(Theme.Ground.water) else rgb(Theme.Ground.gap)
 		table.insert(parts, box("Hazard", r[1], 0, r[2], r[3], 0.1, r[4], color))
 	end
+	for number, shape in Pages.groundParts(page.index) do
+		local rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
+		if shape.disc then
+			rot = { 0, -1, 0, 1, 0, 0, 0, 0, 1 }
+		elseif shape.yaw ~= 0 then
+			local c, s = math.cos(math.rad(shape.yaw)), math.sin(math.rad(shape.yaw))
+			rot = { round(c), 0, round(s), 0, 1, 0, round(-s), 0, round(c) }
+		end
+		table.insert(parts, {
+			name = "Paper" .. number,
+			shape = if shape.disc then "Cylinder" else "Block",
+			size = { round(shape.size[1]), round(shape.size[2]), round(shape.size[3]) },
+			cframe = {
+				round(shape.at[1]),
+				round(shape.at[2]),
+				round(shape.at[3]),
+				rot[1],
+				rot[2],
+				rot[3],
+				rot[4],
+				rot[5],
+				rot[6],
+				rot[7],
+				rot[8],
+				rot[9],
+			},
+			color = shape.color,
+			material = "SmoothPlastic",
+			canCollide = false,
+		})
+	end
 	for _, spot in people or {} do
 		person(parts, spot[1], spot[2], spot[3], spot[4] or { 232, 90, 70 })
 	end
@@ -102,7 +133,7 @@ local function pageParts(page, snap, people)
 	return parts
 end
 
-local CAMERA = { pos = { 0, 105, 150 }, look = { 0, 4, -6 }, fov = 40 }
+local CAMERA = { pos = { 0, 102, 142 }, look = { 0, 6, -7 }, fov = 40 }
 
 local written = {}
 local function write(name, items, parts, camera)

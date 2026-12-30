@@ -5,7 +5,7 @@
   "image": "이 폴더의 그림은 모두 AI 이미지 생성 모델이 만들었다. 비교용으로 줄였다(긴 변 512 이하, 모아 보기 한 장만 768)."
  },
  "counts": {
-  "game": 1,
+  "game": 2,
   "model": 11,
   "anim": 15,
   "image": 49,
@@ -19,7 +19,7 @@
    "label": "arrow-grow",
    "summary": "성문을 부수고 보스를 잡아 더 센 화살을 얻는다",
    "intro": "로블록스 게임이다. 활은 그대로이고 화살만 강해진다. 성문을 부수면 보스가 나오고, 보스가 확률로 다음 화살을 준다.",
-   "status": "첫 버전. 스튜디오에서 아직 실행해 보지 못함",
+   "status": "첫 버전에서 멈춤. 스튜디오에서 아직 실행해 보지 못함",
    "notice": "먼저 알아 둘 것: 이 게임은 로블록스 스튜디오에서 아직 한 번도 실행해 보지 못했다. 코드 검사와 흉내 엔진 위의 시험은 모두 통과했지만, 실제 화면과 소리, 저장, 결제는 스튜디오에서 처음 확인하게 된다. 자세한 범위는 아래 \"확인한 것과 확인하지 못한 것\"에 있다.",
    "tags": [
     "로블록스"
@@ -141,7 +141,313 @@
      "href": "https://github.com/EuiJKim/doppel-game/tree/main/games/arrow-grow"
     }
    ],
-   "search": "arrow-grow 화살 키우기 성문을 부수고 보스를 잡아 더 센 화살을 얻는다 첫 버전. 스튜디오에서 아직 실행해 보지 못함"
+   "search": "arrow-grow 화살 키우기 성문을 부수고 보스를 잡아 더 센 화살을 얻는다 첫 버전에서 멈춤. 스튜디오에서 아직 실행해 보지 못함"
+  },
+  {
+   "id": "game-popup-book",
+   "kind": "game",
+   "title": "팝업북 원정대",
+   "label": "popup-book",
+   "summary": "팝업북 위를 걸으며 종이 장치로 길을 열고 책장을 넘긴다. 1~4명 협동",
+   "intro": "커다란 팝업북 속을 걷는 협동 퍼즐 게임이다. 1~4명이 함께 한다. 탭을 당기고, 덮개를 들추고, 돌림판을 돌려 길을 연다. 다 풀면 넘김 탭에 모여 책장을 넘긴다. 다섯 쪽: 숲 → 풍차 언덕 → 바다 → 밤의 성 → 종이 용.",
+   "status": "첫 버전. 스튜디오에서 아직 실행해 보지 못함",
+   "notice": "",
+   "tags": [
+    "로블록스"
+   ],
+   "thumb": "thumbs/game/popup-book/dragon_FoldAway.webp",
+   "tw": 480,
+   "th": 270,
+   "media": [
+    {
+     "src": "media/game/popup-book/dragon_FoldAway.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 26,
+     "thumb": "thumbs/game/popup-book/dragon_FoldAway.webp"
+    },
+    {
+     "src": "media/game/popup-book/dragon_FoldSegment1.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 11,
+     "thumb": "thumbs/game/popup-book/dragon_FoldSegment1.webp"
+    },
+    {
+     "src": "media/game/popup-book/dragon_FoldSegment2.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 11,
+     "thumb": "thumbs/game/popup-book/dragon_FoldSegment2.webp"
+    },
+    {
+     "src": "media/game/popup-book/dragon_FoldSegment3.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 11,
+     "thumb": "thumbs/game/popup-book/dragon_FoldSegment3.webp"
+    },
+    {
+     "src": "media/game/popup-book/dragon_Idle.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 30,
+     "thumb": "thumbs/game/popup-book/dragon_Idle.webp"
+    },
+    {
+     "src": "media/game/popup-book/dragon_Slam.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 28,
+     "thumb": "thumbs/game/popup-book/dragon_Slam.webp"
+    },
+    {
+     "src": "media/game/popup-book/dragon_Wind.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 32,
+     "thumb": "thumbs/game/popup-book/dragon_Wind.webp"
+    },
+    {
+     "src": "media/game/popup-book/page1_draft.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page1_draft.webp"
+    },
+    {
+     "src": "media/game/popup-book/page1_draft_folding.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page1_draft_folding.webp"
+    },
+    {
+     "src": "media/game/popup-book/page1_folding.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page1_folding.webp"
+    },
+    {
+     "src": "media/game/popup-book/page1_rising.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page1_rising.webp"
+    },
+    {
+     "src": "media/game/popup-book/page1_solved.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page1_solved.webp"
+    },
+    {
+     "src": "media/game/popup-book/page1_start.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page1_start.webp"
+    },
+    {
+     "src": "media/game/popup-book/page2_folding.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page2_folding.webp"
+    },
+    {
+     "src": "media/game/popup-book/page2_solved.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page2_solved.webp"
+    },
+    {
+     "src": "media/game/popup-book/page2_start.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page2_start.webp"
+    },
+    {
+     "src": "media/game/popup-book/page3_folding.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page3_folding.webp"
+    },
+    {
+     "src": "media/game/popup-book/page3_solved.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page3_solved.webp"
+    },
+    {
+     "src": "media/game/popup-book/page3_start.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page3_start.webp"
+    },
+    {
+     "src": "media/game/popup-book/page4_folding.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page4_folding.webp"
+    },
+    {
+     "src": "media/game/popup-book/page4_rising.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page4_rising.webp"
+    },
+    {
+     "src": "media/game/popup-book/page4_solved.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page4_solved.webp"
+    },
+    {
+     "src": "media/game/popup-book/page4_start.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page4_start.webp"
+    },
+    {
+     "src": "media/game/popup-book/page5_dragon_rest.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page5_dragon_rest.webp"
+    },
+    {
+     "src": "media/game/popup-book/page5_dragon_slam.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page5_dragon_slam.webp"
+    },
+    {
+     "src": "media/game/popup-book/page5_start.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page5_start.webp"
+    },
+    {
+     "src": "media/game/popup-book/pieces_common_forest.webp",
+     "w": 1280,
+     "h": 642,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/pieces_common_forest.webp"
+    },
+    {
+     "src": "media/game/popup-book/pieces_dragon_env.webp",
+     "w": 1280,
+     "h": 429,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/pieces_dragon_env.webp"
+    },
+    {
+     "src": "media/game/popup-book/pieces_sea_castle.webp",
+     "w": 1280,
+     "h": 642,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/pieces_sea_castle.webp"
+    },
+    {
+     "src": "media/game/popup-book/pieces_windmill.webp",
+     "w": 1280,
+     "h": 429,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/pieces_windmill.webp"
+    },
+    {
+     "src": "media/game/popup-book/stickers.webp",
+     "w": 1280,
+     "h": 389,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/stickers.webp"
+    }
+   ],
+   "flags": {
+    "approx": true
+   },
+   "approx_note": "docs/preview/ 의 그림은 로블록스 화면이 아니라 스튜디오 없이 그린 근사 그림이다. 게임이 쓰는 것과 같은 조각 자료와 배치를 다른 그리기 도구로 그렸다. docs/concept/ 의 그림은 이미지 생성 도구로 만든 컨셉 그림이다.",
+   "badge": "",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "Rojo 빌드, Lune 시험 (게임 폴더의 tools/)"
+      ],
+      [
+       "미리보기",
+       "스튜디오 없이 그린 근사 그림"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "게임 코드",
+       "Luau 141개 파일, 13,318줄"
+      ],
+      [
+       "시험 코드",
+       "Luau 14개 파일 (tests/)"
+      ],
+      [
+       "미리보기",
+       "31장"
+      ],
+      [
+       "빌드 파일",
+       "PopupBook.rbxl · 204.9 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "README (여는 방법, 확인 범위)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/games/popup-book/README.md"
+    },
+    {
+     "label": "팝업북 원정대 설계",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/games/popup-book/docs/design.md"
+    },
+    {
+     "label": "게임 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/games/popup-book"
+    }
+   ],
+   "search": "popup-book 팝업북 원정대 팝업북 위를 걸으며 종이 장치로 길을 열고 책장을 넘긴다. 1~4명 협동 첫 버전. 스튜디오에서 아직 실행해 보지 못함"
   },
   {
    "id": "model-rock",
@@ -347,11 +653,11 @@
       ],
       [
        "EditableMesh 자료 (Luau)",
-       "9.3 KB"
+       "9.4 KB"
       ],
       [
        "파트 조합 (Luau)",
-       "3.1 KB"
+       "3.2 KB"
       ],
       [
        "파트 조합 (JSON)",
@@ -2157,7 +2463,7 @@
      "rows": [
       [
        "LUAU",
-       "4.5 KB"
+       "4.6 KB"
       ]
      ]
     }
@@ -2330,7 +2636,7 @@
      "h": 150,
      "caption": "GIF 미리보기",
      "animated": true,
-     "frames": 22
+     "frames": 23
     }
    ],
    "flags": {
@@ -2516,7 +2822,7 @@
       ],
       [
        "silhouette",
-       "0.817"
+       "0.831"
       ],
       [
        "silhouette_frame",
@@ -2640,7 +2946,7 @@
       ],
       [
        "silhouette",
-       "0.812"
+       "0.822"
       ],
       [
        "silhouette_frame",
@@ -2744,15 +3050,15 @@
       ],
       [
        "한 프레임 최대 회전(도)",
-       "61.76"
+       "60.25"
       ],
       [
        "peakRatio",
-       "5.185"
+       "4.409"
       ],
       [
        "antiRatio",
-       "0.222"
+       "0.207"
       ],
       [
        "antiTime",
@@ -2776,11 +3082,11 @@
       ],
       [
        "arc_ratio",
-       "11.0014"
+       "10.2279"
       ],
       [
        "silhouette",
-       "0.768"
+       "0.777"
       ],
       [
        "silhouette_frame",
@@ -2797,7 +3103,7 @@
      "rows": [
       [
        "LUAU",
-       "15.4 KB"
+       "16.8 KB"
       ]
      ]
     }
@@ -2917,7 +3223,7 @@
       ],
       [
        "silhouette",
-       "0.87"
+       "0.882"
       ],
       [
        "silhouette_frame",
@@ -3034,7 +3340,7 @@
       ],
       [
        "silhouette",
-       "0.543"
+       "0.556"
       ],
       [
        "silhouette_frame",
@@ -3051,7 +3357,7 @@
      "rows": [
       [
        "LUAU",
-       "14.8 KB"
+       "14.9 KB"
       ]
      ]
     }
@@ -3300,7 +3606,7 @@
      "rows": [
       [
        "LUAU",
-       "0.9 KB"
+       "1.0 KB"
       ]
      ]
     }

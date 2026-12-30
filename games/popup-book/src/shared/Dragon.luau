@@ -62,11 +62,12 @@ end
 function Dragon.hits(state: DragonState, x: number, z: number): boolean
 	if state.attack == "slam" then
 		local dx, dz = x - state.tx, z - state.tz
-		return dx * dx + dz * dz <= D.slamRadius * D.slamRadius
+		local radius = D.slamRadius - D.mercy
+		return dx * dx + dz * dz <= radius * radius
 	elseif state.attack == "windL" then
-		return x < 0 and x >= -D.windSpan
+		return x < -D.mercy and x >= -D.windSpan + D.mercy
 	end
-	return x >= 0 and x <= D.windSpan
+	return x >= D.mercy and x <= D.windSpan - D.mercy
 end
 
 local function enter(state: DragonState, phase: string, now: number, seconds: number)

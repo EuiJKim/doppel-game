@@ -163,6 +163,15 @@ test("책장 넘기기: 종이비행기에 타고, 옛 쪽이 눕고, 새 쪽이
 	end
 	t.eq(Flight.planeCount(), 2, "종이비행기 두 대")
 	t.eq(#workspace.PopupPlanes:GetChildren(), 2, "종이비행기 모델 두 개")
+	-- 다른 사람의 화면에서도 내가 떠 있다(고정된 몸의 움직임은 복제되지 않으므로 각 화면이 모두를 그린다).
+	local mirrorOfA = b.mirrors[a.serverPlayer].Character
+	t.ok(
+		mirrorOfA.HumanoidRootPart.CFrame.Position.Y > 20,
+		"다른 화면에서 본 내 몸도 떠 있다: " .. mirrorOfA.HumanoidRootPart.CFrame.Position.Y
+	)
+	local mineOnA, mineOnB = a:root().CFrame.Position, mirrorOfA.HumanoidRootPart.CFrame.Position
+	t.ok((mineOnA - mineOnB).Magnitude < 0.5, "두 화면에서 같은 자리에 떠 있다")
+	t.eq(a.serverCharacter.HumanoidRootPart.Anchored, true, "서버가 몸을 고정했다")
 	-- 옛 쪽의 조각들이 눕는다: 나무 하나를 지켜본다.
 	local tree = workspace.PopupPage.Page1:FindFirstChild("PineL") or workspace.PopupPage.Page1:FindFirstChild("PineS")
 	t.ok(tree, "지켜볼 나무")
@@ -191,7 +200,21 @@ test("책장 넘기기: 종이비행기에 타고, 옛 쪽이 눕고, 새 쪽이
 	t.ok(Bot.waitPage(sim, 2, 10), "놀 수 있다")
 	t.eq(Flight.isHolding(), false, "몸이 풀렸다")
 	t.eq(Flight.planeCount(), 0, "종이비행기를 치웠다")
-	local _ = b
+	local page2 = Pages.get(2)
+	for _, client in clients do
+		local serverRoot = client.serverCharacter.HumanoidRootPart
+		t.eq(serverRoot.Anchored, false, "서버가 몸을 풀었다")
+		t.eq(client:root().Anchored, false, "화면에서도 풀렸다")
+		local x, y, z = client:feet()
+		t.ok(
+			math.abs(x - page2.start[1]) < 12 and math.abs(z - page2.start[2]) < 12 and math.abs(y) < 0.5,
+			"새 쪽의 시작점에 내렸다"
+		)
+		local at = serverRoot.CFrame.Position
+		t.ok(math.abs(at.X - x) < 0.1 and math.abs(at.Z - z) < 0.1, "서버가 보는 자리도 같다")
+	end
+	local seenA = b.mirrors[a.serverPlayer].Character.HumanoidRootPart.CFrame.Position
+	t.ok(math.abs(seenA.Y - a:root().CFrame.Position.Y) < 0.5, "다른 화면에서도 내려와 있다")
 end)
 
 test("늦게 들어온 사람도 같은 쪽, 같은 장치 상태를 본다", function(t)
@@ -291,6 +314,25 @@ test("구겨짐: 물에 빠지거나 쪽 밖으로 떨어지면 그 쪽의 시�
 	t.ok(client:sees("물에 젖어 구겨졌어요"), "알림")
 	t.eq(Bot.book(sim).page, 1, "쪽은 그대로")
 	sim:run(1.2)
+	-- 높은 곳에서 뛰어내려 닿는 순간 몸이 잠깐 내려앉는 것은 떨어진 것으로 보지 않는다.
+	local before = client.teleports or 0
+	client:standAt(-60, -0.6, 30)
+	sim:run(0.5)
+	client:standAt(-60, -1.5, 30)
+	sim:run(0.06)
+	client:standAt(-60, 0, 30)
+	sim:run(0.5)
+	t.eq(client.teleports or 0, before, "잠깐 내려앉은 것으로는 구겨지지 않는다")
+	-- 죽은 캐릭터는 몸이 바닥을 뚫고 떨어진다. 그것을 떨어짐으로 보지 않는다.
+	local humanoid = client.serverCharacter:FindFirstChildOfClass("Humanoid")
+	humanoid.Health = 0
+	client:standAt(-60, -30, 30)
+	sim:run(1)
+	t.eq(client.teleports or 0, before, "죽은 몸은 옮기지 않는다")
+	t.eq(client:sees("쪽 밖으로 떨어졌어요"), false, "떨어졌다는 알림도 없다")
+	humanoid.Health = 100
+	client:standAt(-60, 0, 30)
+	sim:run(0.3)
 	client:standAt(0, -6, 80) -- 쪽 밖, 책상 쪽으로 떨어짐
 	t.ok(sim:runUntil(atStart, 2), "떨어지면 시작점으로")
 	sim:run(0.2)
@@ -701,4 +743,60 @@ test("스튜디오에서는 시험용 '다음 쪽' 요청이 된다(실제 서�
 	sim2:run(3)
 	t.eq(Bot.book(sim2).page, 1, "실제 서버: 그대로")
 	t.eq(Bot.book(sim2).phase, "play", "실제 서버: 넘기지 않는다")
+end)
+
+test("검토에서 나온 것: 뛰는 높이, 보호막, 버튼 자리, 힌트 칸, 단축키", function(t)
+	local sim, client = Bot.start(t, {})
+	local Config = Bot.shared(sim, "Config")
+	-- 뛰는 높이: 장소 파일의 설정이 규칙 계산이 믿는 값과 같아야 한다.
+	-- (CharacterUseJumpPower 의 기본값은 true 이고, 그때는 JumpPower 50 으로 약 6.4 스터드를 뛴다.)
+	local starter = sim.server.dm:GetService("StarterPlayer")
+	local gravity = sim.server.dm:GetService("Workspace").Gravity or 196.2
+	local usePower = starter.CharacterUseJumpPower
+	if usePower == nil then
+		usePower = true
+	end
+	local height = if usePower then (starter.CharacterJumpPower or 50) ^ 2 / (2 * gravity) else starter.CharacterJumpHeight
+	t.near(height, Config.Body.jumpHeight, 0.01, "실제 뛰는 높이 = 규칙이 믿는 높이")
+	t.near(gravity, Config.Body.gravity, 0.01, "중력")
+	t.near(starter.CharacterWalkSpeed or 16, Config.Body.walkSpeed, 0.01, "걷는 속도")
+	-- 보호막: SpawnLocation.Duration 이 0 이 아니면(기본 10초) 태어날 때마다 ForceField 가 붙는다.
+	local spawns = 0
+	for _, item in sim.server.dm:GetService("Workspace"):GetDescendants() do
+		if item.ClassName == "SpawnLocation" then
+			spawns += 1
+			t.eq(item.Duration, 0, "보호막을 만들지 않는다")
+		end
+	end
+	t.eq(spawns, 1, "태어나는 자리는 하나")
+	-- 수첩·꾸미기 버튼: 오른쪽 위(로블록스 접속자 목록 자리)가 아니라 왼쪽 가운데.
+	local buttons = client:find(Bot.HUD .. "Buttons")
+	t.eq(buttons.AnchorPoint.X, 0, "왼쪽에 붙는다")
+	t.eq(buttons.Position.X.Scale, 0, "왼쪽")
+	t.eq(buttons.Position.Y.Scale, 0.5, "세로 가운데(위는 채팅, 아래는 터치 조이스틱)")
+	-- 힌트 칸은 두 줄이 들어간다(글자 16, 줄 높이 약 19).
+	local hint = client:find(Bot.HUD .. "Hint")
+	t.ok(hint.Size.Y.Offset >= 2 * 19 + 12, "두 줄 높이")
+	t.eq(hint.TextWrapped, true, "줄바꿈")
+	for index = 1, 5 do
+		local text = Bot.shared(sim, "Pages").get(index).hint
+		-- 한글 한 자를 넉넉히 16px 로 쳐도 두 줄 안에 들어간다.
+		t.ok(utf8.len(text) * 16 <= 2 * (hint.Size.X.Offset - 16), index .. "쪽 힌트가 두 줄에 들어간다")
+	end
+	-- 단축키
+	local Panels = client:require("ReplicatedStorage.Client.Panels")
+	client:keyPress(Enum.KeyCode.B)
+	sim:run(0.2)
+	t.eq(Panels.current(), "book", "B 로 수첩")
+	Panels.close()
+	client:keyPress(Enum.KeyCode.N)
+	sim:run(0.2)
+	t.eq(Panels.current(), "shop", "N 으로 꾸미기")
+	Panels.close()
+	client:keyPress(Enum.KeyCode.ButtonY)
+	sim:run(0.2)
+	t.eq(Panels.current(), "book", "게임패드 Y 로 수첩")
+	-- 화면틀은 형제 순서(Sibling)로 겹친다.
+	t.eq(client:gui().PopupHud.ZIndexBehavior, Enum.ZIndexBehavior.Sibling, "HUD")
+	t.eq(client:gui().PopupPanels.ZIndexBehavior, Enum.ZIndexBehavior.Sibling, "창")
 end)

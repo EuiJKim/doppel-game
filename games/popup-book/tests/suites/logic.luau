@@ -300,3 +300,68 @@ test("조각 이름과 크기 표가 조각 자료와 맞는다", function(t)
 	t.ok(checked >= 50, "견준 조각 수: " .. checked)
 	local _ = R
 end)
+
+test("바닥 색종이: 쪽 안에 있고, 다른 색끼리 같은 높이에서 겹치지 않는다", function(t)
+	local m = modules(t)
+	local Pages, Ground = m.Pages, nil
+	local sim = t.sim({})
+	local world = sim.engine:createWorld("server", sim.placeBytes)
+	Ground = sim.engine:requirePath(world, "ReplicatedStorage.Shared.Pages.Ground")
+	for index = 1, 5 do
+		local page = Pages.get(index)
+		local shapes = page.ground
+		local parts = Pages.groundParts(index)
+		t.between(#parts, 30, 160, index .. "쪽의 바닥 색종이 수")
+		t.eq(#parts, #shapes, "한 장이 파트 하나")
+		local tops = {}
+		for number, part in parts do
+			local top = part.at[2] + (if part.disc then part.size[1] else part.size[2]) / 2
+			t.between(top, 0.02, 0.25, "윗면 높이")
+			t.ok(tops[top] == nil, "윗면 높이가 서로 다르다")
+			tops[top] = true
+			local shape = shapes[number]
+			local reach = math.max(shape.w, shape.d) / 2
+			t.ok(
+				math.abs(shape.x) + (if shape.disc then reach else shape.w / 2) <= 80.01 or shape.yaw ~= 0,
+				index .. "쪽 " .. number .. "번이 쪽 안에 있다(x)"
+			)
+			t.ok(
+				math.abs(shape.z) + (if shape.yaw ~= 0 then 0 else shape.d / 2) <= 55.01,
+				index .. "쪽 " .. number .. "번이 쪽 안에 있다(z)"
+			)
+		end
+		-- 같은 겹에서 색이 다른 두 장이 겹치면 윗면이 거의 같은 높이라 깜빡거린다.
+		local function radius(shape)
+			return if shape.disc then shape.w / 2 else math.sqrt(shape.w ^ 2 + shape.d ^ 2) / 2
+		end
+		local function overlaps(a, b)
+			if a.disc or b.disc or a.yaw ~= 0 or b.yaw ~= 0 then
+				if a.disc and not b.disc and b.yaw == 0 then
+					local dx = math.max(math.abs(a.x - b.x) - b.w / 2, 0)
+					local dz = math.max(math.abs(a.z - b.z) - b.d / 2, 0)
+					return dx * dx + dz * dz < (a.w / 2) ^ 2
+				elseif b.disc and not a.disc and a.yaw == 0 then
+					local dx = math.max(math.abs(a.x - b.x) - a.w / 2, 0)
+					local dz = math.max(math.abs(a.z - b.z) - a.d / 2, 0)
+					return dx * dx + dz * dz < (b.w / 2) ^ 2
+				end
+				return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2) < radius(a) + radius(b)
+			end
+			return math.abs(a.x - b.x) < (a.w + b.w) / 2 and math.abs(a.z - b.z) < (a.d + b.d) / 2
+		end
+		local clashes = {}
+		for i = 1, #shapes do
+			for j = i + 1, #shapes do
+				local a, b = shapes[i], shapes[j]
+				if a.layer == b.layer and a.color ~= b.color and overlaps(a, b) then
+					table.insert(clashes, string.format("%d-%d(겹 %d)", i, j, a.layer))
+				end
+			end
+		end
+		t.eq(table.concat(clashes, " "), "", index .. "쪽: 같은 겹에서 겹치는 다른 색")
+		-- 물·골짜기 칠(윗면 0.1)과 같은 높이인 장이 없다.
+		t.ok(Ground.top(1, 200) < 0.1 and Ground.top(2, 1) > 0.1, "물 칠과 높이가 다르다")
+		-- 조각 수는 30~60개
+		t.between(#page.pieces, 30, 62, index .. "쪽의 조각 수")
+	end
+end)

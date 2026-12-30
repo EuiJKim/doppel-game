@@ -102,8 +102,13 @@ test("내려찍기는 겨냥한 사람 쪽 정해진 거리에 떨어지고, 반
 	-- 겨냥한 방향
 	local want = math.atan2(20 - D.at[1], 10 - D.at[3])
 	t.near(math.atan2(dx, dz), want, 0.01, "겨냥한 사람 쪽")
-	t.eq(Dragon.hits(state, state.tx + D.slamRadius - 0.1, state.tz), true, "반경 안")
-	t.eq(Dragon.hits(state, state.tx + D.slamRadius + 0.1, state.tz), false, "반경 밖")
+	t.eq(Dragon.hits(state, state.tx + D.slamRadius - D.mercy - 0.1, state.tz), true, "반경 안")
+	t.eq(
+		Dragon.hits(state, state.tx + D.slamRadius - D.mercy + 0.1, state.tz),
+		false,
+		"그림자 가장자리는 봐준다(서버가 보는 자리가 늦으므로)"
+	)
+	t.ok(D.mercy >= 1 and D.mercy <= D.slamRadius / 3, "봐주는 폭")
 	-- 예고 중에 반경 안으로 들어온 사람이 맞는다(판정은 그 순간의 자리로 한다).
 	targets[2].x, targets[2].z = state.tx + 1, state.tz
 	hit = Dragon.step(state, state.untilAt + 0.01, targets, 4)
@@ -118,13 +123,13 @@ test("바람은 쪽의 반쪽을 쓴다(왼쪽, 오른쪽 번갈아)", function(
 	local Dragon = m.Dragon
 	local state = Dragon.new(0, true)
 	state.attack = "windL"
-	t.eq(Dragon.hits(state, -1, 0), true, "왼쪽 바람: 왼쪽은 맞는다")
+	t.eq(Dragon.hits(state, -3, 0), true, "왼쪽 바람: 왼쪽은 맞는다")
 	t.eq(Dragon.hits(state, -46, 0), false, "왼쪽 바람: 띠 바깥은 안전")
-	t.eq(Dragon.hits(state, -44, 0), true, "왼쪽 바람: 띠 안은 맞는다")
+	t.eq(Dragon.hits(state, -42, 0), true, "왼쪽 바람: 띠 안은 맞는다")
 	t.eq(Dragon.hits(state, 1, 0), false, "왼쪽 바람: 오른쪽은 안전")
 	state.attack = "windR"
 	t.eq(Dragon.hits(state, -1, 0), false, "오른쪽 바람: 왼쪽은 안전")
-	t.eq(Dragon.hits(state, 1, 0), true, "오른쪽 바람: 오른쪽은 맞는다")
+	t.eq(Dragon.hits(state, 3, 0), true, "오른쪽 바람: 오른쪽은 맞는다")
 end)
 
 test("탭은 쉬는 동안에만 당겨지고, 세 번이면 접힌다. 쉬는 시간은 사람 수로 정해진다", function(t)
