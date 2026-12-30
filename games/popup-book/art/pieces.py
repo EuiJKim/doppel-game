@@ -220,7 +220,7 @@ def pull_tab(p):
     q = Paper("q")
     q.rect(0, 0, 6, 8, 0.25, CREAM, 0.5)
     q.rect(0, 0, 5, 7, 0.65, CORAL, 0.3)
-    q.rect(0, 3.0, 5, 0.5, 0.82, shade(CORAL, 0.8), 0.06)  # 접는 금
+    q.rect(0, 3.0, 4.9, 0.5, 0.82, shade(CORAL, 0.8), 0.06)  # 접는 금
     a = Paper("a")
     _arrow(a, 4.6, 3.0, 0.9, WHITE)
     q.add(a, euler(0, 0, 180), (0, -0.4, 0))
@@ -273,11 +273,11 @@ def paper_plane(p):
     top.tri(0, -6, 10, 12, 0, WHITE, 0.4, name="SolidWing")
     for part in top.k.parts:
         part["collide"] = True
-    top.tri(0, -6, 2.4, 11.5, 0.23, shade(CREAM, 0.9), 0.08)
+    top.tri(0, -5.9, 2.4, 11.4, 0.23, shade(CREAM, 0.9), 0.08)
     top.rect(0, -1.5, 0.4, 9, 0.26, CORAL, 0.08)
     p.add(top, LAY, (0, 2.78, 0))
     under = Paper("u")
-    under.tri(0, -6, 7, 9, 0, shade(CREAM, 0.85), 0.2)
+    under.tri(0, -5.8, 7, 9, 0, shade(CREAM, 0.85), 0.2)
     p.add(under, LAY, (0, 2.48, 0))
     keel = Paper("k")  # zy 평면: (z, y)
     keel.tri3((-6, 2.4), (6, 2.4), (4.5, 0), 0, CREAM, 0.6)
@@ -406,7 +406,7 @@ def gate(p):
         p.rect(sx * 7, 14.1, 6, 1.0, F, d, 0.3)
         p.rect(sx * 7, 0.6, 6, 1.2, F, d, 0.3)
         _banner(p, sx * 7, 12.6, 2.6, 6.0, F)
-    p.rect(0, 13.6, 20, 3.2, M, CREAM)  # 상인방
+    p.rect(0, 13.6, 19.9, 3.2, M, CREAM)  # 상인방
     p.rect(0, 12.5, 9.2, 1.0, F, d, 0.3)
     p.tri(0, 15.2, 12, 2.8, M, CREAM)
     p.tri(0, 15.2, 9, 2.1, F, d, 0.3)
@@ -504,7 +504,7 @@ def cloud(p):
 
 @piece("CloudBridge", 20, 2, 8, solid=True, note="구름 다리. 윗면 y=2")
 def cloud_bridge(p):
-    p.box((18, 1.2, 8), (0, 1.3, 0), WHITE, "SolidCore", True)
+    p.box((18, 1.2, 7.9), (0, 1.3, 0), WHITE, "SolidCore", True)
     p.box((17, 0.1, 7), (0, 1.95, 0), shade(CREAM, 1.3), "SolidTop", True)
     for i in range(6):
         p.cyl(8, 2.0, (-9 + 3.6 * i, 1.0, 0), "z", WHITE if i % 2 else shade(CREAM, 0.95))
@@ -676,10 +676,10 @@ def rock_island(p):
 def pier(p):
     for i in range(6):
         p.box((2.9, 0.8, 8), (-7.5 + 3 * i, 2.6, 0), WOOD if i % 2 == 0 else shade(WOOD, 1.18), f"SolidPlank{i + 1}", True)
-    p.box((18, 0.3, 7), (0, 2.05, 0), shade(WOOD, 0.7))
+    p.box((17.8, 0.3, 6.8), (0, 2.05, 0), shade(WOOD, 0.7))
     for x in (-8, 0, 8):
         for z in (-3, 3):
-            p.box((1.0, 2.2, 1.0), (x, 1.1, z), shade(WOOD, 0.6))
+            p.box((1.0, 2.1, 1.0), (x, 1.05, z), shade(WOOD, 0.6))
 
 
 # ================================================================== 성
@@ -730,9 +730,9 @@ def castle_gate(p):
     for sx in (-1, 1):
         p.rect(sx * 6, 7.5, 4, 15, M, SLATE)
         p.rect(sx * 6.2, 7.6, 3.6, 15.2, B, d)
-        p.rect(sx * 4.4, 6.2, 0.8, 12.4, F, CREAM, 0.3)
+        p.rect(sx * 4.4, 6.7, 0.8, 10.6, F, CREAM, 0.3)
         p.rect(sx * 6, 0.7, 4, 1.4, F, shade(STONE, 0.85), 0.3)
-    p.rect(0, 13.6, 16, 3.2, M, SLATE)
+    p.rect(0, 13.6, 15.9, 3.2, M, SLATE)
     p.rect(0, 12.4, 9.6, 0.8, F, CREAM, 0.3)
     p.rect(0, 13.5, 2.0, 1.6, F, CREAM, 0.3)  # 쐐기돌
     p.rect(0, 15.7, 16, 1.4, F, CREAM)
@@ -747,7 +747,7 @@ def drawbridge(p):
     for i in range(5):
         p.box((7.4, 0.3, 3.8), (0, 0.85, -8 + 4 * i), shade(WOOD, 0.9) if i % 2 == 0 else WOOD)
     for sx in (-1, 1):
-        p.cyl(0.3, 1.2, (sx * 3.2, 0.85, 8.6), "y", MUSTARD)
+        p.cyl(0.3, 1.2, (sx * 3.2, 0.88, 8.6), "y", MUSTARD)
 
 
 @piece("Lantern", 3, 5, note="불빛 파트 이름은 Glow")
@@ -942,7 +942,7 @@ def book_cover(p):
 def desk(p):
     p.box((400, 4, 300), (0, -5, 0), shade(WOOD, 0.8), "SolidDesk", True)
     for i in range(5):
-        p.box((400, 0.05, 0.8), (0, -2.98, -120 + 60 * i), shade(WOOD, 0.6))
+        p.box((399.6, 0.05, 0.8), (0, -2.98, -120 + 60 * i), shade(WOOD, 0.6))
 
 
 @piece("DeskLamp", 30, 60, 30, note="책상 위의 등불. 불빛 파트 이름은 Glow")
@@ -954,14 +954,14 @@ def desk_lamp(p):
         for sz in (-1, 1):
             p.box((2.6, 32, 2.6), (sx * 10, 20, sz * 10), dk)
     for a in (40, -40):
-        p.box((27, 1.4, 0.6), (0, 20, 10.6), dk, rot=(0, 0, a * 1.45))
-        p.box((0.6, 1.4, 27), (10.6, 20, 0), dk, rot=(a * 1.45, 0, 0))
+        p.box((27, 1.4, 0.6), (0, 20, 10.6 + a * 0.002), dk, rot=(0, 0, a * 1.45))
+        p.box((0.6, 1.4, 27), (10.6 + a * 0.002, 20, 0), dk, rot=(a * 1.45, 0, 0))
     p.box((30, 3, 30), (0, 37.5, 0), dk)
     for i, s in enumerate((24, 17, 10)):
         p.box((s, 3.4, s), (0, 40.7 + 3.4 * i, 0), dk if i != 1 else shade(WOOD, 0.55))
-    p.box((1.6, 10.8, 1.6), (-5, 54.6, 0), dk)
-    p.box((1.6, 10.8, 1.6), (5, 54.6, 0), dk)
-    p.box((11.6, 1.6, 1.6), (0, 59.2, 0), dk)
+    p.box((1.6, 10.2, 1.6), (-5, 54.3, 0), dk)
+    p.box((1.6, 10.2, 1.6), (5, 54.3, 0), dk)
+    p.box((12.0, 1.6, 1.8), (0, 59.2, 0), dk)
 
 
 # ------------------------------------------------------------------ 쓰기

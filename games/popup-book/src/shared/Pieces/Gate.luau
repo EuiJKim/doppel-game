@@ -28,7 +28,7 @@ return {
 		{ name = "Wedge18", shape = "Wedge", size = { 0.3, 0.8697, 0.9663 }, cframe = { 7.65, 7.77, 0.51, 0, 0.668965, 0.743294, 0, 0.743294, -0.668965, -1, 0, 0 }, color = { 232, 90, 70 }, material = "SmoothPlastic", canCollide = false },
 		{ name = "Wedge19", shape = "Wedge", size = { 0.3, 0.8697, 0.7827 }, cframe = { 8.3, 7.185, 0.51, 0, 0.668965, -0.743294, 0, 0.743294, 0.668965, 1, 0, 0 }, color = { 232, 90, 70 }, material = "SmoothPlastic", canCollide = false },
 		{ name = "Block20", shape = "Block", size = { 1.092, 1.092, 0.2 }, cframe = { 7, 10.32, 0.814, 0.707107, -0.707107, 0, 0.707107, 0.707107, 0, 0, 0, 1 }, color = { 252, 248, 240 }, material = "SmoothPlastic", canCollide = false },
-		{ name = "Block21", shape = "Block", size = { 20, 3.2, 0.4 }, cframe = { 0, 13.6, 0.068, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 244, 236, 216 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Block21", shape = "Block", size = { 19.9, 3.2, 0.4 }, cframe = { 0, 13.6, 0.068, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 244, 236, 216 }, material = "SmoothPlastic", canCollide = false },
 		{ name = "Block22", shape = "Block", size = { 9.2, 1, 0.3 }, cframe = { 0, 12.5, 0.522, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 195, 189, 173 }, material = "SmoothPlastic", canCollide = false },
 		{ name = "Wedge23", shape = "Wedge", size = { 0.4, 2.8, 6 }, cframe = { -3, 16.6, 0.076, 0, 0, 1, 0, 1, 0, -1, 0, 0 }, color = { 244, 236, 216 }, material = "SmoothPlastic", canCollide = false },
 		{ name = "Wedge24", shape = "Wedge", size = { 0.4, 2.8, 6 }, cframe = { 3, 16.6, 0.076, 0, 0, -1, 0, 1, 0, 1, 0, 0 }, color = { 244, 236, 216 }, material = "SmoothPlastic", canCollide = false },

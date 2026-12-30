@@ -81,6 +81,10 @@ def check_one(spec, kit) -> list[str]:
                 out.append(f"{name}: 가장 높은 충돌 파트({top['name']})의 윗면이 평평하지 않다(넓이 {area:.1f})")
     elif solids:
         out.append(f"{name}: 딛는 조각이 아닌데 충돌 파트가 있다")
+    over = validate.coplanar_overlaps(kit)
+    if over:
+        txt = ", ".join(f"{kit.parts[a]['name']}#{a}~{kit.parts[b]['name']}#{b}({ar:.2f})" for a, b, ar in over[:4])
+        out.append(f"{name}: 같은 평면에 겹친 면 {len(over)}곳: {txt}")
     rep = validate.check_kit(kit)
     for i in rep.issues:
         if i.level == "error":
