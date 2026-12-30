@@ -37,19 +37,21 @@ def _tile(base, marks, C):
 
 
 def ground1(frames, C):
-    """돌바닥: 칸의 이음 금(아래와 오른쪽의 어두운 선)과 닳은 모서리(밝은 점). 가장 흔한 바닥이라 사각형을 아낀다."""
-    return _tile("violet_deep", [(0, 15, 16, 1, "ink"), (15, 0, 1, 15, "ink"), (1, 1, 2, 1, "violet")], C)
+    """돌바닥(민무늬): 닳은 점 둘. 게임은 바닥을 색 판 하나로 깔고 장식 타일만 드문드문 얹으므로, 타일 가장자리에 이음 금을 두지 않는다."""
+    return _tile("violet_deep", [(2, 3, 2, 1, "violet"), (11, 11, 1, 1, "violet")], C)
 
 
 def ground2(frames, C):
-    """돌바닥: 이음 금과 갈라진 금."""
-    return _tile("violet_deep", [(0, 15, 16, 1, "ink"), (15, 0, 1, 15, "ink"), (4, 5, 1, 2, "ink"), (5, 7, 2, 1, "ink"), (11, 3, 2, 1, "violet")], C)
+    """돌바닥 장식: 갈라진 금과 떨어진 돌 조각. 가장자리 2칸은 비워 어디에 놓아도 민바닥과 이어진다."""
+    return _tile("violet_deep", [(4, 3, 1, 2, "ink"), (5, 5, 1, 2, "ink"), (6, 7, 3, 1, "ink"), (9, 8, 1, 3, "ink"), (10, 11, 2, 1, "ink"),
+                                 (7, 4, 2, 1, "violet"), (11, 9, 2, 1, "violet"), (3, 11, 2, 2, "violet")], C)
 
 
 def ground3(frames, C):
-    """돌바닥: 이음 금과 이끼 점."""
-    return _tile("violet_deep", [(0, 15, 16, 1, "ink"), (15, 0, 1, 15, "ink"), (2, 3, 2, 1, "teal_dark"), (3, 4, 1, 1, "teal_dark"),
-                                 (11, 10, 1, 1, "teal_dark"), (8, 6, 1, 1, "violet")], C)
+    """돌바닥 장식: 이끼 무더기와 짧은 금."""
+    return _tile("violet_deep", [(3, 4, 3, 1, "teal_dark"), (4, 5, 3, 1, "teal_dark"), (5, 3, 1, 1, "teal"), (10, 10, 2, 1, "teal_dark"),
+                                 (11, 11, 2, 1, "teal_dark"), (12, 4, 1, 1, "teal_dark"), (8, 8, 1, 2, "ink"), (9, 10, 1, 1, "ink"),
+                                 (3, 11, 1, 1, "violet")], C)
 
 
 def path(frames, C):

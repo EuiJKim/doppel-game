@@ -204,18 +204,18 @@
   "w": 16,
   "h": 16,
   "frames": 1,
-  "rects": 7,
-  "bytes": 539,
+  "rects": 9,
+  "bytes": 547,
   "limit": 60,
-  "colors": 3
+  "colors": 2
  },
  {
   "name": "TileGround2",
   "w": 16,
   "h": 16,
   "frames": 1,
-  "rects": 14,
-  "bytes": 619,
+  "rects": 26,
+  "bytes": 757,
   "limit": 60,
   "colors": 3
  },
@@ -224,10 +224,10 @@
   "w": 16,
   "h": 16,
   "frames": 1,
-  "rects": 17,
-  "bytes": 672,
+  "rects": 24,
+  "bytes": 770,
   "limit": 60,
-  "colors": 4
+  "colors": 5
  },
  {
   "name": "TilePath",

@@ -36,15 +36,19 @@ def draw(sc, extra=(), texts=(), beam=None, caption=""):
         ImageDraw.Draw(ov).polygon([(x + cell, oy + cell), (x - cell, oy + sc["rows"] * cell), (x + 3 * cell, oy + sc["rows"] * cell)], fill=(196, 38, 58, 70))
         img = Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
     d = ImageDraw.Draw(img)
-    rb.draw_text(d, (img.width - 96, oy - 22), "근사 미리보기", (170, 160, 190), 13)  # 위 줄과 판 사이의 빈 띠
-    if caption:
-        rb.draw_text(d, (8, oy - 23), caption, (253, 230, 138), 14)
+    # 위 줄과 판 사이의 빈 띠 왼쪽에 적는다(오른쪽은 게임이 "10연속!" 같은 글을 띄운다)
+    rb.draw_text(d, (8, oy - 23), "[근사 미리보기] " + caption, (253, 230, 138), 13)
     return img
 
 
 def strip(sc, sprites=(), keep_texts=True):
+    """그림 몇 종을 뺀다. rects 의 after(앞의 layers 수)는 빠진 만큼 당긴다."""
     sc = copy.deepcopy(sc)
-    sc["layers"] = [it for it in sc["layers"] if it["sprite"] not in sprites]
+    keep = [it["sprite"] not in sprites for it in sc["layers"]]
+    for r in sc.get("rects", []):
+        n = max(0, min(len(keep), int(r.get("after", 0) or 0)))
+        r["after"] = sum(keep[:n])
+    sc["layers"] = [it for it, k in zip(sc["layers"], keep) if k]
     if not keep_texts:
         sc["texts"] = [t for t in sc["texts"] if t["y"] < 0]  # 위 줄(골드·체력)만 남긴다
     return sc
