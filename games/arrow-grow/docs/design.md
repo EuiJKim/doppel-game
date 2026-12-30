@@ -1,6 +1,6 @@
 # 화살 키우기: 첫 버전 설계
 
-2026-12-29에 정한 내용이다. 게임 파일과 코드는 [`roblox/arrow`](../../roblox/arrow/README.md)에 있다.
+2026-12-29에 정한 내용이다. 게임 파일과 코드는 [`games/arrow-grow`](../README.md)에 있다.
 
 ## 한 줄
 
