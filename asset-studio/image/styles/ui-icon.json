@@ -1,0 +1,20 @@
+{
+  "name": "ui-icon",
+  "description": "인벤토리·상점·버튼용 아이콘. 투명 배경, 굵은 외곽선",
+  "prefix": "A single game UI icon.",
+  "suffix": "Chunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements.",
+  "defaults": {
+    "model": "gpt-image-2.6-flare",
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent",
+    "output_format": "png"
+  },
+  "post": [
+    "clean_alpha",
+    "trim:pad=16",
+    "pad_square",
+    "fit:size=256"
+  ],
+  "notes": "투명 출력의 불투명 부분 알파가 252~253 으로 나온다. clean_alpha 로 255 로 붙인다."
+}

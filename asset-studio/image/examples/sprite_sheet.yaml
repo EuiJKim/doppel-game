@@ -1,0 +1,21 @@
+# 달리기 8프레임 시트. 프레임마다 자세를 적어 주는 것이 핵심이다.
+# 만든 뒤: ../../.venv/bin/python ../post.py sheet ../out/sprites/fox_run.png --cols 4 --rows 2 --out ../out/sprites/fox_run_atlas
+out: ../out/sprites
+jobs:
+  - name: fox_run
+    style: sprite-sheet
+    model: sunburst
+    quality: low
+    size: 1024x640
+    prompt: >-
+      A small round orange fox character with a big tail, run cycle facing right.
+      Exactly 4 columns by 2 rows, 8 frames.
+      Frame 1: contact, front legs stretched forward, back legs stretched back.
+      Frame 2: body low, legs gathering under the body.
+      Frame 3: legs crossed under the body.
+      Frame 4: push off, body rising.
+      Frame 5: fully airborne, all legs tucked.
+      Frame 6: front legs reaching forward.
+      Frame 7: front legs landing.
+      Frame 8: back legs swinging forward.
+      The tail and ears bounce with the motion.

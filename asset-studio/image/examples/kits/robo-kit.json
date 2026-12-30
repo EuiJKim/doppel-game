@@ -1,0 +1,9 @@
+{
+  "name": "robo-kit",
+  "description": "예제 키트: 장난감 같은 로우폴리 로봇 세계. 한 게임의 모든 그림에 같은 문구와 참조 그림을 붙인다.",
+  "style_text": "Art direction: stylized toy-like low-poly 3D render look, faceted surfaces, soft studio lighting, matte materials, rounded friendly shapes.",
+  "palette_text": "Color palette: warm white, dark gray, golden yellow accents, cyan glow, saddle brown leather.",
+  "references": ["robo-ref.jpg"],
+  "reference_note": "Use the attached image only as an art style reference: match its rendering style, materials, lighting and color palette. Draw the new subject described below, not the reference character.",
+  "defaults": {"model": "gpt-image-2.6-flare", "quality": "low"}
+}

@@ -1,0 +1,12 @@
+# 바닥 타일 텍스처 세트. 만든 뒤 seam_repair.py 로 이음매를 재고 고친다.
+out: ../out/tiles
+concurrency: 4
+defaults:
+  style: lowpoly-texture
+  model: flare
+  quality: low
+jobs:
+  - {name: grass,  prompt: "short green meadow grass with a few tiny yellow flowers"}
+  - {name: sand,   prompt: "warm beach sand with gentle ripples and a few small shells"}
+  - {name: planks, prompt: "worn wooden floor planks running left to right, with nails and knots"}
+  - {name: lava,   prompt: "dark cracked volcanic rock with thin glowing orange lava cracks"}

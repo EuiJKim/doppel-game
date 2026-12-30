@@ -1,0 +1,14 @@
+{
+  "name": "concept-art",
+  "description": "분위기·환경·캐릭터 컨셉 아트",
+  "prefix": "Game concept art.",
+  "suffix": "Stylized painterly look with clear shapes and readable silhouettes, strong lighting and color mood, suitable as a reference for building a low-poly 3D game world. No text, no watermark, no UI.",
+  "defaults": {
+    "model": "gpt-image-2.6-sunburst",
+    "size": "1536x1024",
+    "quality": "medium",
+    "output_format": "png"
+  },
+  "post": [],
+  "notes": ""
+}

@@ -1,0 +1,15 @@
+{
+  "name": "lowpoly-texture",
+  "description": "로우폴리 3D 모델에 입히는 손그림 타일 텍스처",
+  "prefix": "Seamless tileable game texture, flat top-down orthographic view.",
+  "suffix": "Hand-painted stylized look with broad brush strokes and soft color variation, suited to low-poly 3D models. Even flat lighting, no cast shadows, no perspective, no vignette, no border, no text. Pattern detail is evenly distributed and the edges wrap so the image repeats without visible seams.",
+  "defaults": {
+    "model": "gpt-image-2.6-flare",
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "opaque",
+    "output_format": "png"
+  },
+  "post": [],
+  "notes": "만든 뒤 post.py seam 으로 이음매 수치를 본다. 2.0 을 넘으면 examples/seam_repair.py 로 고친다."
+}
