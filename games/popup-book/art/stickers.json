@@ -1,0 +1,152 @@
+[
+ {
+  "name": "Acorn",
+  "title": "도토리",
+  "page": 1,
+  "source": "stickers_src/acorn.png",
+  "rects": 25,
+  "colors": 2,
+  "cells": 281,
+  "bytes": 1152
+ },
+ {
+  "name": "Mushroom",
+  "title": "버섯",
+  "page": 1,
+  "source": "stickers_src/mushroom.png",
+  "rects": 57,
+  "colors": 6,
+  "cells": 344,
+  "bytes": 2209
+ },
+ {
+  "name": "Fox",
+  "title": "여우",
+  "page": 1,
+  "source": "stickers_src/fox.png",
+  "rects": 61,
+  "colors": 5,
+  "cells": 333,
+  "bytes": 2373
+ },
+ {
+  "name": "Sheep",
+  "title": "양",
+  "page": 2,
+  "source": "stickers_src/sheep.png",
+  "rects": 29,
+  "colors": 3,
+  "cells": 277,
+  "bytes": 1308
+ },
+ {
+  "name": "Sunflower",
+  "title": "해바라기",
+  "page": 2,
+  "source": "stickers_src/sunflower.png",
+  "rects": 48,
+  "colors": 6,
+  "cells": 241,
+  "bytes": 1941
+ },
+ {
+  "name": "Windmill",
+  "title": "풍차",
+  "page": 2,
+  "source": "stickers_src/windmill.png",
+  "rects": 59,
+  "colors": 5,
+  "cells": 265,
+  "bytes": 2315
+ },
+ {
+  "name": "Shell",
+  "title": "조개",
+  "page": 3,
+  "source": "stickers_src/shell.png",
+  "rects": 118,
+  "colors": 6,
+  "cells": 369,
+  "bytes": 4302
+ },
+ {
+  "name": "Anchor",
+  "title": "닻",
+  "page": 3,
+  "source": "stickers_src/anchor.png",
+  "rects": 49,
+  "colors": 4,
+  "cells": 179,
+  "bytes": 1905
+ },
+ {
+  "name": "Seagull",
+  "title": "갈매기",
+  "page": 3,
+  "source": "stickers_src/seagull.png",
+  "rects": 35,
+  "colors": 5,
+  "cells": 158,
+  "bytes": 1525
+ },
+ {
+  "name": "Crown",
+  "title": "왕관",
+  "page": 4,
+  "source": "stickers_src/crown.png",
+  "rects": 43,
+  "colors": 4,
+  "cells": 264,
+  "bytes": 1782
+ },
+ {
+  "name": "Lantern",
+  "title": "등불",
+  "page": 4,
+  "source": "stickers_src/lantern.png",
+  "rects": 55,
+  "colors": 6,
+  "cells": 231,
+  "bytes": 2134
+ },
+ {
+  "name": "Shield",
+  "title": "방패",
+  "page": 4,
+  "source": "stickers_src/shield.png",
+  "rects": 80,
+  "colors": 5,
+  "cells": 327,
+  "bytes": 2945
+ },
+ {
+  "name": "DragonScale",
+  "title": "용 비늘",
+  "page": 5,
+  "source": "stickers_src/scale.png",
+  "rects": 82,
+  "colors": 6,
+  "cells": 240,
+  "bytes": 3039
+ },
+ {
+  "name": "Flame",
+  "title": "불꽃",
+  "page": 5,
+  "source": "stickers_src/flame.png",
+  "rects": 72,
+  "colors": 5,
+  "cells": 299,
+  "bytes": 2735
+ },
+ {
+  "name": "PaperCrane",
+  "title": "종이학",
+  "page": 5,
+  "source": "stickers_src/crane.png",
+  "rects": 59,
+  "colors": 6,
+  "cells": 214,
+  "bytes": 2322
+ }
+]

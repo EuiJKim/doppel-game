@@ -1,0 +1,29 @@
+# 스티커 15종(쪽마다 3개). 실행: ../../../asset-studio/.venv/bin/python ../../../asset-studio/image/batch.py stickers.yaml
+# 그림은 art/mosaic.py 가 색 사각형 모자이크로 바꾼다. 그래서 단순하고 평평한 색면으로 주문한다.
+out: out/stickers
+kit: kits/popup-kit.json
+concurrency: 8
+max_calls: 80   # 장부 전체 기준이다. 이 작업을 시작할 때 장부가 60이었다(60 + 이번 몫 20)
+defaults:
+  model: flare
+  quality: low
+  size: 1024x1024
+  background: transparent
+  output_format: png
+  post: ["clean_alpha", "trim:pad=8", "pad_square", "fit:size=256"]
+jobs:
+  - {name: acorn,     prompt: "STICKER ICON, not a scene: one single flat cut-paper acorn, brown nut with a darker cap. Straight front view, centered, large, built from 3 to 5 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: mushroom,  prompt: "STICKER ICON, not a scene: one single flat cut-paper mushroom, coral red cap with three cream dots, cream stem. Straight front view, centered, large, built from 3 to 5 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: fox,       prompt: "STICKER ICON, not a scene: one single flat cut-paper fox head, coral orange face, cream cheeks, navy nose, two pointed ears. Straight front view, centered, large, built from 4 to 6 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: sheep,     prompt: "STICKER ICON, not a scene: one single flat cut-paper sheep, fluffy cream body, navy face and legs. Side view, centered, large, built from 3 to 5 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: sunflower, prompt: "STICKER ICON, not a scene: one single flat cut-paper sunflower head, mustard yellow petals, brown round center, short green stem with one leaf. Straight front view, centered, large, built from 4 to 6 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: windmill,  prompt: "STICKER ICON, not a scene: one single flat cut-paper windmill, cream tower, coral red roof, four mustard blades in an X. Straight front view, centered, large, built from 4 to 6 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: shell,     prompt: "STICKER ICON, not a scene: one single flat cut-paper scallop seashell, coral pink fan shape with cream ribs. Straight front view, centered, large, built from 3 to 5 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: anchor,    prompt: "STICKER ICON, not a scene: one single flat cut-paper ship anchor, thick navy blue shape with a mustard ring on top. Straight front view, centered, large, built from 2 to 4 big flat color shapes, bold thick simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: seagull,   prompt: "STICKER ICON, not a scene: one single flat cut-paper seagull flying, white body, gray wing tips, mustard beak, wings spread in a wide V. Side view, centered, large, built from 3 to 5 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: crown,     prompt: "STICKER ICON, not a scene: one single flat cut-paper royal crown, mustard yellow with three points and three coral red jewels. Straight front view, centered, large, built from 3 to 5 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: lantern,   prompt: "STICKER ICON, not a scene: one single flat cut-paper hanging lantern, navy frame, glowing mustard yellow window, small ring on top. Straight front view, centered, large, built from 3 to 5 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: shield,    prompt: "STICKER ICON, not a scene: one single flat cut-paper heater shield, navy blue with a wide coral red diagonal stripe and a mustard border. Straight front view, centered, large, built from 3 to 5 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: scale,     prompt: "STICKER ICON, not a scene: one single flat cut-paper dragon scale, a pointed teardrop shield shape, coral red with a mustard yellow inner layer and a darker red ridge. Straight front view, centered, large, built from 3 to 4 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: flame,     prompt: "STICKER ICON, not a scene: one single flat cut-paper flame, coral red outer flame, mustard yellow middle, cream core. Straight front view, centered, large, built from 3 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
+  - {name: crane,     prompt: "STICKER ICON, not a scene: one single origami paper crane, teal with lighter teal folded facets, wings up. Side view, centered, large, built from 4 to 6 big flat color shapes, bold simple silhouette, no tiny details, no text, no book, no page, no ground, transparent background."}
