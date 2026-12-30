@@ -1,6 +1,6 @@
 """상자 인형 미리보기. 골격의 상자(box)와 뼈 선을 직교 투영으로 그린다(Pillow 만 쓴다).
 
-색: 왼쪽 = 파랑, 오른쪽 = 빨강, 가운데 = 회색. 캐릭터는 -Z 를 본다.
+색: 왼쪽 = 파랑, 오른쪽 = 빨강, 가운데 = 회색. 캐릭터는 -Z 를 본다(+Z 를 보는 골격은 front="+z" 를 준다).
 보는 방향 yaw: 90 = 캐릭터의 오른쪽에서(화면 오른쪽이 앞), 180 = 정면, 135 = 앞-오른쪽 비스듬히.
 """
 from __future__ import annotations
@@ -13,6 +13,7 @@ from .skeleton import Skeleton
 FACES = [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)]
 COLORS = {"L": (70, 120, 220), "R": (220, 90, 70), "C": (150, 150, 160)}
 VIEWS = {"side": (90, 0), "front": (180, 0), "three": (135, 18), "top": (180, 89)}
+FRONTS = {"-z": 0.0, "+z": 180.0}  # 캐릭터의 앞 -> yaw 에 더할 값
 
 
 def camera(yaw: float, pitch: float):
@@ -34,8 +35,11 @@ def bounds_of(skel: Skeleton, rots, poss=None, scales=None):
     return lo, hi
 
 
-def render_frame(skel: Skeleton, rot, pos=None, scale=None, view="side", size=(220, 220), bounds=None, label=None, bones=True):
+def render_frame(skel: Skeleton, rot, pos=None, scale=None, view="side", size=(220, 220), bounds=None, label=None, bones=True, front="-z"):
+    if front not in FRONTS:
+        raise ValueError(f'front 는 "-z" 나 "+z" 다: {front!r}')
     yaw, pitch = VIEWS[view] if isinstance(view, str) else view
+    yaw += FRONTS[front]
     right, up, c = camera(yaw, pitch)
     lo, hi = bounds if bounds is not None else bounds_of(skel, rot, pos, scale)
     center = (lo + hi) / 2
@@ -96,7 +100,7 @@ def render_frame(skel: Skeleton, rot, pos=None, scale=None, view="side", size=(2
     return img
 
 
-def render_sheet(skel, rots, poss=None, scales=None, frames=None, views=("side", "three"), cell=(200, 200), labels=None, path=None):
+def render_sheet(skel, rots, poss=None, scales=None, frames=None, views=("side", "three"), cell=(200, 200), labels=None, path=None, front="-z"):
     """고른 프레임들을 가로로, 보는 방향을 세로로 늘어놓은 한 장짜리 그림."""
     n = rots.shape[0]
     frames = list(range(n)) if frames is None else list(frames)
@@ -105,14 +109,14 @@ def render_sheet(skel, rots, poss=None, scales=None, frames=None, views=("side",
     for r, v in enumerate(views):
         for c, f in enumerate(frames):
             lab = labels[c] if labels else f"f{f}"
-            im = render_frame(skel, rots[f], None if poss is None else poss[f], None if scales is None else scales[f], v, cell, b, lab if r == 0 else None)
+            im = render_frame(skel, rots[f], None if poss is None else poss[f], None if scales is None else scales[f], v, cell, b, lab if r == 0 else None, front=front)
             sheet.paste(im, (c * cell[0], r * cell[1]))
     if path:
         sheet.save(path, optimize=True)
     return sheet
 
 
-def render_gif(skel, rots, poss=None, scales=None, fps=30.0, path="out.gif", views=("side", "three"), cell=(160, 160), step=2, loop=True, colors=24):
+def render_gif(skel, rots, poss=None, scales=None, fps=30.0, path="out.gif", views=("side", "three"), cell=(160, 160), step=2, loop=True, colors=24, front="-z"):
     """GIF 로 저장한다. step 프레임마다 하나씩 그려 파일을 작게 한다."""
     n = rots.shape[0]
     b = bounds_of(skel, rots, poss, scales)
@@ -121,7 +125,7 @@ def render_gif(skel, rots, poss=None, scales=None, fps=30.0, path="out.gif", vie
     for f in idx:
         fr = Image.new("RGB", (cell[0] * len(views), cell[1]), (255, 255, 255))
         for c, v in enumerate(views):
-            im = render_frame(skel, rots[f], None if poss is None else poss[f], None if scales is None else scales[f], v, cell, b, bones=False)
+            im = render_frame(skel, rots[f], None if poss is None else poss[f], None if scales is None else scales[f], v, cell, b, bones=False, front=front)
             fr.paste(im, (c * cell[0], 0))
         ims.append(fr.quantize(colors=colors, dither=Image.Dither.NONE))
     ims[0].save(path, save_all=True, append_images=ims[1:], duration=int(round(1000 * step / fps)), loop=0, optimize=True, disposal=1)

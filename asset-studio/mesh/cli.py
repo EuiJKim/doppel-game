@@ -1,8 +1,8 @@
 """명령줄 도구.  asset-studio 폴더에서:  .venv/bin/python -m mesh <명령>
 
   list                               만들 수 있는 모델 종류
-  make <종류> [--seed N] [--tris N] [--out 폴더] [--formats fbx,glb,...] [--atlas] [--preview] [--set 이름=값 ...]
-  preview <종류> [--seed N] [--turntable] [--out 파일.png]
+  make <종류> [--seed N] [--tris N] [--out 폴더] [--formats fbx,glb,...] [--atlas] [--preview] [--front=+z] [--set 이름=값 ...]
+  preview <종류> [--seed N] [--turntable] [--front=+z] [--out 파일.png]
   samples [--out 폴더]               견본 전부를 다시 만들고 표(samples/README.md)를 쓴다
   check <partkit.json>               파트 조합 파일 검사
   approx <종류> [--cells N]          메시를 상자 파트로 어림한 결과를 미리보기로 저장
@@ -51,7 +51,7 @@ def cmd_make(a):
         print(f"  {fmt:10s} {size:8d} 바이트  {path}")
     if a.preview:
         p = os.path.join(out, "preview.png")
-        preview.compare(asset.mesh, asset.kit, p)
+        preview.compare(asset.mesh, asset.kit, p, front=a.front)
         print("  미리보기  ", p)
     return 0 if (rm.ok and rk.ok) else 1
 
@@ -62,9 +62,9 @@ def cmd_preview(a):
     asset = build.make(a.kind, seed=a.seed, tris=a.tris, **_params(a.set))
     out = a.out or os.path.join(HERE, "out", f"{a.kind}_{a.seed}_{'turn' if a.turntable else 'views'}.png")
     if a.turntable:
-        preview.turntable(asset.mesh, out)
+        preview.turntable(asset.mesh, out, front=a.front)
     else:
-        preview.compare(asset.mesh, asset.kit, out)
+        preview.compare(asset.mesh, asset.kit, out, front=a.front)
     print(out)
 
 
@@ -108,6 +108,8 @@ def main(argv=None):
         p.add_argument("--out", default=None)
         p.add_argument("--set", nargs="*", default=[], help="생성기 매개변수, 예: --set height=20 tiers=4")
         p.set_defaults(fn=fn)
+        if name in ("make", "preview"):
+            p.add_argument("--front", choices=("-z", "+z"), default="-z", help="미리보기에서 모델의 앞이 보는 쪽. 등호로 붙여 쓴다: --front=+z")
         if name == "make":
             p.add_argument("--formats", default=ALL_FORMATS)
             p.add_argument("--atlas", action="store_true", help="면 색을 팔레트 텍스처로 옮긴다")

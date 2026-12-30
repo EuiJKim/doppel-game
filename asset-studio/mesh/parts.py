@@ -5,7 +5,7 @@
 
 좌표: 로블록스 기준. 스터드, Y 가 위. 모델 원점은 보통 바닥 가운데(y=0 이 땅).
 회전: rot=(rx, ry, rz) 도 단위. 로블록스 CFrame.Angles(rx, ry, rz) 와 같은 뜻 (R = Rx·Ry·Rz).
-      또는 rot=orient(up="+z", back="-x") 처럼 3x3 행렬을 바로 줄 수 있다.
+      또는 rot=orient(up="+z", back="-x") 처럼 3x3 행렬(또는 수 9개)을 바로 줄 수 있다.
 
 기본 도형의 방향 (크기 size=(sx, sy, sz), 가운데가 원점):
   Block        상자.
@@ -70,6 +70,34 @@ def orient(up: str = "+y", back: str = "+z") -> np.ndarray:
     return np.stack([np.cross(u, b), u, b], axis=1)
 
 
+# 그림을 xy 평면(앞면 +Z)에 그린 뒤 통째로 돌릴 때 쓰는 회전
+LAY = orient(up="-z", back="+y")  # 눕히기: (x, y, z) -> (x, z, -y). 앞면이 위를 본다
+SIDE = orient(up="+y", back="-x")  # 옆으로 세우기: (x, y, z) -> (-z, y, x). 그림의 x 가 세계의 z 가 된다
+
+
+def as_rot(rot) -> np.ndarray:
+    """(rx, ry, rz) 도, 3x3 행렬, 행 순서로 늘어놓은 수 9개 가운데 무엇이든 3x3 회전 행렬로."""
+    a = np.array(rot, float)
+    if a.shape == (3,):
+        return euler(*a)
+    if a.shape not in ((3, 3), (9,)):
+        raise ValueError(f"회전은 각 3개(도), 3x3 행렬, 수 9개 가운데 하나여야 한다: 모양 {a.shape}")
+    m = a.reshape(3, 3)
+    if not np.allclose(m @ m.T, np.eye(3), atol=1e-4) or np.linalg.det(m) < 0:
+        raise ValueError("회전 행렬이 올바르지 않다 (뒤집힘·늘어남 금지)")
+    return m
+
+
+def _point3(p) -> np.ndarray:
+    """2차원 점은 z=0 평면의 점으로 본다."""
+    a = np.array(p, float)
+    if a.shape == (2,):
+        return np.append(a, 0.0)
+    if a.shape != (3,):
+        raise ValueError(f"점은 (x, y) 나 (x, y, z) 다: {p}")
+    return a
+
+
 def _hull(points: np.ndarray):
     from scipy.spatial import ConvexHull
 
@@ -125,9 +153,7 @@ class Kit:
         size = [float(s) for s in size]
         if min(size) <= 0:
             raise ValueError(f"{name or shape}: 크기는 0보다 커야 한다 {size}")
-        if rot_matrix is None and np.ndim(rot) == 2:
-            rot_matrix = rot
-        r = np.array(rot_matrix, float) if rot_matrix is not None else euler(*rot)
+        r = np.array(rot_matrix, float) if rot_matrix is not None else as_rot(rot)
         self.parts.append(
             {
                 "name": name or f"{shape}{len(self.parts) + 1}",
@@ -155,7 +181,7 @@ class Kit:
     def cylinder(self, length, diameter, pos=(0, 0, 0), axis="y", rot=(0, 0, 0), color="#a0a0a0", material="Plastic", name=None, transparency=0.0, collide=True):
         """axis: 원기둥이 서는 방향 'x' | 'y' | 'z'. rot 은 그 다음에 더 돌린다."""
         base = {"x": euler(0, 0, 0), "y": euler(0, 0, 90), "z": euler(0, 90, 0)}[axis]
-        r = euler(*rot) @ base
+        r = as_rot(rot) @ base
         return self._add("Cylinder", (length, diameter, diameter), pos, rot, color, material, name, transparency, collide, rot_matrix=r)
 
     def ball(self, diameter, pos=(0, 0, 0), color="#a0a0a0", material="Plastic", name=None, transparency=0.0, collide=True):
@@ -175,14 +201,60 @@ class Kit:
             self._add("CornerWedge", size, spin @ local + np.array(pos, float), None, color, material, f"{name or 'Pyramid'}{len(self.parts) + 1}", 0.0, collide, rot_matrix=spin @ r)
         return self
 
+    def tri(self, a, b, c, thickness=0.2, color="#a0a0a0", material="Plastic", name=None, transparency=0.0, collide=True):
+        """아무 삼각형이나 얇은 판으로. 가장 긴 변에 수선을 내려 직각삼각형 둘(쐐기 둘)로 나눈다.
+
+        점은 (x, y) 또는 (x, y, z). 세 점을 지나는 평면이 판의 두께 가운데다. 직각삼각형이면 쐐기 하나로 끝날 수 있다.
+        """
+        pts = [_point3(p) for p in (a, b, c)]
+        i = int(np.argmax([np.linalg.norm(pts[(k + 1) % 3] - pts[k]) for k in range(3)]))
+        p, q, top = pts[i], pts[(i + 1) % 3], pts[(i + 2) % 3]  # pq 가 가장 긴 변
+        length = float(np.linalg.norm(q - p))
+        if length < 1e-9:
+            raise ValueError(f"{name or 'tri'}: 세 점이 한곳에 있다")
+        u = (q - p) / length
+        foot = p + u * float((top - p) @ u)  # 수선의 발
+        rise = top - foot
+        h = float(np.linalg.norm(rise))
+        if h < 1e-6 * length:
+            raise ValueError(f"{name or 'tri'}: 세 점이 한 직선 위에 있다")
+        y = rise / h
+        for end in (p, q):
+            leg = end - foot
+            ln = float(np.linalg.norm(leg))
+            if ln < 1e-6 * length:
+                continue
+            z = -leg / ln  # 쐐기의 세로 벽(+Z)이 수선의 발을 향한다
+            r = np.stack([np.cross(y, z), y, z], axis=1)
+            self._add("Wedge", (thickness, h, ln), foot + rise / 2 + leg / 2, None, color, material, name, transparency, collide, rot_matrix=r)
+        return self
+
+    def strip(self, p, q, width, thickness=0.2, normal=(0, 0, 1), color="#a0a0a0", material="Plastic", name=None, transparency=0.0, collide=True):
+        """두 점을 잇는 얇은 띠(상자 하나). normal: 띠의 넓은 면이 볼 방향(띠와 나란하면 안 된다)."""
+        p, q = _point3(p), _point3(q)
+        length = float(np.linalg.norm(q - p))
+        if length < 1e-9:
+            raise ValueError(f"{name or 'strip'}: 두 점이 같다")
+        x = (q - p) / length
+        n = np.array(normal, float)
+        z = n - x * float(n @ x)
+        if np.linalg.norm(z) < 1e-6 * max(np.linalg.norm(n), 1e-9):
+            raise ValueError(f"{name or 'strip'}: normal 이 띠와 나란하다")
+        z = z / np.linalg.norm(z)
+        r = np.stack([x, np.cross(z, x), z], axis=1)
+        return self._add("Block", (length, width, thickness), (p + q) / 2, None, color, material, name, transparency, collide, rot_matrix=r)
+
     def attach(self, name, pos=(0, 0, 0), rot=(0, 0, 0)):
         """붙임점(Attachment). 예: 무기의 손잡이 위치."""
-        self.attachments.append({"name": name, "pos": np.array(pos, float), "rot": euler(*rot)})
+        self.attachments.append({"name": name, "pos": np.array(pos, float), "rot": as_rot(rot)})
         return self
 
     def add(self, other: "Kit", pos=(0, 0, 0), rot=(0, 0, 0), prefix: str | None = None):
-        """다른 Kit 을 통째로 옮겨 붙인다."""
-        r = euler(*rot)
+        """다른 Kit 의 파트를 통째로 옮겨 붙인다. rot 은 각 3개(도), 3x3 행렬, 수 9개 가운데 하나.
+
+        붙임점(attachments)은 옮기지 않는다.
+        """
+        r = as_rot(rot)
         p = np.array(pos, float)
         for part in other.parts:
             q = dict(part)
@@ -200,6 +272,22 @@ class Kit:
         for a in self.attachments:
             a["pos"] = a["pos"] + off
         return self
+
+    def rotate(self, rot):
+        """원점을 중심으로 통째로 돌린다. rot 은 add 와 같은 꼴."""
+        r = as_rot(rot)
+        for item in self.parts + self.attachments:
+            item["pos"] = r @ item["pos"]
+            item["rot"] = r @ item["rot"]
+        return self
+
+    def lay(self):
+        """세워 그린 그림(xy 평면)을 눕힌다: (x, y, z) -> (x, z, -y). 앞면(+Z)이 위를 본다."""
+        return self.rotate(LAY)
+
+    def side(self):
+        """세워 그린 그림(xy 평면)을 옆으로 돌린다: (x, y, z) -> (-z, y, x)."""
+        return self.rotate(SIDE)
 
     def scale(self, s: float):
         for p in self.parts:

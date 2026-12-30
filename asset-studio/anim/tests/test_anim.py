@@ -1,6 +1,9 @@
 """anim 꾸러미 시험.  실행: asset-studio 에서  .venv/bin/python -m pytest anim/tests -q"""
 import json
 import math
+import shutil
+import subprocess
+import warnings
 
 import numpy as np
 import pytest
@@ -387,3 +390,45 @@ def test_fbx_animation(tmp_path):
     path = export.to_fbx(c, tmp_path / "m.fbx")
     info = fbx_export.read_back(path)
     assert len(info["bones"]) == 15 and info["actions"]
+
+
+def test_secondary_breath_without_chest_role():
+    door = rig.load("prop-door")
+    n = 31
+    clip = Clip(door, door.identity(n), np.zeros((n, len(door), 3)), np.ones((n, len(door), 3)), 30.0, True, "still")
+    with pytest.warns(UserWarning, match="chest"):
+        out = principles.secondary_breath(clip)
+    assert np.allclose(out.scale, 1.0)
+    name = door.names[-1]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        out = principles.secondary_breath(clip, chest=name)
+        same = principles.secondary_breath(clip, chest=[name])
+    i = door.idx(name)
+    assert out.scale[:, i].max() > 1.01 and np.degrees(mx.q_angle(out.rot[:, i], clip.rot[:, i])).max() > 1.0
+    assert np.allclose(out.rot, same.rot)
+    with pytest.raises(ValueError, match="NoSuch"):
+        principles.secondary_breath(clip, chest="NoSuch")
+    # 역할이 있는 골격은 경고 없이 예전과 같다
+    walk = g.GENERATORS["idle"](R15)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        a = principles.secondary_breath(walk)
+    b = principles.secondary_breath(walk, chest=[R15.names[k] for k in R15.roles("chest")])
+    assert np.allclose(a.rot, b.rot) and np.allclose(a.scale, b.scale)
+
+
+def test_luau_stylua_mark_once(tmp_path):
+    d = bake.bake(g.GENERATORS["hit"](R15))
+    text = bake.to_luau(d)
+    assert text.count("stylua: ignore") == 1
+    # 예전 출력에 표시를 스스로 끼워 넣던 코드(games/popup-book/art/dragon.py)를 거쳐도 하나다
+    assert text.replace("\nreturn ", "\n-- stylua: ignore\nreturn ", 1).count("stylua: ignore") == 1
+    assert bake.parse_luau(text)["name"] == d["name"]
+    path = tmp_path / "a.luau"
+    bake.write(d, path)
+    bake.write(d, path)
+    assert path.read_text(encoding="utf-8") == text
+    if shutil.which("stylua"):
+        r = subprocess.run(["stylua", "--check", str(path)], capture_output=True, text=True, cwd=tmp_path)
+        assert r.returncode == 0, r.stdout + r.stderr

@@ -1,4 +1,5 @@
 -- 자동으로 만든 파일이다. 손으로 고치지 말 것. 만든 도구: asset-studio/mesh (export.py)
+-- stylua: ignore
 return {
 	format = "partkit",
 	version = 1,

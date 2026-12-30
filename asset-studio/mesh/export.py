@@ -44,6 +44,14 @@ MESH_MAGIC = b"MKB1"
 IMAGE_MAGIC = b"IKB1"
 HEADER = "-- 자동으로 만든 파일이다. 손으로 고치지 말 것. 만든 도구: asset-studio/mesh (export.py)\n"
 
+STYLUA_IGNORE = "-- stylua: ignore"  # 바로 다음 문장(return 표)을 stylua 가 건드리지 않게 한다
+
+
+def module_text(value) -> str:
+    """값 하나를 돌려주는 Luau 자료 모듈의 글자. 머리말, stylua 표시(한 번), return 표."""
+    return f"{HEADER}{STYLUA_IGNORE}\nreturn {to_luau(value)}\n"
+
+
 # ---------------------------------------------------------------- (A) 파일
 
 
@@ -305,16 +313,16 @@ def _write(path: str, text: str) -> str:
 
 def write_mesh_module(mesh: MeshData, path: str, fallback: Kit | None = None, collision: str = "Hull") -> str:
     """(B) meshkit Luau 모듈. fallback 을 주면 (C) 대체물도 같은 파일에 넣는다."""
-    return _write(path, HEADER + "return " + to_luau(mesh_table(mesh, fallback, collision)) + "\n")
+    return _write(path, module_text(mesh_table(mesh, fallback, collision)))
 
 
 def write_image_module(image, path: str, name: str = "texture") -> str:
-    return _write(path, HEADER + "return " + to_luau(image_table(image, name)) + "\n")
+    return _write(path, module_text(image_table(image, name)))
 
 
 def write_kit_module(kit: Kit, path: str) -> str:
     """(C) partkit Luau 모듈."""
-    return _write(path, HEADER + "return " + to_luau(kit.to_dict()) + "\n")
+    return _write(path, module_text(kit.to_dict()))
 
 
 def write_kit_json(kit: Kit, path: str) -> str:

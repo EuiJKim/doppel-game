@@ -1,4 +1,5 @@
 -- 자동으로 만든 파일이다. 손으로 고치지 않는다. (asset-studio/rig 의 luau_export)
+-- stylua: ignore
 return {
 	format = "doppel-rig-rt",
 	version = 1,

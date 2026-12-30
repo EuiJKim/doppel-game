@@ -16,16 +16,25 @@
 .venv/bin/python -m rig luau biped-creature -o out/boss_rig.luau   # 런타임용 골격 자료
 .venv/bin/python -m rig fbx r15 -o rig/out/r15.fbx                 # 뼈대만 FBX 로
 .venv/bin/python -m rig retarget 동작.bvh --src smplx --dst r15 -o rig/out/r15.bvh   # .npz(SMPL-X 형식)도 받는다
-.venv/bin/python -m pytest rig/tests -q            # 시험 22개
+.venv/bin/python -m pytest rig/tests -q            # 시험 24개
 ```
 
 ## 좌표 약속
 
-- 단위는 스터드. 위는 +Y, 캐릭터는 −Z 를 본다. 캐릭터의 오른쪽이 +X. 「확인」 로블록스 CFrame 의 LookVector 가 −Z (knowledge/character/roblox-rig.md)
+- 단위는 스터드. 위는 +Y.
 - 쿼터니언은 `[x, y, z, w]`.
 - 관절의 세계 자세 = 부모의 세계 자세 · (휴지 위치·휴지 회전) · (움직임 위치·움직임 회전).
   "움직임"이 로블록스의 `Transform` 과 같은 자리다. 클립은 이 값만 담는다. 「확인」 Motor6D 식과 같은지 시험으로 대조(`test_fk_matches_motor6d_formula`)
 - "의미 회전": 차렷 자세(중립)를 기준으로 캐릭터 축에서 본 회전. x=앞으로 굽힘, y=왼쪽으로 돌림, z=옆으로 벌림. 골격이 달라도 같은 숫자가 같은 동작이 된다. `Skeleton.sem_to_local` / `local_to_sem`.
+
+### 앞 방향 약속
+
+**앞은 골격마다 정한다.** 전체 약속(어느 폴더가 어느 쪽을 쓰는지)은 `../mesh/README.md` 의 "앞 방향 약속"에 있다.
+
+- 내장 골격은 모두 −Z 를 본다. 이때 캐릭터의 오른쪽이 +X. 「확인」 로블록스 CFrame 의 LookVector 가 −Z (knowledge/character/roblox-rig.md)
+- 이 폴더의 뜻풀이("x=앞으로 굽힘", BVH 의 `basis`)와 `anim` 의 생성기·검사기는 −Z 를 앞으로 본다.
+- +Z 를 보는 골격도 만들 수 있다(예: `games/popup-book` 의 종이 용). 그때는 의미 회전의 x·z 부호가 반대로 느껴진다.
+  자료에 앞을 적으려면 `rig_to_luau(skel, extra={"rig": {"forward": "+Z"}})`. 미리보기는 `front="+z"` 를 준다.
 
 ## 골격 파일 형식 (`doppel-rig` 1판, JSON)
 
@@ -94,8 +103,10 @@ out_rot, out_pos = retarget.retarget(src, dst, rot, pos)   # 내장 대응표 sm
 
 - `bvh.write` / `bvh.read`: BVH 쓰기·읽기(회전 ZXY, 뿌리만 위치 포함). `basis="zforward"` 는 +Z 를 보는 파일용. 「확인」 쓰고 읽어 0.01° 안에서 같음.
 - `fbx_export.export_fbx`: bpy 로 아마추어와 동작을 FBX 로. 「확인」 다시 읽어 뼈 15개·부모 관계·뼈 방향(0.02° 안)이 맞음. 「미확인」 로블록스 스튜디오의 애니메이션 가져오기에 넣어 보지는 못했다. 축·배율 설정은 스튜디오에서 한 번 확인해야 한다.
-- `luau_export.rig_to_luau`: 런타임(RigBuilder, cframe 모드)이 읽는 골격 자료 `doppel-rig-rt`.
-- `preview.py`: 상자 인형 그림(PNG 장면표, GIF). 파랑=왼쪽, 빨강=오른쪽.
+- `luau_export.rig_to_luau`: 런타임(RigBuilder, cframe 모드)이 읽는 골격 자료 `doppel-rig-rt`. 머리에 `-- stylua: ignore` 가 들어간다.
+  - 게임이 쓸 필드는 `extra` 로 더한다: `rig_to_luau(skel, extra={"rig": {"forward": "+Z"}, "joints": {"Head": {"piece": "DragonHead"}}})`.
+    값은 글자·수·불·목록·사전. 기본 필드를 덮어쓰거나 없는 관절을 적으면 오류다. 「확인」 시험 `test_rig_luau_extra_fields`
+- `preview.py`: 상자 인형 그림(PNG 장면표, GIF). 파랑=왼쪽, 빨강=오른쪽. `front="-z"`(기본) | `"+z"`.
 
 ## 한계
 

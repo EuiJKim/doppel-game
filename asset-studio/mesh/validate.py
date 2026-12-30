@@ -19,11 +19,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 import numpy as np
 
 from .core import MeshData
-from .parts import MATERIALS, SHAPES, Kit
+from .parts import MATERIALS, SHAPES, Kit, unit_shape
 
 MAX_TRIS = 20_000  # [S1][S2]
 MAX_VERTS = 60_000  # [S2]
@@ -34,6 +35,8 @@ PART_MIN, PART_MAX = 0.001, 2048.0  # [S4]
 PHYSICS_MIN = 0.05  # [S4]
 MAX_INDEX = 65_535  # meshkit 자료 형식이 u16 색인을 쓴다 (export.py)
 LUAU_SOURCE_SOFT = 180_000  # [M1]
+COPLANAR_TOL = 0.001  # 이만큼(스터드)보다 가까운 두 평면은 같은 평면으로 본다. 우리가 정한 값이다.
+COPLANAR_MIN_AREA = 1e-3  # 이보다 좁게 겹치면(제곱 스터드) 지적하지 않는다. 우리가 정한 값이다.
 PART_COUNT_SOFT = 400  # 권장값. 한도가 아니다. 파트가 많으면 조립 시간과 그리기 비용이 는다.
 
 
@@ -153,6 +156,127 @@ def check_texture(image, report: Report | None = None, target: str = "both") -> 
     return r
 
 
+@lru_cache(maxsize=None)
+def _flat_faces(shape: str) -> list[np.ndarray]:
+    """기본 도형(크기 1)의 평평한 면마다 꼭짓점을 바깥에서 볼 때 반시계로 늘어놓은 다각형. 굽은 면은 뺀다."""
+    if shape == "Ball":
+        return []
+    v, f = unit_shape(shape)
+    n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    out = []
+    for key in np.unique(np.round(n, 6), axis=0):
+        if shape == "Cylinder" and abs(key[0]) < 0.5:
+            continue  # 옆면은 실제로는 굽은 면이다
+        pts = v[np.unique(f[np.abs(n - key).max(axis=1) < 1e-5])]
+        c = pts.mean(axis=0)
+        ax = pts[0] - c
+        ax /= np.linalg.norm(ax)
+        ay = np.cross(key, ax)
+        out.append(pts[np.argsort(np.arctan2((pts - c) @ ay, (pts - c) @ ax))])
+    return out
+
+
+def _clip(subject: np.ndarray, clip: np.ndarray) -> np.ndarray:
+    """볼록 다각형 둘(2차원, 반시계)의 겹친 부분 (Sutherland-Hodgman)."""
+    out = subject
+    for a, b in zip(clip, np.roll(clip, -1, axis=0)):
+        if len(out) == 0:
+            break
+        e = b - a
+        side = e[0] * (out[:, 1] - a[1]) - e[1] * (out[:, 0] - a[0])
+        nxt, side_n = np.roll(out, -1, axis=0), np.roll(side, -1)
+        pts = []
+        for p, q, sp, sq in zip(out, nxt, side, side_n):
+            if sp >= 0:
+                pts.append(p)
+            if (sp > 0 > sq) or (sp < 0 < sq):
+                pts.append(p + (q - p) * (sp / (sp - sq)))
+        out = np.array(pts).reshape(-1, 2)
+    return out
+
+
+def _area(poly: np.ndarray) -> float:
+    if len(poly) < 3:
+        return 0.0
+    n = np.roll(poly, -1, axis=0)
+    return float((poly[:, 0] * n[:, 1] - n[:, 0] * poly[:, 1]).sum() / 2)
+
+
+def coplanar_overlaps(kit: Kit, tol: float = COPLANAR_TOL, min_area: float = COPLANAR_MIN_AREA) -> list[tuple[int, int, float]]:
+    """같은 평면에서 같은 쪽을 보며 겹치는 면을 찾는다. [(파트 번호, 파트 번호, 겹친 넓이)] 를 넓은 것부터.
+
+    이런 면은 어느 쪽이 앞인지 정해지지 않는다. 미리보기에서는 검게, 게임에서는 깜빡여(z-fighting) 보일 수 있다.
+    세지 않는 것: 서로 마주 보고 맞닿은 면(속에 숨는다), 다른 불투명한 파트 속에 묻힌 곳, 모델 맨 아래의 바닥 면,
+    완전히 투명한 파트, 굽은 면(구, 원기둥 옆면)끼리 겹친 것.
+    """
+    parts = kit.parts
+    polys, owner, normals = [], [], []
+    solids = []  # 파트를 이루는 반공간: (번호, 법선, 거리). 묻힌 곳을 가릴 때 쓴다
+    for i, p in enumerate(parts):
+        if p["transparency"] >= 1:
+            continue
+        size, rot = np.array(p["size"], float), np.asarray(p["rot"], float)
+        mine = []
+        for f in _flat_faces(p["shape"]):
+            w = (f * size) @ rot.T + p["pos"]
+            n = np.zeros(3)
+            for a, b in zip(w, np.roll(w, -1, axis=0)):  # Newell 법선
+                n += np.cross(a - w[0], b - w[0])
+            ln = np.linalg.norm(n)
+            if ln < 1e-12:
+                continue
+            polys.append(w)
+            owner.append(i)
+            normals.append(n / ln)
+            mine.append((n / ln, float(n @ w[0] / ln)))
+        if p["transparency"] == 0 and p["shape"] in ("Block", "Wedge", "CornerWedge") and mine:
+            solids.append((i, np.array([m[0] for m in mine]), np.array([m[1] for m in mine])))
+    if not polys:
+        return []
+    owner, normals = np.array(owner), np.array(normals)
+    centre = np.array([w.mean(axis=0) for w in polys])
+    lo, hi = np.array([w.min(axis=0) for w in polys]) - tol, np.array([w.max(axis=0) for w in polys]) + tol
+    floor = kit.bounds()[0][1]
+    skip = (normals[:, 1] < -0.99999) & (centre[:, 1] < floor + tol)
+    found: dict[tuple[int, int], float] = {}
+    for i in range(len(polys) - 1):
+        if skip[i]:
+            continue
+        s = slice(i + 1, None)
+        near = (
+            (owner[s] != owner[i])
+            & (normals[s] @ normals[i] > 1 - 1e-7)
+            & (lo[s] < hi[i]).all(axis=1)
+            & (hi[s] > lo[i]).all(axis=1)
+        )
+        for j in np.flatnonzero(near) + i + 1:
+            n = normals[i]
+            ax = polys[i][1] - polys[i][0]
+            ax = ax / np.linalg.norm(ax)
+            ay = np.cross(n, ax)
+            o = polys[i][0]
+            basis = np.stack([ax, ay], axis=1)
+            inter = _clip((polys[j] - o) @ basis, (polys[i] - o) @ basis)
+            area = _area(inter)
+            if area < min_area:
+                continue
+            mid = inter.mean(axis=0)
+            world = o + mid @ basis.T
+            if abs(float((world - centre[j]) @ normals[j])) > tol:
+                continue
+            probes = np.vstack([mid, mid + (inter - mid) * 0.9]) @ basis.T + o + n * tol * 2
+            buried = np.zeros(len(probes), bool)
+            for k, sn, sd in solids:
+                if k != owner[i] and k != owner[j]:
+                    buried |= (probes @ sn.T < sd).all(axis=1)
+            if buried.all():
+                continue
+            key = (int(owner[i]), int(owner[j]))
+            found[key] = found.get(key, 0.0) + area
+    return sorted(((a, b, s) for (a, b), s in found.items()), key=lambda t: -t[2])
+
+
 def check_kit(kit: Kit) -> Report:
     r = Report(kit.name)
     r.stats = {"parts": len(kit.parts), "tris": kit.tri_count()}
@@ -184,6 +308,12 @@ def check_kit(kit: Kit) -> Report:
             r.add("error", "color", f"{n}: 색은 0~255")
         if not 0 <= p["transparency"] <= 1:
             r.add("error", "transparency", f"{n}: 투명도는 0~1")
+    if not any(i.level == "error" for i in r.issues):
+        pairs = coplanar_overlaps(kit)
+        if pairs:
+            some = ", ".join(f"{kit.parts[a]['name']}(#{a + 1})·{kit.parts[b]['name']}(#{b + 1}) 넓이 {s:.2f}" for a, b, s in pairs[:5])
+            more = f" 외 {len(pairs) - 5}쌍" if len(pairs) > 5 else ""
+            r.add("warn", "coplanar", f"같은 평면에 겹친 면 {len(pairs)}쌍: {some}{more}. 검게 나오거나 깜빡일 수 있다. 한쪽을 {COPLANAR_TOL * 2:g} 스터드 넘게 민다")
     names = [a["name"] for a in kit.attachments]
     if len(set(names)) != len(names):
         r.add("warn", "attachment_names", "붙임점 이름이 겹친다")

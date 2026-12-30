@@ -189,6 +189,11 @@ def write_manifest(image_path: os.PathLike, manifest: dict) -> Path:
     return p
 
 
+def _env_int(name: str) -> Optional[int]:
+    v = os.environ.get(name)
+    return int(v) if v else None
+
+
 class ImageClient:
     """이미지 API 클라이언트. 스레드에서 같이 써도 된다."""
 
@@ -204,14 +209,20 @@ class ImageClient:
         backoff_base: float = 2.0,
         sleep: Callable[[float], None] = time.sleep,
         use_cache: bool = True,
+        max_total_calls: Optional[int] = None,
     ):
+        """max_calls: 이 클라이언트(이번 실행)가 새로 할 수 있는 성공 호출 수. 장부의 옛 기록은 세지 않는다.
+        max_total_calls: 장부 전체에 쌓인 성공 호출 수의 상한. 둘 다 주면 먼저 닿는 쪽이 막는다.
+        안 주면 환경 변수 IMAGEGEN_MAX_CALLS, IMAGEGEN_MAX_TOTAL_CALLS 를 본다.
+        """
         self.cache_dir = Path(cache_dir)
         self.api_key = api_key or os.environ.get("OPENAI_API_KEY") or "sk-dummy"
         self.transport = transport or urllib_transport
         self.max_retries = max_retries
         self.timeout = timeout
-        env_cap = os.environ.get("IMAGEGEN_MAX_CALLS")
-        self.max_calls = max_calls if max_calls is not None else (int(env_cap) if env_cap else None)
+        self.max_calls = max_calls if max_calls is not None else _env_int("IMAGEGEN_MAX_CALLS")
+        self.max_total_calls = max_total_calls if max_total_calls is not None else _env_int("IMAGEGEN_MAX_TOTAL_CALLS")
+        self.calls_done = 0  # 이 클라이언트가 이번 실행에서 성공한 새 호출 수
         self.backoff_base = backoff_base
         self.sleep = sleep
         self.use_cache = use_cache
@@ -258,22 +269,24 @@ class ImageClient:
         return s
 
     def _reserve_call(self) -> None:
-        if self.max_calls is None:
-            return
         with self._lock:
-            done = sum(1 for e in self.ledger_unlocked() if e.get("ok"))
-            if done + self._reserved >= self.max_calls:
-                raise BudgetExceeded(f"호출 상한 {self.max_calls}회에 닿았다 (성공 {done}, 진행 중 {self._reserved})")
+            if self.max_calls is not None and self.calls_done + self._reserved >= self.max_calls:
+                raise BudgetExceeded(f"이번 실행의 호출 상한(max_calls) {self.max_calls}회에 닿았다 "
+                                     f"(성공 {self.calls_done}, 진행 중 {self._reserved})")
+            if self.max_total_calls is not None:
+                total = sum(1 for e in self.ledger_unlocked() if e.get("ok"))
+                if total + self._reserved >= self.max_total_calls:
+                    raise BudgetExceeded(f"장부 누적 호출 상한(max_total_calls) {self.max_total_calls}회에 닿았다 "
+                                         f"(성공 {total}, 진행 중 {self._reserved})")
             self._reserved += 1
 
     def ledger_unlocked(self) -> list:
         return self.ledger()
 
-    def _release_call(self) -> None:
-        if self.max_calls is None:
-            return
+    def _release_call(self, ok: bool) -> None:
         with self._lock:
             self._reserved = max(0, self._reserved - 1)
+            self.calls_done += ok
 
     # ---------- 캐시 ----------
     @staticmethod
@@ -382,12 +395,14 @@ class ImageClient:
                 if hit is not None:
                     return hit
             self._reserve_call()
+            billed = False
             try:
                 content_type, body = build_body()
                 log_base = {"endpoint": endpoint, "model": model, "params": params, "cache_key": key,
                             "prompt_sha256": sha256_bytes(prompt.encode("utf-8")), "prompt_head": prompt[:80],
                             "n_inputs": len(input_images)}
                 data, rh, elapsed, attempt = self._send(endpoint, content_type, body, log_base)
+                billed = True  # 응답이 왔으면 그림이 없어도 쓴 호출로 센다
                 items = [d for d in data.get("data") or [] if d.get("b64_json")]
                 images = [base64.b64decode(d["b64_json"]) for d in items]
                 states = [d.get("encrypted_edit_state") for d in items]
@@ -408,7 +423,7 @@ class ImageClient:
                 self._cache_store(r)
                 return r
             finally:
-                self._release_call()
+                self._release_call(billed)
 
     def generate(self, prompt: str, model: Optional[str] = None, *, size: Optional[str] = None,
                  quality: Optional[str] = None, background: Optional[str] = None,
@@ -597,7 +612,8 @@ def _add_common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--post", default=None, help="후처리 단계. 예: 'clean_alpha,trim:pad=8,fit:size=512'")
     p.add_argument("--force", action="store_true", help="캐시를 무시하고 다시 호출")
     p.add_argument("--variant", default=None, help="같은 요청의 다른 뽑기(캐시 키만 달라진다)")
-    p.add_argument("--max-calls", type=int, default=None, help="장부 기준 성공 호출 상한")
+    p.add_argument("--max-calls", type=int, default=None, help="이번 실행에서 새로 할 성공 호출의 상한(장부의 옛 기록은 안 센다)")
+    p.add_argument("--max-total-calls", type=int, default=None, help="장부 전체에 쌓인 성공 호출의 상한")
     p.add_argument("--cache-dir", default=str(DEFAULT_CACHE))
 
 
@@ -637,7 +653,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             st = load_style(s)
             print(f"{s:24s} {st.get('description', '')}")
         return 0
-    client = ImageClient(cache_dir=a.cache_dir, max_calls=getattr(a, "max_calls", None))
+    client = ImageClient(cache_dir=a.cache_dir, max_calls=getattr(a, "max_calls", None),
+                         max_total_calls=getattr(a, "max_total_calls", None))
     if a.cmd == "usage":
         print(json.dumps(client.usage_summary(), ensure_ascii=False, indent=2))
         return 0

@@ -175,8 +175,13 @@ def _lua(v, ind=0) -> str:
 
 
 def to_luau(data: dict) -> str:
-    head = "-- 자동으로 만든 파일이다. 손으로 고치지 않는다. (asset-studio/anim 의 bake)\n"
-    return head + "return " + _lua(data) + "\n"
+    """구운 자료의 Luau 모듈 글자. stylua 가 건드리지 않게 표시를 한 번 넣는다.
+
+    "return{" 를 붙여 쓴 데에는 까닭이 있다. 예전 출력에는 표시가 없어서, 쓰는 쪽이 줄 첫머리의 "return " 을 찾아
+    표시를 스스로 끼워 넣었다(games/popup-book/art/dragon.py). 붙여 쓰면 그 코드가 표시를 또 넣지 않는다.
+    """
+    head = "-- 자동으로 만든 파일이다. 손으로 고치지 않는다. (asset-studio/anim 의 bake)\n-- stylua: ignore\n"
+    return head + "return" + _lua(data) + "\n"
 
 
 def write(data: dict, path) -> int:

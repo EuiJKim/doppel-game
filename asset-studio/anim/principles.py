@@ -11,6 +11,8 @@ staging / appeal / solid drawing 은 연산자가 아니라 lint.py 의 검사 �
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from rig import mathx as mx
@@ -142,10 +144,12 @@ def overlap(clip: Clip, joints, delay: float = 0.04, per_depth: bool = True) -> 
     return clip
 
 
-def secondary_breath(clip: Clip, rate_hz: float = 0.3, chest_deg: float = 1.5, scale: float = 0.015, shoulders_deg: float = 1.0) -> Clip:
+def secondary_breath(clip: Clip, rate_hz: float = 0.3, chest_deg: float = 1.5, scale: float = 0.015, shoulders_deg: float = 1.0, chest=None) -> Clip:
     """보조 동작(호흡): 가슴이 살짝 젖혀지고 부풀며 어깨가 오르내린다. 본 동작 위에 더한다.
 
     반복 클립이면 숨 횟수를 정수로 맞춘다.
+    chest: 가슴으로 쓸 관절 이름(하나 또는 목록). 안 주면 역할이 "chest" 인 관절을 쓴다.
+    그런 관절이 없으면 경고를 내고 가슴 움직임을 뺀다(어깨·머리는 역할이 있으면 움직인다).
     """
     clip = clip.copy()
     sk = clip.skel
@@ -155,7 +159,17 @@ def secondary_breath(clip: Clip, rate_hz: float = 0.3, chest_deg: float = 1.5, s
     ph = 2 * np.pi * cycles * np.arange(clip.n) / max(clip.n - 1, 1)
     s = (1 - np.cos(ph)) / 2  # 0(내쉼) ~ 1(들이쉼)
     sem = sk.local_to_sem(clip.rot)
-    for i in sk.roles("chest"):
+    if chest is None:
+        chest_ids = sk.roles("chest")
+        if not chest_ids:
+            warnings.warn(f"secondary_breath: 골격 {sk.name} 에 역할 'chest' 인 관절이 없어 가슴이 움직이지 않는다. chest=\"관절 이름\" 으로 대신 쓸 관절을 준다.", stacklevel=2)
+    else:
+        names = [chest] if isinstance(chest, str) else list(chest)
+        missing = [n for n in names if not sk.has(n)]
+        if missing or not names:
+            raise ValueError(f"secondary_breath: 골격 {sk.name} 에 없는 관절 {missing}. 있는 관절: {sk.names}")
+        chest_ids = [sk.idx(n) for n in names]
+    for i in chest_ids:
         sem[:, i] = mx.qmul(mx.q_euler(chest_deg * s, 0 * s, 0 * s), sem[:, i])
         clip.scale[:, i] *= np.stack([1 + scale * s, 1 + scale * 0.3 * s, 1 + scale * 1.5 * s], axis=-1)
     for i in sk.roles("upper_arm"):

@@ -29,10 +29,11 @@
 .venv/bin/python -m mesh make pine --tris 120 --set height=20 tiers=4
 .venv/bin/python -m mesh make hut --atlas             # 면 색을 팔레트 텍스처로 옮겨서 내보내기
 .venv/bin/python -m mesh preview pine --turntable     # 한 바퀴 돌려 본 그림
+.venv/bin/python -m mesh preview pine --front=+z      # 모델의 앞을 +Z 로 보고 그리기 (등호로 붙여 쓴다)
 .venv/bin/python -m mesh approx creature --cells 18   # 메시를 상자 파트로 어림
 .venv/bin/python -m mesh check mesh/samples/partkit/hut.partkit.json
 .venv/bin/python -m mesh samples                      # 견본 11종 전부 다시 만들기 (약 40초)
-.venv/bin/python -W ignore -m unittest discover -s mesh/tests -t .   # 자동 시험 29개
+.venv/bin/python -W ignore -m unittest discover -s mesh/tests -t .   # 자동 시험 37개
 ```
 
 블렌더가 찍는 진행 글자는 숨긴다. 보고 싶으면 `MESH_VERBOSE=1` 을 앞에 붙인다.
@@ -61,7 +62,7 @@ preview.three_view(k, "mesh/out/lamp.png")
 
 ## 좌표 약속
 
-- 패키지 안의 모든 좌표는 **로블록스 기준**: 스터드 단위, Y 가 위, 오른손 좌표계. 로블록스의 "앞"은 -Z 다.
+- 패키지 안의 모든 좌표는 **로블록스 기준**: 스터드 단위, Y 가 위, 오른손 좌표계.
 - 모델 원점은 **바닥 가운데**(가장 낮은 점이 y=0, XZ 가운데가 0)로 맞춘다. `ops.normalize`, `Kit.ground()`.
 - 블렌더(Z 가 위)와 오갈 때만 `core.py` 가 축을 바꾼다: 로블록스 (x, y, z) ↔ 블렌더 (x, -z, y).
   둘 다 오른손 좌표계라 면이 뒤집히지 않는다. 「확인」 시험 `test_axis_roundtrip_keeps_handedness`
@@ -69,12 +70,28 @@ preview.three_view(k, "mesh/out/lamp.png")
   「확인」 시험 `test_files_reload_with_same_bounds`, `test_fbx_reimport_matches`
 - 삼각형은 바깥에서 볼 때 반시계 방향이다. 「확인」 `reference/engine/classes/EditableMesh.yaml` "Winding"
 
+### 앞 방향 약속
+
+**"앞"이 어느 쪽인지는 모델이나 게임마다 정한다. 이 도구는 어느 쪽도 강요하지 않는다.** 대신 어느 쪽을 골랐는지 꼭 적어 둔다.
+
+| 쓰는 곳 | 앞 |
+|---|---|
+| 로블록스 엔진의 `CFrame.LookVector` | -Z |
+| 이 폴더의 생성기·견본, `preview` 의 기본값, `../rig` 의 내장 골격 | -Z |
+| `games/popup-book` 의 조각과 종이 용(보는 사람 쪽) | +Z |
+
+- 자료(partkit·meshkit)에는 앞 방향이 들어 있지 않다. 어느 쪽으로 만들든 좌표는 그대로 나간다.
+- 미리보기만 앞을 알아야 한다. `preview` 의 함수에 `front="-z"`(기본) 나 `front="+z"` 를 준다. 명령줄은 `--front=+z`.
+  `front="+z"` 는 카메라를 Y 축으로 180° 돌린다. 이름으로 준 보기(`"front"` …)와 `(방위각, 고도각, 직교)` 로 준 보기 모두에 적용한다.
+- `Kit` 의 `tri`·`strip` 은 (x, y) 점을 xy 평면에 그린다. `lay()` 는 그림의 +Z 쪽 면이 위(+Y)를 보게 눕힌다.
+- 앞이 +Z 인 모델을 `LookVector` 를 쓰는 코드(`CFrame.lookAt` 등)로 돌릴 때는 Y 축 180° 를 더한다.
+
 ## 파일 구성
 
 | 파일 | 하는 일 |
 |---|---|
 | `core.py` | `MeshData`(삼각형 메시 자료형), 블렌더와 주고받기, 모서리 노멀 계산 |
-| `parts.py` | 파트 조합 DSL `Kit`. 상자·쐐기·모서리쐐기·원기둥·구·사각뿔. 메시로 바꾸기, `partkit` 자료로 내보내기 |
+| `parts.py` | 파트 조합 DSL `Kit`. 상자·쐐기·모서리쐐기·원기둥·구·사각뿔·삼각형 판·띠. 메시로 바꾸기, `partkit` 자료로 내보내기 |
 | `build/` | 절차적 생성기 11종. 모두 `seed`(난수 씨앗)와 `tris`(삼각형 예산)를 받는다 |
 | `ops.py` | 꼭짓점 합치기, 데시메이트(예산 맞추기), 원점·축척 정리, 높이별 색, AO 굽기, UV 자동 펼치기, 팔레트 텍스처, 텍스처 굽기 |
 | `validate.py` | 로블록스 한도 검사. 숫자마다 출처 주석 |
@@ -113,7 +130,18 @@ preview.three_view(k, "mesh/out/lamp.png")
 | EditableImage 크기 | 1024×1024 (기본 512×512) | 「확인」 `EditableImage.yaml`, `AssetService.yaml` |
 | 올리는 텍스처 크기 | 1024 초과는 경고, 4096 초과는 오류 | 「확인」 `art/modeling/texture-specifications.md` 가 한 곳은 4096, 다른 곳은 1024 가 최대라고 적는다. 서로 어긋난다 |
 | Luau 자료 모듈 길이 | 18만 자 넘으면 경고 | 「미확인」 스크립트 Source 에 20만 자 근처 한도가 있다고 기억한다 |
+| 같은 평면에 겹친 면 | 0.001 스터드 안, 0.001 제곱스터드 이상이면 경고 `coplanar` | 우리가 정한 값. 아래 설명 |
 | meshkit 색인 | 값 종류마다 65,535개 | 이 패키지의 이진 형식이 u16 을 쓴다 |
+
+### 같은 평면에 겹친 면 (`coplanar`)
+
+두 파트의 면이 같은 평면에서 같은 쪽을 보며 겹치면 어느 쪽이 앞인지 정해지지 않는다. 미리보기에서는 검게 나온다.
+게임에서는 깜빡일 수 있다(「미확인」 엔진에서 보지 못했다). `check_kit` 이 어느 파트끼리인지와 넓이를 알려 준다.
+한쪽을 0.002 스터드 넘게 밀면 없어진다. 목록이 필요하면 `validate.coplanar_overlaps(kit)` 를 쓴다.
+
+- 세지 않는 것: 마주 보고 맞닿은 면, 불투명한 다른 파트 속에 묻힌 곳, 모델 맨 아래의 바닥 면, 완전히 투명한 파트.
+- 못 찾는 것: 굽은 면끼리 겹친 것(같은 축의 원기둥 옆면, 같은 자리의 구).
+- 「확인」 견본 가운데 `crate`(모서리 나무끼리)와 `creature`(다리와 발굽)에서 실제로 나온다. 모양은 아직 고치지 않았다.
 
 ## partkit 형식 (C) — 다른 도구가 쓰는 사양
 
@@ -166,13 +194,18 @@ k.cylinder(length, diameter, pos, axis="y")  # axis: 서는 방향
 k.ball(diameter, pos)
 k.pyramid(base=(x, z), height, pos, yaw)     # 모서리쐐기 4개로 사각뿔. pos 는 바닥 가운데
 k.attach(name, pos, rot)                     # 붙임점
-k.add(other_kit, pos, rot)                   # 다른 Kit 을 옮겨 붙이기
-k.ground(); k.scale(s); k.move(offset)
+k.tri(a, b, c, thickness)                    # 아무 삼각형이나 얇은 판으로 (쐐기 하나나 둘). 점은 (x, y) 나 (x, y, z)
+k.strip(p, q, width, thickness, normal)      # 두 점을 잇는 띠. normal: 넓은 면이 볼 방향 (기본 +Z)
+k.add(other_kit, pos, rot)                   # 다른 Kit 의 파트를 옮겨 붙이기 (붙임점은 안 옮긴다)
+k.ground(); k.scale(s); k.move(offset); k.rotate(rot)
+k.lay()                                      # xy 평면에 그린 것을 눕히기: (x, y, z) -> (x, z, -y)
+k.side()                                     # xy 평면에 그린 것을 옆으로: (x, y, z) -> (-z, y, x)
 k.to_dict(); k.to_mesh(); Kit.from_dict(d)
 ```
 
 `rot` 은 `(rx, ry, rz)` 도 단위로, `CFrame.Angles(rx, ry, rz)` 와 같다(R = Rx·Ry·Rz).
 또는 `orient(up="+z", back="-x")` 처럼 "도형의 위와 뒤가 어디를 보는지"로 줄 수 있다.
+3x3 행렬이나 행 순서로 늘어놓은 수 9개(`cframe` 의 뒤 9개와 같은 순서)도 받는다. `add`·`attach`·`rotate` 도 같다. 눕히기 행렬은 `parts.LAY`, `parts.SIDE` 다.
 「확인」 시험 `test_euler_matches_cframe_angles`, `test_pyramid_apex_at_centre`
 
 ## meshkit / imagekit 형식 (B)
@@ -200,6 +233,7 @@ return {
 - UV 원점은 왼쪽 위로 썼다. EditableImage 의 좌표가 왼쪽 위 기준인 것은 「확인」(`EditableImage.yaml`)이지만,
   EditableMesh 의 UV 가 같은 방향인지는 **「미확인」**이다. 엔진에서 위아래가 뒤집혀 보이면 `export.encode_mesh` 에서 v 를 1-v 로 바꾼다.
   팔레트 텍스처는 칸 가운데를 가리키므로 뒤집히면 색이 바뀌어 보인다(바로 알아챌 수 있다).
+- Luau 자료 모듈(meshkit·imagekit·partkit) 머리에는 `-- stylua: ignore` 가 한 번 들어간다. `stylua --check` 에 걸리지 않는다. 「확인」 시험 `test_modules_carry_one_stylua_mark`
 - 파이썬 인코더와 Luau 디코더가 같은 값을 내는지 시험한다. 「확인」 `../roblox-runtime/tests/run.luau`
 
 ## (A) 파일을 올릴 때

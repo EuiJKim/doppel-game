@@ -283,3 +283,39 @@ def test_fbx_export(tmp_path):
     assert set(info["bones"]) == set(sk.names)
     assert info["bones"]["LeftElbow"]["parent"] == "LeftShoulder"
     assert info["actions"], "애니메이션이 들어 있어야 한다"
+
+
+def test_rig_luau_extra_fields():
+    from rig.luau_export import rig_to_luau
+
+    sk = rig.load("r15")
+    plain = rig_to_luau(sk)
+    assert plain.count("-- stylua: ignore\nreturn {") == 1
+    extra = {
+        "rig": {"forward": "+Z", "fold": {"order": ["Neck", "Waist"], "collapsed": 0.15, "end": True}},
+        "joints": {"Neck": {"piece": "Dragon\"Neck", "pieceCFrame": np.array([0, 1.5, 0]), "pieceScale": 2}},
+    }
+    text = rig_to_luau(sk, extra)
+    assert '\tforward = "+Z",\n' in text
+    assert '\tfold = { order = {"Neck","Waist"}, collapsed = 0.15, ["end"] = true },\n' in text  # end 는 Luau 예약어
+    neck = next(line for line in text.splitlines() if 'name = "Neck"' in line)
+    assert neck.endswith('piece = "Dragon\\"Neck", pieceCFrame = {0,1.5,0}, pieceScale = 2 },')
+    # 추가 필드를 빼면 기본 출력과 같다
+    rest = [line for line in text.splitlines() if not line.startswith(("\tforward", "\tfold")) and line != neck]
+    assert rest == [line for line in plain.splitlines() if 'name = "Neck"' not in line]
+    for bad in ({"joints": {"NoSuch": {"a": 1}}}, {"joints": {"Neck": {"offset": [0, 0, 0]}}}, {"rig": {"joints": []}}, {"forward": "+Z"}):
+        with pytest.raises(ValueError):
+            rig_to_luau(sk, bad)
+
+
+def test_preview_front_choice():
+    from rig import preview
+
+    sk = rig.load("biped-creature")
+    a = np.asarray(preview.render_frame(sk, sk.neutral, view="front"))
+    b = np.asarray(preview.render_frame(sk, sk.neutral, view="front", front="+z"))
+    back = np.asarray(preview.render_frame(sk, sk.neutral, view=(360, 0)))
+    assert not np.array_equal(a, b)
+    assert np.array_equal(b, back)
+    with pytest.raises(ValueError):
+        preview.render_frame(sk, sk.neutral, front="z")

@@ -1,5 +1,6 @@
 -- 자동으로 만든 파일이다. 손으로 고치지 않는다. (asset-studio/anim 의 bake)
-return {
+-- stylua: ignore
+return{
 	format = "doppel-anim",
 	version = 1,
 	name = "r15_idle",

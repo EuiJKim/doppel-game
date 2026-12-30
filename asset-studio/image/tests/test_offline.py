@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 import warnings
 from pathlib import Path
 
@@ -129,6 +130,40 @@ class ClientTests(unittest.TestCase):
         self.assertTrue(c.generate("one").cached)
         self.assertEqual(len(self.api.calls), 2)
 
+    def test_max_calls_counts_this_run_and_max_total_calls_counts_the_ledger(self):
+        for p in ("one", "two", "three"):
+            self.client.generate(p)  # 장부에 옛 호출 3개
+        c = ig.ImageClient(cache_dir=self.dir / "cache", transport=self.api, max_calls=2)
+        c.generate("four")
+        c.generate("five")
+        with self.assertRaisesRegex(ig.BudgetExceeded, "max_calls"):
+            c.generate("six")
+        c = ig.ImageClient(cache_dir=self.dir / "cache", transport=self.api, max_calls=5, max_total_calls=6)
+        c.generate("six")
+        with self.assertRaisesRegex(ig.BudgetExceeded, "max_total_calls"):
+            c.generate("seven")
+        self.assertTrue(c.generate("one").cached)
+
+    def test_failed_calls_do_not_use_up_max_calls(self):
+        c = ig.ImageClient(cache_dir=self.dir / "c3", transport=FakeAPI([400]), max_calls=1)
+        with self.assertRaises(ig.ImageGenError):
+            c.generate("a")
+        c.generate("a")
+        with self.assertRaises(ig.BudgetExceeded):
+            c.generate("b")
+
+    def test_max_calls_holds_when_parallel(self):
+        c = ig.ImageClient(cache_dir=self.dir / "c4", transport=self.api, max_calls=3, max_concurrency=8)
+        res = c.run_many([lambda i=i: c.generate(f"p{i}") for i in range(10)])
+        self.assertEqual(sum(isinstance(r, ig.BudgetExceeded) for r in res), 7)
+        self.assertEqual(len(self.api.calls), 3)
+
+    def test_call_caps_from_environment(self):
+        with mock.patch.dict("os.environ", {"IMAGEGEN_MAX_CALLS": "7", "IMAGEGEN_MAX_TOTAL_CALLS": "90"}):
+            c = ig.ImageClient(cache_dir=self.dir / "c5")
+            self.assertEqual((c.max_calls, c.max_total_calls), (7, 90))
+            self.assertEqual(ig.ImageClient(cache_dir=self.dir / "c5", max_calls=1).max_calls, 1)
+
     def test_usage_summary(self):
         self.client.generate("a", "flare")
         self.client.generate("b", "sunburst", n=2)
@@ -232,6 +267,29 @@ class BatchTests(unittest.TestCase):
             client = ig.ImageClient(cache_dir=d / "cache", transport=FakeAPI([400]))
             s = batch.run_batch(batch.load_jobs(d / "j.json"), client)
             self.assertEqual((s["ok"], s["failed"]), (0, 2))
+
+    def test_new_batch_is_not_blocked_by_old_ledger(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            api, made = FakeAPI(), []
+
+            def client(**kw):  # run_batch 가 만드는 클라이언트를 가짜 전송으로 바꾼다
+                made.append(real(cache_dir=d / "cache", transport=api, **kw))
+                return made[-1]
+
+            real = ig.ImageClient
+            real(cache_dir=d / "cache", transport=api).generate("old one")
+            real(cache_dir=d / "cache", transport=api).generate("old two")
+            spec = {"out": "o", "max_calls": 2, "jobs": [{"name": "a", "prompt": "x"}, {"name": "b", "prompt": "y"}]}
+            (d / "j.json").write_text(json.dumps(spec))
+            with mock.patch.object(ig, "ImageClient", client):
+                s = batch.run_batch(batch.load_jobs(d / "j.json"))
+                self.assertEqual((s["ok"], s["failed"], s["new_calls"]), (2, 0, 2))
+                spec.update(max_total_calls=4, jobs=[{"name": "c", "prompt": "z"}])
+                (d / "j.json").write_text(json.dumps(spec))
+                s = batch.run_batch(batch.load_jobs(d / "j.json"))
+            self.assertEqual((s["ok"], s["failed"]), (0, 1))
+            self.assertIn("max_total_calls", s["results"][0]["error"])
 
     def test_dry_run_makes_no_calls(self):
         with tempfile.TemporaryDirectory() as d:

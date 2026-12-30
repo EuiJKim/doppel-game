@@ -28,7 +28,8 @@ MATERIAL_LOOK = {
     "Plastic": (0.55, 0.0, 0.0),
 }
 
-# 보기 이름 -> (방위각, 고도각, 직교 여부). 방위각 0 은 로블록스의 앞(-Z)에서 바라본 모습.
+# 보기 이름 -> (방위각, 고도각, 직교 여부). 방위각 0 은 모델의 앞에서 바라본 모습.
+# 앞이 어느 쪽인지는 front 인자로 고른다: "-z"(기본, 로블록스의 LookVector) 또는 "+z". README "앞 방향 약속" 참고.
 VIEWS = {
     "persp": (35.0, 22.0, False),
     "front": (0.0, 0.0, True),
@@ -36,6 +37,13 @@ VIEWS = {
     "top": (0.0, 89.9, True),
     "back": (215.0, 22.0, False),
 }
+FRONTS = {"-z": 0.0, "+z": 180.0}  # 앞 방향 -> 방위각에 더할 값
+
+
+def _front_yaw(front: str) -> float:
+    if front not in FRONTS:
+        raise ValueError(f'front 는 "-z" 나 "+z" 다: {front!r}')
+    return FRONTS[front]
 
 
 def _setup(samples: int, res: int):
@@ -152,7 +160,7 @@ def _frame_camera(scene, lo, hi, az, el, ortho):
     centre = (lo + hi) / 2
     radius = float(np.linalg.norm(hi - lo)) / 2 * 1.08 + 1e-6
     a, e = math.radians(az), math.radians(el)
-    # 로블록스 좌표에서의 카메라 방향 (az=0 이면 -Z 쪽에서 바라본다)
+    # 로블록스 좌표에서의 카메라 방향 (az=0 이면 -Z 쪽, 180 이면 +Z 쪽에서 바라본다)
     d = np.array([math.sin(a) * math.cos(e), math.sin(e), -math.cos(a) * math.cos(e)])
     cam = bpy.data.cameras.new("cam")
     obj = bpy.data.objects.new("cam", cam)
@@ -198,11 +206,15 @@ def _add_ground(lo, hi):
     return obj
 
 
-def render_tiles(subject, views=("persp", "front", "side", "top"), res=224, samples=12, ground=True):
-    """subject(MeshData 또는 Kit)를 여러 방향에서 그려 PIL 이미지 목록으로 돌려준다."""
+def render_tiles(subject, views=("persp", "front", "side", "top"), res=224, samples=12, ground=True, front="-z"):
+    """subject(MeshData 또는 Kit)를 여러 방향에서 그려 PIL 이미지 목록으로 돌려준다.
+
+    front: 모델의 앞이 보는 쪽 "-z" | "+z". 이름으로 준 보기와 (방위각, 고도각, 직교) 로 준 보기 모두에 적용한다.
+    """
     import bpy
     from PIL import Image
 
+    turn = _front_yaw(front)
     scene = _setup(samples, res)
     if isinstance(subject, Kit):
         add_kit(subject)
@@ -216,7 +228,7 @@ def render_tiles(subject, views=("persp", "front", "side", "top"), res=224, samp
     with tempfile.TemporaryDirectory() as tmp:
         for i, view in enumerate(views):
             az, el, ortho = VIEWS[view] if isinstance(view, str) else view
-            cam = _frame_camera(scene, lo, hi, az, el, ortho)
+            cam = _frame_camera(scene, lo, hi, az + turn, el, ortho)
             scene.render.filepath = os.path.join(tmp, f"v{i}.png")
             with quiet():
                 bpy.ops.render.render(write_still=True)
@@ -242,26 +254,26 @@ def sheet(rows, pad=4, bg=(255, 255, 255)):
     return out
 
 
-def three_view(subject, path=None, res=224, samples=12):
+def three_view(subject, path=None, res=224, samples=12, front="-z"):
     """원근 1장 + 앞·옆·위 3면도."""
-    img = sheet([render_tiles(subject, res=res, samples=samples)])
+    img = sheet([render_tiles(subject, res=res, samples=samples, front=front)])
     if path:
         save_small(img, path)
     return img
 
 
-def turntable(subject, path=None, frames=8, res=160, samples=10, elevation=20.0):
+def turntable(subject, path=None, frames=8, res=160, samples=10, elevation=20.0, front="-z"):
     """한 바퀴 돌려 본 모습을 한 줄로."""
     views = [(360.0 * i / frames, elevation, False) for i in range(frames)]
-    img = sheet([render_tiles(subject, views=views, res=res, samples=samples)])
+    img = sheet([render_tiles(subject, views=views, res=res, samples=samples, front=front)])
     if path:
         save_small(img, path)
     return img
 
 
-def compare(mesh: MeshData, kit: Kit, path=None, res=224, samples=12):
+def compare(mesh: MeshData, kit: Kit, path=None, res=224, samples=12, front="-z"):
     """윗줄은 메시, 아랫줄은 파트 조합."""
-    img = sheet([render_tiles(mesh, res=res, samples=samples), render_tiles(kit, res=res, samples=samples)])
+    img = sheet([render_tiles(s, res=res, samples=samples, front=front) for s in (mesh, kit)])
     if path:
         save_small(img, path)
     return img

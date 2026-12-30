@@ -7,7 +7,8 @@
       "out": "out/icons",              # 결과 폴더(작업 파일 기준 상대 경로)
       "kit": "kits/my-game.json",      # 선택: 게임별 스타일 키트
       "concurrency": 6,                # 동시 호출 수
-      "max_calls": 20,                 # 선택: 장부 기준 성공 호출 상한
+      "max_calls": 20,                 # 선택: 이번 실행에서 새로 할 성공 호출의 상한(캐시는 안 센다)
+      "max_total_calls": 200,          # 선택: 장부 전체에 쌓인 성공 호출의 상한
       "defaults": {"style": "ui-icon", "model": "flare", "quality": "low"},
       "jobs": [
         {"name": "potion", "prompt": "a round glass health potion"},
@@ -139,11 +140,13 @@ def run_request(client: ig.ImageClient, req: dict, out_dir: Path) -> dict:
 
 def run_batch(spec: dict, client: Optional[ig.ImageClient] = None, dry_run: bool = False,
               only: Optional[Sequence[str]] = None) -> dict:
+    """목록을 실행한다. client 를 직접 주면 동시 호출 수와 호출 상한은 작업 파일이 아니라 그 client 의 것을 따른다."""
     base = Path(spec["_dir"])
     out_dir = Path(_resolve(base, spec.get("out", "out/batch")))
     spec["_kit"] = ig.load_kit(_resolve(base, spec["kit"])) if spec.get("kit") else {}
     client = client or ig.ImageClient(max_concurrency=int(spec.get("concurrency", 4)),
-                                      max_calls=spec.get("max_calls"))
+                                      max_calls=spec.get("max_calls"),
+                                      max_total_calls=spec.get("max_total_calls"))
     jobs = [j for j in spec["jobs"] if not only or j["name"] in only]
     outputs: dict = {}
     results: list = []
@@ -213,11 +216,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("jobs", help="작업 파일(.json / .yaml)")
     ap.add_argument("--dry-run", action="store_true", help="호출 없이 실제로 보낼 프롬프트와 매개변수만 본다")
     ap.add_argument("--only", nargs="*", help="이 이름의 작업만")
-    ap.add_argument("--max-calls", type=int, default=None)
+    ap.add_argument("--max-calls", type=int, default=None, help="이번 실행에서 새로 할 성공 호출의 상한(장부의 옛 기록은 안 센다)")
+    ap.add_argument("--max-total-calls", type=int, default=None, help="장부 전체에 쌓인 성공 호출의 상한")
     a = ap.parse_args(argv)
     spec = load_jobs(a.jobs)
     if a.max_calls is not None:
         spec["max_calls"] = a.max_calls
+    if a.max_total_calls is not None:
+        spec["max_total_calls"] = a.max_total_calls
     s = run_batch(spec, dry_run=a.dry_run, only=a.only)
     if a.dry_run:
         print(json.dumps(s["results"], ensure_ascii=False, indent=2))

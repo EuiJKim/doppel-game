@@ -14,7 +14,7 @@ API 에 대해 알아낸 것과 요령은 `knowledge/imagegen/` 에 있다. 여�
 | `post.py` | 후처리: 투명 정리, 여백 자르기, 크기 맞추기, 시트 자르기·아틀라스, 타일 이음매, 팔레트, 외곽선 |
 | `styles/*.json` | 스타일 프리셋(프롬프트 앞뒤 문구 + 기본 매개변수 + 기본 후처리) |
 | `examples/` | 작업 파일 예제, 스타일 키트 예제, 이음매 수리·GIF 스크립트 |
-| `tests/test_offline.py` | 네트워크 없이 도는 시험 34개 |
+| `tests/test_offline.py` | 네트워크 없이 도는 시험 39개 |
 | `.cache/` | 캐시와 호출 장부 `calls.jsonl` (git 에 안 들어간다) |
 | `out/` | 결과물 (git 에 안 들어간다) |
 
@@ -33,7 +33,15 @@ $PY -W ignore -m unittest discover -s tests     # 시험(네트워크 안 씀)
 
 - **캐시**: 모델·프롬프트·매개변수·입력 그림이 같으면 다시 호출하지 않는다. 일부러 다시 뽑으려면 `--variant 2` 나 `--force`.
 - **장부**: 호출마다 토큰과 걸린 시간을 `.cache/calls.jsonl` 에 적는다. `python imagegen.py usage` 로 합계를 본다.
-- **상한**: `--max-calls N` 또는 환경 변수 `IMAGEGEN_MAX_CALLS=N`. 장부의 성공 호출이 N 에 닿으면 새 호출을 막는다(캐시는 계속 된다).
+- **상한**은 둘이다. 둘 다 주면 먼저 닿는 쪽이 새 호출을 막는다. 캐시는 계속 된다.
+
+  | 기준 | 명령줄 | 작업 파일·파이썬 | 환경 변수 |
+  |---|---|---|---|
+  | 이번 실행에서 새로 성공한 호출 | `--max-calls N` | `max_calls` | `IMAGEGEN_MAX_CALLS` |
+  | 장부(`calls.jsonl`)에 쌓인 성공 호출 전체 | `--max-total-calls N` | `max_total_calls` | `IMAGEGEN_MAX_TOTAL_CALLS` |
+
+  전에는 `max_calls` 가 장부 전체 기준이었다. 돈을 통틀어 막으려면 이제 `max_total_calls` 를 쓴다.
+  `imagegen.py` 는 한 번에 요청 하나만 보내므로 거기서 `--max-calls` 는 0(호출 금지)일 때만 뜻이 있다.
 - **미리 보기**: `batch.py --dry-run` 은 호출 없이 실제로 보낼 프롬프트와 매개변수, 캐시에 있는지를 보여 준다.
 - 기본값은 가장 싼 쪽이다: 품질 `low`. 좋은 것만 골라 `medium` 으로 다시 만든다.
 - 실패한 요청(4xx)은 그림이 안 만들어진다. 재시도는 429/5xx/연결 오류에만 한다. 시간 초과는 한 번만 다시 한다(서버에서 이미 만들어졌을 수 있어서).
@@ -62,7 +70,7 @@ $PY imagegen.py usage       # 지금까지 쓴 호출·토큰
 
 ```python
 import imagegen as ig
-c = ig.ImageClient(max_concurrency=6, max_calls=40)
+c = ig.ImageClient(max_concurrency=6, max_calls=40)   # 이 클라이언트로 새 호출 40번까지
 r = c.generate("a red apple game icon", "flare", size="1024x1024", quality="low", background="transparent")
 r.save("out/demo/apple")            # apple.png + apple.json
 jobs = [lambda p=p: c.generate(p, "flare", quality="low") for p in ("a coin", "a gem", "a key")]
@@ -127,7 +135,7 @@ $PY post.py info x.png
 
 ## 확인한 것과 못 한 것
 
-- 「확인」 시험 34개 통과. CLI(generate, styles, usage), `batch.py`(실행·미리 보기·캐시 재사용), `post.py`(run, seam, sheet, info), 예제 스크립트를 실제 API 와 캐시로 돌려 봤다.
+- 「확인」 시험 39개 통과. CLI(generate, styles, usage), `batch.py`(실행·미리 보기·캐시 재사용), `post.py`(run, seam, sheet, info), 예제 스크립트를 실제 API 와 캐시로 돌려 봤다.
 - 「확인」 병렬: 아이콘 8개를 동시 8로 7.9초에 만들었다(한 장씩이면 약 40초).
 - 「미확인」 429 재시도는 가짜 서버로만 시험했다. 실제 한도에 걸려 본 적은 없다.
 - 「미확인」 `examples/character_sheet.yaml`, `sprite_sheet.yaml` 은 같은 프롬프트를 스크립트로 먼저 돌려 결과를 확인했고, 이 YAML 파일 자체는 미리 보기(`--dry-run`)만 했다.

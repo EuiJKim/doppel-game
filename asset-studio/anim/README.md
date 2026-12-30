@@ -13,7 +13,7 @@
 .venv/bin/python -m anim make walk --rig biped-creature --speed 9 -o anim/out/boss --gif        # -o 는 폴더. 파일 이름은 <골격>_<동작>.*
 .venv/bin/python -m anim lint anim/out/melee/r15_melee.luau --rig r15
 .venv/bin/python -m anim samples        # samples/ 와 런타임 교차 시험 자료를 다시 만든다
-.venv/bin/python -m pytest anim/tests -q   # 시험 62개(1분 반쯤)
+.venv/bin/python -m pytest anim/tests -q   # 시험 64개(1분 반쯤)
 ```
 
 ## 구조
@@ -39,7 +39,7 @@
 | 슬로 인·아웃 | `slow_in_out`, `retime`, 키마다 이징 | 등속을 없앤다 |
 | 호 | `arcs`, `arc_path` | 손·발 끝의 길을 부풀린다(IK 목표용) |
 | 스쿼시·스트레치 | `squash_stretch`, `squash_from_motion` | 한 축을 늘리면 나머지를 1/√ 로 줄여 부피를 지킨다. 결과는 **파트 크기 트랙** |
-| 2차 동작 | `secondary_breath`, 런타임 스프링 | 숨쉬기, 흔들림 |
+| 2차 동작 | `secondary_breath`, 런타임 스프링 | 숨쉬기, 흔들림. 골격에 역할 `chest` 가 없으면 경고가 나온다. `chest="관절 이름"`(또는 목록)으로 대신 쓸 관절을 준다 |
 | 타이밍 | `timing(kc, size_ratio=…)`, `generators.time_scale` | 클수록 느리게: 시간 ∝ √(다리 길이) |
 | 과장 | `exaggerate(kc, factor)` | 기준 자세와의 차이를 늘린다 |
 | 연출·매력·입체감 | 검사 규칙 `staging`, `twinning` | 실루엣 점수, 좌우가 똑같은 구간 찾기 |
@@ -97,7 +97,7 @@
 
 ## 구운 자료 형식 (`doppel-anim` 1판)
 
-Luau 모듈 하나가 표 하나를 돌려준다(`return { … }`). 런타임 `ClipEval.prepare` 가 읽는다.
+Luau 모듈 하나가 표 하나를 돌려준다(`return{ … }`). 머리에 `-- stylua: ignore` 가 한 번 들어간다. 런타임 `ClipEval.prepare` 가 읽는다.
 
 | 칸 | 형 | 뜻 |
 |---|---|---|

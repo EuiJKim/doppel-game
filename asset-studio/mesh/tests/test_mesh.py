@@ -5,7 +5,9 @@
 
 import json
 import os
+import shutil
 import struct
+import subprocess
 import tempfile
 import unittest
 
@@ -121,6 +123,70 @@ class PartsTests(unittest.TestCase):
             Kit("bad").block((1, 1, 1), material="Butter")
 
 
+    def test_add_accepts_matrix_or_nine_numbers(self):
+        src = Kit("s").wedge((1, 2, 3), (1, 2, 3), (10, 20, 30))
+        m = euler(15, 40, -70)
+        want = Kit("a").add(src, (4, 5, 6), (15, 40, -70)).to_dict()["parts"]
+        for rot in (m, m.ravel(), m.ravel().tolist(), m.tolist()):
+            self.assertEqual(Kit("b").add(src, (4, 5, 6), rot).to_dict()["parts"], want)
+        for bad in (np.diag([1, 1, -1]), np.eye(3) * 2, (1, 2), range(8)):
+            with self.assertRaises(ValueError):
+                Kit("c").add(src, (0, 0, 0), bad)
+
+    def test_tri_fills_the_triangle(self):
+        cases = [
+            ((0, 0), (4, 0), (1, 3)),
+            ((0, 0), (4, 0), (0, 3)),
+            ((5, 1), (-2, 0), (0.5, 0.8)),  # 둔각
+            ((0, 0, 0), (3, 1, 2), (-1, 4, 1)),  # 공간 속 삼각형
+        ]
+        for pts in cases:
+            for order in (pts, pts[::-1]):
+                k = Kit("t").tri(*order, thickness=0.1)
+                p3 = np.array([list(p) + [0] * (3 - len(p)) for p in pts], float)
+                n = np.cross(p3[1] - p3[0], p3[2] - p3[0])
+                area = np.linalg.norm(n) / 2
+                self.assertAlmostEqual(sum(np.prod(p["size"]) / 2 for p in k.parts), area * 0.1, places=9)  # 부피가 맞고
+                w = np.vstack([k._world_points(p) for p in k.parts])
+                n = n / np.linalg.norm(n)
+                np.testing.assert_allclose(np.abs((w - p3[0]) @ n), 0.05, atol=1e-9)  # 평면 위의 판이고
+                for a, b, c in ((0, 1, 2), (1, 2, 0), (2, 0, 1)):  # 삼각형 밖으로 나가지 않는다
+                    inward = np.cross(n, p3[b] - p3[a])
+                    inward = inward * np.sign(inward @ (p3[c] - p3[a]))
+                    self.assertGreater(((w - p3[a]) @ inward).min(), -1e-9)
+                self.assertTrue(validate.check_kit(k).ok)
+        self.assertEqual(len(Kit("r").tri((0, 0), (4, 0), (0, 3)).parts), 2)
+        for bad in (((0, 0), (1, 1), (2, 2)), ((1, 1), (1, 1), (1, 1))):
+            with self.assertRaises(ValueError):
+                Kit("t").tri(*bad)
+
+    def test_strip_joins_two_points(self):
+        k = Kit("s").strip((1, 2), (4, 6), 0.5, 0.1)
+        self.assertEqual(k.parts[0]["size"], [5.0, 0.5, 0.1])
+        np.testing.assert_allclose(k.parts[0]["rot"] @ [0.6, 0, 0], [0.36, 0.48, 0], atol=1e-12)
+        np.testing.assert_allclose(k.parts[0]["rot"][:, 2], [0, 0, 1], atol=1e-12)
+        k = Kit("s").strip((0, 0, 0), (0, 3, 4), 1, 0.1, normal=(1, 1, 0))
+        ends = k.parts[0]["pos"] + np.outer([-2.5, 2.5], k.parts[0]["rot"][:, 0])
+        np.testing.assert_allclose(ends, [[0, 0, 0], [0, 3, 4]], atol=1e-12)
+        self.assertTrue(validate.check_kit(k).ok)
+        with self.assertRaises(ValueError):
+            Kit("s").strip((0, 0), (1, 0), 1, normal=(1, 0, 0))
+        with self.assertRaises(ValueError):
+            Kit("s").strip((1, 1), (1, 1), 1)
+
+    def test_lay_and_side(self):
+        np.testing.assert_allclose(parts.LAY @ [1, 2, 3], [1, 3, -2])
+        np.testing.assert_allclose(parts.SIDE @ [1, 2, 3], [-3, 2, 1])
+        k = Kit("k").block((4, 2, 0.1), (1, 2, 3)).attach("A", (1, 2, 3))
+        laid = Kit("l").add(k, rot=parts.LAY)
+        k.lay()
+        self.assertEqual(k.to_dict()["parts"], laid.to_dict()["parts"])
+        np.testing.assert_allclose(k.attachments[0]["pos"], [1, 3, -2])
+        np.testing.assert_allclose(np.ptp(k.bounds(), axis=0), [4, 0.1, 2], atol=1e-9)
+        k = Kit("k").block((4, 2, 0.1)).side()
+        np.testing.assert_allclose(np.ptp(k.bounds(), axis=0), [0.1, 2, 4], atol=1e-9)
+
+
 class GeneratorTests(unittest.TestCase):
     def test_all_generators_valid_and_within_budget(self):
         for kind in build.GENERATORS:
@@ -231,6 +297,36 @@ class ValidateTests(unittest.TestCase):
         self.assertFalse(validate.check_texture(Image.new("RGBA", (4097, 1)), target="upload").ok)
 
 
+    def test_coplanar_overlap_is_reported(self):
+        def pairs(k):
+            return validate.coplanar_overlaps(k)
+
+        two = Kit("k").block((4, 4, 1)).block((2, 2, 1), (1.5, 0, 0))  # 앞뒤 면이 같은 평면. 넓이 1.5*2 씩
+        got = pairs(two)
+        self.assertEqual([p[:2] for p in got], [(0, 1)])
+        self.assertAlmostEqual(got[0][2], 6.0)
+        rep = validate.check_kit(two)
+        self.assertTrue(rep.ok)  # 경고일 뿐이다
+        self.assertEqual([i.level for i in rep.issues if i.code == "coplanar"], ["warn"])
+        # 돌려 놓아도, 쐐기·원기둥 뚜껑이어도 찾는다
+        self.assertAlmostEqual(pairs(Kit("r").add(two, (30, 5, -8), (20, 50, 70)))[0][2], 6.0, places=6)
+        self.assertEqual(len(pairs(Kit("w").tri((0, 0), (4, 0), (1, 3)).strip((0, 1), (4, 1), 0.5))), 2)
+        self.assertEqual(len(pairs(Kit("c").cylinder(1, 2, axis="z").block((1, 1, 1)))), 1)
+
+    def test_coplanar_ignores_harmless_cases(self):
+        def n(k):
+            return len(validate.coplanar_overlaps(k))
+
+        self.assertEqual(n(Kit("nudged").block((4, 4, 1)).block((2, 2, 1), (0, 0, 0.004))), 0)
+        self.assertEqual(n(Kit("stacked").block((4, 1, 4), (0, 0.5, 0)).block((2, 1, 2), (0, 1.5, 0))), 0)  # 맞닿은 면
+        self.assertEqual(n(Kit("beside").block((1, 1, 1)).block((1, 1, 1), (1, 0, 0))), 0)  # 나란히 이은 면
+        self.assertEqual(n(Kit("floor").block((4, 1, 4), (0, 0.5, 0)).block((1, 3, 1), (0, 1.5, 0))), 0)  # 바닥 면
+        self.assertEqual(n(Kit("clear").block((4, 4, 1)).block((2, 2, 1), transparency=1.0)), 0)
+        buried = Kit("buried").block((1, 1, 1)).block((0.5, 0.5, 1))
+        self.assertEqual(n(buried), 1)
+        self.assertEqual(n(buried.block((3, 3, 3))), 0)
+
+
 class ExportTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -306,6 +402,22 @@ class ExportTests(unittest.TestCase):
         self.assertIn("attachments", text)
         self.assertEqual(text.count("shape ="), len(k.parts))
 
+    def test_modules_carry_one_stylua_mark(self):
+        a = build.make("crate", seed=1)
+        paths = [os.path.join(self.tmp.name, n) for n in ("Kit.luau", "Mesh.luau")]
+        for _ in range(2):  # 같은 파일에 다시 써도 표시는 하나다
+            export.write_kit_module(a.kit, paths[0])
+            export.write_mesh_module(a.mesh, paths[1], a.kit)
+        for path in paths:
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertEqual(text.count("stylua: ignore"), 1)
+            self.assertTrue(text.startswith(export.HEADER + "-- stylua: ignore\nreturn {"))
+        self.assertNotIn("stylua", export.HEADER)  # 머리말만 가져다 쓰는 곳에서 표시가 두 번 들어가지 않게
+        if shutil.which("stylua"):
+            r = subprocess.run(["stylua", "--check", "--no-editorconfig", *paths], capture_output=True, text=True, cwd=self.tmp.name)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
 
 class PreviewAndApproxTests(unittest.TestCase):
     def test_preview_renders_something(self):
@@ -318,6 +430,19 @@ class PreviewAndApproxTests(unittest.TestCase):
             brown = (px[:, 0] > px[:, 2] + 25).mean()
             self.assertGreater(brown, 0.05)  # 나무색 상자가 보인다
             self.assertLess(os.path.getsize(os.path.join(tmp, "p.png")), 200_000)
+
+    def test_front_choice(self):
+        k = Kit("f").block((2, 2, 1), color="#ff0000").block((2, 2, 1), (0, 0, 1), color="#0000ff")  # 빨강이 -Z, 파랑이 +Z
+
+        def front_color(**kw):
+            px = np.asarray(preview.render_tiles(k, views=["front"], res=32, samples=4, **kw)[0]).astype(int)
+            return "red" if px[16, 16, 0] > px[16, 16, 2] else "blue"
+
+        self.assertEqual(front_color(), "red")
+        self.assertEqual(front_color(front="-z"), "red")
+        self.assertEqual(front_color(front="+z"), "blue")
+        with self.assertRaises(ValueError):
+            preview.render_tiles(k, front="z")
 
     def test_voxel_approx(self):
         a = build.make("rock", seed=3)
