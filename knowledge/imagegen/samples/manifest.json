@@ -1,0 +1,1202 @@
+{
+ "notice": "이 폴더의 그림은 모두 AI 이미지 생성 모델이 만들었다. 비교용으로 줄였다(긴 변 512 이하, 모아 보기 한 장만 768).",
+ "files": {
+  "icon_flare.jpg": {
+   "ai_generated": true,
+   "source": "explore/icon_flare.png",
+   "note": "투명 배경 아이콘, low",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "A game inventory icon of a round glass health potion with glowing red liquid and a cork stopper. Chunky stylized hand-painted look, thick dark outline, bright saturated colors, single object centered, no text, no shadow on ground.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent",
+    "output_format": "png"
+   },
+   "usage": {
+    "input_tokens": 53,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 53
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 877
+   },
+   "elapsed_s": 4.99
+  },
+  "text_flare.jpg": {
+   "ai_generated": true,
+   "source": "explore/text_flare.webp",
+   "note": "영어·한글 글자, 1024x640 low",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "A game title logo on a dark blue cave background. Big chunky golden 3D letters reading exactly \"CRYSTAL DEPTHS\". Below it a smaller white ribbon banner with the Korean text \"시즌 2 업데이트\". Bottom right corner: a small green button with the text \"PLAY\".",
+   "params": {
+    "size": "1024x640",
+    "quality": "low",
+    "output_format": "webp",
+    "output_compression": 85
+   },
+   "usage": {
+    "input_tokens": 66,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 66
+    },
+    "output_tokens": 450,
+    "output_tokens_details": {
+     "image_tokens": 450,
+     "text_tokens": 0
+    },
+    "total_tokens": 516
+   },
+   "elapsed_s": 4.46
+  },
+  "tile_flare_2x2.jpg": {
+   "ai_generated": true,
+   "source": "explore/tile_flare.jpg",
+   "note": "2x2 로 이어 붙인 모습, 816x816 low",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "Seamless tileable texture, top-down flat view of mossy cobblestone floor, hand-painted stylized game texture, even flat lighting, no perspective, no vignette, no border, edges wrap perfectly so the image repeats without visible seams.",
+   "params": {
+    "size": "816x816",
+    "quality": "low",
+    "output_format": "jpeg"
+   },
+   "usage": {
+    "input_tokens": 57,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 57
+    },
+    "output_tokens": 719,
+    "output_tokens_details": {
+     "image_tokens": 719,
+     "text_tokens": 0
+    },
+    "total_tokens": 776
+   },
+   "elapsed_s": 4.89
+  },
+  "sheet16_flare.jpg": {
+   "ai_generated": true,
+   "source": "explore/sheet_flare.png",
+   "note": "4x4 시트(동작 지시 없음), low",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "Sprite sheet for a 2D side-scrolling game: a small round orange fox character with a big tail, run cycle facing right. Exactly 4 columns by 4 rows grid of equal square cells, 16 frames in reading order, same character size and position baseline in every cell, cel-shaded flat colors with dark outline, no grid lines, no text, no numbers.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent",
+    "output_format": "png"
+   },
+   "usage": {
+    "input_tokens": 84,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 84
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 908
+   },
+   "elapsed_s": 7.04
+  },
+  "char_flare_a.jpg": {
+   "ai_generated": true,
+   "source": "explore/char2_flare_0.png",
+   "note": "같은 프롬프트 n=2 의 첫 장",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short legs. Stylized low-poly-friendly toy look, front view, neutral A-pose, plain light gray background.",
+   "params": {
+    "size": "816x816",
+    "quality": "low",
+    "n": 2
+   },
+   "usage": {
+    "input_tokens": 118,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 118
+    },
+    "output_tokens": 1437,
+    "output_tokens_details": {
+     "image_tokens": 1437,
+     "text_tokens": 0
+    },
+    "total_tokens": 1555
+   },
+   "elapsed_s": 4.88
+  },
+  "char_flare_b.jpg": {
+   "ai_generated": true,
+   "source": "explore/char2_flare_1.png",
+   "note": "같은 프롬프트 n=2 의 둘째 장",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short legs. Stylized low-poly-friendly toy look, front view, neutral A-pose, plain light gray background.",
+   "params": {
+    "size": "816x816",
+    "quality": "low",
+    "n": 2
+   },
+   "usage": {
+    "input_tokens": 118,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 118
+    },
+    "output_tokens": 1437,
+    "output_tokens_details": {
+     "image_tokens": 1437,
+     "text_tokens": 0
+    },
+    "total_tokens": 1555
+   },
+   "elapsed_s": 4.88
+  },
+  "turnaround_flare.jpg": {
+   "ai_generated": true,
+   "source": "explore/turn_flare.png",
+   "note": "char_sunburst_a 를 넣어 만든 3면 시트, low",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/edits",
+   "prompt": "Create a character turnaround sheet of exactly this character: three full-body views side by side on a plain light gray background — front view, left side profile view, back view. Same proportions, same colors, same outfit details (yellow scarf, backpack with antenna, cyan eye) in every view. Neutral A-pose, feet on the same baseline, evenly spaced, no text, no labels.",
+   "params": {
+    "size": "1536x1024",
+    "quality": "low"
+   },
+   "usage": {
+    "input_tokens": 1119,
+    "input_tokens_details": {
+     "image_tokens": 1024,
+     "text_tokens": 95
+    },
+    "output_tokens": 664,
+    "output_tokens_details": {
+     "image_tokens": 664,
+     "text_tokens": 0
+    },
+    "total_tokens": 1783
+   },
+   "elapsed_s": 8.34
+  },
+  "multiref_flare.jpg": {
+   "ai_generated": true,
+   "source": "explore/multi_flare.png",
+   "note": "로봇 + 물약 두 장 참조, low",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/edits",
+   "prompt": "The robot character from the first image proudly holding up the red potion from the second image in its right hand. Keep the robot's design and the potion's design exactly. Full body, plain light gray background.",
+   "params": {
+    "size": "816x816",
+    "quality": "low"
+   },
+   "usage": {
+    "input_tokens": 2116,
+    "input_tokens_details": {
+     "image_tokens": 2048,
+     "text_tokens": 68
+    },
+    "output_tokens": 719,
+    "output_tokens_details": {
+     "image_tokens": 719,
+     "text_tokens": 0
+    },
+    "total_tokens": 2835
+   },
+   "elapsed_s": 6.33
+  },
+  "chest_low_flare.jpg": {
+   "ai_generated": true,
+   "source": "explore/q_low_flare.png",
+   "note": "품질 low",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low"
+   },
+   "usage": {
+    "input_tokens": 56,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 56
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 880
+   },
+   "elapsed_s": 5.11
+  },
+  "chest_medium_flare.jpg": {
+   "ai_generated": true,
+   "source": "explore/q_medium_flare.png",
+   "note": "품질 medium",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "medium"
+   },
+   "usage": {
+    "input_tokens": 56,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 56
+    },
+    "output_tokens": 1449,
+    "output_tokens_details": {
+     "image_tokens": 1449,
+     "text_tokens": 0
+    },
+    "total_tokens": 1505
+   },
+   "elapsed_s": 6.19
+  },
+  "chest_high_flare.jpg": {
+   "ai_generated": true,
+   "source": "explore/q_high_flare.png",
+   "note": "품질 high",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "high"
+   },
+   "usage": {
+    "input_tokens": 56,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 56
+    },
+    "output_tokens": 1758,
+    "output_tokens_details": {
+     "image_tokens": 1758,
+     "text_tokens": 0
+    },
+    "total_tokens": 1814
+   },
+   "elapsed_s": 8.11
+  },
+  "thumb_flare.jpg": {
+   "ai_generated": true,
+   "source": "explore/thumb_flare.png",
+   "note": "썸네일 1536x864 medium",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "Eye-catching game thumbnail, 16:9.\nA cute white explorer robot with one big cyan eye and a yellow scarf leaps across a gap between floating crystal islands, a giant glowing blue crystal in the background, golden coins flying. Top left: big chunky yellow title text \"ROBO RUSH\". Bottom right: a red starburst badge with white text \"NEW!\".\nBold dynamic composition with one clear focal point, bright saturated colors, strong contrast, readable at small size. Any text must be large, chunky and spelled exactly as given.",
+   "params": {
+    "size": "1536x864",
+    "quality": "medium"
+   },
+   "usage": {
+    "input_tokens": 115,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 115
+    },
+    "output_tokens": 924,
+    "output_tokens_details": {
+     "image_tokens": 924,
+     "text_tokens": 0
+    },
+    "total_tokens": 1039
+   },
+   "elapsed_s": 7.44
+  },
+  "icon_sunburst.jpg": {
+   "ai_generated": true,
+   "source": "explore/icon_sunburst.png",
+   "note": "투명 배경 아이콘, low",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/generations",
+   "prompt": "A game inventory icon of a round glass health potion with glowing red liquid and a cork stopper. Chunky stylized hand-painted look, thick dark outline, bright saturated colors, single object centered, no text, no shadow on ground.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent",
+    "output_format": "png"
+   },
+   "usage": {
+    "input_tokens": 53,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 53
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 877
+   },
+   "elapsed_s": 12.71
+  },
+  "text_sunburst.jpg": {
+   "ai_generated": true,
+   "source": "explore/text_sunburst.webp",
+   "note": "영어·한글 글자, 1024x640 low",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/generations",
+   "prompt": "A game title logo on a dark blue cave background. Big chunky golden 3D letters reading exactly \"CRYSTAL DEPTHS\". Below it a smaller white ribbon banner with the Korean text \"시즌 2 업데이트\". Bottom right corner: a small green button with the text \"PLAY\".",
+   "params": {
+    "size": "1024x640",
+    "quality": "low",
+    "output_format": "webp",
+    "output_compression": 85
+   },
+   "usage": {
+    "input_tokens": 66,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 66
+    },
+    "output_tokens": 450,
+    "output_tokens_details": {
+     "image_tokens": 450,
+     "text_tokens": 0
+    },
+    "total_tokens": 516
+   },
+   "elapsed_s": 17.69
+  },
+  "tile_sunburst_2x2.jpg": {
+   "ai_generated": true,
+   "source": "explore/tile_sunburst.jpg",
+   "note": "2x2 로 이어 붙인 모습, 816x816 low",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/generations",
+   "prompt": "Seamless tileable texture, top-down flat view of mossy cobblestone floor, hand-painted stylized game texture, even flat lighting, no perspective, no vignette, no border, edges wrap perfectly so the image repeats without visible seams.",
+   "params": {
+    "size": "816x816",
+    "quality": "low",
+    "output_format": "jpeg"
+   },
+   "usage": {
+    "input_tokens": 57,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 57
+    },
+    "output_tokens": 719,
+    "output_tokens_details": {
+     "image_tokens": 719,
+     "text_tokens": 0
+    },
+    "total_tokens": 776
+   },
+   "elapsed_s": 19.37
+  },
+  "sheet16_sunburst.jpg": {
+   "ai_generated": true,
+   "source": "explore/sheet_sunburst.png",
+   "note": "4x4 시트(동작 지시 없음), low",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/generations",
+   "prompt": "Sprite sheet for a 2D side-scrolling game: a small round orange fox character with a big tail, run cycle facing right. Exactly 4 columns by 4 rows grid of equal square cells, 16 frames in reading order, same character size and position baseline in every cell, cel-shaded flat colors with dark outline, no grid lines, no text, no numbers.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent",
+    "output_format": "png"
+   },
+   "usage": {
+    "input_tokens": 84,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 84
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 908
+   },
+   "elapsed_s": 25.22
+  },
+  "char_sunburst_a.jpg": {
+   "ai_generated": true,
+   "source": "explore/char2_sunburst_0.png",
+   "note": "같은 프롬프트 n=2 의 첫 장",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/generations",
+   "prompt": "Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short legs. Stylized low-poly-friendly toy look, front view, neutral A-pose, plain light gray background.",
+   "params": {
+    "size": "816x816",
+    "quality": "low",
+    "n": 2
+   },
+   "usage": {
+    "input_tokens": 118,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 118
+    },
+    "output_tokens": 1437,
+    "output_tokens_details": {
+     "image_tokens": 1437,
+     "text_tokens": 0
+    },
+    "total_tokens": 1555
+   },
+   "elapsed_s": 17.58
+  },
+  "char_sunburst_b.jpg": {
+   "ai_generated": true,
+   "source": "explore/char2_sunburst_1.png",
+   "note": "같은 프롬프트 n=2 의 둘째 장",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/generations",
+   "prompt": "Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short legs. Stylized low-poly-friendly toy look, front view, neutral A-pose, plain light gray background.",
+   "params": {
+    "size": "816x816",
+    "quality": "low",
+    "n": 2
+   },
+   "usage": {
+    "input_tokens": 118,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 118
+    },
+    "output_tokens": 1437,
+    "output_tokens_details": {
+     "image_tokens": 1437,
+     "text_tokens": 0
+    },
+    "total_tokens": 1555
+   },
+   "elapsed_s": 17.58
+  },
+  "turnaround_sunburst.jpg": {
+   "ai_generated": true,
+   "source": "explore/turn_sunburst.png",
+   "note": "char_sunburst_a 를 넣어 만든 3면 시트, low",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/edits",
+   "prompt": "Create a character turnaround sheet of exactly this character: three full-body views side by side on a plain light gray background — front view, left side profile view, back view. Same proportions, same colors, same outfit details (yellow scarf, backpack with antenna, cyan eye) in every view. Neutral A-pose, feet on the same baseline, evenly spaced, no text, no labels.",
+   "params": {
+    "size": "1536x1024",
+    "quality": "low"
+   },
+   "usage": {
+    "input_tokens": 1119,
+    "input_tokens_details": {
+     "image_tokens": 1024,
+     "text_tokens": 95
+    },
+    "output_tokens": 664,
+    "output_tokens_details": {
+     "image_tokens": 664,
+     "text_tokens": 0
+    },
+    "total_tokens": 1783
+   },
+   "elapsed_s": 19.7
+  },
+  "multiref_sunburst.jpg": {
+   "ai_generated": true,
+   "source": "explore/multi_sunburst.png",
+   "note": "로봇 + 물약 두 장 참조, low",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/edits",
+   "prompt": "The robot character from the first image proudly holding up the red potion from the second image in its right hand. Keep the robot's design and the potion's design exactly. Full body, plain light gray background.",
+   "params": {
+    "size": "816x816",
+    "quality": "low"
+   },
+   "usage": {
+    "input_tokens": 2116,
+    "input_tokens_details": {
+     "image_tokens": 2048,
+     "text_tokens": 68
+    },
+    "output_tokens": 719,
+    "output_tokens_details": {
+     "image_tokens": 719,
+     "text_tokens": 0
+    },
+    "total_tokens": 2835
+   },
+   "elapsed_s": 18.72
+  },
+  "chest_low_sunburst.jpg": {
+   "ai_generated": true,
+   "source": "explore/q_low_sunburst.png",
+   "note": "품질 low",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/generations",
+   "prompt": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low"
+   },
+   "usage": {
+    "input_tokens": 56,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 56
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 880
+   },
+   "elapsed_s": 17.62
+  },
+  "chest_medium_sunburst.jpg": {
+   "ai_generated": true,
+   "source": "explore/q_medium_sunburst.png",
+   "note": "품질 medium",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/generations",
+   "prompt": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "medium"
+   },
+   "usage": {
+    "input_tokens": 56,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 56
+    },
+    "output_tokens": 1449,
+    "output_tokens_details": {
+     "image_tokens": 1449,
+     "text_tokens": 0
+    },
+    "total_tokens": 1505
+   },
+   "elapsed_s": 21.15
+  },
+  "chest_high_sunburst.jpg": {
+   "ai_generated": true,
+   "source": "explore/q_high_sunburst.png",
+   "note": "품질 high",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/generations",
+   "prompt": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "high"
+   },
+   "usage": {
+    "input_tokens": 56,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 56
+    },
+    "output_tokens": 1756,
+    "output_tokens_details": {
+     "image_tokens": 1756,
+     "text_tokens": 0
+    },
+    "total_tokens": 1812
+   },
+   "elapsed_s": 39.9
+  },
+  "thumb_sunburst.jpg": {
+   "ai_generated": true,
+   "source": "explore/thumb_sunburst.png",
+   "note": "썸네일 1536x864 medium",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/generations",
+   "prompt": "Eye-catching game thumbnail, 16:9.\nA cute white explorer robot with one big cyan eye and a yellow scarf leaps across a gap between floating crystal islands, a giant glowing blue crystal in the background, golden coins flying. Top left: big chunky yellow title text \"ROBO RUSH\". Bottom right: a red starburst badge with white text \"NEW!\".\nBold dynamic composition with one clear focal point, bright saturated colors, strong contrast, readable at small size. Any text must be large, chunky and spelled exactly as given.",
+   "params": {
+    "size": "1536x864",
+    "quality": "medium"
+   },
+   "usage": {
+    "input_tokens": 115,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 115
+    },
+    "output_tokens": 924,
+    "output_tokens_details": {
+     "image_tokens": 924,
+     "text_tokens": 0
+    },
+    "total_tokens": 1039
+   },
+   "elapsed_s": 21.9
+  },
+  "chest_xhigh_flare.jpg": {
+   "ai_generated": true,
+   "source": "explore/xhigh_flare.png",
+   "note": "품질 xhigh, 1024x640",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background.",
+   "params": {
+    "size": "1024x640",
+    "quality": "xhigh"
+   },
+   "usage": {
+    "input_tokens": 56,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 56
+    },
+    "output_tokens": 1700,
+    "output_tokens_details": {
+     "image_tokens": 1700,
+     "text_tokens": 0
+    },
+    "total_tokens": 1756
+   },
+   "elapsed_s": 12.17
+  },
+  "styleref_alpha_ref_fail.jpg": {
+   "ai_generated": true,
+   "source": "explore/iconref_alpha_flare.png",
+   "note": "투명한 참조 + background=transparent → 배경이 투명하게 안 나옴",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/edits",
+   "prompt": "Use the attached image only as an art style reference: match its rendering style, outline weight, shading and color palette. Draw the new subject described below, not the reference subject.\nA single game UI icon.\na wooden lumberjack axe with a steel head\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent"
+   },
+   "usage": {
+    "input_tokens": 1151,
+    "input_tokens_details": {
+     "image_tokens": 1024,
+     "text_tokens": 127
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 1975
+   },
+   "elapsed_s": 5.95
+  },
+  "styleref_flat_ref_ok.jpg": {
+   "ai_generated": true,
+   "source": "explore/iconref_flat_flare.png",
+   "note": "회색에 깐 참조 + background=transparent → 투명 배경",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/edits",
+   "prompt": "Use the attached image only as an art style reference: match its rendering style, outline weight, shading and color palette. Draw the new subject described below, not the reference subject.\nA single game UI icon.\na wooden lumberjack axe with a steel head\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent"
+   },
+   "usage": {
+    "input_tokens": 1151,
+    "input_tokens_details": {
+     "image_tokens": 1024,
+     "text_tokens": 127
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 1975
+   },
+   "elapsed_s": 5.85
+  },
+  "turnaround_state_edit_red_scarf.jpg": {
+   "ai_generated": true,
+   "source": "explore/state_edit_sunburst.png",
+   "note": "turnaround_sunburst 에 edit_state 로 이어서 목도리 색만 바꿈",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/edits",
+   "prompt": "Change the scarf color from yellow to bright red in all three views. Keep everything else exactly identical.",
+   "params": {
+    "size": "1536x1024",
+    "quality": "low"
+   },
+   "usage": {
+    "input_tokens": 4125,
+    "input_tokens_details": {
+     "image_tokens": 2747,
+     "text_tokens": 1378
+    },
+    "output_tokens": 664,
+    "output_tokens_details": {
+     "image_tokens": 664,
+     "text_tokens": 0
+    },
+    "total_tokens": 4789
+   },
+   "elapsed_s": 15.99
+  },
+  "sheet8_sunburst.jpg": {
+   "ai_generated": true,
+   "source": "explore/sheet8_sunburst.png",
+   "note": "4x2 시트, 프레임별 자세를 적어 줌",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/generations",
+   "prompt": "Sprite sheet for a 2D game animation.\nA small round orange fox character with a big tail, run cycle facing right. Exactly 4 columns by 2 rows, 8 frames. Frame 1: contact, front legs stretched forward, back legs stretched back. Frame 2: body low, legs gathering under the body. Frame 3: legs crossed under the body. Frame 4: push off, body rising. Frame 5: fully airborne, all legs tucked. Frame 6: front legs reaching forward. Frame 7: front legs landing. Frame 8: back legs swinging forward. The tail and ears bounce with the motion.\nEqual-size cells in a strict grid, frames in reading order (left to right, top to bottom), the same character at the same scale in every cell, feet on the same baseline in each row, clear empty gap between cells. Cel-shaded flat colors with dark outline. No grid lines, no numbers, no text, no background.",
+   "params": {
+    "size": "1024x640",
+    "quality": "low",
+    "background": "transparent"
+   },
+   "usage": {
+    "input_tokens": 209,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 209
+    },
+    "output_tokens": 450,
+    "output_tokens_details": {
+     "image_tokens": 450,
+     "text_tokens": 0
+    },
+    "total_tokens": 659
+   },
+   "elapsed_s": 22.4
+  },
+  "pixel_raw_flare.jpg": {
+   "ai_generated": true,
+   "source": "explore/pixel_flare.png",
+   "note": "픽셀 스타일 원본(1024)",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "Pixel art game sprite in a 32x32 pixel style drawn with large, clearly visible square pixels.\na green slime monster with two big eyes\nLimited palette of about 12 flat colors, hard edges, no anti-aliasing, no gradients, no blur, dark 1-pixel outline. Whole subject visible and centered. No text, no background.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent"
+   },
+   "usage": {
+    "input_tokens": 79,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 79
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 903
+   },
+   "elapsed_s": 5.69
+  },
+  "pixel_post_64.png": {
+   "ai_generated": true,
+   "source": "explore/pixel_flare.png",
+   "note": "후처리 뒤 64x64, 16색 이하"
+  },
+  "pixel_post_64_x4.png": {
+   "ai_generated": true,
+   "source": "explore/pixel_flare.png",
+   "note": "위 그림을 4배 확대(nearest)"
+  },
+  "tileset_grass_2x2.jpg": {
+   "ai_generated": true,
+   "source": "tiles/grass.png",
+   "note": "타일 세트 원본을 2x2 로",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "Seamless tileable game texture, flat top-down orthographic view.\nshort green meadow grass with a few tiny yellow flowers\nHand-painted stylized look with broad brush strokes and soft color variation, suited to low-poly 3D models. Even flat lighting, no cast shadows, no perspective, no vignette, no border, no text. Pattern detail is evenly distributed and the edges wrap so the image repeats without visible seams.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "opaque",
+    "output_format": "png"
+   },
+   "usage": {
+    "input_tokens": 93,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 93
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 917
+   },
+   "elapsed_s": 4.61
+  },
+  "tileset_sand_2x2.jpg": {
+   "ai_generated": true,
+   "source": "tiles/sand.png",
+   "note": "타일 세트 원본을 2x2 로",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "Seamless tileable game texture, flat top-down orthographic view.\nwarm beach sand with gentle ripples and a few small shells\nHand-painted stylized look with broad brush strokes and soft color variation, suited to low-poly 3D models. Even flat lighting, no cast shadows, no perspective, no vignette, no border, no text. Pattern detail is evenly distributed and the edges wrap so the image repeats without visible seams.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "opaque",
+    "output_format": "png"
+   },
+   "usage": {
+    "input_tokens": 95,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 95
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 919
+   },
+   "elapsed_s": 5.13
+  },
+  "tileset_planks_2x2.jpg": {
+   "ai_generated": true,
+   "source": "tiles/planks.png",
+   "note": "타일 세트 원본을 2x2 로",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "Seamless tileable game texture, flat top-down orthographic view.\nworn wooden floor planks running left to right, with nails and knots\nHand-painted stylized look with broad brush strokes and soft color variation, suited to low-poly 3D models. Even flat lighting, no cast shadows, no perspective, no vignette, no border, no text. Pattern detail is evenly distributed and the edges wrap so the image repeats without visible seams.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "opaque",
+    "output_format": "png"
+   },
+   "usage": {
+    "input_tokens": 98,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 98
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 922
+   },
+   "elapsed_s": 4.67
+  },
+  "tileset_lava_2x2.jpg": {
+   "ai_generated": true,
+   "source": "tiles/lava.png",
+   "note": "타일 세트 원본을 2x2 로",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "Seamless tileable game texture, flat top-down orthographic view.\ndark cracked volcanic rock with thin glowing orange lava cracks\nHand-painted stylized look with broad brush strokes and soft color variation, suited to low-poly 3D models. Even flat lighting, no cast shadows, no perspective, no vignette, no border, no text. Pattern detail is evenly distributed and the edges wrap so the image repeats without visible seams.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "opaque",
+    "output_format": "png"
+   },
+   "usage": {
+    "input_tokens": 93,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 93
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 917
+   },
+   "elapsed_s": 4.97
+  },
+  "planks_repair_full_2x2.jpg": {
+   "ai_generated": true,
+   "source": "tiles/planks.seamless.png",
+   "note": "마스크 편집 결과 전체 사용",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/edits",
+   "prompt": "Seamless tileable game texture of worn wooden floor planks running left to right, with nails and knots. Repaint only the masked cross-shaped band so the pattern continues naturally across it with no visible seam, matching the surrounding painting style, colors and lighting exactly. Keep everything outside the band unchanged.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low"
+   },
+   "usage": {
+    "input_tokens": 1101,
+    "input_tokens_details": {
+     "image_tokens": 1024,
+     "text_tokens": 77
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 1925
+   },
+   "elapsed_s": 7.63
+  },
+  "planks_repair_composite_fail_2x2.jpg": {
+   "ai_generated": true,
+   "source": "tiles/planks.composite.png",
+   "note": "띠만 합성 → 띠 경계에서 널빤지 선이 어긋남"
+  },
+  "lava_repair_full_2x2.jpg": {
+   "ai_generated": true,
+   "source": "tiles/lava.seamless.png",
+   "note": "마스크 편집 결과 전체 사용",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/edits",
+   "prompt": "Seamless tileable game texture of dark cracked volcanic rock with thin glowing orange lava cracks. Repaint only the masked cross-shaped band so the pattern continues naturally across it with no visible seam, matching the surrounding painting style, colors and lighting exactly. Keep everything outside the band unchanged.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low"
+   },
+   "usage": {
+    "input_tokens": 1097,
+    "input_tokens_details": {
+     "image_tokens": 1024,
+     "text_tokens": 73
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 1921
+   },
+   "elapsed_s": 7.73
+  },
+  "iconset_contact.jpg": {
+   "ai_generated": true,
+   "source": "icons/*.png",
+   "note": "아이콘 8개(flare low, 병렬 7.9초). 긴 변 768"
+  },
+  "icon_coin_256.png": {
+   "ai_generated": true,
+   "source": "icons/coin.png",
+   "note": "후처리 끝난 256 PNG(투명)",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "A single game UI icon.\na shiny gold coin with a star embossed on it\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent",
+    "output_format": "png"
+   },
+   "usage": {
+    "input_tokens": 82,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 82
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 906
+   },
+   "elapsed_s": 5.25
+  },
+  "icon_sword_256.png": {
+   "ai_generated": true,
+   "source": "icons/sword.png",
+   "note": "후처리 끝난 256 PNG(투명)",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "A single game UI icon.\na short steel sword with a leather-wrapped hilt\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent",
+    "output_format": "png"
+   },
+   "usage": {
+    "input_tokens": 83,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 83
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 907
+   },
+   "elapsed_s": 4.6
+  },
+  "icon_bomb_256.png": {
+   "ai_generated": true,
+   "source": "icons/bomb.png",
+   "note": "후처리 끝난 256 PNG(투명)",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "A single game UI icon.\na round black bomb with a lit sparkling fuse\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements.",
+   "params": {
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent",
+    "output_format": "png"
+   },
+   "usage": {
+    "input_tokens": 81,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 81
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+     "image_tokens": 824,
+     "text_tokens": 0
+    },
+    "total_tokens": 905
+   },
+   "elapsed_s": 4.73
+  },
+  "gif_run_flare_4f.gif": {
+   "ai_generated": true,
+   "source": "explore/gif_flare.gif",
+   "note": "output_format=gif, frame_count=4",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "A small round orange fox character running in place, side view facing right, cel-shaded flat colors, plain background, looping run cycle.",
+   "params": {
+    "size": "1024x640",
+    "quality": "low",
+    "output_format": "gif",
+    "frame_count": 4,
+    "frame_duration_ms": 100
+   },
+   "usage": {
+    "input_tokens": 56,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 56
+    },
+    "output_tokens": 1584,
+    "output_tokens_details": {
+     "image_tokens": 1584,
+     "text_tokens": 0
+    },
+    "total_tokens": 1640
+   },
+   "elapsed_s": 10.07
+  },
+  "gif_run_sunburst_8f.gif": {
+   "ai_generated": true,
+   "source": "explore/gif_run_sunburst.gif",
+   "note": "output_format=gif, frame_count=8",
+   "model": "gpt-image-2.6-sunburst",
+   "endpoint": "/images/generations",
+   "prompt": "A small round orange fox character running in place, side view facing right, cel-shaded flat colors, plain background, looping run cycle.",
+   "params": {
+    "size": "1024x640",
+    "quality": "low",
+    "output_format": "gif",
+    "frame_count": 8,
+    "frame_duration_ms": 80
+   },
+   "usage": {
+    "input_tokens": 56,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 56
+    },
+    "output_tokens": 1584,
+    "output_tokens_details": {
+     "image_tokens": 1584,
+     "text_tokens": 0
+    },
+    "total_tokens": 1640
+   },
+   "elapsed_s": 19.35
+  },
+  "gif_coin_transparent_flare.gif": {
+   "ai_generated": true,
+   "source": "explore/gif_transparent_flare.gif",
+   "note": "gif + background=transparent (여기서는 회색 위에 깔아 저장)",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/generations",
+   "prompt": "A spinning gold coin with a star on it, game pickup item, cel-shaded, looping spin animation.",
+   "params": {
+    "size": "816x816",
+    "quality": "low",
+    "background": "transparent",
+    "output_format": "gif",
+    "frame_count": 6,
+    "frame_duration_ms": 80
+   },
+   "usage": {
+    "input_tokens": 95,
+    "input_tokens_details": {
+     "image_tokens": 0,
+     "text_tokens": 95
+    },
+    "output_tokens": 987,
+    "output_tokens_details": {
+     "image_tokens": 987,
+     "text_tokens": 0
+    },
+    "total_tokens": 1082
+   },
+   "elapsed_s": 12.16
+  },
+  "gif_robot_wave_edit_flare.gif": {
+   "ai_generated": true,
+   "source": "explore/gif_edit_flare.gif",
+   "note": "edits + gif: 기존 캐릭터 그림을 움직이게 함",
+   "model": "gpt-image-2.6-flare",
+   "endpoint": "/images/edits",
+   "prompt": "Animate exactly this robot character waving hello with its right hand while bouncing slightly, looping animation. Keep the design, colors and plain light gray background identical in every frame.",
+   "params": {
+    "size": "816x816",
+    "quality": "low",
+    "output_format": "gif",
+    "frame_count": 6,
+    "frame_duration_ms": 120
+   },
+   "usage": {
+    "input_tokens": 1095,
+    "input_tokens_details": {
+     "image_tokens": 1024,
+     "text_tokens": 71
+    },
+    "output_tokens": 987,
+    "output_tokens_details": {
+     "image_tokens": 987,
+     "text_tokens": 0
+    },
+    "total_tokens": 2082
+   },
+   "elapsed_s": 11.69
+  },
+  "sheet8_sliced_run.gif": {
+   "ai_generated": true,
+   "source": "explore/sheet8_sunburst.png",
+   "note": "sheet8 을 잘라 정렬해 만든 GIF"
+  },
+  "sheet16_flare_sliced.gif": {
+   "ai_generated": true,
+   "source": "explore/sheet_flare.png",
+   "note": "동작 지시 없는 4x4 시트를 잘라 만든 GIF(움직임이 어색함)"
+  }
+ }
+}

@@ -1,0 +1,54 @@
+{
+	"name": "PopupBook",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": {
+				"$path": "src/shared"
+			},
+			"Client": {
+				"$path": "src/client"
+			},
+			"Remotes": {
+				"$className": "Folder",
+				"Ready": { "$className": "RemoteEvent" },
+				"Hold": { "$className": "RemoteEvent" },
+				"Press": { "$className": "RemoteEvent" },
+				"Action": { "$className": "RemoteEvent" },
+				"Sync": { "$className": "RemoteEvent" },
+				"Book": { "$className": "RemoteEvent" },
+				"Event": { "$className": "RemoteEvent" },
+				"Notice": { "$className": "RemoteEvent" }
+			}
+		},
+		"ServerScriptService": {
+			"Server": {
+				"$path": "src/server"
+			}
+		},
+		"Lighting": {
+			"$properties": {
+				"LightingStyle": "Realistic",
+				"PrioritizeLightingQuality": true
+			}
+		},
+		"StarterPlayer": {
+			"$properties": {
+				"CharacterUseJumpPower": false,
+				"CharacterJumpHeight": 7.2,
+				"CharacterWalkSpeed": 16
+			},
+			"StarterPlayerScripts": {
+				"PopupClient": {
+					"$path": "src/loader/PopupClient.client.luau"
+				}
+			}
+		},
+		"Workspace": {
+			"$properties": {
+				"StreamingEnabled": false,
+				"Gravity": 196.2
+			}
+		}
+	}
+}

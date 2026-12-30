@@ -1,0 +1,17 @@
+# UI 아이콘 세트: 같은 스타일 문구로 8개를 병렬 생성한다.
+# 실행: ../../.venv/bin/python ../batch.py icons.yaml   (먼저 --dry-run 으로 프롬프트를 본다)
+out: ../out/icons
+concurrency: 8
+defaults:
+  style: ui-icon
+  model: flare
+  quality: low
+jobs:
+  - {name: coin,    prompt: "a shiny gold coin with a star embossed on it"}
+  - {name: gem,     prompt: "a faceted blue diamond gem"}
+  - {name: heart,   prompt: "a glossy red heart"}
+  - {name: key,     prompt: "an old brass key with a round bow"}
+  - {name: shield,  prompt: "a round wooden shield with an iron rim and boss"}
+  - {name: sword,   prompt: "a short steel sword with a leather-wrapped hilt"}
+  - {name: bomb,    prompt: "a round black bomb with a lit sparkling fuse"}
+  - {name: map,     prompt: "a rolled-out treasure map with a red X"}

@@ -1,0 +1,78 @@
+{
+ "format": "doppel-rig",
+ "version": 1,
+ "name": "prop-lever",
+ "units": "studs",
+ "forward": "-Z",
+ "up": "+Y",
+ "description": "레버. Pivot 이 X 축으로 돈다.",
+ "joints": [
+  {
+   "name": "Base",
+   "parent": null,
+   "offset": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "role": "prop_base",
+   "side": "C",
+   "part": "Base",
+   "box": {
+    "size": [
+     1.2,
+     0.5,
+     2.0
+    ],
+    "center": [
+     0.0,
+     0.25,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "Pivot",
+   "parent": "Base",
+   "offset": [
+    0.0,
+    0.5,
+    0.0
+   ],
+   "role": "prop",
+   "side": "C",
+   "part": "Handle",
+   "limits": {
+    "x": [
+     -50,
+     50
+    ],
+    "y": [
+     0,
+     0
+    ],
+    "z": [
+     0,
+     0
+    ]
+   },
+   "box": {
+    "size": [
+     0.3,
+     2.0,
+     0.3
+    ],
+    "center": [
+     0.0,
+     1.0,
+     0.0
+    ]
+   },
+   "tip": [
+    0.0,
+    2.0,
+    0.0
+   ]
+  }
+ ]
+}

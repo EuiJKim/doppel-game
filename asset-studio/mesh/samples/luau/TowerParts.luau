@@ -1,0 +1,31 @@
+-- 자동으로 만든 파일이다. 손으로 고치지 말 것. 만든 도구: asset-studio/mesh (export.py)
+-- stylua: ignore
+return {
+	format = "partkit",
+	version = 1,
+	name = "tower",
+	units = "studs",
+	boundsMin = { -5.9, 0, -5.9 },
+	boundsMax = { 5.9, 33.7, 5.9 },
+	parts = {
+		{ name = "Foot", shape = "Cylinder", size = { 1.2, 11.2, 11.2 }, cframe = { 0, 0.6, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1 }, color = { 112, 110, 107 }, material = "Cobblestone" },
+		{ name = "Shaft", shape = "Cylinder", size = { 22, 10, 10 }, cframe = { 0, 11, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1 }, color = { 140, 138, 134 }, material = "Brick" },
+		{ name = "Deck", shape = "Cylinder", size = { 1, 11.8, 11.8 }, cframe = { 0, 22.5, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1 }, color = { 126, 124, 120 }, material = "Cobblestone" },
+		{ name = "Merlon", shape = "Block", size = { 1.6, 1.6, 1 }, cframe = { 5.4, 23.8, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0 }, color = { 147, 144, 140 }, material = "Cobblestone" },
+		{ name = "Merlon", shape = "Block", size = { 1.6, 1.6, 1 }, cframe = { 3.8184, 23.8, -3.8184, -0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, -0.707107 }, color = { 147, 144, 140 }, material = "Cobblestone" },
+		{ name = "Merlon", shape = "Block", size = { 1.6, 1.6, 1 }, cframe = { 0, 23.8, -5.4, -1, 0, 0, 0, 1, 0, 0, 0, -1 }, color = { 147, 144, 140 }, material = "Cobblestone" },
+		{ name = "Merlon", shape = "Block", size = { 1.6, 1.6, 1 }, cframe = { -3.8184, 23.8, -3.8184, -0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, -0.707107 }, color = { 147, 144, 140 }, material = "Cobblestone" },
+		{ name = "Merlon", shape = "Block", size = { 1.6, 1.6, 1 }, cframe = { -5.4, 23.8, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0 }, color = { 147, 144, 140 }, material = "Cobblestone" },
+		{ name = "Merlon", shape = "Block", size = { 1.6, 1.6, 1 }, cframe = { -3.8184, 23.8, 3.8184, 0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107 }, color = { 147, 144, 140 }, material = "Cobblestone" },
+		{ name = "Merlon", shape = "Block", size = { 1.6, 1.6, 1 }, cframe = { 0, 23.8, 5.4, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 147, 144, 140 }, material = "Cobblestone" },
+		{ name = "Merlon", shape = "Block", size = { 1.6, 1.6, 1 }, cframe = { 3.8184, 23.8, 3.8184, 0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107 }, color = { 147, 144, 140 }, material = "Cobblestone" },
+		{ name = "Turret", shape = "Cylinder", size = { 3.2, 6.2, 6.2 }, cframe = { 0, 24.6, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1 }, color = { 133, 131, 127 }, material = "Brick" },
+		{ name = "Roof13", shape = "CornerWedge", size = { 4, 7.5, 4 }, cframe = { -1.5499, 29.95, 2.366, 0.978965, 0, 0.204027, 0, 1, 0, -0.204027, 0, 0.978965 }, color = { 70, 92, 140 }, material = "Slate" },
+		{ name = "Roof14", shape = "CornerWedge", size = { 4, 7.5, 4 }, cframe = { 2.366, 29.95, 1.5499, -0.204027, 0, 0.978965, 0, 1, 0, -0.978965, 0, -0.204027 }, color = { 70, 92, 140 }, material = "Slate" },
+		{ name = "Roof15", shape = "CornerWedge", size = { 4, 7.5, 4 }, cframe = { 1.5499, 29.95, -2.366, -0.978965, 0, -0.204027, 0, 1, 0, 0.204027, 0, -0.978965 }, color = { 70, 92, 140 }, material = "Slate" },
+		{ name = "Roof16", shape = "CornerWedge", size = { 4, 7.5, 4 }, cframe = { -2.366, 29.95, -1.5499, 0.204027, 0, -0.978965, 0, 1, 0, 0.978965, 0, 0.204027 }, color = { 70, 92, 140 }, material = "Slate" },
+		{ name = "Door", shape = "Block", size = { 2.4, 4.4, 0.5 }, cframe = { 0, 2.2, -4.95, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 96, 68, 46 }, material = "WoodPlanks" },
+		{ name = "Slit", shape = "Block", size = { 1, 2.2, 0.4 }, cframe = { 3.1497, 9.24, -3.7536, 0.766044, 0, -0.642788, 0, 1, 0, 0.642788, 0, 0.766044 }, color = { 40, 44, 56 }, material = "Slate" },
+		{ name = "Slit", shape = "Block", size = { 1, 2.2, 0.4 }, cframe = { 2.45, 15.4, 4.2435, -0.866025, 0, -0.5, 0, 1, 0, 0.5, 0, -0.866025 }, color = { 40, 44, 56 }, material = "Slate" },
+	},
+}

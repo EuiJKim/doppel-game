@@ -1,0 +1,14 @@
+{
+  "name": "character-sheet",
+  "description": "캐릭터 정면·옆·뒤 시트(모델링 참고용)",
+  "prefix": "Character turnaround sheet for 3D modeling reference.",
+  "suffix": "Three full-body views side by side: front view, left side profile view, back view. Identical proportions, colors and outfit details in every view. Neutral A-pose, feet on the same baseline, evenly spaced, orthographic feel with no perspective distortion. Plain light gray background, no text, no labels.",
+  "defaults": {
+    "model": "gpt-image-2.6-sunburst",
+    "size": "1536x1024",
+    "quality": "medium",
+    "output_format": "png"
+  },
+  "post": [],
+  "notes": "컨셉 그림이 이미 있으면 그 그림을 edit 의 첫 이미지로 넣는다."
+}

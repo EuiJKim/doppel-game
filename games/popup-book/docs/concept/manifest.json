@@ -1,0 +1,314 @@
+{
+  "ai_generated": true,
+  "out": "/home/user/doppel-game/games/popup-book/art/out/concept",
+  "count": 9,
+  "ok": 9,
+  "failed": 0,
+  "new_calls": 9,
+  "cache_hits": 0,
+  "tokens": {
+    "input_tokens": 7652,
+    "output_tokens": 6912,
+    "total_tokens": 14564
+  },
+  "wall_s": 57.1,
+  "results": [
+    {
+      "name": "key",
+      "ok": true,
+      "files": [
+        "key.png"
+      ],
+      "model": "gpt-image-2.6-sunburst",
+      "cached": false,
+      "usage": {
+        "input_tokens": 197,
+        "input_tokens_details": {
+          "image_tokens": 0,
+          "text_tokens": 197
+        },
+        "output_tokens": 1132,
+        "output_tokens_details": {
+          "image_tokens": 1132,
+          "text_tokens": 0
+        },
+        "total_tokens": 1329
+      },
+      "elapsed_s": 26.49,
+      "wall_s": 26.52,
+      "cache_key": "387de2b7708ae7d1b5e9011fee95cb47ff8deb506550a780160e5fad17952cbb",
+      "prompt": "Game concept art.\nArt direction: a handcrafted pop-up book made of layered cut colored paper and cardstock, flat matte paper shapes with crisp cut edges standing up from an open book page, visible paper folds and tabs, soft shadows between layers, no outlines, simple geometric shapes, cozy storybook mood, isometric three-quarter view from above.\nColor palette: cream paper page, forest green, teal, coral red, mustard yellow, night navy, warm white.\nAn open giant pop-up book lying on a wooden desk; from its pages rises a tiny paper forest with a paper gate, paper trees, a winding paper path and a small paper explorer character with a round head and a red scarf. A pull tab sticks out of the page edge.\nStylized painterly look with clear shapes and readable silhouettes, strong lighting and color mood, suitable as a reference for building a low-poly 3D game world. No text, no watermark, no UI.",
+      "params": {
+        "size": "1536x1024",
+        "quality": "medium",
+        "output_format": "png"
+      },
+      "post": [],
+      "ai_generated": true
+    },
+    {
+      "name": "page1_forest",
+      "ok": true,
+      "files": [
+        "page1_forest.png"
+      ],
+      "model": "gpt-image-2.6-flare",
+      "cached": false,
+      "usage": {
+        "input_tokens": 934,
+        "input_tokens_details": {
+          "image_tokens": 704,
+          "text_tokens": 230
+        },
+        "output_tokens": 664,
+        "output_tokens_details": {
+          "image_tokens": 664,
+          "text_tokens": 0
+        },
+        "total_tokens": 1598
+      },
+      "elapsed_s": 7.9,
+      "wall_s": 8.61,
+      "cache_key": "9c027a701a55d140af123cd5e8a36de6f20d6b33314cd129f5565738ca874e24",
+      "prompt": "Use the attached image only as an art style reference: match its paper-craft look, palette and lighting. Draw the new subject described below.\nGame concept art.\nArt direction: a handcrafted pop-up book made of layered cut colored paper and cardstock, flat matte paper shapes with crisp cut edges standing up from an open book page, visible paper folds and tabs, soft shadows between layers, no outlines, simple geometric shapes, cozy storybook mood, isometric three-quarter view from above.\nColor palette: cream paper page, forest green, teal, coral red, mustard yellow, night navy, warm white.\nPop-up book page: a paper forest. Layered paper pine trees, a paper log bridge over a paper river that is folded flat, a pull tab at the page edge with an arrow printed on it, a locked paper gate at the far corner.\nStylized painterly look with clear shapes and readable silhouettes, strong lighting and color mood, suitable as a reference for building a low-poly 3D game world. No text, no watermark, no UI.",
+      "params": {
+        "size": "1536x1024",
+        "quality": "low",
+        "output_format": "png"
+      },
+      "post": [],
+      "ai_generated": true
+    },
+    {
+      "name": "page2_windmill",
+      "ok": true,
+      "files": [
+        "page2_windmill.png"
+      ],
+      "model": "gpt-image-2.6-flare",
+      "cached": false,
+      "usage": {
+        "input_tokens": 924,
+        "input_tokens_details": {
+          "image_tokens": 704,
+          "text_tokens": 220
+        },
+        "output_tokens": 664,
+        "output_tokens_details": {
+          "image_tokens": 664,
+          "text_tokens": 0
+        },
+        "total_tokens": 1588
+      },
+      "elapsed_s": 8.26,
+      "wall_s": 8.83,
+      "cache_key": "c2dccc85e42c304e31594b6661f0098efefde5dcbddc9a5f36f7c0c33aa04ed9",
+      "prompt": "Use the attached image only as an art style reference: match its paper-craft look, palette and lighting. Draw the new subject described below.\nGame concept art.\nArt direction: a handcrafted pop-up book made of layered cut colored paper and cardstock, flat matte paper shapes with crisp cut edges standing up from an open book page, visible paper folds and tabs, soft shadows between layers, no outlines, simple geometric shapes, cozy storybook mood, isometric three-quarter view from above.\nColor palette: cream paper page, forest green, teal, coral red, mustard yellow, night navy, warm white.\nPop-up book page: rolling paper hills with a big paper windmill, a rotating paper wheel dial set into the page with a sun half and a moon half, paper sheep, paper clouds on strips.\nStylized painterly look with clear shapes and readable silhouettes, strong lighting and color mood, suitable as a reference for building a low-poly 3D game world. No text, no watermark, no UI.",
+      "params": {
+        "size": "1536x1024",
+        "quality": "low",
+        "output_format": "png"
+      },
+      "post": [],
+      "ai_generated": true
+    },
+    {
+      "name": "page3_sea",
+      "ok": true,
+      "files": [
+        "page3_sea.png"
+      ],
+      "model": "gpt-image-2.6-flare",
+      "cached": false,
+      "usage": {
+        "input_tokens": 922,
+        "input_tokens_details": {
+          "image_tokens": 704,
+          "text_tokens": 218
+        },
+        "output_tokens": 664,
+        "output_tokens_details": {
+          "image_tokens": 664,
+          "text_tokens": 0
+        },
+        "total_tokens": 1586
+      },
+      "elapsed_s": 8.07,
+      "wall_s": 8.7,
+      "cache_key": "94cf9ebfb8949576521f3225bbb1f1be9323e5ecde856be6f79754dd48df9ddd",
+      "prompt": "Use the attached image only as an art style reference: match its paper-craft look, palette and lighting. Draw the new subject described below.\nGame concept art.\nArt direction: a handcrafted pop-up book made of layered cut colored paper and cardstock, flat matte paper shapes with crisp cut edges standing up from an open book page, visible paper folds and tabs, soft shadows between layers, no outlines, simple geometric shapes, cozy storybook mood, isometric three-quarter view from above.\nColor palette: cream paper page, forest green, teal, coral red, mustard yellow, night navy, warm white.\nPop-up book page: a paper sea made of scalloped wave strips that slide sideways, a striped paper lighthouse, a small paper boat on a slot track, paper seagulls on wires.\nStylized painterly look with clear shapes and readable silhouettes, strong lighting and color mood, suitable as a reference for building a low-poly 3D game world. No text, no watermark, no UI.",
+      "params": {
+        "size": "1536x1024",
+        "quality": "low",
+        "output_format": "png"
+      },
+      "post": [],
+      "ai_generated": true
+    },
+    {
+      "name": "page4_castle",
+      "ok": true,
+      "files": [
+        "page4_castle.png"
+      ],
+      "model": "gpt-image-2.6-flare",
+      "cached": false,
+      "usage": {
+        "input_tokens": 923,
+        "input_tokens_details": {
+          "image_tokens": 704,
+          "text_tokens": 219
+        },
+        "output_tokens": 664,
+        "output_tokens_details": {
+          "image_tokens": 664,
+          "text_tokens": 0
+        },
+        "total_tokens": 1587
+      },
+      "elapsed_s": 8.26,
+      "wall_s": 8.88,
+      "cache_key": "708daec8a71a11ce2f9e6edc8a3b2eaadb2b49228a9f4807d694ee3c4edce6b6",
+      "prompt": "Use the attached image only as an art style reference: match its paper-craft look, palette and lighting. Draw the new subject described below.\nGame concept art.\nArt direction: a handcrafted pop-up book made of layered cut colored paper and cardstock, flat matte paper shapes with crisp cut edges standing up from an open book page, visible paper folds and tabs, soft shadows between layers, no outlines, simple geometric shapes, cozy storybook mood, isometric three-quarter view from above.\nColor palette: cream paper page, forest green, teal, coral red, mustard yellow, night navy, warm white.\nPop-up book page at night: a navy paper castle with lift-the-flap windows and doors, paper stars hanging from threads, a paper drawbridge on a string, glowing yellow paper lanterns.\nStylized painterly look with clear shapes and readable silhouettes, strong lighting and color mood, suitable as a reference for building a low-poly 3D game world. No text, no watermark, no UI.",
+      "params": {
+        "size": "1536x1024",
+        "quality": "low",
+        "output_format": "png"
+      },
+      "post": [],
+      "ai_generated": true
+    },
+    {
+      "name": "page5_dragon",
+      "ok": true,
+      "files": [
+        "page5_dragon.png"
+      ],
+      "model": "gpt-image-2.6-flare",
+      "cached": false,
+      "usage": {
+        "input_tokens": 927,
+        "input_tokens_details": {
+          "image_tokens": 704,
+          "text_tokens": 223
+        },
+        "output_tokens": 664,
+        "output_tokens_details": {
+          "image_tokens": 664,
+          "text_tokens": 0
+        },
+        "total_tokens": 1591
+      },
+      "elapsed_s": 8.1,
+      "wall_s": 8.81,
+      "cache_key": "c259e0dfb46ec87c09e69b866ce04de6423c7ecb7ded89871e5d45119a9eb2f8",
+      "prompt": "Use the attached image only as an art style reference: match its paper-craft look, palette and lighting. Draw the new subject described below.\nGame concept art.\nArt direction: a handcrafted pop-up book made of layered cut colored paper and cardstock, flat matte paper shapes with crisp cut edges standing up from an open book page, visible paper folds and tabs, soft shadows between layers, no outlines, simple geometric shapes, cozy storybook mood, isometric three-quarter view from above.\nColor palette: cream paper page, forest green, teal, coral red, mustard yellow, night navy, warm white.\nPop-up book final page: a huge accordion-folded paper dragon rising out of the book gutter, its body made of folded paper segments, coral red and mustard yellow, friendly but imposing, small paper explorer facing it.\nStylized painterly look with clear shapes and readable silhouettes, strong lighting and color mood, suitable as a reference for building a low-poly 3D game world. No text, no watermark, no UI.",
+      "params": {
+        "size": "1536x1024",
+        "quality": "low",
+        "output_format": "png"
+      },
+      "post": [],
+      "ai_generated": true
+    },
+    {
+      "name": "hero_sheet",
+      "ok": true,
+      "files": [
+        "hero_sheet.png"
+      ],
+      "model": "gpt-image-2.6-sunburst",
+      "cached": false,
+      "usage": {
+        "input_tokens": 953,
+        "input_tokens_details": {
+          "image_tokens": 704,
+          "text_tokens": 249
+        },
+        "output_tokens": 664,
+        "output_tokens_details": {
+          "image_tokens": 664,
+          "text_tokens": 0
+        },
+        "total_tokens": 1617
+      },
+      "elapsed_s": 21.99,
+      "wall_s": 22.67,
+      "cache_key": "298349eab40738754be34085d0583bad60e0ea21995790faa80f52f4476cfb08",
+      "prompt": "Use the attached image only as an art style reference: match its paper-craft look, palette and lighting. Draw the new subject described below.\nCharacter turnaround sheet for 3D modeling reference.\nArt direction: a handcrafted pop-up book made of layered cut colored paper and cardstock, flat matte paper shapes with crisp cut edges standing up from an open book page, visible paper folds and tabs, soft shadows between layers, no outlines, simple geometric shapes, cozy storybook mood, isometric three-quarter view from above.\nColor palette: cream paper page, forest green, teal, coral red, mustard yellow, night navy, warm white.\nA small paper-craft explorer character built from flat cut paper shapes: round head, simple dot eyes, red scarf, teal coat, tiny backpack. Blocky proportions that match a 15-part toy figure.\nThree full-body views side by side: front view, left side profile view, back view. Identical proportions, colors and outfit details in every view. Neutral A-pose, feet on the same baseline, evenly spaced, orthographic feel with no perspective distortion. Plain light gray background, no text, no labels.",
+      "params": {
+        "size": "1536x1024",
+        "quality": "low",
+        "output_format": "png"
+      },
+      "post": [],
+      "ai_generated": true
+    },
+    {
+      "name": "dragon_sheet",
+      "ok": true,
+      "files": [
+        "dragon_sheet.png"
+      ],
+      "model": "gpt-image-2.6-flare",
+      "cached": false,
+      "usage": {
+        "input_tokens": 951,
+        "input_tokens_details": {
+          "image_tokens": 704,
+          "text_tokens": 247
+        },
+        "output_tokens": 664,
+        "output_tokens_details": {
+          "image_tokens": 664,
+          "text_tokens": 0
+        },
+        "total_tokens": 1615
+      },
+      "elapsed_s": 6.4,
+      "wall_s": 7.05,
+      "cache_key": "09ee19e5c1e6dd1b1ce00729c9507ca2ffc620b0601dc82e37c9e47b276d1b05",
+      "prompt": "Use the attached image only as an art style reference: match its paper-craft look, palette and lighting. Draw the new subject described below.\nCharacter turnaround sheet for 3D modeling reference.\nArt direction: a handcrafted pop-up book made of layered cut colored paper and cardstock, flat matte paper shapes with crisp cut edges standing up from an open book page, visible paper folds and tabs, soft shadows between layers, no outlines, simple geometric shapes, cozy storybook mood, isometric three-quarter view from above.\nColor palette: cream paper page, forest green, teal, coral red, mustard yellow, night navy, warm white.\nAn accordion-folded paper dragon boss: segmented folded-paper neck and body, triangular paper horns, paper fan wings, coral red with mustard yellow belly. Each body segment is a separate simple paper box.\nThree full-body views side by side: front view, left side profile view, back view. Identical proportions, colors and outfit details in every view. Neutral A-pose, feet on the same baseline, evenly spaced, orthographic feel with no perspective distortion. Plain light gray background, no text, no labels.",
+      "params": {
+        "size": "1536x1024",
+        "quality": "low",
+        "output_format": "png"
+      },
+      "post": [],
+      "ai_generated": true
+    },
+    {
+      "name": "thumbnail",
+      "ok": true,
+      "files": [
+        "thumbnail.png"
+      ],
+      "model": "gpt-image-2.6-sunburst",
+      "cached": false,
+      "usage": {
+        "input_tokens": 921,
+        "input_tokens_details": {
+          "image_tokens": 704,
+          "text_tokens": 217
+        },
+        "output_tokens": 1132,
+        "output_tokens_details": {
+          "image_tokens": 1132,
+          "text_tokens": 0
+        },
+        "total_tokens": 2053
+      },
+      "elapsed_s": 29.89,
+      "wall_s": 30.56,
+      "cache_key": "ea9b89a0e7be89e1ba377edc8e3e2a0d82defc8e24e3f142a287eee3923c7135",
+      "prompt": "Use the attached image only as an art style reference: match its paper-craft look, palette and lighting. Draw the new subject described below.\nEye-catching game thumbnail, 16:9.\nArt direction: a handcrafted pop-up book made of layered cut colored paper and cardstock, flat matte paper shapes with crisp cut edges standing up from an open book page, visible paper folds and tabs, soft shadows between layers, no outlines, simple geometric shapes, cozy storybook mood, isometric three-quarter view from above.\nColor palette: cream paper page, forest green, teal, coral red, mustard yellow, night navy, warm white.\nGame thumbnail: three tiny paper explorers stand on an opening pop-up book page as a paper castle and a paper dragon unfold dramatically around them, confetti of paper scraps in the air. No text.\nBold dynamic composition with one clear focal point, bright saturated colors, strong contrast, readable at small size. Any text must be large, chunky and spelled exactly as given.",
+      "params": {
+        "size": "1536x1024",
+        "quality": "medium",
+        "output_format": "png"
+      },
+      "post": [],
+      "ai_generated": true
+    }
+  ]
+}

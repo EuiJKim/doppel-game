@@ -1,0 +1,21 @@
+# 컨셉 한 장 → 3면 시트 → (선택) 이어서 고치기.
+# 1) concept 를 만든다. 2) 그 결과를 images 로 넣어 turnaround 를 만든다("@concept").
+out: ../out/character
+concurrency: 2
+jobs:
+  - name: concept
+    style: concept-art
+    model: sunburst
+    quality: low
+    size: 816x816
+    prompt: >-
+      Full body character concept of a young explorer robot with a round white head, one big cyan eye,
+      yellow scarf, small backpack with an antenna, short legs. Stylized low-poly-friendly toy look,
+      front view, neutral A-pose, plain light gray background.
+  - name: turnaround
+    style: character-sheet
+    model: sunburst
+    quality: low
+    images: ["@concept"]
+    prompt: >-
+      Exactly this character. Keep the yellow scarf, the backpack with antenna and the cyan eye in every view.

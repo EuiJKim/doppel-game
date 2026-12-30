@@ -1,0 +1,126 @@
+--!strict
+-- 화살 판정. 클라이언트는 "어디를 겨누고 쐈다"만 보내고, 맞았는지와 피해는 서버가 정한다.
+-- 성문과 보스의 체력은 플레이어마다 따로 있다(다른 사람이 내 보스를 대신 잡아 줄 수 없다).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
+local Layout = require(Shared:WaitForChild("Layout"))
+local Net = require(Shared:WaitForChild("Net"))
+local Rules = require(Shared:WaitForChild("Rules"))
+
+local PlayerService = require(script.Parent:WaitForChild("PlayerService"))
+
+local CombatService = {}
+
+local AIM_LIMIT = 100000 -- 이보다 먼 좌표는 잘못된 값으로 본다
+local AIM_UPDATE_SECONDS = 0.2 -- 다른 사람에게 보이는 조준점을 고치는 간격
+local FIRING_TIMEOUT = 0.6 -- 이 시간 동안 화살이 없으면 "쏘는 중" 표시를 끈다(느리게 쏘는 사람은 더 길게)
+local FIRING_SHOTS = 1.6 -- 화살 간격의 이 배수만큼은 기다려 준다(통신이 고르지 않아도 표시가 깜박이지 않게)
+local EYE_HEIGHT = 1.5 -- 화살이 나가는 높이(몸 가운데 기준)
+
+local rng = Random.new()
+
+local function roll(): number
+	return rng:NextNumber()
+end
+
+local function validAim(aim: any): boolean
+	if typeof(aim) ~= "Vector3" then
+		return false
+	end
+	local x, y, z = aim.X, aim.Y, aim.Z
+	if x ~= x or y ~= y or z ~= z then
+		return false
+	end
+	return math.abs(x) < AIM_LIMIT and math.abs(y) < AIM_LIMIT and math.abs(z) < AIM_LIMIT
+end
+
+local function onShoot(player: Player, shotId: any, aim: any)
+	local entry = PlayerService.get(player)
+	if not entry or not entry.loaded then
+		return
+	end
+	if type(shotId) ~= "number" or shotId ~= shotId or not validAim(aim) then
+		return
+	end
+
+	local character = player.Character
+	if not character then
+		return
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
+		return
+	end
+
+	-- 공격 속도보다 빠르게 보낸 화살은 버린다.
+	local profile = entry.profile
+	local now = os.clock()
+	local rate = Formulas.attackSpeed(profile.speedLv) * Config.Combat.rateTolerance
+	entry.tokens = math.min(Config.Combat.bucketSize, entry.tokens + (now - entry.tokenAt) * rate)
+	entry.tokenAt = now
+	if entry.tokens < 1 then
+		return
+	end
+	entry.tokens -= 1
+
+	-- 다른 사람 화면에 내 화살이 보이도록 표시해 둔다.
+	entry.lastShotAt = now
+	if not entry.firing then
+		entry.firing = true
+		player:SetAttribute("ArrowFiring", true)
+	end
+	if now - entry.lastAimAt >= AIM_UPDATE_SECONDS then
+		entry.lastAimAt = now
+		player:SetAttribute("ArrowAim", aim)
+	end
+
+	local origin = root.Position
+	local stage = Layout.pickStage(
+		origin.X,
+		origin.Y + EYE_HEIGHT,
+		origin.Z,
+		aim.X,
+		aim.Y,
+		aim.Z,
+		profile.gates,
+		Config.Combat.range,
+		Config.Combat.hitPadding
+	)
+	if not stage then
+		return
+	end
+
+	local result, loot = Rules.resolveShot(profile, entry.session, stage, roll)
+	Net.Hit:FireClient(player, shotId, result.stage, result.kind, result.damage, result.crit, result.hp, result.maxHp, result.flag)
+
+	if result.flag then
+		if loot then
+			Net.Loot:FireClient(player, loot)
+		end
+		PlayerService.changed(entry)
+	end
+end
+
+function CombatService.start()
+	Net.Shoot.OnServerEvent:Connect(onShoot)
+
+	-- 화살이 끊기면 "쏘는 중" 표시를 끈다.
+	RunService.Heartbeat:Connect(function()
+		local now = os.clock()
+		for player, entry in PlayerService.all() do
+			local timeout = math.max(FIRING_TIMEOUT, FIRING_SHOTS / Formulas.attackSpeed(entry.profile.speedLv))
+			if entry.firing and now - entry.lastShotAt > timeout then
+				entry.firing = false
+				player:SetAttribute("ArrowFiring", false)
+			end
+		end
+	end)
+end
+
+return CombatService

@@ -1,0 +1,18 @@
+{
+  "name": "sprite-cel",
+  "description": "2D 셀 셰이딩 스프라이트(캐릭터·소품). 투명 배경",
+  "prefix": "2D game sprite.",
+  "suffix": "Cel-shaded flat colors with two-tone shading, clean dark outline of even weight, side view unless stated otherwise. Whole subject visible with empty margin around it. No text, no ground shadow, no background.",
+  "defaults": {
+    "model": "gpt-image-2.6-flare",
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent",
+    "output_format": "png"
+  },
+  "post": [
+    "clean_alpha",
+    "trim:pad=8"
+  ],
+  "notes": ""
+}

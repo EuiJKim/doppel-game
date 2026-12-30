@@ -1,0 +1,300 @@
+--!strict
+-- 접속한 플레이어마다 진행 자료를 들고 있고, 불러오기/저장/화면 동기화를 맡는다.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
+local Net = require(Shared:WaitForChild("Net"))
+local Profile = require(Shared:WaitForChild("Profile"))
+local Rules = require(Shared:WaitForChild("Rules"))
+local Types = require(Shared:WaitForChild("Types"))
+
+local DataService = require(script.Parent:WaitForChild("DataService"))
+
+export type Entry = {
+	player: Player,
+	profile: Types.Profile,
+	session: Types.Session,
+	paidSkins: { [string]: boolean },
+	unknownSkins: { [string]: boolean }, -- 샀는지 확인하지 못한 스킨(로블록스가 답을 주지 않음)
+	loaded: boolean, -- 자료를 다 불러왔는가
+	ready: boolean, -- 클라이언트가 상태를 달라고 했는가
+	readyAt: number, -- 마지막으로 상태를 달라고 한 때
+	saveOk: boolean, -- 저장소에서 제대로 읽었는가(아니면 저장하지 않는다)
+	dirty: boolean, -- 저장할 변화가 있는가
+	saving: boolean,
+	tokens: number, -- 화살 발사 허용량
+	tokenAt: number,
+	actionTokens: number, -- 강화 같은 요청 허용량
+	actionAt: number,
+	firing: boolean,
+	lastShotAt: number,
+	lastAimAt: number,
+	clockAt: number, -- 플레이 시간을 마지막으로 더한 때
+	killStat: IntValue?,
+	arrowStat: StringValue?,
+}
+
+local PlayerService = {}
+
+local entries: { [Player]: Entry } = {}
+
+-- 나가면서 저장하고 있는 사람(userId -> 진행 중인 수). 같은 사람이 곧바로 이 서버로 돌아오면
+-- 그 저장이 끝난 뒤에 불러와야 옛 자료를 읽지 않는다.
+local leaving: { [number]: number } = {}
+local REJOIN_WAIT = 15 -- 기다리는 한도(초)
+local READY_COOLDOWN = 2 -- "상태를 달라"는 요청을 다시 받아 주기까지의 시간(초)
+
+-- 다른 모듈이 "자료를 불러온 뒤 할 일"을 걸어 둘 수 있다(게임패스 확인 등).
+local loadHooks: { (Entry) -> () } = {}
+
+function PlayerService.onLoaded(hook: (Entry) -> ())
+	table.insert(loadHooks, hook)
+end
+
+function PlayerService.get(player: Player): Entry?
+	return entries[player]
+end
+
+function PlayerService.all(): { [Player]: Entry }
+	return entries
+end
+
+-- 순위표와 다른 사람에게 보이는 값(화살 종류, 스킨, 발사 빠르기)을 맞춘다.
+function PlayerService.refresh(entry: Entry)
+	local profile = entry.profile
+	local player = entry.player
+	if entry.killStat then
+		entry.killStat.Value = Profile.totalKills(profile)
+	end
+	if entry.arrowStat then
+		entry.arrowStat.Value = Config.Arrows[profile.equipped].short
+	end
+	player:SetAttribute("ArrowTier", profile.equipped)
+	player:SetAttribute("ArrowSkin", profile.skin)
+	player:SetAttribute("ArrowRate", Formulas.attackSpeed(profile.speedLv))
+end
+
+function PlayerService.sync(entry: Entry)
+	if not (entry.loaded and entry.ready) then
+		return
+	end
+	local state: Types.PublicState = {
+		profile = Profile.copy(entry.profile),
+		session = {
+			gateHp = table.clone(entry.session.gateHp),
+			bossHp = table.clone(entry.session.bossHp),
+		},
+		paidSkins = table.clone(entry.paidSkins),
+		saveOk = entry.saveOk,
+		studio = RunService:IsStudio(),
+	}
+	Net.Sync:FireClient(entry.player, state)
+end
+
+-- 자료가 바뀌었을 때 부른다: 저장 표시, 겉으로 보이는 값 갱신, 화면 동기화.
+function PlayerService.changed(entry: Entry)
+	entry.dirty = true
+	PlayerService.refresh(entry)
+	PlayerService.sync(entry)
+end
+
+function PlayerService.notice(player: Player, text: string)
+	Net.Notice:FireClient(player, text)
+end
+
+local function addPlayTime(entry: Entry)
+	local now = os.clock()
+	entry.profile.seconds += math.max(0, math.floor(now - entry.clockAt))
+	entry.clockAt = now
+end
+
+-- 바뀐 것이 있으면 저장한다. 저장소에서 읽지 못한 접속은 기존 자료를 덮어쓰지 않도록 저장하지 않는다.
+function PlayerService.save(entry: Entry): boolean
+	if not entry.loaded or not entry.saveOk then
+		return false
+	end
+	-- 다른 저장이 끝나기를 기다렸다가, 그 뒤에도 바뀐 것이 남아 있을 때만 다시 쓴다.
+	while entry.saving do
+		task.wait(0.1)
+	end
+	if not entry.dirty then
+		return true
+	end
+	entry.saving = true
+	addPlayTime(entry)
+	entry.dirty = false
+	local ok = DataService.save(entry.player.UserId, Profile.copy(entry.profile))
+	if not ok then
+		entry.dirty = true
+	end
+	entry.saving = false
+	return ok
+end
+
+local function makeLeaderstats(entry: Entry)
+	local folder = Instance.new("Folder")
+	folder.Name = "leaderstats"
+
+	local kills = Instance.new("IntValue")
+	kills.Name = "보스"
+	kills.Parent = folder
+
+	local arrow = Instance.new("StringValue")
+	arrow.Name = "화살"
+	arrow.Parent = folder
+
+	entry.killStat = kills
+	entry.arrowStat = arrow
+	folder.Parent = entry.player
+end
+
+local function onPlayerAdded(player: Player)
+	if entries[player] then
+		return
+	end
+	local now = os.clock()
+	local profile = Profile.new()
+	local entry: Entry = {
+		player = player,
+		profile = profile,
+		session = Rules.newSession(profile),
+		paidSkins = {},
+		unknownSkins = {},
+		loaded = false,
+		ready = false,
+		readyAt = 0,
+		saveOk = false,
+		dirty = false,
+		saving = false,
+		tokens = Config.Combat.bucketSize,
+		tokenAt = now,
+		actionTokens = Config.Combat.actionsPerSecond,
+		actionAt = now,
+		firing = false,
+		lastShotAt = 0,
+		lastAimAt = 0,
+		clockAt = now,
+		killStat = nil,
+		arrowStat = nil,
+	}
+	entries[player] = entry
+	makeLeaderstats(entry)
+	PlayerService.refresh(entry)
+
+	local waitUntil = os.clock() + REJOIN_WAIT
+	while leaving[player.UserId] and os.clock() < waitUntil do
+		task.wait(0.1)
+	end
+	if entries[player] ~= entry then
+		return -- 기다리는 사이에 나갔다
+	end
+
+	local ok, raw = DataService.load(player.UserId)
+	if entries[player] ~= entry then
+		return -- 불러오는 사이에 나갔다
+	end
+	entry.profile = Profile.sanitize(raw)
+	entry.session = Rules.newSession(entry.profile)
+	entry.saveOk = ok
+	entry.clockAt = os.clock()
+
+	for _, hook in loadHooks do
+		hook(entry)
+		if entries[player] ~= entry then
+			return
+		end
+	end
+
+	-- 쓰고 있던 스킨을 지금도 가지고 있는지 확인한다(게임패스 확인이 끝난 뒤에야 알 수 있다).
+	-- 확인 자체를 하지 못한 스킨은 그대로 둔다: 잠깐의 장애 때문에 산 스킨이 벗겨지면 안 된다.
+	local skin = entry.profile.skin
+	if not Rules.ownsSkin(entry.profile, entry.paidSkins, skin) and not entry.unknownSkins[skin] then
+		entry.profile.skin = "default"
+	end
+
+	entry.loaded = true
+	PlayerService.refresh(entry)
+	PlayerService.sync(entry)
+	if not ok then
+		if RunService:IsStudio() then
+			PlayerService.notice(player, "스튜디오에서는 게임을 게시하고 'API 서비스 접근'을 켜야 저장됩니다.")
+		else
+			PlayerService.notice(player, "저장 서버에 연결하지 못했습니다. 다시 접속해 보세요.")
+		end
+	end
+end
+
+local function onPlayerRemoving(player: Player)
+	local entry = entries[player]
+	if not entry then
+		return
+	end
+	local userId = player.UserId
+	leaving[userId] = (leaving[userId] or 0) + 1
+	PlayerService.save(entry)
+	entries[player] = nil
+	local left = (leaving[userId] or 1) - 1
+	if left > 0 then
+		leaving[userId] = left
+	else
+		leaving[userId] = nil
+	end
+end
+
+function PlayerService.start()
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+
+	Net.Ready.OnServerEvent:Connect(function(player: Player)
+		local entry = entries[player]
+		if not entry then
+			return
+		end
+		-- 되풀이해서 보내도 상태 전체를 다시 보내 주는 것은 잠깐에 한 번뿐이다.
+		local now = os.clock()
+		if entry.ready and now - entry.readyAt < READY_COOLDOWN then
+			return
+		end
+		entry.ready = true
+		entry.readyAt = now
+		PlayerService.sync(entry)
+	end)
+
+	-- 주기 저장
+	task.spawn(function()
+		while true do
+			task.wait(Config.AUTOSAVE_SECONDS)
+			for _, entry in entries do
+				if entry.dirty then
+					task.spawn(PlayerService.save, entry)
+				end
+			end
+		end
+	end)
+
+	-- 서버가 닫힐 때 모두 저장하고 기다린다.
+	game:BindToClose(function()
+		local pending = 0
+		for _, entry in entries do
+			pending += 1
+			task.spawn(function()
+				PlayerService.save(entry)
+				pending -= 1
+			end)
+		end
+		local deadline = os.clock() + 20
+		while pending > 0 and os.clock() < deadline do
+			task.wait(0.1)
+		end
+	end)
+end
+
+return PlayerService

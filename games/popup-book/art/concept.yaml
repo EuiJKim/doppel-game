@@ -1,0 +1,18 @@
+# 팝업북 원정대 컨셉 아트. 실행: ../../../asset-studio/.venv/bin/python ../../../asset-studio/image/batch.py concept.yaml
+out: out/concept
+kit: kits/popup-kit.json
+concurrency: 8
+max_calls: 80
+defaults:
+  style: concept-art
+  size: 1536x1024
+jobs:
+  - {name: key, model: sunburst, quality: medium, prompt: "An open giant pop-up book lying on a wooden desk; from its pages rises a tiny paper forest with a paper gate, paper trees, a winding paper path and a small paper explorer character with a round head and a red scarf. A pull tab sticks out of the page edge."}
+  - {name: page1_forest, refs: ["@key"], prompt: "Pop-up book page: a paper forest. Layered paper pine trees, a paper log bridge over a paper river that is folded flat, a pull tab at the page edge with an arrow printed on it, a locked paper gate at the far corner."}
+  - {name: page2_windmill, refs: ["@key"], prompt: "Pop-up book page: rolling paper hills with a big paper windmill, a rotating paper wheel dial set into the page with a sun half and a moon half, paper sheep, paper clouds on strips."}
+  - {name: page3_sea, refs: ["@key"], prompt: "Pop-up book page: a paper sea made of scalloped wave strips that slide sideways, a striped paper lighthouse, a small paper boat on a slot track, paper seagulls on wires."}
+  - {name: page4_castle, refs: ["@key"], prompt: "Pop-up book page at night: a navy paper castle with lift-the-flap windows and doors, paper stars hanging from threads, a paper drawbridge on a string, glowing yellow paper lanterns."}
+  - {name: page5_dragon, refs: ["@key"], prompt: "Pop-up book final page: a huge accordion-folded paper dragon rising out of the book gutter, its body made of folded paper segments, coral red and mustard yellow, friendly but imposing, small paper explorer facing it."}
+  - {name: hero_sheet, model: sunburst, style: character-sheet, refs: ["@key"], prompt: "A small paper-craft explorer character built from flat cut paper shapes: round head, simple dot eyes, red scarf, teal coat, tiny backpack. Blocky proportions that match a 15-part toy figure."}
+  - {name: dragon_sheet, style: character-sheet, refs: ["@key"], prompt: "An accordion-folded paper dragon boss: segmented folded-paper neck and body, triangular paper horns, paper fan wings, coral red with mustard yellow belly. Each body segment is a separate simple paper box."}
+  - {name: thumbnail, model: sunburst, quality: medium, style: thumbnail, refs: ["@key"], prompt: "Game thumbnail: three tiny paper explorers stand on an opening pop-up book page as a paper castle and a paper dragon unfold dramatically around them, confetti of paper scraps in the air. No text."}

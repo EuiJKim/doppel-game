@@ -1,0 +1,30 @@
+-- 자동으로 만든 파일이다. 손으로 고치지 않는다. (asset-studio/rig 의 luau_export)
+-- stylua: ignore
+return {
+	format = "doppel-rig-rt",
+	version = 1,
+	name = "biped-creature",
+	joints = {
+		{ name = "Root", part = "Hips", offset = {0,6,0}, size = {4.5,2,3}, center = {0,0.5,0}, side = "C", role = "hips" },
+		{ name = "Spine", part = "Belly", parent = "Root", offset = {0,1.5,0}, size = {5,2.5,3.2}, center = {0,1.2,0}, side = "C", role = "spine" },
+		{ name = "Chest", part = "Chest", parent = "Spine", offset = {0,2.5,0}, size = {7,3.5,4}, center = {0,1.6,-0.2}, side = "C", role = "chest" },
+		{ name = "Neck", part = "NeckPart", parent = "Chest", offset = {0,3.3,-0.5}, size = {1.8,1,1.8}, center = {0,0.4,0}, side = "C", role = "neck" },
+		{ name = "Head", part = "HeadPart", parent = "Neck", offset = {0,0.9,-0.3}, size = {2.6,2.2,2.8}, center = {0,1,-0.3}, side = "C", role = "head" },
+		{ name = "Jaw", part = "JawPart", parent = "Head", offset = {0,0.3,-0.4}, size = {2.2,0.6,2.2}, center = {0,-0.3,-0.8}, side = "C", role = "jaw" },
+		{ name = "Tail1", part = "TailA", parent = "Root", offset = {0,0.4,1.5}, size = {1.6,1.6,2.6}, center = {0,0,1.2}, side = "C", role = "tail" },
+		{ name = "Tail2", part = "TailB", parent = "Tail1", offset = {0,0,2.4}, size = {1.2,1.2,2.4}, center = {0,0,1.1}, side = "C", role = "tail" },
+		{ name = "Tail3", part = "TailC", parent = "Tail2", offset = {0,0,2.2}, size = {0.8,0.8,2.2}, center = {0,0,1.1}, side = "C", role = "tail" },
+		{ name = "LeftShoulder", part = "LeftUpperArm", parent = "Chest", offset = {-4.2,2.6,0}, size = {2.2,4.2,2.2}, center = {0,-1.9,0}, side = "L", role = "upper_arm" },
+		{ name = "LeftElbow", part = "LeftLowerArm", parent = "LeftShoulder", offset = {0,-4,0}, size = {2.6,4.4,2.6}, center = {0,-2,0}, side = "L", role = "lower_arm" },
+		{ name = "LeftWrist", part = "LeftFist", parent = "LeftElbow", offset = {0,-4.2,0}, size = {3.2,2.6,3.2}, center = {0,-1.2,0}, side = "L", role = "hand" },
+		{ name = "LeftHip", part = "LeftUpperLeg", parent = "Root", offset = {-1.6,0,0}, size = {2.2,3.2,2.4}, center = {0,-1.4,0}, side = "L", role = "upper_leg" },
+		{ name = "LeftKnee", part = "LeftLowerLeg", parent = "LeftHip", offset = {0,-2.9,0}, size = {2,2.2,2}, center = {0,-1,0}, side = "L", role = "lower_leg" },
+		{ name = "LeftAnkle", part = "LeftFoot", parent = "LeftKnee", offset = {0,-2.5,0}, size = {2.4,0.6,3.4}, center = {0,-0.3,-0.5}, side = "L", role = "foot" },
+		{ name = "RightShoulder", part = "RightUpperArm", parent = "Chest", offset = {4.2,2.6,0}, size = {2.2,4.2,2.2}, center = {0,-1.9,0}, side = "R", role = "upper_arm" },
+		{ name = "RightElbow", part = "RightLowerArm", parent = "RightShoulder", offset = {0,-4,0}, size = {2.6,4.4,2.6}, center = {0,-2,0}, side = "R", role = "lower_arm" },
+		{ name = "RightWrist", part = "RightFist", parent = "RightElbow", offset = {0,-4.2,0}, size = {3.2,2.6,3.2}, center = {0,-1.2,0}, side = "R", role = "hand" },
+		{ name = "RightHip", part = "RightUpperLeg", parent = "Root", offset = {1.6,0,0}, size = {2.2,3.2,2.4}, center = {0,-1.4,0}, side = "R", role = "upper_leg" },
+		{ name = "RightKnee", part = "RightLowerLeg", parent = "RightHip", offset = {0,-2.9,0}, size = {2,2.2,2}, center = {0,-1,0}, side = "R", role = "lower_leg" },
+		{ name = "RightAnkle", part = "RightFoot", parent = "RightKnee", offset = {0,-2.5,0}, size = {2.4,0.6,3.4}, center = {0,-0.3,-0.5}, side = "R", role = "foot" },
+	},
+}

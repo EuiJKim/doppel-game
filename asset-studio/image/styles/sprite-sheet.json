@@ -1,0 +1,17 @@
+{
+  "name": "sprite-sheet",
+  "description": "한 장에 여러 프레임을 격자로 그린 애니메이션 시트. 투명 배경",
+  "prefix": "Sprite sheet for a 2D game animation.",
+  "suffix": "Equal-size cells in a strict grid, frames in reading order (left to right, top to bottom), the same character at the same scale in every cell, feet on the same baseline in each row, clear empty gap between cells. Cel-shaded flat colors with dark outline. No grid lines, no numbers, no text, no background.",
+  "defaults": {
+    "model": "gpt-image-2.6-sunburst",
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent",
+    "output_format": "png"
+  },
+  "post": [
+    "clean_alpha"
+  ],
+  "notes": "자른 뒤 post.py sheet 로 정렬·아틀라스·GIF 를 만든다. 프레임 수는 8 이하가 안정적이다."
+}

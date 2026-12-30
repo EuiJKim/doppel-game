@@ -1,0 +1,23 @@
+{
+ "name": "r15_melee",
+ "score": 100,
+ "issues": [],
+ "metrics": {
+  "frames": 26,
+  "length": 0.8333,
+  "fps": 30.0,
+  "limit_violations": 0,
+  "max_step_deg": 65.24,
+  "peakRatio": 4.051,
+  "antiRatio": 0.294,
+  "antiTime": 0.36,
+  "windup": 0.3,
+  "active": 0.085,
+  "twin_time": 0.067,
+  "effector_lag": 0.0,
+  "arc_ratio": 1.6649,
+  "silhouette": 0.7,
+  "silhouette_frame": 14,
+  "silhouette_view": "side"
+ }
+}

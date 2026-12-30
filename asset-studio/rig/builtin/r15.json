@@ -1,0 +1,618 @@
+{
+ "format": "doppel-rig",
+ "version": 1,
+ "name": "r15",
+ "units": "studs",
+ "forward": "-Z",
+ "up": "+Y",
+ "description": "로블록스 R15. 관절 이름은 Motor6D 이름, part 는 Motor6D.Part1(움직이는 파트) 이름.",
+ "root_part": {
+  "name": "HumanoidRootPart",
+  "center": [
+   0,
+   3.0,
+   0
+  ],
+  "size": [
+   2,
+   2,
+   1
+  ]
+ },
+ "dimension_source": "블록 아바타 어림값(미확인). 이름·계층만 문서로 확인.",
+ "joints": [
+  {
+   "name": "Root",
+   "parent": null,
+   "offset": [
+    0.0,
+    2.0,
+    0.0
+   ],
+   "role": "hips",
+   "side": "C",
+   "part": "LowerTorso",
+   "box": {
+    "size": [
+     2.0,
+     0.4,
+     1.0
+    ],
+    "center": [
+     0.0,
+     0.2,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "Waist",
+   "parent": "Root",
+   "offset": [
+    0.0,
+    0.4,
+    0.0
+   ],
+   "role": "chest",
+   "side": "C",
+   "part": "UpperTorso",
+   "limits": {
+    "x": [
+     -60,
+     45
+    ],
+    "y": [
+     -50,
+     50
+    ],
+    "z": [
+     -40,
+     40
+    ]
+   },
+   "box": {
+    "size": [
+     2.0,
+     1.6,
+     1.0
+    ],
+    "center": [
+     0.0,
+     0.8,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "Neck",
+   "parent": "Waist",
+   "offset": [
+    0.0,
+    1.6,
+    0.0
+   ],
+   "role": "head",
+   "side": "C",
+   "part": "Head",
+   "limits": {
+    "x": [
+     -60,
+     60
+    ],
+    "y": [
+     -80,
+     80
+    ],
+    "z": [
+     -45,
+     45
+    ]
+   },
+   "box": {
+    "size": [
+     1.2,
+     1.2,
+     1.2
+    ],
+    "center": [
+     0.0,
+     0.6,
+     0.0
+    ]
+   },
+   "tip": [
+    0.0,
+    1.2,
+    0.0
+   ]
+  },
+  {
+   "name": "LeftShoulder",
+   "parent": "Waist",
+   "offset": [
+    -1.35,
+    1.4,
+    0.0
+   ],
+   "role": "upper_arm",
+   "side": "L",
+   "mirror": "RightShoulder",
+   "part": "LeftUpperArm",
+   "limits": {
+    "x": [
+     -100,
+     190
+    ],
+    "y": [
+     -100,
+     100
+    ],
+    "z": [
+     -180,
+     60
+    ]
+   },
+   "box": {
+    "size": [
+     0.7,
+     1.0,
+     0.7
+    ],
+    "center": [
+     0.0,
+     -0.3,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "LeftElbow",
+   "parent": "LeftShoulder",
+   "offset": [
+    0.0,
+    -0.7,
+    0.0
+   ],
+   "role": "lower_arm",
+   "side": "L",
+   "mirror": "RightElbow",
+   "part": "LeftLowerArm",
+   "limits": {
+    "x": [
+     -5,
+     155
+    ],
+    "y": [
+     -90,
+     90
+    ],
+    "z": [
+     -15,
+     15
+    ]
+   },
+   "box": {
+    "size": [
+     0.65,
+     0.9,
+     0.65
+    ],
+    "center": [
+     0.0,
+     -0.35,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "LeftWrist",
+   "parent": "LeftElbow",
+   "offset": [
+    0.0,
+    -0.7,
+    0.0
+   ],
+   "role": "hand",
+   "side": "L",
+   "mirror": "RightWrist",
+   "part": "LeftHand",
+   "limits": {
+    "x": [
+     -80,
+     80
+    ],
+    "y": [
+     -80,
+     80
+    ],
+    "z": [
+     -80,
+     80
+    ]
+   },
+   "box": {
+    "size": [
+     0.6,
+     0.35,
+     0.6
+    ],
+    "center": [
+     0.0,
+     -0.17,
+     0.0
+    ]
+   },
+   "tip": [
+    0.0,
+    -0.3,
+    0.0
+   ]
+  },
+  {
+   "name": "LeftHip",
+   "parent": "Root",
+   "offset": [
+    -0.5,
+    0.0,
+    0.0
+   ],
+   "role": "upper_leg",
+   "side": "L",
+   "mirror": "RightHip",
+   "part": "LeftUpperLeg",
+   "limits": {
+    "x": [
+     -50,
+     130
+    ],
+    "y": [
+     -50,
+     50
+    ],
+    "z": [
+     -70,
+     35
+    ]
+   },
+   "box": {
+    "size": [
+     0.8,
+     1.05,
+     0.8
+    ],
+    "center": [
+     0.0,
+     -0.4,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "LeftKnee",
+   "parent": "LeftHip",
+   "offset": [
+    0.0,
+    -0.85,
+    0.0
+   ],
+   "role": "lower_leg",
+   "side": "L",
+   "mirror": "RightKnee",
+   "part": "LeftLowerLeg",
+   "limits": {
+    "x": [
+     -155,
+     5
+    ],
+    "y": [
+     -25,
+     25
+    ],
+    "z": [
+     -22,
+     22
+    ]
+   },
+   "box": {
+    "size": [
+     0.7,
+     1.0,
+     0.7
+    ],
+    "center": [
+     0.0,
+     -0.4,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "LeftAnkle",
+   "parent": "LeftKnee",
+   "offset": [
+    0.0,
+    -0.85,
+    0.0
+   ],
+   "role": "foot",
+   "side": "L",
+   "mirror": "RightAnkle",
+   "part": "LeftFoot",
+   "limits": {
+    "x": [
+     -65,
+     65
+    ],
+    "y": [
+     -35,
+     35
+    ],
+    "z": [
+     -35,
+     35
+    ]
+   },
+   "box": {
+    "size": [
+     0.7,
+     0.3,
+     1.0
+    ],
+    "center": [
+     0.0,
+     -0.15,
+     -0.1
+    ]
+   },
+   "tip": [
+    0.0,
+    -0.15,
+    -0.4
+   ]
+  },
+  {
+   "name": "RightShoulder",
+   "parent": "Waist",
+   "offset": [
+    1.35,
+    1.4,
+    0.0
+   ],
+   "role": "upper_arm",
+   "side": "R",
+   "mirror": "LeftShoulder",
+   "part": "RightUpperArm",
+   "limits": {
+    "x": [
+     -100,
+     190
+    ],
+    "y": [
+     -100,
+     100
+    ],
+    "z": [
+     -60,
+     180
+    ]
+   },
+   "box": {
+    "size": [
+     0.7,
+     1.0,
+     0.7
+    ],
+    "center": [
+     0.0,
+     -0.3,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "RightElbow",
+   "parent": "RightShoulder",
+   "offset": [
+    0.0,
+    -0.7,
+    0.0
+   ],
+   "role": "lower_arm",
+   "side": "R",
+   "mirror": "LeftElbow",
+   "part": "RightLowerArm",
+   "limits": {
+    "x": [
+     -5,
+     155
+    ],
+    "y": [
+     -90,
+     90
+    ],
+    "z": [
+     -15,
+     15
+    ]
+   },
+   "box": {
+    "size": [
+     0.65,
+     0.9,
+     0.65
+    ],
+    "center": [
+     0.0,
+     -0.35,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "RightWrist",
+   "parent": "RightElbow",
+   "offset": [
+    0.0,
+    -0.7,
+    0.0
+   ],
+   "role": "hand",
+   "side": "R",
+   "mirror": "LeftWrist",
+   "part": "RightHand",
+   "limits": {
+    "x": [
+     -80,
+     80
+    ],
+    "y": [
+     -80,
+     80
+    ],
+    "z": [
+     -80,
+     80
+    ]
+   },
+   "box": {
+    "size": [
+     0.6,
+     0.35,
+     0.6
+    ],
+    "center": [
+     0.0,
+     -0.17,
+     0.0
+    ]
+   },
+   "tip": [
+    0.0,
+    -0.3,
+    0.0
+   ]
+  },
+  {
+   "name": "RightHip",
+   "parent": "Root",
+   "offset": [
+    0.5,
+    0.0,
+    0.0
+   ],
+   "role": "upper_leg",
+   "side": "R",
+   "mirror": "LeftHip",
+   "part": "RightUpperLeg",
+   "limits": {
+    "x": [
+     -50,
+     130
+    ],
+    "y": [
+     -50,
+     50
+    ],
+    "z": [
+     -35,
+     70
+    ]
+   },
+   "box": {
+    "size": [
+     0.8,
+     1.05,
+     0.8
+    ],
+    "center": [
+     0.0,
+     -0.4,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "RightKnee",
+   "parent": "RightHip",
+   "offset": [
+    0.0,
+    -0.85,
+    0.0
+   ],
+   "role": "lower_leg",
+   "side": "R",
+   "mirror": "LeftKnee",
+   "part": "RightLowerLeg",
+   "limits": {
+    "x": [
+     -155,
+     5
+    ],
+    "y": [
+     -25,
+     25
+    ],
+    "z": [
+     -22,
+     22
+    ]
+   },
+   "box": {
+    "size": [
+     0.7,
+     1.0,
+     0.7
+    ],
+    "center": [
+     0.0,
+     -0.4,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "RightAnkle",
+   "parent": "RightKnee",
+   "offset": [
+    0.0,
+    -0.85,
+    0.0
+   ],
+   "role": "foot",
+   "side": "R",
+   "mirror": "LeftAnkle",
+   "part": "RightFoot",
+   "limits": {
+    "x": [
+     -65,
+     65
+    ],
+    "y": [
+     -35,
+     35
+    ],
+    "z": [
+     -35,
+     35
+    ]
+   },
+   "box": {
+    "size": [
+     0.7,
+     0.3,
+     1.0
+    ],
+    "center": [
+     0.0,
+     -0.15,
+     -0.1
+    ]
+   },
+   "tip": [
+    0.0,
+    -0.15,
+    -0.4
+   ]
+  }
+ ]
+}

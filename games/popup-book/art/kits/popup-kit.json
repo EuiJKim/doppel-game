@@ -1,0 +1,9 @@
+{
+  "name": "popup-kit",
+  "description": "팝업북 원정대의 그림체: 색종이를 오려 겹친 팝업북.",
+  "style_text": "Art direction: a handcrafted pop-up book made of layered cut colored paper and cardstock, flat matte paper shapes with crisp cut edges standing up from an open book page, visible paper folds and tabs, soft shadows between layers, no outlines, simple geometric shapes, cozy storybook mood, isometric three-quarter view from above.",
+  "palette_text": "Color palette: cream paper page, forest green, teal, coral red, mustard yellow, night navy, warm white.",
+  "references": [],
+  "reference_note": "Use the attached image only as an art style reference: match its paper-craft look, palette and lighting. Draw the new subject described below.",
+  "defaults": {"model": "gpt-image-2.6-flare", "quality": "low"}
+}

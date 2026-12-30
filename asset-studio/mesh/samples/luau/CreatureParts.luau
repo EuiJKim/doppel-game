@@ -1,0 +1,31 @@
+-- 자동으로 만든 파일이다. 손으로 고치지 말 것. 만든 도구: asset-studio/mesh (export.py)
+-- stylua: ignore
+return {
+	format = "partkit",
+	version = 1,
+	name = "creature",
+	units = "studs",
+	boundsMin = { -1.3617, 0, -6.9179 },
+	boundsMax = { 1.3617, 7.4655, 6.9179 },
+	parts = {
+		{ name = "Body", shape = "Block", size = { 2.2466, 2.2466, 7.2481 }, cframe = { 0, 3.7545, 0.2431, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 196, 138, 84 }, material = "SmoothPlastic" },
+		{ name = "Belly", shape = "Block", size = { 1.7973, 0.3744, 5.4 }, cframe = { 0, 2.6312, 0.2431, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 250, 176, 107 }, material = "SmoothPlastic" },
+		{ name = "Neck", shape = "Block", size = { 1.3729, 3.4616, 1.3729 }, cframe = { 0, 4.6665, -3.3839, 1, 0, 0, 0, 0.824042, 0.566529, 0, -0.566529, 0.824042 }, color = { 196, 138, 84 }, material = "SmoothPlastic" },
+		{ name = "Head", shape = "Block", size = { 1.734, 1.632, 1.938 }, cframe = { 0, 5.8845, -4.9289, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 196, 138, 84 }, material = "SmoothPlastic" },
+		{ name = "Snout", shape = "Block", size = { 1.02, 0.918, 1.428 }, cframe = { 0, 5.706, -5.9999, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 225, 158, 96 }, material = "SmoothPlastic" },
+		{ name = "Nose", shape = "Block", size = { 0.51, 0.357, 0.204 }, cframe = { 0, 5.7315, -6.8159, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 88, 62, 37 }, material = "SmoothPlastic" },
+		{ name = "Ear", shape = "Wedge", size = { 0.255, 0.816, 0.561 }, cframe = { -0.612, 7.0575, -4.4699, -1, 0, 0, 0, 1, 0, 0, 0, -1 }, color = { 156, 110, 67 }, material = "SmoothPlastic" },
+		{ name = "Eye", shape = "Ball", size = { 0.408, 0.408, 0.408 }, cframe = { -0.8772, 6.1395, -5.3879, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 24, 22, 26 }, material = "SmoothPlastic" },
+		{ name = "Ear", shape = "Wedge", size = { 0.255, 0.816, 0.561 }, cframe = { 0.612, 7.0575, -4.4699, -1, 0, 0, 0, 1, 0, 0, 0, -1 }, color = { 156, 110, 67 }, material = "SmoothPlastic" },
+		{ name = "Eye", shape = "Ball", size = { 0.408, 0.408, 0.408 }, cframe = { 0.8772, 6.1395, -5.3879, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 24, 22, 26 }, material = "SmoothPlastic" },
+		{ name = "Leg", shape = "Block", size = { 0.7738, 3.3676, 0.7738 }, cframe = { -0.9361, 2.0707, -2.5073, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 196, 138, 84 }, material = "SmoothPlastic" },
+		{ name = "Hoof", shape = "Block", size = { 0.8512, 0.4643, 0.9286 }, cframe = { -0.9361, 0.2321, -2.5847, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 88, 62, 37 }, material = "SmoothPlastic" },
+		{ name = "Leg", shape = "Block", size = { 0.7738, 3.3676, 0.7738 }, cframe = { 0.9361, 2.0707, -2.5073, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 196, 138, 84 }, material = "SmoothPlastic" },
+		{ name = "Hoof", shape = "Block", size = { 0.8512, 0.4643, 0.9286 }, cframe = { 0.9361, 0.2321, -2.5847, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 88, 62, 37 }, material = "SmoothPlastic" },
+		{ name = "Leg", shape = "Block", size = { 0.7738, 3.3676, 0.7738 }, cframe = { -0.9361, 2.0707, 2.9934, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 196, 138, 84 }, material = "SmoothPlastic" },
+		{ name = "Hoof", shape = "Block", size = { 0.8512, 0.4643, 0.9286 }, cframe = { -0.9361, 0.2321, 2.916, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 88, 62, 37 }, material = "SmoothPlastic" },
+		{ name = "Leg", shape = "Block", size = { 0.7738, 3.3676, 0.7738 }, cframe = { 0.9361, 2.0707, 2.9934, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 196, 138, 84 }, material = "SmoothPlastic" },
+		{ name = "Hoof", shape = "Block", size = { 0.8512, 0.4643, 0.9286 }, cframe = { 0.9361, 0.2321, 2.916, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 88, 62, 37 }, material = "SmoothPlastic" },
+		{ name = "Tail", shape = "Block", size = { 0.4992, 0.4992, 3.0642 }, cframe = { 0, 4.441, 5.3671, 1, 0, 0, 0, 0.979042, 0.203659, 0, -0.203659, 0.979042 }, color = { 166, 117, 71 }, material = "SmoothPlastic" },
+	},
+}

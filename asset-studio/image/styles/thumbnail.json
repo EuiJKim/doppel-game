@@ -1,0 +1,14 @@
+{
+  "name": "thumbnail",
+  "description": "게임 썸네일·홍보 그림(16:9). 글자를 넣을 수 있다",
+  "prefix": "Eye-catching game thumbnail, 16:9.",
+  "suffix": "Bold dynamic composition with one clear focal point, bright saturated colors, strong contrast, readable at small size. Any text must be large, chunky and spelled exactly as given.",
+  "defaults": {
+    "model": "gpt-image-2.6-sunburst",
+    "size": "1536x864",
+    "quality": "medium",
+    "output_format": "png"
+  },
+  "post": [],
+  "notes": "글자는 따옴표 안에 정확히 적는다."
+}

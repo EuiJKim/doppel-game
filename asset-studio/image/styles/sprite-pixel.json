@@ -1,0 +1,21 @@
+{
+  "name": "sprite-pixel",
+  "description": "픽셀 아트 스프라이트. 생성 뒤 축소·팔레트 줄이기로 진짜 픽셀로 만든다",
+  "prefix": "Pixel art game sprite in a 32x32 pixel style drawn with large, clearly visible square pixels.",
+  "suffix": "Limited palette of about 12 flat colors, hard edges, no anti-aliasing, no gradients, no blur, dark 1-pixel outline. Whole subject visible and centered. No text, no background.",
+  "defaults": {
+    "model": "gpt-image-2.6-flare",
+    "size": "1024x1024",
+    "quality": "low",
+    "background": "transparent",
+    "output_format": "png"
+  },
+  "post": [
+    "clean_alpha",
+    "trim:pad=0",
+    "pad_square",
+    "fit:size=64;resample=nearest",
+    "reduce_palette:colors=16"
+  ],
+  "notes": "모델은 '픽셀처럼 보이는 그림'을 그린다. 격자가 정확하지 않으므로 nearest 축소와 팔레트 줄이기가 꼭 필요하다."
+}

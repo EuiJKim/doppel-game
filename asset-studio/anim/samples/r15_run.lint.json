@@ -1,0 +1,26 @@
+{
+ "name": "r15_run",
+ "score": 97,
+ "issues": [
+  {
+   "rule": "joint_limit",
+   "severity": "info",
+   "message": "관절 한계를 넘는다: LeftAnkle.x +3°, RightAnkle.x +3°",
+   "value": 2.6016
+  }
+ ],
+ "metrics": {
+  "frames": 13,
+  "length": 0.4,
+  "fps": 30.0,
+  "loop_pose_deg": 0.0,
+  "loop_vel_ratio": 0.6357,
+  "limit_violations": 2,
+  "foot_slide": 0.0,
+  "max_step_deg": 44.02,
+  "peakRatio": 1.962,
+  "silhouette": 0.713,
+  "silhouette_frame": 6,
+  "silhouette_view": "front"
+ }
+}

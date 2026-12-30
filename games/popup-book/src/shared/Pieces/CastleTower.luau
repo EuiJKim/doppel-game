@@ -1,0 +1,30 @@
+-- 자동으로 만든 파일이다. 손으로 고치지 말 것. 만든 도구: asset-studio/mesh (export.py)
+-- stylua: ignore
+return {
+	format = "partkit",
+	version = 1,
+	name = "CastleTower",
+	units = "studs",
+	boundsMin = { -5, 0, -0.646 },
+	boundsMax = { 5, 30, 0.889 },
+	parts = {
+		{ name = "Block1", shape = "Block", size = { 8.2, 20.4, 0.4 }, cframe = { 0.4, 10.2, -0.446, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 65, 71, 94 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Block2", shape = "Block", size = { 8, 20, 0.4 }, cframe = { 0, 10, 0.008, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 83, 91, 121 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Wedge3", shape = "Wedge", size = { 0.4, 7.5132, 3.7566 }, cframe = { 0, 21.6, -0.438, 0, -0.894427, -0.447214, 0, -0.447214, 0.894427, -1, 0, 0 }, color = { 186, 72, 56 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Wedge4", shape = "Wedge", size = { 0.4, 7.5132, 5.6349 }, cframe = { -2.1, 25.8, -0.438, 0, -0.894427, 0.447214, 0, -0.447214, -0.894427, 1, 0, 0 }, color = { 186, 72, 56 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Wedge5", shape = "Wedge", size = { 0.4, 6.8323, 3.3286 }, cframe = { -0.3, 21.6, 0.016, 0, -0.89899, -0.437969, 0, -0.437969, 0.89899, -1, 0, 0 }, color = { 232, 90, 70 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Wedge6", shape = "Wedge", size = { 0.4, 6.8323, 5.3478 }, cframe = { -2.2, 25.5, 0.016, 0, -0.89899, 0.437969, 0, -0.437969, -0.89899, 1, 0, 0 }, color = { 232, 90, 70 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Block7", shape = "Block", size = { 10, 1.6, 0.4 }, cframe = { 0, 20.8, 0.47, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 244, 236, 216 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Block8", shape = "Block", size = { 2.2, 1.6, 0.4 }, cframe = { -3.9, 22.4, 0.474, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 244, 236, 216 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Block9", shape = "Block", size = { 2.2, 1.6, 0.4 }, cframe = { 0, 22.4, 0.478, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 244, 236, 216 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Block10", shape = "Block", size = { 2.2, 1.6, 0.4 }, cframe = { 3.9, 22.4, 0.482, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 244, 236, 216 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Block11", shape = "Block", size = { 9, 1.4, 0.3 }, cframe = { 0, 0.7, 0.486, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 128, 128, 136 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Block12", shape = "Block", size = { 2.2, 0.9, 0.2 }, cframe = { -2, 4.5, 0.49, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 125, 130, 151 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Block13", shape = "Block", size = { 2.2, 0.9, 0.2 }, cframe = { 2.2, 8.5, 0.494, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 125, 130, 151 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Block14", shape = "Block", size = { 2.2, 0.9, 0.2 }, cframe = { -1.8, 16.8, 0.498, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 125, 130, 151 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Block15", shape = "Block", size = { 2.7, 3.2, 0.3 }, cframe = { 0, 12.4, 0.502, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 244, 236, 216 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Cylinder16", shape = "Cylinder", size = { 0.3, 2.7, 2.7 }, cframe = { 0, 13.9, 0.506, 0, 0, 1, 0, 1, 0, -1, 0, 0 }, color = { 244, 236, 216 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Glow", shape = "Block", size = { 2, 2.8, 0.25 }, cframe = { 0, 12.5, 0.76, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = { 240, 185, 60 }, material = "SmoothPlastic", canCollide = false },
+		{ name = "Glow", shape = "Cylinder", size = { 0.25, 2, 2 }, cframe = { 0, 13.9, 0.764, 0, 0, 1, 0, 1, 0, -1, 0, 0 }, color = { 240, 185, 60 }, material = "SmoothPlastic", canCollide = false },
+	},
+}

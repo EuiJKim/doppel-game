@@ -1,0 +1,8326 @@
+{
+ "schema": 1,
+ "repo": "https://github.com/EuiJKim/doppel-game/tree/main/",
+ "notices": {
+  "image": "이 폴더의 그림은 모두 AI 이미지 생성 모델이 만들었다. 비교용으로 줄였다(긴 변 512 이하, 모아 보기 한 장만 768)."
+ },
+ "counts": {
+  "game": 2,
+  "model": 11,
+  "anim": 15,
+  "image": 49,
+  "doc": 7
+ },
+ "items": [
+  {
+   "id": "game-arrow-grow",
+   "kind": "game",
+   "title": "화살 키우기",
+   "label": "arrow-grow",
+   "summary": "성문을 부수고 보스를 잡아 더 센 화살을 얻는다",
+   "intro": "로블록스 게임이다. 활은 그대로이고 화살만 강해진다. 성문을 부수면 보스가 나오고, 보스가 확률로 다음 화살을 준다.",
+   "status": "첫 버전에서 멈춤. 스튜디오에서 아직 실행해 보지 못함",
+   "notice": "먼저 알아 둘 것: 이 게임은 로블록스 스튜디오에서 아직 한 번도 실행해 보지 못했다. 코드 검사와 흉내 엔진 위의 시험은 모두 통과했지만, 실제 화면과 소리, 저장, 결제는 스튜디오에서 처음 확인하게 된다. 자세한 범위는 아래 \"확인한 것과 확인하지 못한 것\"에 있다.",
+   "tags": [
+    "로블록스"
+   ],
+   "thumb": "thumbs/game/arrow-grow/01-overview.webp",
+   "tw": 480,
+   "th": 270,
+   "media": [
+    {
+     "src": "media/game/arrow-grow/01-overview.webp",
+     "w": 1280,
+     "h": 720,
+     "caption": "성 다섯 채",
+     "thumb": "thumbs/game/arrow-grow/01-overview.webp"
+    },
+    {
+     "src": "media/game/arrow-grow/02-gate.webp",
+     "w": 1280,
+     "h": 720,
+     "caption": "첫 성문",
+     "thumb": "thumbs/game/arrow-grow/02-gate.webp"
+    },
+    {
+     "src": "media/game/arrow-grow/03-boss.webp",
+     "w": 1280,
+     "h": 720,
+     "caption": "보스와 새 화살",
+     "thumb": "thumbs/game/arrow-grow/03-boss.webp"
+    },
+    {
+     "src": "media/game/arrow-grow/04-upgrade.webp",
+     "w": 1280,
+     "h": 720,
+     "caption": "강화 창",
+     "thumb": "thumbs/game/arrow-grow/04-upgrade.webp"
+    },
+    {
+     "src": "media/game/arrow-grow/05-skins.webp",
+     "w": 1280,
+     "h": 720,
+     "caption": "스킨 창",
+     "thumb": "thumbs/game/arrow-grow/05-skins.webp"
+    },
+    {
+     "src": "media/game/arrow-grow/06-last-boss.webp",
+     "w": 1280,
+     "h": 720,
+     "caption": "마지막 보스 \"성의 왕\"",
+     "thumb": "thumbs/game/arrow-grow/06-last-boss.webp"
+    },
+    {
+     "src": "media/game/arrow-grow/07-phone.webp",
+     "w": 844,
+     "h": 390,
+     "caption": "휴대전화 화면",
+     "thumb": "thumbs/game/arrow-grow/07-phone.webp"
+    },
+    {
+     "src": "media/game/arrow-grow/08-studio-start.webp",
+     "w": 1280,
+     "h": 720,
+     "caption": "스튜디오에서 처음 시작했을 때(저장 안내가 뜬다)",
+     "thumb": "thumbs/game/arrow-grow/08-studio-start.webp"
+    }
+   ],
+   "flags": {
+    "approx": true
+   },
+   "approx_note": "설계 문서에 있는 그림은 스튜디오 없이 그린 근사 그림이다.",
+   "badge": "",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "Rojo 빌드, Lune 시험 (게임 폴더의 tools/)"
+      ],
+      [
+       "미리보기",
+       "스튜디오 없이 그린 근사 그림"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "게임 코드",
+       "Luau 31개 파일, 5,580줄"
+      ],
+      [
+       "시험 코드",
+       "Luau 13개 파일 (tests/)"
+      ],
+      [
+       "미리보기",
+       "8장"
+      ],
+      [
+       "빌드 파일",
+       "ArrowGrow.rbxl · 76.6 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "README (여는 방법, 확인 범위)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/games/arrow-grow/README.md"
+    },
+    {
+     "label": "화살 키우기: 첫 버전 설계",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/games/arrow-grow/docs/design.md"
+    },
+    {
+     "label": "게임 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/games/arrow-grow"
+    }
+   ],
+   "search": "arrow-grow 화살 키우기 성문을 부수고 보스를 잡아 더 센 화살을 얻는다 첫 버전에서 멈춤. 스튜디오에서 아직 실행해 보지 못함"
+  },
+  {
+   "id": "game-popup-book",
+   "kind": "game",
+   "title": "팝업북 원정대",
+   "label": "popup-book",
+   "summary": "팝업북 위를 걸으며 종이 장치로 길을 열고 책장을 넘긴다. 1~4명 협동",
+   "intro": "커다란 팝업북 속을 걷는 협동 퍼즐 게임이다. 1~4명이 함께 한다. 탭을 당기고, 덮개를 들추고, 돌림판을 돌려 길을 연다. 다 풀면 넘김 탭에 모여 책장을 넘긴다. 다섯 쪽: 숲 → 풍차 언덕 → 바다 → 밤의 성 → 종이 용.",
+   "status": "첫 버전. 스튜디오에서 아직 실행해 보지 못함",
+   "notice": "",
+   "tags": [
+    "로블록스"
+   ],
+   "thumb": "thumbs/game/popup-book/dragon_FoldAway.webp",
+   "tw": 480,
+   "th": 270,
+   "media": [
+    {
+     "src": "media/game/popup-book/dragon_FoldAway.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 26,
+     "thumb": "thumbs/game/popup-book/dragon_FoldAway.webp"
+    },
+    {
+     "src": "media/game/popup-book/dragon_FoldSegment1.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 11,
+     "thumb": "thumbs/game/popup-book/dragon_FoldSegment1.webp"
+    },
+    {
+     "src": "media/game/popup-book/dragon_FoldSegment2.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 11,
+     "thumb": "thumbs/game/popup-book/dragon_FoldSegment2.webp"
+    },
+    {
+     "src": "media/game/popup-book/dragon_FoldSegment3.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 11,
+     "thumb": "thumbs/game/popup-book/dragon_FoldSegment3.webp"
+    },
+    {
+     "src": "media/game/popup-book/dragon_Idle.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 30,
+     "thumb": "thumbs/game/popup-book/dragon_Idle.webp"
+    },
+    {
+     "src": "media/game/popup-book/dragon_Slam.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 28,
+     "thumb": "thumbs/game/popup-book/dragon_Slam.webp"
+    },
+    {
+     "src": "media/game/popup-book/dragon_Wind.gif",
+     "w": 300,
+     "h": 225,
+     "caption": "",
+     "animated": true,
+     "frames": 32,
+     "thumb": "thumbs/game/popup-book/dragon_Wind.webp"
+    },
+    {
+     "src": "media/game/popup-book/page1_draft.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page1_draft.webp"
+    },
+    {
+     "src": "media/game/popup-book/page1_draft_folding.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page1_draft_folding.webp"
+    },
+    {
+     "src": "media/game/popup-book/page1_folding.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page1_folding.webp"
+    },
+    {
+     "src": "media/game/popup-book/page1_rising.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page1_rising.webp"
+    },
+    {
+     "src": "media/game/popup-book/page1_solved.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page1_solved.webp"
+    },
+    {
+     "src": "media/game/popup-book/page1_start.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page1_start.webp"
+    },
+    {
+     "src": "media/game/popup-book/page2_folding.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page2_folding.webp"
+    },
+    {
+     "src": "media/game/popup-book/page2_solved.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page2_solved.webp"
+    },
+    {
+     "src": "media/game/popup-book/page2_start.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page2_start.webp"
+    },
+    {
+     "src": "media/game/popup-book/page3_folding.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page3_folding.webp"
+    },
+    {
+     "src": "media/game/popup-book/page3_solved.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page3_solved.webp"
+    },
+    {
+     "src": "media/game/popup-book/page3_start.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page3_start.webp"
+    },
+    {
+     "src": "media/game/popup-book/page4_folding.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page4_folding.webp"
+    },
+    {
+     "src": "media/game/popup-book/page4_rising.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page4_rising.webp"
+    },
+    {
+     "src": "media/game/popup-book/page4_solved.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page4_solved.webp"
+    },
+    {
+     "src": "media/game/popup-book/page4_start.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page4_start.webp"
+    },
+    {
+     "src": "media/game/popup-book/page5_dragon_rest.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page5_dragon_rest.webp"
+    },
+    {
+     "src": "media/game/popup-book/page5_dragon_slam.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page5_dragon_slam.webp"
+    },
+    {
+     "src": "media/game/popup-book/page5_start.webp",
+     "w": 1280,
+     "h": 800,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/page5_start.webp"
+    },
+    {
+     "src": "media/game/popup-book/pieces_common_forest.webp",
+     "w": 1280,
+     "h": 642,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/pieces_common_forest.webp"
+    },
+    {
+     "src": "media/game/popup-book/pieces_dragon_env.webp",
+     "w": 1280,
+     "h": 429,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/pieces_dragon_env.webp"
+    },
+    {
+     "src": "media/game/popup-book/pieces_sea_castle.webp",
+     "w": 1280,
+     "h": 642,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/pieces_sea_castle.webp"
+    },
+    {
+     "src": "media/game/popup-book/pieces_windmill.webp",
+     "w": 1280,
+     "h": 429,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/pieces_windmill.webp"
+    },
+    {
+     "src": "media/game/popup-book/stickers.webp",
+     "w": 1280,
+     "h": 389,
+     "caption": "",
+     "thumb": "thumbs/game/popup-book/stickers.webp"
+    }
+   ],
+   "flags": {
+    "approx": true
+   },
+   "approx_note": "docs/preview/ 의 그림은 로블록스 화면이 아니라 스튜디오 없이 그린 근사 그림이다. 게임이 쓰는 것과 같은 조각 자료와 배치를 다른 그리기 도구로 그렸다. docs/concept/ 의 그림은 이미지 생성 도구로 만든 컨셉 그림이다.",
+   "badge": "",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "Rojo 빌드, Lune 시험 (게임 폴더의 tools/)"
+      ],
+      [
+       "미리보기",
+       "스튜디오 없이 그린 근사 그림"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "게임 코드",
+       "Luau 143개 파일, 13,433줄"
+      ],
+      [
+       "시험 코드",
+       "Luau 14개 파일 (tests/)"
+      ],
+      [
+       "미리보기",
+       "31장"
+      ],
+      [
+       "빌드 파일",
+       "PopupBook.rbxl · 206.2 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "README (여는 방법, 확인 범위)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/games/popup-book/README.md"
+    },
+    {
+     "label": "팝업북 원정대 설계",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/games/popup-book/docs/design.md"
+    },
+    {
+     "label": "게임 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/games/popup-book"
+    }
+   ],
+   "search": "popup-book 팝업북 원정대 팝업북 위를 걸으며 종이 장치로 길을 열고 책장을 넘긴다. 1~4명 협동 첫 버전. 스튜디오에서 아직 실행해 보지 못함"
+  },
+  {
+   "id": "model-rock",
+   "kind": "model",
+   "title": "rock",
+   "label": "삼각형 112 · 파트 10",
+   "summary": "",
+   "tags": [
+    "GLB"
+   ],
+   "thumb": "thumbs/model/rock.webp",
+   "tw": 229,
+   "th": 230,
+   "media": [
+    {
+     "src": "media/model/rock.webp",
+     "w": 916,
+     "h": 460,
+     "caption": "윗줄 메시, 아랫줄 파트 조합. 왼쪽부터 원근, 앞, 옆, 위."
+    }
+   ],
+   "glb": "models/rock.glb",
+   "flags": {
+    "viewer": true
+   },
+   "badge": "3D",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/mesh"
+      ],
+      [
+       "명령",
+       "python -m mesh samples"
+      ],
+      [
+       "입력",
+       "생성기 rock, 씨앗 3"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "씨앗",
+       "3"
+      ],
+      [
+       "크기(스터드 x×y×z)",
+       "4.0×1.7×3.1"
+      ],
+      [
+       "삼각형 / 예산",
+       "112 / 120"
+      ],
+      [
+       "파트 수",
+       "10"
+      ],
+      [
+       "텍스처",
+       "-"
+      ],
+      [
+       "검사",
+       "통과"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "FBX",
+       "19.0 KB"
+      ],
+      [
+       "GLB",
+       "12.2 KB"
+      ],
+      [
+       "OBJ",
+       "8.1 KB"
+      ],
+      [
+       "EditableMesh 자료 (Luau)",
+       "6.6 KB"
+      ],
+      [
+       "파트 조합 (Luau)",
+       "2.4 KB"
+      ],
+      [
+       "파트 조합 (JSON)",
+       "2.4 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 표 (README)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/asset-studio/mesh/samples/README.md"
+    },
+    {
+     "label": "내보낸 파일 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/mesh/samples/files"
+    }
+   ],
+   "search": "rock 112 / 120 10"
+  },
+  {
+   "id": "model-crate",
+   "kind": "model",
+   "title": "crate",
+   "label": "삼각형 204 · 파트 17",
+   "summary": "",
+   "tags": [
+    "GLB"
+   ],
+   "thumb": "thumbs/model/crate.webp",
+   "tw": 229,
+   "th": 230,
+   "media": [
+    {
+     "src": "media/model/crate.webp",
+     "w": 916,
+     "h": 460,
+     "caption": "윗줄 메시, 아랫줄 파트 조합. 왼쪽부터 원근, 앞, 옆, 위."
+    }
+   ],
+   "glb": "models/crate.glb",
+   "flags": {
+    "viewer": true
+   },
+   "badge": "3D",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/mesh"
+      ],
+      [
+       "명령",
+       "python -m mesh samples"
+      ],
+      [
+       "입력",
+       "생성기 crate, 씨앗 1"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "씨앗",
+       "1"
+      ],
+      [
+       "크기(스터드 x×y×z)",
+       "4.0×4.0×4.0"
+      ],
+      [
+       "삼각형 / 예산",
+       "204 / 300"
+      ],
+      [
+       "파트 수",
+       "17"
+      ],
+      [
+       "텍스처",
+       "-"
+      ],
+      [
+       "검사",
+       "통과"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "FBX",
+       "18.2 KB"
+      ],
+      [
+       "GLB",
+       "17.2 KB"
+      ],
+      [
+       "OBJ",
+       "11.4 KB"
+      ],
+      [
+       "EditableMesh 자료 (Luau)",
+       "9.4 KB"
+      ],
+      [
+       "파트 조합 (Luau)",
+       "3.2 KB"
+      ],
+      [
+       "파트 조합 (JSON)",
+       "3.4 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 표 (README)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/asset-studio/mesh/samples/README.md"
+    },
+    {
+     "label": "내보낸 파일 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/mesh/samples/files"
+    }
+   ],
+   "search": "crate 204 / 300 17"
+  },
+  {
+   "id": "model-barrel",
+   "kind": "model",
+   "title": "barrel",
+   "label": "삼각형 360 · 파트 6",
+   "summary": "",
+   "tags": [
+    "GLB"
+   ],
+   "thumb": "thumbs/model/barrel.webp",
+   "tw": 229,
+   "th": 230,
+   "media": [
+    {
+     "src": "media/model/barrel.webp",
+     "w": 916,
+     "h": 460,
+     "caption": "윗줄 메시, 아랫줄 파트 조합. 왼쪽부터 원근, 앞, 옆, 위."
+    }
+   ],
+   "glb": "models/barrel.glb",
+   "flags": {
+    "viewer": true
+   },
+   "badge": "3D",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/mesh"
+      ],
+      [
+       "명령",
+       "python -m mesh samples"
+      ],
+      [
+       "입력",
+       "생성기 barrel, 씨앗 0"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "씨앗",
+       "0"
+      ],
+      [
+       "크기(스터드 x×y×z)",
+       "3.3×4.5×3.3"
+      ],
+      [
+       "삼각형 / 예산",
+       "360 / 400"
+      ],
+      [
+       "파트 수",
+       "6"
+      ],
+      [
+       "텍스처",
+       "-"
+      ],
+      [
+       "검사",
+       "통과"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "FBX",
+       "22.0 KB"
+      ],
+      [
+       "GLB",
+       "19.5 KB"
+      ],
+      [
+       "OBJ",
+       "18.7 KB"
+      ],
+      [
+       "EditableMesh 자료 (Luau)",
+       "11.8 KB"
+      ],
+      [
+       "파트 조합 (Luau)",
+       "1.3 KB"
+      ],
+      [
+       "파트 조합 (JSON)",
+       "1.3 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 표 (README)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/asset-studio/mesh/samples/README.md"
+    },
+    {
+     "label": "내보낸 파일 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/mesh/samples/files"
+    }
+   ],
+   "search": "barrel 360 / 400 6"
+  },
+  {
+   "id": "model-pine",
+   "kind": "model",
+   "title": "pine",
+   "label": "삼각형 86 · 파트 13",
+   "summary": "",
+   "tags": [
+    "GLB"
+   ],
+   "thumb": "thumbs/model/pine.webp",
+   "tw": 229,
+   "th": 230,
+   "media": [
+    {
+     "src": "media/model/pine.webp",
+     "w": 916,
+     "h": 460,
+     "caption": "윗줄 메시, 아랫줄 파트 조합. 왼쪽부터 원근, 앞, 옆, 위."
+    }
+   ],
+   "glb": "models/pine.glb",
+   "flags": {
+    "viewer": true
+   },
+   "badge": "3D",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/mesh"
+      ],
+      [
+       "명령",
+       "python -m mesh samples"
+      ],
+      [
+       "입력",
+       "생성기 pine, 씨앗 2"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "씨앗",
+       "2"
+      ],
+      [
+       "크기(스터드 x×y×z)",
+       "8.1×14.0×8.4"
+      ],
+      [
+       "삼각형 / 예산",
+       "86 / 160"
+      ],
+      [
+       "파트 수",
+       "13"
+      ],
+      [
+       "텍스처",
+       "-"
+      ],
+      [
+       "검사",
+       "통과"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "FBX",
+       "17.5 KB"
+      ],
+      [
+       "GLB",
+       "9.4 KB"
+      ],
+      [
+       "OBJ",
+       "5.4 KB"
+      ],
+      [
+       "EditableMesh 자료 (Luau)",
+       "6.0 KB"
+      ],
+      [
+       "파트 조합 (Luau)",
+       "2.8 KB"
+      ],
+      [
+       "파트 조합 (JSON)",
+       "2.9 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 표 (README)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/asset-studio/mesh/samples/README.md"
+    },
+    {
+     "label": "내보낸 파일 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/mesh/samples/files"
+    }
+   ],
+   "search": "pine 86 / 160 13"
+  },
+  {
+   "id": "model-tree",
+   "kind": "model",
+   "title": "tree",
+   "label": "삼각형 288 · 파트 5",
+   "summary": "",
+   "tags": [
+    "GLB"
+   ],
+   "thumb": "thumbs/model/tree.webp",
+   "tw": 229,
+   "th": 230,
+   "media": [
+    {
+     "src": "media/model/tree.webp",
+     "w": 916,
+     "h": 460,
+     "caption": "윗줄 메시, 아랫줄 파트 조합. 왼쪽부터 원근, 앞, 옆, 위."
+    }
+   ],
+   "glb": "models/tree.glb",
+   "flags": {
+    "viewer": true
+   },
+   "badge": "3D",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/mesh"
+      ],
+      [
+       "명령",
+       "python -m mesh samples"
+      ],
+      [
+       "입력",
+       "생성기 tree, 씨앗 4"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "씨앗",
+       "4"
+      ],
+      [
+       "크기(스터드 x×y×z)",
+       "10.0×12.0×10.9"
+      ],
+      [
+       "삼각형 / 예산",
+       "288 / 320"
+      ],
+      [
+       "파트 수",
+       "5"
+      ],
+      [
+       "텍스처",
+       "-"
+      ],
+      [
+       "검사",
+       "통과"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "FBX",
+       "25.3 KB"
+      ],
+      [
+       "GLB",
+       "29.7 KB"
+      ],
+      [
+       "OBJ",
+       "21.6 KB"
+      ],
+      [
+       "EditableMesh 자료 (Luau)",
+       "11.5 KB"
+      ],
+      [
+       "파트 조합 (Luau)",
+       "1.2 KB"
+      ],
+      [
+       "파트 조합 (JSON)",
+       "1.2 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 표 (README)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/asset-studio/mesh/samples/README.md"
+    },
+    {
+     "label": "내보낸 파일 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/mesh/samples/files"
+    }
+   ],
+   "search": "tree 288 / 320 5"
+  },
+  {
+   "id": "model-sword",
+   "kind": "model",
+   "title": "sword",
+   "label": "삼각형 464 · 파트 10",
+   "summary": "",
+   "tags": [
+    "GLB"
+   ],
+   "thumb": "thumbs/model/sword.webp",
+   "tw": 229,
+   "th": 230,
+   "media": [
+    {
+     "src": "media/model/sword.webp",
+     "w": 916,
+     "h": 460,
+     "caption": "윗줄 메시, 아랫줄 파트 조합. 왼쪽부터 원근, 앞, 옆, 위."
+    }
+   ],
+   "glb": "models/sword.glb",
+   "flags": {
+    "viewer": true
+   },
+   "badge": "3D",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/mesh"
+      ],
+      [
+       "명령",
+       "python -m mesh samples"
+      ],
+      [
+       "입력",
+       "생성기 sword, 씨앗 1"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "씨앗",
+       "1"
+      ],
+      [
+       "크기(스터드 x×y×z)",
+       "2.3×6.2×0.5"
+      ],
+      [
+       "삼각형 / 예산",
+       "464 / 500"
+      ],
+      [
+       "파트 수",
+       "10"
+      ],
+      [
+       "텍스처",
+       "-"
+      ],
+      [
+       "검사",
+       "통과"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "FBX",
+       "24.6 KB"
+      ],
+      [
+       "GLB",
+       "24.8 KB"
+      ],
+      [
+       "OBJ",
+       "26.3 KB"
+      ],
+      [
+       "EditableMesh 자료 (Luau)",
+       "16.0 KB"
+      ],
+      [
+       "파트 조합 (Luau)",
+       "2.1 KB"
+      ],
+      [
+       "파트 조합 (JSON)",
+       "2.3 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 표 (README)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/asset-studio/mesh/samples/README.md"
+    },
+    {
+     "label": "내보낸 파일 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/mesh/samples/files"
+    }
+   ],
+   "search": "sword 464 / 500 10"
+  },
+  {
+   "id": "model-axe",
+   "kind": "model",
+   "title": "axe",
+   "label": "삼각형 220 · 파트 7",
+   "summary": "",
+   "tags": [
+    "GLB"
+   ],
+   "thumb": "thumbs/model/axe.webp",
+   "tw": 229,
+   "th": 230,
+   "media": [
+    {
+     "src": "media/model/axe.webp",
+     "w": 916,
+     "h": 460,
+     "caption": "윗줄 메시, 아랫줄 파트 조합. 왼쪽부터 원근, 앞, 옆, 위."
+    }
+   ],
+   "glb": "models/axe.glb",
+   "flags": {
+    "viewer": true
+   },
+   "badge": "3D",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/mesh"
+      ],
+      [
+       "명령",
+       "python -m mesh samples"
+      ],
+      [
+       "입력",
+       "생성기 axe, 씨앗 0"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "씨앗",
+       "0"
+      ],
+      [
+       "크기(스터드 x×y×z)",
+       "2.3×6.0×0.4"
+      ],
+      [
+       "삼각형 / 예산",
+       "220 / 400"
+      ],
+      [
+       "파트 수",
+       "7"
+      ],
+      [
+       "텍스처",
+       "-"
+      ],
+      [
+       "검사",
+       "통과"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "FBX",
+       "19.3 KB"
+      ],
+      [
+       "GLB",
+       "12.6 KB"
+      ],
+      [
+       "OBJ",
+       "11.9 KB"
+      ],
+      [
+       "EditableMesh 자료 (Luau)",
+       "8.2 KB"
+      ],
+      [
+       "파트 조합 (Luau)",
+       "1.5 KB"
+      ],
+      [
+       "파트 조합 (JSON)",
+       "1.7 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 표 (README)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/asset-studio/mesh/samples/README.md"
+    },
+    {
+     "label": "내보낸 파일 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/mesh/samples/files"
+    }
+   ],
+   "search": "axe 220 / 400 7"
+  },
+  {
+   "id": "model-hut",
+   "kind": "model",
+   "title": "hut",
+   "label": "삼각형 492 · 파트 30",
+   "summary": "",
+   "tags": [
+    "GLB"
+   ],
+   "thumb": "thumbs/model/hut.webp",
+   "tw": 229,
+   "th": 230,
+   "media": [
+    {
+     "src": "media/model/hut.webp",
+     "w": 916,
+     "h": 460,
+     "caption": "윗줄 메시, 아랫줄 파트 조합. 왼쪽부터 원근, 앞, 옆, 위."
+    }
+   ],
+   "glb": "models/hut.glb",
+   "flags": {
+    "viewer": true
+   },
+   "badge": "3D",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/mesh"
+      ],
+      [
+       "명령",
+       "python -m mesh samples"
+      ],
+      [
+       "입력",
+       "생성기 hut, 씨앗 1"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "씨앗",
+       "1"
+      ],
+      [
+       "크기(스터드 x×y×z)",
+       "16.2×14.6×13.0"
+      ],
+      [
+       "삼각형 / 예산",
+       "492 / 700"
+      ],
+      [
+       "파트 수",
+       "30"
+      ],
+      [
+       "텍스처",
+       "64x64"
+      ],
+      [
+       "검사",
+       "통과"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "FBX",
+       "24.9 KB"
+      ],
+      [
+       "GLB",
+       "47.3 KB"
+      ],
+      [
+       "OBJ",
+       "34.4 KB"
+      ],
+      [
+       "EditableMesh 자료 (Luau)",
+       "26.6 KB"
+      ],
+      [
+       "파트 조합 (Luau)",
+       "5.3 KB"
+      ],
+      [
+       "파트 조합 (JSON)",
+       "5.8 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 표 (README)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/asset-studio/mesh/samples/README.md"
+    },
+    {
+     "label": "내보낸 파일 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/mesh/samples/files"
+    }
+   ],
+   "search": "hut 492 / 700 30"
+  },
+  {
+   "id": "model-tower",
+   "kind": "model",
+   "title": "tower",
+   "label": "삼각형 396 · 파트 19",
+   "summary": "",
+   "tags": [
+    "GLB"
+   ],
+   "thumb": "thumbs/model/tower.webp",
+   "tw": 229,
+   "th": 230,
+   "media": [
+    {
+     "src": "media/model/tower.webp",
+     "w": 916,
+     "h": 460,
+     "caption": "윗줄 메시, 아랫줄 파트 조합. 왼쪽부터 원근, 앞, 옆, 위."
+    }
+   ],
+   "glb": "models/tower.glb",
+   "flags": {
+    "viewer": true
+   },
+   "badge": "3D",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/mesh"
+      ],
+      [
+       "명령",
+       "python -m mesh samples"
+      ],
+      [
+       "입력",
+       "생성기 tower, 씨앗 2"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "씨앗",
+       "2"
+      ],
+      [
+       "크기(스터드 x×y×z)",
+       "11.8×33.7×11.8"
+      ],
+      [
+       "삼각형 / 예산",
+       "396 / 900"
+      ],
+      [
+       "파트 수",
+       "19"
+      ],
+      [
+       "텍스처",
+       "-"
+      ],
+      [
+       "검사",
+       "통과"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "FBX",
+       "23.6 KB"
+      ],
+      [
+       "GLB",
+       "26.9 KB"
+      ],
+      [
+       "OBJ",
+       "22.4 KB"
+      ],
+      [
+       "EditableMesh 자료 (Luau)",
+       "15.9 KB"
+      ],
+      [
+       "파트 조합 (Luau)",
+       "3.8 KB"
+      ],
+      [
+       "파트 조합 (JSON)",
+       "4.0 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 표 (README)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/asset-studio/mesh/samples/README.md"
+    },
+    {
+     "label": "내보낸 파일 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/mesh/samples/files"
+    }
+   ],
+   "search": "tower 396 / 900 19"
+  },
+  {
+   "id": "model-terrain",
+   "kind": "model",
+   "title": "terrain",
+   "label": "삼각형 900 · 파트 36",
+   "summary": "",
+   "tags": [
+    "GLB"
+   ],
+   "thumb": "thumbs/model/terrain.webp",
+   "tw": 229,
+   "th": 230,
+   "media": [
+    {
+     "src": "media/model/terrain.webp",
+     "w": 916,
+     "h": 460,
+     "caption": "윗줄 메시, 아랫줄 파트 조합. 왼쪽부터 원근, 앞, 옆, 위."
+    }
+   ],
+   "glb": "models/terrain.glb",
+   "flags": {
+    "viewer": true
+   },
+   "badge": "3D",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/mesh"
+      ],
+      [
+       "명령",
+       "python -m mesh samples"
+      ],
+      [
+       "입력",
+       "생성기 terrain, 씨앗 5"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "씨앗",
+       "5"
+      ],
+      [
+       "크기(스터드 x×y×z)",
+       "48.0×8.4×48.0"
+      ],
+      [
+       "삼각형 / 예산",
+       "900 / 900"
+      ],
+      [
+       "파트 수",
+       "36"
+      ],
+      [
+       "텍스처",
+       "-"
+      ],
+      [
+       "검사",
+       "통과"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "FBX",
+       "37.2 KB"
+      ],
+      [
+       "GLB",
+       "88.8 KB"
+      ],
+      [
+       "OBJ",
+       "63.8 KB"
+      ],
+      [
+       "EditableMesh 자료 (Luau)",
+       "34.0 KB"
+      ],
+      [
+       "파트 조합 (Luau)",
+       "5.9 KB"
+      ],
+      [
+       "파트 조합 (JSON)",
+       "6.9 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 표 (README)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/asset-studio/mesh/samples/README.md"
+    },
+    {
+     "label": "내보낸 파일 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/mesh/samples/files"
+    }
+   ],
+   "search": "terrain 900 / 900 36"
+  },
+  {
+   "id": "model-creature",
+   "kind": "model",
+   "title": "creature",
+   "label": "삼각형 698 · 파트 19",
+   "summary": "",
+   "tags": [
+    "GLB"
+   ],
+   "thumb": "thumbs/model/creature.webp",
+   "tw": 229,
+   "th": 230,
+   "media": [
+    {
+     "src": "media/model/creature.webp",
+     "w": 916,
+     "h": 460,
+     "caption": "윗줄 메시, 아랫줄 파트 조합. 왼쪽부터 원근, 앞, 옆, 위."
+    }
+   ],
+   "glb": "models/creature.glb",
+   "flags": {
+    "viewer": true
+   },
+   "badge": "3D",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/mesh"
+      ],
+      [
+       "명령",
+       "python -m mesh samples"
+      ],
+      [
+       "입력",
+       "생성기 creature, 씨앗 1"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "씨앗",
+       "1"
+      ],
+      [
+       "크기(스터드 x×y×z)",
+       "2.8×7.4×12.5"
+      ],
+      [
+       "삼각형 / 예산",
+       "698 / 700"
+      ],
+      [
+       "파트 수",
+       "19"
+      ],
+      [
+       "텍스처",
+       "-"
+      ],
+      [
+       "검사",
+       "통과"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "FBX",
+       "41.1 KB"
+      ],
+      [
+       "GLB",
+       "44.0 KB"
+      ],
+      [
+       "OBJ",
+       "57.5 KB"
+      ],
+      [
+       "EditableMesh 자료 (Luau)",
+       "26.5 KB"
+      ],
+      [
+       "파트 조합 (Luau)",
+       "3.8 KB"
+      ],
+      [
+       "파트 조합 (JSON)",
+       "4.1 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 표 (README)",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/asset-studio/mesh/samples/README.md"
+    },
+    {
+     "label": "내보낸 파일 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/mesh/samples/files"
+    }
+   ],
+   "search": "creature 698 / 700 19"
+  },
+  {
+   "id": "anim-r15_idle",
+   "kind": "anim",
+   "title": "r15_idle",
+   "label": "r15 · 121프레임 · 4.00초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/r15_idle.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/r15_idle.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 30
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 100",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 r15_idle, 골격 r15"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "100 / 100"
+      ],
+      [
+       "지적 사항",
+       "0건"
+      ],
+      [
+       "프레임 수",
+       "121"
+      ],
+      [
+       "길이(초)",
+       "4.0"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "loop_pose_deg",
+       "0.0"
+      ],
+      [
+       "loop_vel_ratio",
+       "0.0752"
+      ],
+      [
+       "관절 한계 위반",
+       "0"
+      ],
+      [
+       "foot_slide",
+       "0.0"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "0.44"
+      ],
+      [
+       "peakRatio",
+       "1.401"
+      ],
+      [
+       "silhouette",
+       "0.915"
+      ],
+      [
+       "silhouette_frame",
+       "32"
+      ],
+      [
+       "silhouette_view",
+       "front"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "4.4 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "r15_idle r15"
+  },
+  {
+   "id": "anim-r15_walk",
+   "kind": "anim",
+   "title": "r15_walk",
+   "label": "r15 · 25프레임 · 0.80초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/r15_walk.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/r15_walk.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 24
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 100",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 r15_walk, 골격 r15"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "100 / 100"
+      ],
+      [
+       "지적 사항",
+       "0건"
+      ],
+      [
+       "프레임 수",
+       "25"
+      ],
+      [
+       "길이(초)",
+       "0.8"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "loop_pose_deg",
+       "0.0"
+      ],
+      [
+       "loop_vel_ratio",
+       "1.0607"
+      ],
+      [
+       "관절 한계 위반",
+       "0"
+      ],
+      [
+       "foot_slide",
+       "0.0"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "12.37"
+      ],
+      [
+       "peakRatio",
+       "2.168"
+      ],
+      [
+       "silhouette",
+       "0.843"
+      ],
+      [
+       "silhouette_frame",
+       "14"
+      ],
+      [
+       "silhouette_view",
+       "front"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "7.6 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "r15_walk r15"
+  },
+  {
+   "id": "anim-r15_run",
+   "kind": "anim",
+   "title": "r15_run",
+   "label": "r15 · 13프레임 · 0.40초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/r15_run.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/r15_run.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 12
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 97",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 r15_run, 골격 r15"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "97 / 100"
+      ],
+      [
+       "지적 사항",
+       "1건"
+      ],
+      [
+       "프레임 수",
+       "13"
+      ],
+      [
+       "길이(초)",
+       "0.4"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "loop_pose_deg",
+       "0.0"
+      ],
+      [
+       "loop_vel_ratio",
+       "0.6357"
+      ],
+      [
+       "관절 한계 위반",
+       "2"
+      ],
+      [
+       "foot_slide",
+       "0.0"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "44.02"
+      ],
+      [
+       "peakRatio",
+       "1.962"
+      ],
+      [
+       "silhouette",
+       "0.713"
+      ],
+      [
+       "silhouette_frame",
+       "6"
+      ],
+      [
+       "silhouette_view",
+       "front"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "5.5 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "지적 사항",
+     "body": "[info joint_limit] 관절 한계를 넘는다: LeftAnkle.x +3°, RightAnkle.x +3°"
+    }
+   ],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "r15_run r15"
+  },
+  {
+   "id": "anim-r15_jump",
+   "kind": "anim",
+   "title": "r15_jump",
+   "label": "r15 · 40프레임 · 1.30초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/r15_jump.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/r15_jump.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 20
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 97",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 r15_jump, 골격 r15"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "97 / 100"
+      ],
+      [
+       "지적 사항",
+       "1건"
+      ],
+      [
+       "프레임 수",
+       "40"
+      ],
+      [
+       "길이(초)",
+       "1.3"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "관절 한계 위반",
+       "0"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "69.84"
+      ],
+      [
+       "peakRatio",
+       "5.332"
+      ],
+      [
+       "antiRatio",
+       "0.41"
+      ],
+      [
+       "antiTime",
+       "0.154"
+      ],
+      [
+       "twin_time",
+       "0.367"
+      ],
+      [
+       "silhouette",
+       "0.745"
+      ],
+      [
+       "silhouette_frame",
+       "6"
+      ],
+      [
+       "silhouette_view",
+       "front"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "10.6 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "지적 사항",
+     "body": "[info twinning] 두 팔이 0.37초 동안 똑같이 움직인다. 한쪽을 몇 도 틀거나 몇 프레임 늦춘다."
+    }
+   ],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "r15_jump r15"
+  },
+  {
+   "id": "anim-r15_bow_shot",
+   "kind": "anim",
+   "title": "r15_bow_shot",
+   "label": "r15 · 46프레임 · 1.50초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/r15_bow_shot.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/r15_bow_shot.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 23
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 97",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 r15_bow_shot, 골격 r15"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "97 / 100"
+      ],
+      [
+       "지적 사항",
+       "1건"
+      ],
+      [
+       "프레임 수",
+       "46"
+      ],
+      [
+       "길이(초)",
+       "1.5"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "관절 한계 위반",
+       "1"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "62.0"
+      ],
+      [
+       "peakRatio",
+       "3.188"
+      ],
+      [
+       "antiRatio",
+       "0.081"
+      ],
+      [
+       "antiTime",
+       "0.067"
+      ],
+      [
+       "windup",
+       "0.8"
+      ],
+      [
+       "active",
+       "0.07"
+      ],
+      [
+       "twin_time",
+       "0.067"
+      ],
+      [
+       "effector_lag",
+       "0.0"
+      ],
+      [
+       "arc_ratio",
+       "1.2664"
+      ],
+      [
+       "silhouette",
+       "0.741"
+      ],
+      [
+       "silhouette_frame",
+       "31"
+      ],
+      [
+       "silhouette_view",
+       "side"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "8.5 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "지적 사항",
+     "body": "[info joint_limit] 관절 한계를 넘는다: RightShoulder.y +12°"
+    }
+   ],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "r15_bow_shot r15"
+  },
+  {
+   "id": "anim-r15_hit",
+   "kind": "anim",
+   "title": "r15_hit",
+   "label": "r15 · 16프레임 · 0.50초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/r15_hit.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/r15_hit.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 16
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 100",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 r15_hit, 골격 r15"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "100 / 100"
+      ],
+      [
+       "지적 사항",
+       "0건"
+      ],
+      [
+       "프레임 수",
+       "16"
+      ],
+      [
+       "길이(초)",
+       "0.5"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "관절 한계 위반",
+       "0"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "30.2"
+      ],
+      [
+       "peakRatio",
+       "2.241"
+      ],
+      [
+       "silhouette",
+       "0.8"
+      ],
+      [
+       "silhouette_frame",
+       "4"
+      ],
+      [
+       "silhouette_view",
+       "front"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "4.6 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "r15_hit r15"
+  },
+  {
+   "id": "anim-r15_melee",
+   "kind": "anim",
+   "title": "r15_melee",
+   "label": "r15 · 26프레임 · 0.83초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/r15_melee.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/r15_melee.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 26
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 100",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 r15_melee, 골격 r15"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "100 / 100"
+      ],
+      [
+       "지적 사항",
+       "0건"
+      ],
+      [
+       "프레임 수",
+       "26"
+      ],
+      [
+       "길이(초)",
+       "0.8333"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "관절 한계 위반",
+       "0"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "65.24"
+      ],
+      [
+       "peakRatio",
+       "4.051"
+      ],
+      [
+       "antiRatio",
+       "0.294"
+      ],
+      [
+       "antiTime",
+       "0.36"
+      ],
+      [
+       "windup",
+       "0.3"
+      ],
+      [
+       "active",
+       "0.085"
+      ],
+      [
+       "twin_time",
+       "0.067"
+      ],
+      [
+       "effector_lag",
+       "0.0"
+      ],
+      [
+       "arc_ratio",
+       "1.6649"
+      ],
+      [
+       "silhouette",
+       "0.7"
+      ],
+      [
+       "silhouette_frame",
+       "14"
+      ],
+      [
+       "silhouette_view",
+       "side"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "8.6 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "r15_melee r15"
+  },
+  {
+   "id": "anim-r15_death",
+   "kind": "anim",
+   "title": "r15_death",
+   "label": "r15 · 46프레임 · 1.50초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/r15_death.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/r15_death.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 23
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 100",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 r15_death, 골격 r15"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "100 / 100"
+      ],
+      [
+       "지적 사항",
+       "0건"
+      ],
+      [
+       "프레임 수",
+       "46"
+      ],
+      [
+       "길이(초)",
+       "1.5"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "관절 한계 위반",
+       "0"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "49.71"
+      ],
+      [
+       "peakRatio",
+       "4.388"
+      ],
+      [
+       "silhouette",
+       "0.745"
+      ],
+      [
+       "silhouette_frame",
+       "12"
+      ],
+      [
+       "silhouette_view",
+       "front"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "9.8 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "r15_death r15"
+  },
+  {
+   "id": "anim-boss_idle",
+   "kind": "anim",
+   "title": "boss_idle",
+   "label": "biped-creature · 215프레임 · 7.13초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/boss_idle.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/boss_idle.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 36
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 100",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 boss_idle, 골격 biped-creature"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "100 / 100"
+      ],
+      [
+       "지적 사항",
+       "0건"
+      ],
+      [
+       "프레임 수",
+       "215"
+      ],
+      [
+       "길이(초)",
+       "7.1333"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "loop_pose_deg",
+       "0.0"
+      ],
+      [
+       "loop_vel_ratio",
+       "0.04"
+      ],
+      [
+       "관절 한계 위반",
+       "0"
+      ],
+      [
+       "foot_slide",
+       "0.0"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "0.32"
+      ],
+      [
+       "peakRatio",
+       "1.463"
+      ],
+      [
+       "silhouette",
+       "0.831"
+      ],
+      [
+       "silhouette_frame",
+       "63"
+      ],
+      [
+       "silhouette_view",
+       "front"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "6.4 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "boss_idle biped-creature"
+  },
+  {
+   "id": "anim-boss_walk",
+   "kind": "anim",
+   "title": "boss_walk",
+   "label": "biped-creature · 43프레임 · 1.40초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/boss_walk.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/boss_walk.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 21
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 100",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 boss_walk, 골격 biped-creature"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "100 / 100"
+      ],
+      [
+       "지적 사항",
+       "0건"
+      ],
+      [
+       "프레임 수",
+       "43"
+      ],
+      [
+       "길이(초)",
+       "1.4"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "loop_pose_deg",
+       "0.0"
+      ],
+      [
+       "loop_vel_ratio",
+       "0.9673"
+      ],
+      [
+       "관절 한계 위반",
+       "0"
+      ],
+      [
+       "foot_slide",
+       "0.0"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "10.52"
+      ],
+      [
+       "peakRatio",
+       "2.896"
+      ],
+      [
+       "silhouette",
+       "0.822"
+      ],
+      [
+       "silhouette_frame",
+       "24"
+      ],
+      [
+       "silhouette_view",
+       "front"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "9.4 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "boss_walk biped-creature"
+  },
+  {
+   "id": "anim-boss_slam",
+   "kind": "anim",
+   "title": "boss_slam",
+   "label": "biped-creature · 94프레임 · 3.10초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/boss_slam.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/boss_slam.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 31
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 91",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 boss_slam, 골격 biped-creature"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "91 / 100"
+      ],
+      [
+       "지적 사항",
+       "3건"
+      ],
+      [
+       "프레임 수",
+       "94"
+      ],
+      [
+       "길이(초)",
+       "3.1"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "관절 한계 위반",
+       "1"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "60.25"
+      ],
+      [
+       "peakRatio",
+       "4.409"
+      ],
+      [
+       "antiRatio",
+       "0.207"
+      ],
+      [
+       "antiTime",
+       "0.097"
+      ],
+      [
+       "windup",
+       "0.985"
+      ],
+      [
+       "active",
+       "0.436"
+      ],
+      [
+       "twin_time",
+       "0.433"
+      ],
+      [
+       "effector_lag",
+       "-0.033"
+      ],
+      [
+       "arc_ratio",
+       "10.2279"
+      ],
+      [
+       "silhouette",
+       "0.777"
+      ],
+      [
+       "silhouette_frame",
+       "31"
+      ],
+      [
+       "silhouette_view",
+       "front"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "16.8 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "지적 사항",
+     "body": "[info joint_limit] 관절 한계를 넘는다: Jaw.x +2°\n[info twinning] 두 팔이 0.43초 동안 똑같이 움직인다. 한쪽을 몇 도 틀거나 몇 프레임 늦춘다.\n[info no_follow] 끝 관절(RightWrist)의 최고 속도가 몸통보다 0.03초 먼저 온다. 몸통이 먼저 움직이고 끝이 따라와야 한다."
+    }
+   ],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "boss_slam biped-creature"
+  },
+  {
+   "id": "anim-boss_roar",
+   "kind": "anim",
+   "title": "boss_roar",
+   "label": "biped-creature · 110프레임 · 3.63초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/boss_roar.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/boss_roar.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 28
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 94",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 boss_roar, 골격 biped-creature"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "94 / 100"
+      ],
+      [
+       "지적 사항",
+       "2건"
+      ],
+      [
+       "프레임 수",
+       "110"
+      ],
+      [
+       "길이(초)",
+       "3.6333"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "관절 한계 위반",
+       "1"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "38.55"
+      ],
+      [
+       "peakRatio",
+       "6.913"
+      ],
+      [
+       "antiRatio",
+       "0.473"
+      ],
+      [
+       "antiTime",
+       "0.211"
+      ],
+      [
+       "windup",
+       "1.123"
+      ],
+      [
+       "active",
+       "1.604"
+      ],
+      [
+       "twin_time",
+       "0.433"
+      ],
+      [
+       "silhouette",
+       "0.882"
+      ],
+      [
+       "silhouette_frame",
+       "30"
+      ],
+      [
+       "silhouette_view",
+       "front"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "16.3 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "지적 사항",
+     "body": "[info joint_limit] 관절 한계를 넘는다: Jaw.x +11°\n[info twinning] 두 팔이 0.43초 동안 똑같이 움직인다. 한쪽을 몇 도 틀거나 몇 프레임 늦춘다."
+    }
+   ],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "boss_roar biped-creature"
+  },
+  {
+   "id": "anim-boss_death",
+   "kind": "anim",
+   "title": "boss_death",
+   "label": "biped-creature · 81프레임 · 2.67초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/boss_death.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/boss_death.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 27
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 97",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 boss_death, 골격 biped-creature"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "97 / 100"
+      ],
+      [
+       "지적 사항",
+       "1건"
+      ],
+      [
+       "프레임 수",
+       "81"
+      ],
+      [
+       "길이(초)",
+       "2.6667"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "관절 한계 위반",
+       "1"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "20.04"
+      ],
+      [
+       "peakRatio",
+       "3.309"
+      ],
+      [
+       "silhouette",
+       "0.556"
+      ],
+      [
+       "silhouette_frame",
+       "46"
+      ],
+      [
+       "silhouette_view",
+       "side"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "14.9 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "지적 사항",
+     "body": "[info joint_limit] 관절 한계를 넘는다: Jaw.x +7°"
+    }
+   ],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "boss_death biped-creature"
+  },
+  {
+   "id": "anim-wolf_walk",
+   "kind": "anim",
+   "title": "wolf_walk",
+   "label": "quadruped · 21프레임 · 0.67초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/wolf_walk.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/wolf_walk.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 20
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 100",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 wolf_walk, 골격 quadruped"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "100 / 100"
+      ],
+      [
+       "지적 사항",
+       "0건"
+      ],
+      [
+       "프레임 수",
+       "21"
+      ],
+      [
+       "길이(초)",
+       "0.6667"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "loop_pose_deg",
+       "0.0"
+      ],
+      [
+       "loop_vel_ratio",
+       "0.6745"
+      ],
+      [
+       "관절 한계 위반",
+       "0"
+      ],
+      [
+       "foot_slide",
+       "0.0"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "24.64"
+      ],
+      [
+       "peakRatio",
+       "3.126"
+      ],
+      [
+       "silhouette",
+       "0.889"
+      ],
+      [
+       "silhouette_frame",
+       "9"
+      ],
+      [
+       "silhouette_view",
+       "side"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "9.0 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "wolf_walk quadruped"
+  },
+  {
+   "id": "anim-door_open",
+   "kind": "anim",
+   "title": "door_open",
+   "label": "prop-door · 25프레임 · 0.80초",
+   "summary": "",
+   "tags": [
+    "GIF"
+   ],
+   "thumb": "thumbs/anim/door_open.webp",
+   "tw": 300,
+   "th": 150,
+   "media": [
+    {
+     "src": "media/anim/door_open.gif",
+     "w": 300,
+     "h": 150,
+     "caption": "GIF 미리보기",
+     "animated": true,
+     "frames": 21
+    }
+   ],
+   "flags": {
+    "animated": true
+   },
+   "badge": "점수 88",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "도구",
+       "asset-studio/anim"
+      ],
+      [
+       "명령",
+       "python -m anim samples"
+      ],
+      [
+       "입력",
+       "생성기 door_open, 골격 prop-door"
+      ]
+     ]
+    },
+    {
+     "heading": "검사(lint) 결과",
+     "rows": [
+      [
+       "검사 점수",
+       "88 / 100"
+      ],
+      [
+       "지적 사항",
+       "1건"
+      ],
+      [
+       "프레임 수",
+       "25"
+      ],
+      [
+       "길이(초)",
+       "0.8"
+      ],
+      [
+       "초당 프레임",
+       "30.0"
+      ],
+      [
+       "관절 한계 위반",
+       "0"
+      ],
+      [
+       "한 프레임 최대 회전(도)",
+       "23.9"
+      ],
+      [
+       "peakRatio",
+       "3.211"
+      ],
+      [
+       "antiRatio",
+       "0.036"
+      ],
+      [
+       "antiTime",
+       "0.125"
+      ],
+      [
+       "silhouette",
+       "0.944"
+      ],
+      [
+       "silhouette_frame",
+       "13"
+      ],
+      [
+       "silhouette_view",
+       "front"
+      ]
+     ]
+    },
+    {
+     "heading": "내보낸 형식과 크기",
+     "rows": [
+      [
+       "LUAU",
+       "1.0 KB"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "지적 사항",
+     "body": "[warn no_anticipation] 예비 동작이 없다(Hinge 의 반대 방향 움직임이 본 동작의 4%). principles.anticipation 을 쓴다."
+    }
+   ],
+   "links": [
+    {
+     "label": "견본 폴더",
+     "href": "https://github.com/EuiJKim/doppel-game/tree/main/asset-studio/anim/samples"
+    }
+   ],
+   "search": "door_open prop-door"
+  },
+  {
+   "id": "image-icon_flare",
+   "kind": "image",
+   "title": "투명 배경 아이콘, low",
+   "label": "icon_flare.jpg",
+   "summary": "A game inventory icon of a round glass health potion with glowing red liquid and a cork stopper. Chunky stylized hand-painted look, thick dark outline…",
+   "group": "아이콘",
+   "tags": [
+    "아이콘",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/icon_flare.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "transparent"
+      ],
+      [
+       "output_format",
+       "png"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "걸린 시간",
+       "4.99초"
+      ],
+      [
+       "입력 토큰",
+       "53"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/icon_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A game inventory icon of a round glass health potion with glowing red liquid and a cork stopper. Chunky stylized hand-painted look, thick dark outline, bright saturated colors, single object centered, no text, no shadow on ground."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/icon_flare.jpg"
+    }
+   ],
+   "search": "icon_flare.jpg 투명 배경 아이콘, low gpt-image-2.6-flare A game inventory icon of a round glass health potion with glowing red liquid and a cork stopper. Chunky stylized hand-painted look, thick dark outline, bright saturated colors, single object centered, no text, no shadow on ground."
+  },
+  {
+   "id": "image-text_flare",
+   "kind": "image",
+   "title": "영어·한글 글자, 1024x640 low",
+   "label": "text_flare.jpg",
+   "summary": "A game title logo on a dark blue cave background. Big chunky golden 3D letters reading exactly \"CRYSTAL DEPTHS\". Below it a smaller white ribbon banne…",
+   "group": "글자·썸네일",
+   "tags": [
+    "글자·썸네일",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/text_flare.webp",
+   "tw": 480,
+   "th": 300,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x640"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "output_format",
+       "webp"
+      ],
+      [
+       "output_compression",
+       "85"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×320"
+      ],
+      [
+       "걸린 시간",
+       "4.46초"
+      ],
+      [
+       "입력 토큰",
+       "66"
+      ],
+      [
+       "출력 토큰",
+       "450"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/text_flare.webp"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A game title logo on a dark blue cave background. Big chunky golden 3D letters reading exactly \"CRYSTAL DEPTHS\". Below it a smaller white ribbon banner with the Korean text \"시즌 2 업데이트\". Bottom right corner: a small green button with the text \"PLAY\"."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/text_flare.jpg"
+    }
+   ],
+   "search": "text_flare.jpg 영어·한글 글자, 1024x640 low gpt-image-2.6-flare A game title logo on a dark blue cave background. Big chunky golden 3D letters reading exactly \"CRYSTAL DEPTHS\". Below it a smaller white ribbon banner with the Korean text \"시즌 2 업데이트\". Bottom right corner: a small green button with the text \"PLAY\"."
+  },
+  {
+   "id": "image-tile_flare_2x2",
+   "kind": "image",
+   "title": "2x2 로 이어 붙인 모습, 816x816 low",
+   "label": "tile_flare_2x2.jpg",
+   "summary": "Seamless tileable texture, top-down flat view of mossy cobblestone floor, hand-painted stylized game texture, even flat lighting, no perspective, no v…",
+   "group": "타일",
+   "tags": [
+    "타일",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/tile_flare_2x2.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "816x816"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "output_format",
+       "jpeg"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "걸린 시간",
+       "4.89초"
+      ],
+      [
+       "입력 토큰",
+       "57"
+      ],
+      [
+       "출력 토큰",
+       "719"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/tile_flare.jpg"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Seamless tileable texture, top-down flat view of mossy cobblestone floor, hand-painted stylized game texture, even flat lighting, no perspective, no vignette, no border, edges wrap perfectly so the image repeats without visible seams."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/tile_flare_2x2.jpg"
+    }
+   ],
+   "search": "tile_flare_2x2.jpg 2x2 로 이어 붙인 모습, 816x816 low gpt-image-2.6-flare Seamless tileable texture, top-down flat view of mossy cobblestone floor, hand-painted stylized game texture, even flat lighting, no perspective, no vignette, no border, edges wrap perfectly so the image repeats without visible seams."
+  },
+  {
+   "id": "image-sheet16_flare",
+   "kind": "image",
+   "title": "4x4 시트(동작 지시 없음), low",
+   "label": "sheet16_flare.jpg",
+   "summary": "Sprite sheet for a 2D side-scrolling game: a small round orange fox character with a big tail, run cycle facing right. Exactly 4 columns by 4 rows gri…",
+   "group": "움직임",
+   "tags": [
+    "움직임",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/sheet16_flare.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "transparent"
+      ],
+      [
+       "output_format",
+       "png"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "걸린 시간",
+       "7.04초"
+      ],
+      [
+       "입력 토큰",
+       "84"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/sheet_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Sprite sheet for a 2D side-scrolling game: a small round orange fox character with a big tail, run cycle facing right. Exactly 4 columns by 4 rows grid of equal square cells, 16 frames in reading order, same character size and position baseline in every cell, cel-shaded flat colors with dark outline, no grid lines, no text, no numbers."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/sheet16_flare.jpg"
+    }
+   ],
+   "search": "sheet16_flare.jpg 4x4 시트(동작 지시 없음), low gpt-image-2.6-flare Sprite sheet for a 2D side-scrolling game: a small round orange fox character with a big tail, run cycle facing right. Exactly 4 columns by 4 rows grid of equal square cells, 16 frames in reading order, same character size and position baseline in every cell, cel-shaded flat colors with dark outline, no grid lines, no text, no numbers."
+  },
+  {
+   "id": "image-char_flare_a",
+   "kind": "image",
+   "title": "같은 프롬프트 n=2 의 첫 장",
+   "label": "char_flare_a.jpg",
+   "summary": "Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short l…",
+   "group": "캐릭터",
+   "tags": [
+    "캐릭터",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/char_flare_a.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "816x816"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "n",
+       "2"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "걸린 시간",
+       "4.88초"
+      ],
+      [
+       "입력 토큰",
+       "118"
+      ],
+      [
+       "출력 토큰",
+       "1,437"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/char2_flare_0.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short legs. Stylized low-poly-friendly toy look, front view, neutral A-pose, plain light gray background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/char_flare_a.jpg"
+    }
+   ],
+   "search": "char_flare_a.jpg 같은 프롬프트 n=2 의 첫 장 gpt-image-2.6-flare Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short legs. Stylized low-poly-friendly toy look, front view, neutral A-pose, plain light gray background."
+  },
+  {
+   "id": "image-char_flare_b",
+   "kind": "image",
+   "title": "같은 프롬프트 n=2 의 둘째 장",
+   "label": "char_flare_b.jpg",
+   "summary": "Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short l…",
+   "group": "캐릭터",
+   "tags": [
+    "캐릭터",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/char_flare_b.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "816x816"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "n",
+       "2"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "걸린 시간",
+       "4.88초"
+      ],
+      [
+       "입력 토큰",
+       "118"
+      ],
+      [
+       "출력 토큰",
+       "1,437"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/char2_flare_1.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short legs. Stylized low-poly-friendly toy look, front view, neutral A-pose, plain light gray background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/char_flare_b.jpg"
+    }
+   ],
+   "search": "char_flare_b.jpg 같은 프롬프트 n=2 의 둘째 장 gpt-image-2.6-flare Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short legs. Stylized low-poly-friendly toy look, front view, neutral A-pose, plain light gray background."
+  },
+  {
+   "id": "image-turnaround_flare",
+   "kind": "image",
+   "title": "char_sunburst_a 를 넣어 만든 3면 시트, low",
+   "label": "turnaround_flare.jpg",
+   "summary": "Create a character turnaround sheet of exactly this character: three full-body views side by side on a plain light gray background — front view, left …",
+   "group": "캐릭터",
+   "tags": [
+    "캐릭터",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/turnaround_flare.webp",
+   "tw": 480,
+   "th": 320,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/edits"
+      ],
+      [
+       "size",
+       "1536x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×341"
+      ],
+      [
+       "걸린 시간",
+       "8.34초"
+      ],
+      [
+       "입력 토큰",
+       "1,119"
+      ],
+      [
+       "출력 토큰",
+       "664"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/turn_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Create a character turnaround sheet of exactly this character: three full-body views side by side on a plain light gray background — front view, left side profile view, back view. Same proportions, same colors, same outfit details (yellow scarf, backpack with antenna, cyan eye) in every view. Neutral A-pose, feet on the same baseline, evenly spaced, no text, no labels."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/turnaround_flare.jpg"
+    }
+   ],
+   "search": "turnaround_flare.jpg char_sunburst_a 를 넣어 만든 3면 시트, low gpt-image-2.6-flare Create a character turnaround sheet of exactly this character: three full-body views side by side on a plain light gray background — front view, left side profile view, back view. Same proportions, same colors, same outfit details (yellow scarf, backpack with antenna, cyan eye) in every view. Neutral A-pose, feet on the same baseline, evenly spaced, no text, no labels."
+  },
+  {
+   "id": "image-multiref_flare",
+   "kind": "image",
+   "title": "로봇 + 물약 두 장 참조, low",
+   "label": "multiref_flare.jpg",
+   "summary": "The robot character from the first image proudly holding up the red potion from the second image in its right hand. Keep the robot's design and the po…",
+   "group": "캐릭터",
+   "tags": [
+    "캐릭터",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/multiref_flare.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/edits"
+      ],
+      [
+       "size",
+       "816x816"
+      ],
+      [
+       "quality",
+       "low"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "걸린 시간",
+       "6.33초"
+      ],
+      [
+       "입력 토큰",
+       "2,116"
+      ],
+      [
+       "출력 토큰",
+       "719"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/multi_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "The robot character from the first image proudly holding up the red potion from the second image in its right hand. Keep the robot's design and the potion's design exactly. Full body, plain light gray background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/multiref_flare.jpg"
+    }
+   ],
+   "search": "multiref_flare.jpg 로봇 + 물약 두 장 참조, low gpt-image-2.6-flare The robot character from the first image proudly holding up the red potion from the second image in its right hand. Keep the robot's design and the potion's design exactly. Full body, plain light gray background."
+  },
+  {
+   "id": "image-chest_low_flare",
+   "kind": "image",
+   "title": "품질 low",
+   "label": "chest_low_flare.jpg",
+   "summary": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading…",
+   "group": "품질 비교",
+   "tags": [
+    "품질 비교",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/chest_low_flare.webp",
+   "tw": 384,
+   "th": 384,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×384"
+      ],
+      [
+       "걸린 시간",
+       "5.11초"
+      ],
+      [
+       "입력 토큰",
+       "56"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/q_low_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/chest_low_flare.jpg"
+    }
+   ],
+   "search": "chest_low_flare.jpg 품질 low gpt-image-2.6-flare A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+  },
+  {
+   "id": "image-chest_medium_flare",
+   "kind": "image",
+   "title": "품질 medium",
+   "label": "chest_medium_flare.jpg",
+   "summary": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading…",
+   "group": "품질 비교",
+   "tags": [
+    "품질 비교",
+    "flare",
+    "medium"
+   ],
+   "thumb": "thumbs/image/chest_medium_flare.webp",
+   "tw": 384,
+   "th": 384,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "medium"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×384"
+      ],
+      [
+       "걸린 시간",
+       "6.19초"
+      ],
+      [
+       "입력 토큰",
+       "56"
+      ],
+      [
+       "출력 토큰",
+       "1,449"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/q_medium_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/chest_medium_flare.jpg"
+    }
+   ],
+   "search": "chest_medium_flare.jpg 품질 medium gpt-image-2.6-flare A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+  },
+  {
+   "id": "image-chest_high_flare",
+   "kind": "image",
+   "title": "품질 high",
+   "label": "chest_high_flare.jpg",
+   "summary": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading…",
+   "group": "품질 비교",
+   "tags": [
+    "품질 비교",
+    "flare",
+    "high"
+   ],
+   "thumb": "thumbs/image/chest_high_flare.webp",
+   "tw": 384,
+   "th": 384,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "high"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×384"
+      ],
+      [
+       "걸린 시간",
+       "8.11초"
+      ],
+      [
+       "입력 토큰",
+       "56"
+      ],
+      [
+       "출력 토큰",
+       "1,758"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/q_high_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/chest_high_flare.jpg"
+    }
+   ],
+   "search": "chest_high_flare.jpg 품질 high gpt-image-2.6-flare A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+  },
+  {
+   "id": "image-thumb_flare",
+   "kind": "image",
+   "title": "썸네일 1536x864 medium",
+   "label": "thumb_flare.jpg",
+   "summary": "Eye-catching game thumbnail, 16:9.\nA cute white explorer robot with one big cyan eye and a yellow scarf leaps across a gap between floating crystal is…",
+   "group": "글자·썸네일",
+   "tags": [
+    "글자·썸네일",
+    "flare",
+    "medium"
+   ],
+   "thumb": "thumbs/image/thumb_flare.webp",
+   "tw": 480,
+   "th": 270,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1536x864"
+      ],
+      [
+       "quality",
+       "medium"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×288"
+      ],
+      [
+       "걸린 시간",
+       "7.44초"
+      ],
+      [
+       "입력 토큰",
+       "115"
+      ],
+      [
+       "출력 토큰",
+       "924"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/thumb_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Eye-catching game thumbnail, 16:9.\nA cute white explorer robot with one big cyan eye and a yellow scarf leaps across a gap between floating crystal islands, a giant glowing blue crystal in the background, golden coins flying. Top left: big chunky yellow title text \"ROBO RUSH\". Bottom right: a red starburst badge with white text \"NEW!\".\nBold dynamic composition with one clear focal point, bright saturated colors, strong contrast, readable at small size. Any text must be large, chunky and spelled exactly as given."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/thumb_flare.jpg"
+    }
+   ],
+   "search": "thumb_flare.jpg 썸네일 1536x864 medium gpt-image-2.6-flare Eye-catching game thumbnail, 16:9.\nA cute white explorer robot with one big cyan eye and a yellow scarf leaps across a gap between floating crystal islands, a giant glowing blue crystal in the background, golden coins flying. Top left: big chunky yellow title text \"ROBO RUSH\". Bottom right: a red starburst badge with white text \"NEW!\".\nBold dynamic composition with one clear focal point, bright saturated colors, strong contrast, readable at small size. Any text must be large, chunky and spelled exactly as given."
+  },
+  {
+   "id": "image-icon_sunburst",
+   "kind": "image",
+   "title": "투명 배경 아이콘, low",
+   "label": "icon_sunburst.jpg",
+   "summary": "A game inventory icon of a round glass health potion with glowing red liquid and a cork stopper. Chunky stylized hand-painted look, thick dark outline…",
+   "group": "아이콘",
+   "tags": [
+    "아이콘",
+    "sunburst",
+    "low"
+   ],
+   "thumb": "thumbs/image/icon_sunburst.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "transparent"
+      ],
+      [
+       "output_format",
+       "png"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "걸린 시간",
+       "12.71초"
+      ],
+      [
+       "입력 토큰",
+       "53"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/icon_sunburst.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A game inventory icon of a round glass health potion with glowing red liquid and a cork stopper. Chunky stylized hand-painted look, thick dark outline, bright saturated colors, single object centered, no text, no shadow on ground."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/icon_sunburst.jpg"
+    }
+   ],
+   "search": "icon_sunburst.jpg 투명 배경 아이콘, low gpt-image-2.6-sunburst A game inventory icon of a round glass health potion with glowing red liquid and a cork stopper. Chunky stylized hand-painted look, thick dark outline, bright saturated colors, single object centered, no text, no shadow on ground."
+  },
+  {
+   "id": "image-text_sunburst",
+   "kind": "image",
+   "title": "영어·한글 글자, 1024x640 low",
+   "label": "text_sunburst.jpg",
+   "summary": "A game title logo on a dark blue cave background. Big chunky golden 3D letters reading exactly \"CRYSTAL DEPTHS\". Below it a smaller white ribbon banne…",
+   "group": "글자·썸네일",
+   "tags": [
+    "글자·썸네일",
+    "sunburst",
+    "low"
+   ],
+   "thumb": "thumbs/image/text_sunburst.webp",
+   "tw": 480,
+   "th": 300,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x640"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "output_format",
+       "webp"
+      ],
+      [
+       "output_compression",
+       "85"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×320"
+      ],
+      [
+       "걸린 시간",
+       "17.69초"
+      ],
+      [
+       "입력 토큰",
+       "66"
+      ],
+      [
+       "출력 토큰",
+       "450"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/text_sunburst.webp"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A game title logo on a dark blue cave background. Big chunky golden 3D letters reading exactly \"CRYSTAL DEPTHS\". Below it a smaller white ribbon banner with the Korean text \"시즌 2 업데이트\". Bottom right corner: a small green button with the text \"PLAY\"."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/text_sunburst.jpg"
+    }
+   ],
+   "search": "text_sunburst.jpg 영어·한글 글자, 1024x640 low gpt-image-2.6-sunburst A game title logo on a dark blue cave background. Big chunky golden 3D letters reading exactly \"CRYSTAL DEPTHS\". Below it a smaller white ribbon banner with the Korean text \"시즌 2 업데이트\". Bottom right corner: a small green button with the text \"PLAY\"."
+  },
+  {
+   "id": "image-tile_sunburst_2x2",
+   "kind": "image",
+   "title": "2x2 로 이어 붙인 모습, 816x816 low",
+   "label": "tile_sunburst_2x2.jpg",
+   "summary": "Seamless tileable texture, top-down flat view of mossy cobblestone floor, hand-painted stylized game texture, even flat lighting, no perspective, no v…",
+   "group": "타일",
+   "tags": [
+    "타일",
+    "sunburst",
+    "low"
+   ],
+   "thumb": "thumbs/image/tile_sunburst_2x2.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "816x816"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "output_format",
+       "jpeg"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "걸린 시간",
+       "19.37초"
+      ],
+      [
+       "입력 토큰",
+       "57"
+      ],
+      [
+       "출력 토큰",
+       "719"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/tile_sunburst.jpg"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Seamless tileable texture, top-down flat view of mossy cobblestone floor, hand-painted stylized game texture, even flat lighting, no perspective, no vignette, no border, edges wrap perfectly so the image repeats without visible seams."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/tile_sunburst_2x2.jpg"
+    }
+   ],
+   "search": "tile_sunburst_2x2.jpg 2x2 로 이어 붙인 모습, 816x816 low gpt-image-2.6-sunburst Seamless tileable texture, top-down flat view of mossy cobblestone floor, hand-painted stylized game texture, even flat lighting, no perspective, no vignette, no border, edges wrap perfectly so the image repeats without visible seams."
+  },
+  {
+   "id": "image-sheet16_sunburst",
+   "kind": "image",
+   "title": "4x4 시트(동작 지시 없음), low",
+   "label": "sheet16_sunburst.jpg",
+   "summary": "Sprite sheet for a 2D side-scrolling game: a small round orange fox character with a big tail, run cycle facing right. Exactly 4 columns by 4 rows gri…",
+   "group": "움직임",
+   "tags": [
+    "움직임",
+    "sunburst",
+    "low"
+   ],
+   "thumb": "thumbs/image/sheet16_sunburst.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "transparent"
+      ],
+      [
+       "output_format",
+       "png"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "걸린 시간",
+       "25.22초"
+      ],
+      [
+       "입력 토큰",
+       "84"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/sheet_sunburst.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Sprite sheet for a 2D side-scrolling game: a small round orange fox character with a big tail, run cycle facing right. Exactly 4 columns by 4 rows grid of equal square cells, 16 frames in reading order, same character size and position baseline in every cell, cel-shaded flat colors with dark outline, no grid lines, no text, no numbers."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/sheet16_sunburst.jpg"
+    }
+   ],
+   "search": "sheet16_sunburst.jpg 4x4 시트(동작 지시 없음), low gpt-image-2.6-sunburst Sprite sheet for a 2D side-scrolling game: a small round orange fox character with a big tail, run cycle facing right. Exactly 4 columns by 4 rows grid of equal square cells, 16 frames in reading order, same character size and position baseline in every cell, cel-shaded flat colors with dark outline, no grid lines, no text, no numbers."
+  },
+  {
+   "id": "image-char_sunburst_a",
+   "kind": "image",
+   "title": "같은 프롬프트 n=2 의 첫 장",
+   "label": "char_sunburst_a.jpg",
+   "summary": "Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short l…",
+   "group": "캐릭터",
+   "tags": [
+    "캐릭터",
+    "sunburst",
+    "low"
+   ],
+   "thumb": "thumbs/image/char_sunburst_a.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "816x816"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "n",
+       "2"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "걸린 시간",
+       "17.58초"
+      ],
+      [
+       "입력 토큰",
+       "118"
+      ],
+      [
+       "출력 토큰",
+       "1,437"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/char2_sunburst_0.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short legs. Stylized low-poly-friendly toy look, front view, neutral A-pose, plain light gray background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/char_sunburst_a.jpg"
+    }
+   ],
+   "search": "char_sunburst_a.jpg 같은 프롬프트 n=2 의 첫 장 gpt-image-2.6-sunburst Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short legs. Stylized low-poly-friendly toy look, front view, neutral A-pose, plain light gray background."
+  },
+  {
+   "id": "image-char_sunburst_b",
+   "kind": "image",
+   "title": "같은 프롬프트 n=2 의 둘째 장",
+   "label": "char_sunburst_b.jpg",
+   "summary": "Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short l…",
+   "group": "캐릭터",
+   "tags": [
+    "캐릭터",
+    "sunburst",
+    "low"
+   ],
+   "thumb": "thumbs/image/char_sunburst_b.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "816x816"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "n",
+       "2"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "걸린 시간",
+       "17.58초"
+      ],
+      [
+       "입력 토큰",
+       "118"
+      ],
+      [
+       "출력 토큰",
+       "1,437"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/char2_sunburst_1.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short legs. Stylized low-poly-friendly toy look, front view, neutral A-pose, plain light gray background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/char_sunburst_b.jpg"
+    }
+   ],
+   "search": "char_sunburst_b.jpg 같은 프롬프트 n=2 의 둘째 장 gpt-image-2.6-sunburst Full body character concept of a young explorer robot with a round white head, one big cyan eye, yellow scarf, small backpack with an antenna, short legs. Stylized low-poly-friendly toy look, front view, neutral A-pose, plain light gray background."
+  },
+  {
+   "id": "image-turnaround_sunburst",
+   "kind": "image",
+   "title": "char_sunburst_a 를 넣어 만든 3면 시트, low",
+   "label": "turnaround_sunburst.jpg",
+   "summary": "Create a character turnaround sheet of exactly this character: three full-body views side by side on a plain light gray background — front view, left …",
+   "group": "캐릭터",
+   "tags": [
+    "캐릭터",
+    "sunburst",
+    "low"
+   ],
+   "thumb": "thumbs/image/turnaround_sunburst.webp",
+   "tw": 480,
+   "th": 320,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/edits"
+      ],
+      [
+       "size",
+       "1536x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×341"
+      ],
+      [
+       "걸린 시간",
+       "19.7초"
+      ],
+      [
+       "입력 토큰",
+       "1,119"
+      ],
+      [
+       "출력 토큰",
+       "664"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/turn_sunburst.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Create a character turnaround sheet of exactly this character: three full-body views side by side on a plain light gray background — front view, left side profile view, back view. Same proportions, same colors, same outfit details (yellow scarf, backpack with antenna, cyan eye) in every view. Neutral A-pose, feet on the same baseline, evenly spaced, no text, no labels."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/turnaround_sunburst.jpg"
+    }
+   ],
+   "search": "turnaround_sunburst.jpg char_sunburst_a 를 넣어 만든 3면 시트, low gpt-image-2.6-sunburst Create a character turnaround sheet of exactly this character: three full-body views side by side on a plain light gray background — front view, left side profile view, back view. Same proportions, same colors, same outfit details (yellow scarf, backpack with antenna, cyan eye) in every view. Neutral A-pose, feet on the same baseline, evenly spaced, no text, no labels."
+  },
+  {
+   "id": "image-multiref_sunburst",
+   "kind": "image",
+   "title": "로봇 + 물약 두 장 참조, low",
+   "label": "multiref_sunburst.jpg",
+   "summary": "The robot character from the first image proudly holding up the red potion from the second image in its right hand. Keep the robot's design and the po…",
+   "group": "캐릭터",
+   "tags": [
+    "캐릭터",
+    "sunburst",
+    "low"
+   ],
+   "thumb": "thumbs/image/multiref_sunburst.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/edits"
+      ],
+      [
+       "size",
+       "816x816"
+      ],
+      [
+       "quality",
+       "low"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "걸린 시간",
+       "18.72초"
+      ],
+      [
+       "입력 토큰",
+       "2,116"
+      ],
+      [
+       "출력 토큰",
+       "719"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/multi_sunburst.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "The robot character from the first image proudly holding up the red potion from the second image in its right hand. Keep the robot's design and the potion's design exactly. Full body, plain light gray background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/multiref_sunburst.jpg"
+    }
+   ],
+   "search": "multiref_sunburst.jpg 로봇 + 물약 두 장 참조, low gpt-image-2.6-sunburst The robot character from the first image proudly holding up the red potion from the second image in its right hand. Keep the robot's design and the potion's design exactly. Full body, plain light gray background."
+  },
+  {
+   "id": "image-chest_low_sunburst",
+   "kind": "image",
+   "title": "품질 low",
+   "label": "chest_low_sunburst.jpg",
+   "summary": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading…",
+   "group": "품질 비교",
+   "tags": [
+    "품질 비교",
+    "sunburst",
+    "low"
+   ],
+   "thumb": "thumbs/image/chest_low_sunburst.webp",
+   "tw": 384,
+   "th": 384,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×384"
+      ],
+      [
+       "걸린 시간",
+       "17.62초"
+      ],
+      [
+       "입력 토큰",
+       "56"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/q_low_sunburst.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/chest_low_sunburst.jpg"
+    }
+   ],
+   "search": "chest_low_sunburst.jpg 품질 low gpt-image-2.6-sunburst A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+  },
+  {
+   "id": "image-chest_medium_sunburst",
+   "kind": "image",
+   "title": "품질 medium",
+   "label": "chest_medium_sunburst.jpg",
+   "summary": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading…",
+   "group": "품질 비교",
+   "tags": [
+    "품질 비교",
+    "sunburst",
+    "medium"
+   ],
+   "thumb": "thumbs/image/chest_medium_sunburst.webp",
+   "tw": 384,
+   "th": 384,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "medium"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×384"
+      ],
+      [
+       "걸린 시간",
+       "21.15초"
+      ],
+      [
+       "입력 토큰",
+       "56"
+      ],
+      [
+       "출력 토큰",
+       "1,449"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/q_medium_sunburst.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/chest_medium_sunburst.jpg"
+    }
+   ],
+   "search": "chest_medium_sunburst.jpg 품질 medium gpt-image-2.6-sunburst A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+  },
+  {
+   "id": "image-chest_high_sunburst",
+   "kind": "image",
+   "title": "품질 high",
+   "label": "chest_high_sunburst.jpg",
+   "summary": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading…",
+   "group": "품질 비교",
+   "tags": [
+    "품질 비교",
+    "sunburst",
+    "high"
+   ],
+   "thumb": "thumbs/image/chest_high_sunburst.webp",
+   "tw": 384,
+   "th": 384,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "high"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×384"
+      ],
+      [
+       "걸린 시간",
+       "39.9초"
+      ],
+      [
+       "입력 토큰",
+       "56"
+      ],
+      [
+       "출력 토큰",
+       "1,756"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/q_high_sunburst.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/chest_high_sunburst.jpg"
+    }
+   ],
+   "search": "chest_high_sunburst.jpg 품질 high gpt-image-2.6-sunburst A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+  },
+  {
+   "id": "image-thumb_sunburst",
+   "kind": "image",
+   "title": "썸네일 1536x864 medium",
+   "label": "thumb_sunburst.jpg",
+   "summary": "Eye-catching game thumbnail, 16:9.\nA cute white explorer robot with one big cyan eye and a yellow scarf leaps across a gap between floating crystal is…",
+   "group": "글자·썸네일",
+   "tags": [
+    "글자·썸네일",
+    "sunburst",
+    "medium"
+   ],
+   "thumb": "thumbs/image/thumb_sunburst.webp",
+   "tw": 480,
+   "th": 270,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1536x864"
+      ],
+      [
+       "quality",
+       "medium"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×288"
+      ],
+      [
+       "걸린 시간",
+       "21.9초"
+      ],
+      [
+       "입력 토큰",
+       "115"
+      ],
+      [
+       "출력 토큰",
+       "924"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/thumb_sunburst.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Eye-catching game thumbnail, 16:9.\nA cute white explorer robot with one big cyan eye and a yellow scarf leaps across a gap between floating crystal islands, a giant glowing blue crystal in the background, golden coins flying. Top left: big chunky yellow title text \"ROBO RUSH\". Bottom right: a red starburst badge with white text \"NEW!\".\nBold dynamic composition with one clear focal point, bright saturated colors, strong contrast, readable at small size. Any text must be large, chunky and spelled exactly as given."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/thumb_sunburst.jpg"
+    }
+   ],
+   "search": "thumb_sunburst.jpg 썸네일 1536x864 medium gpt-image-2.6-sunburst Eye-catching game thumbnail, 16:9.\nA cute white explorer robot with one big cyan eye and a yellow scarf leaps across a gap between floating crystal islands, a giant glowing blue crystal in the background, golden coins flying. Top left: big chunky yellow title text \"ROBO RUSH\". Bottom right: a red starburst badge with white text \"NEW!\".\nBold dynamic composition with one clear focal point, bright saturated colors, strong contrast, readable at small size. Any text must be large, chunky and spelled exactly as given."
+  },
+  {
+   "id": "image-chest_xhigh_flare",
+   "kind": "image",
+   "title": "품질 xhigh, 1024x640",
+   "label": "chest_xhigh_flare.jpg",
+   "summary": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading…",
+   "group": "품질 비교",
+   "tags": [
+    "품질 비교",
+    "flare",
+    "xhigh"
+   ],
+   "thumb": "thumbs/image/chest_xhigh_flare.webp",
+   "tw": 384,
+   "th": 240,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x640"
+      ],
+      [
+       "quality",
+       "xhigh"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×240"
+      ],
+      [
+       "걸린 시간",
+       "12.17초"
+      ],
+      [
+       "입력 토큰",
+       "56"
+      ],
+      [
+       "출력 토큰",
+       "1,700"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/xhigh_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/chest_xhigh_flare.jpg"
+    }
+   ],
+   "search": "chest_xhigh_flare.jpg 품질 xhigh, 1024x640 gpt-image-2.6-flare A treasure chest game icon, open lid, overflowing with gold coins and three gems (red, green, blue), a small engraved brass plate on the front reading \"LOOT\". Stylized hand-painted, thick dark outline, plain dark teal background."
+  },
+  {
+   "id": "image-styleref_alpha_ref_fail",
+   "kind": "image",
+   "title": "투명한 참조 + background=transparent → 배경이 투명하게 안 나옴",
+   "label": "styleref_alpha_ref_fail.jpg",
+   "summary": "Use the attached image only as an art style reference: match its rendering style, outline weight, shading and color palette. Draw the new subject desc…",
+   "group": "아이콘",
+   "tags": [
+    "아이콘",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/styleref_alpha_ref_fail.webp",
+   "tw": 384,
+   "th": 384,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/edits"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "transparent"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×384"
+      ],
+      [
+       "걸린 시간",
+       "5.95초"
+      ],
+      [
+       "입력 토큰",
+       "1,151"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/iconref_alpha_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Use the attached image only as an art style reference: match its rendering style, outline weight, shading and color palette. Draw the new subject described below, not the reference subject.\nA single game UI icon.\na wooden lumberjack axe with a steel head\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/styleref_alpha_ref_fail.jpg"
+    }
+   ],
+   "search": "styleref_alpha_ref_fail.jpg 투명한 참조 + background=transparent → 배경이 투명하게 안 나옴 gpt-image-2.6-flare Use the attached image only as an art style reference: match its rendering style, outline weight, shading and color palette. Draw the new subject described below, not the reference subject.\nA single game UI icon.\na wooden lumberjack axe with a steel head\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements."
+  },
+  {
+   "id": "image-styleref_flat_ref_ok",
+   "kind": "image",
+   "title": "회색에 깐 참조 + background=transparent → 투명 배경",
+   "label": "styleref_flat_ref_ok.jpg",
+   "summary": "Use the attached image only as an art style reference: match its rendering style, outline weight, shading and color palette. Draw the new subject desc…",
+   "group": "아이콘",
+   "tags": [
+    "아이콘",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/styleref_flat_ref_ok.webp",
+   "tw": 384,
+   "th": 384,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/edits"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "transparent"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×384"
+      ],
+      [
+       "걸린 시간",
+       "5.85초"
+      ],
+      [
+       "입력 토큰",
+       "1,151"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/iconref_flat_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Use the attached image only as an art style reference: match its rendering style, outline weight, shading and color palette. Draw the new subject described below, not the reference subject.\nA single game UI icon.\na wooden lumberjack axe with a steel head\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/styleref_flat_ref_ok.jpg"
+    }
+   ],
+   "search": "styleref_flat_ref_ok.jpg 회색에 깐 참조 + background=transparent → 투명 배경 gpt-image-2.6-flare Use the attached image only as an art style reference: match its rendering style, outline weight, shading and color palette. Draw the new subject described below, not the reference subject.\nA single game UI icon.\na wooden lumberjack axe with a steel head\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements."
+  },
+  {
+   "id": "image-turnaround_state_edit_red_scarf",
+   "kind": "image",
+   "title": "turnaround_sunburst 에 edit_state 로 이어서 목도리 색만 바꿈",
+   "label": "turnaround_state_edit_red_scarf.jpg",
+   "summary": "Change the scarf color from yellow to bright red in all three views. Keep everything else exactly identical.",
+   "group": "캐릭터",
+   "tags": [
+    "캐릭터",
+    "sunburst",
+    "low"
+   ],
+   "thumb": "thumbs/image/turnaround_state_edit_red_scarf.webp",
+   "tw": 480,
+   "th": 320,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/edits"
+      ],
+      [
+       "size",
+       "1536x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×341"
+      ],
+      [
+       "걸린 시간",
+       "15.99초"
+      ],
+      [
+       "입력 토큰",
+       "4,125"
+      ],
+      [
+       "출력 토큰",
+       "664"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/state_edit_sunburst.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Change the scarf color from yellow to bright red in all three views. Keep everything else exactly identical."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/turnaround_state_edit_red_scarf.jpg"
+    }
+   ],
+   "search": "turnaround_state_edit_red_scarf.jpg turnaround_sunburst 에 edit_state 로 이어서 목도리 색만 바꿈 gpt-image-2.6-sunburst Change the scarf color from yellow to bright red in all three views. Keep everything else exactly identical."
+  },
+  {
+   "id": "image-sheet8_sunburst",
+   "kind": "image",
+   "title": "4x2 시트, 프레임별 자세를 적어 줌",
+   "label": "sheet8_sunburst.jpg",
+   "summary": "Sprite sheet for a 2D game animation.\nA small round orange fox character with a big tail, run cycle facing right. Exactly 4 columns by 2 rows, 8 frame…",
+   "group": "움직임",
+   "tags": [
+    "움직임",
+    "sunburst",
+    "low"
+   ],
+   "thumb": "thumbs/image/sheet8_sunburst.webp",
+   "tw": 480,
+   "th": 300,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x640"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "transparent"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×320"
+      ],
+      [
+       "걸린 시간",
+       "22.4초"
+      ],
+      [
+       "입력 토큰",
+       "209"
+      ],
+      [
+       "출력 토큰",
+       "450"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/sheet8_sunburst.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Sprite sheet for a 2D game animation.\nA small round orange fox character with a big tail, run cycle facing right. Exactly 4 columns by 2 rows, 8 frames. Frame 1: contact, front legs stretched forward, back legs stretched back. Frame 2: body low, legs gathering under the body. Frame 3: legs crossed under the body. Frame 4: push off, body rising. Frame 5: fully airborne, all legs tucked. Frame 6: front legs reaching forward. Frame 7: front legs landing. Frame 8: back legs swinging forward. The tail and ears bounce with the motion.\nEqual-size cells in a strict grid, frames in reading order (left to right, top to bottom), the same character at the same scale in every cell, feet on the same baseline in each row, clear empty gap between cells. Cel-shaded flat colors with dark outline. No grid lines, no numbers, no text, no background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/sheet8_sunburst.jpg"
+    }
+   ],
+   "search": "sheet8_sunburst.jpg 4x2 시트, 프레임별 자세를 적어 줌 gpt-image-2.6-sunburst Sprite sheet for a 2D game animation.\nA small round orange fox character with a big tail, run cycle facing right. Exactly 4 columns by 2 rows, 8 frames. Frame 1: contact, front legs stretched forward, back legs stretched back. Frame 2: body low, legs gathering under the body. Frame 3: legs crossed under the body. Frame 4: push off, body rising. Frame 5: fully airborne, all legs tucked. Frame 6: front legs reaching forward. Frame 7: front legs landing. Frame 8: back legs swinging forward. The tail and ears bounce with the motion.\nEqual-size cells in a strict grid, frames in reading order (left to right, top to bottom), the same character at the same scale in every cell, feet on the same baseline in each row, clear empty gap between cells. Cel-shaded flat colors with dark outline. No grid lines, no numbers, no text, no background."
+  },
+  {
+   "id": "image-pixel_raw_flare",
+   "kind": "image",
+   "title": "픽셀 스타일 원본(1024)",
+   "label": "pixel_raw_flare.jpg",
+   "summary": "Pixel art game sprite in a 32x32 pixel style drawn with large, clearly visible square pixels.\na green slime monster with two big eyes\nLimited palette …",
+   "group": "픽셀",
+   "tags": [
+    "픽셀",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/pixel_raw_flare.webp",
+   "tw": 256,
+   "th": 256,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "transparent"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "256×256"
+      ],
+      [
+       "걸린 시간",
+       "5.69초"
+      ],
+      [
+       "입력 토큰",
+       "79"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/pixel_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Pixel art game sprite in a 32x32 pixel style drawn with large, clearly visible square pixels.\na green slime monster with two big eyes\nLimited palette of about 12 flat colors, hard edges, no anti-aliasing, no gradients, no blur, dark 1-pixel outline. Whole subject visible and centered. No text, no background."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/pixel_raw_flare.jpg"
+    }
+   ],
+   "search": "pixel_raw_flare.jpg 픽셀 스타일 원본(1024) gpt-image-2.6-flare Pixel art game sprite in a 32x32 pixel style drawn with large, clearly visible square pixels.\na green slime monster with two big eyes\nLimited palette of about 12 flat colors, hard edges, no anti-aliasing, no gradients, no blur, dark 1-pixel outline. Whole subject visible and centered. No text, no background."
+  },
+  {
+   "id": "image-pixel_post_64",
+   "kind": "image",
+   "title": "후처리 뒤 64x64, 16색 이하",
+   "label": "pixel_post_64.png",
+   "summary": "",
+   "group": "픽셀",
+   "tags": [
+    "픽셀",
+    "후처리"
+   ],
+   "thumb": "thumbs/image/pixel_post_64.webp",
+   "tw": 64,
+   "th": 64,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": true,
+    "pixel": true,
+    "animated": false
+   },
+   "badge": "후처리",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "만든 방법",
+       "생성한 그림을 도구로 후처리(모델 호출 없음)"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "64×64"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/pixel_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/pixel_post_64.png"
+    }
+   ],
+   "search": "pixel_post_64.png 후처리 뒤 64x64, 16색 이하  "
+  },
+  {
+   "id": "image-pixel_post_64_x4",
+   "kind": "image",
+   "title": "위 그림을 4배 확대(nearest)",
+   "label": "pixel_post_64_x4.png",
+   "summary": "",
+   "group": "픽셀",
+   "tags": [
+    "픽셀",
+    "후처리"
+   ],
+   "thumb": "thumbs/image/pixel_post_64_x4.webp",
+   "tw": 256,
+   "th": 256,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": true,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "후처리",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "만든 방법",
+       "생성한 그림을 도구로 후처리(모델 호출 없음)"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "256×256"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/pixel_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/pixel_post_64_x4.png"
+    }
+   ],
+   "search": "pixel_post_64_x4.png 위 그림을 4배 확대(nearest)  "
+  },
+  {
+   "id": "image-tileset_grass_2x2",
+   "kind": "image",
+   "title": "타일 세트 원본을 2x2 로",
+   "label": "tileset_grass_2x2.jpg",
+   "summary": "Seamless tileable game texture, flat top-down orthographic view.\nshort green meadow grass with a few tiny yellow flowers\nHand-painted stylized look wi…",
+   "group": "타일",
+   "tags": [
+    "타일",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/tileset_grass_2x2.webp",
+   "tw": 384,
+   "th": 384,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "opaque"
+      ],
+      [
+       "output_format",
+       "png"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×384"
+      ],
+      [
+       "걸린 시간",
+       "4.61초"
+      ],
+      [
+       "입력 토큰",
+       "93"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/tiles/grass.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Seamless tileable game texture, flat top-down orthographic view.\nshort green meadow grass with a few tiny yellow flowers\nHand-painted stylized look with broad brush strokes and soft color variation, suited to low-poly 3D models. Even flat lighting, no cast shadows, no perspective, no vignette, no border, no text. Pattern detail is evenly distributed and the edges wrap so the image repeats without visible seams."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/tileset_grass_2x2.jpg"
+    }
+   ],
+   "search": "tileset_grass_2x2.jpg 타일 세트 원본을 2x2 로 gpt-image-2.6-flare Seamless tileable game texture, flat top-down orthographic view.\nshort green meadow grass with a few tiny yellow flowers\nHand-painted stylized look with broad brush strokes and soft color variation, suited to low-poly 3D models. Even flat lighting, no cast shadows, no perspective, no vignette, no border, no text. Pattern detail is evenly distributed and the edges wrap so the image repeats without visible seams."
+  },
+  {
+   "id": "image-tileset_sand_2x2",
+   "kind": "image",
+   "title": "타일 세트 원본을 2x2 로",
+   "label": "tileset_sand_2x2.jpg",
+   "summary": "Seamless tileable game texture, flat top-down orthographic view.\nwarm beach sand with gentle ripples and a few small shells\nHand-painted stylized look…",
+   "group": "타일",
+   "tags": [
+    "타일",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/tileset_sand_2x2.webp",
+   "tw": 384,
+   "th": 384,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "opaque"
+      ],
+      [
+       "output_format",
+       "png"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×384"
+      ],
+      [
+       "걸린 시간",
+       "5.13초"
+      ],
+      [
+       "입력 토큰",
+       "95"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/tiles/sand.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Seamless tileable game texture, flat top-down orthographic view.\nwarm beach sand with gentle ripples and a few small shells\nHand-painted stylized look with broad brush strokes and soft color variation, suited to low-poly 3D models. Even flat lighting, no cast shadows, no perspective, no vignette, no border, no text. Pattern detail is evenly distributed and the edges wrap so the image repeats without visible seams."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/tileset_sand_2x2.jpg"
+    }
+   ],
+   "search": "tileset_sand_2x2.jpg 타일 세트 원본을 2x2 로 gpt-image-2.6-flare Seamless tileable game texture, flat top-down orthographic view.\nwarm beach sand with gentle ripples and a few small shells\nHand-painted stylized look with broad brush strokes and soft color variation, suited to low-poly 3D models. Even flat lighting, no cast shadows, no perspective, no vignette, no border, no text. Pattern detail is evenly distributed and the edges wrap so the image repeats without visible seams."
+  },
+  {
+   "id": "image-tileset_planks_2x2",
+   "kind": "image",
+   "title": "타일 세트 원본을 2x2 로",
+   "label": "tileset_planks_2x2.jpg",
+   "summary": "Seamless tileable game texture, flat top-down orthographic view.\nworn wooden floor planks running left to right, with nails and knots\nHand-painted sty…",
+   "group": "타일",
+   "tags": [
+    "타일",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/tileset_planks_2x2.webp",
+   "tw": 384,
+   "th": 384,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "opaque"
+      ],
+      [
+       "output_format",
+       "png"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×384"
+      ],
+      [
+       "걸린 시간",
+       "4.67초"
+      ],
+      [
+       "입력 토큰",
+       "98"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/tiles/planks.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Seamless tileable game texture, flat top-down orthographic view.\nworn wooden floor planks running left to right, with nails and knots\nHand-painted stylized look with broad brush strokes and soft color variation, suited to low-poly 3D models. Even flat lighting, no cast shadows, no perspective, no vignette, no border, no text. Pattern detail is evenly distributed and the edges wrap so the image repeats without visible seams."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/tileset_planks_2x2.jpg"
+    }
+   ],
+   "search": "tileset_planks_2x2.jpg 타일 세트 원본을 2x2 로 gpt-image-2.6-flare Seamless tileable game texture, flat top-down orthographic view.\nworn wooden floor planks running left to right, with nails and knots\nHand-painted stylized look with broad brush strokes and soft color variation, suited to low-poly 3D models. Even flat lighting, no cast shadows, no perspective, no vignette, no border, no text. Pattern detail is evenly distributed and the edges wrap so the image repeats without visible seams."
+  },
+  {
+   "id": "image-tileset_lava_2x2",
+   "kind": "image",
+   "title": "타일 세트 원본을 2x2 로",
+   "label": "tileset_lava_2x2.jpg",
+   "summary": "Seamless tileable game texture, flat top-down orthographic view.\ndark cracked volcanic rock with thin glowing orange lava cracks\nHand-painted stylized…",
+   "group": "타일",
+   "tags": [
+    "타일",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/tileset_lava_2x2.webp",
+   "tw": 384,
+   "th": 384,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "opaque"
+      ],
+      [
+       "output_format",
+       "png"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×384"
+      ],
+      [
+       "걸린 시간",
+       "4.97초"
+      ],
+      [
+       "입력 토큰",
+       "93"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/tiles/lava.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Seamless tileable game texture, flat top-down orthographic view.\ndark cracked volcanic rock with thin glowing orange lava cracks\nHand-painted stylized look with broad brush strokes and soft color variation, suited to low-poly 3D models. Even flat lighting, no cast shadows, no perspective, no vignette, no border, no text. Pattern detail is evenly distributed and the edges wrap so the image repeats without visible seams."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/tileset_lava_2x2.jpg"
+    }
+   ],
+   "search": "tileset_lava_2x2.jpg 타일 세트 원본을 2x2 로 gpt-image-2.6-flare Seamless tileable game texture, flat top-down orthographic view.\ndark cracked volcanic rock with thin glowing orange lava cracks\nHand-painted stylized look with broad brush strokes and soft color variation, suited to low-poly 3D models. Even flat lighting, no cast shadows, no perspective, no vignette, no border, no text. Pattern detail is evenly distributed and the edges wrap so the image repeats without visible seams."
+  },
+  {
+   "id": "image-planks_repair_full_2x2",
+   "kind": "image",
+   "title": "마스크 편집 결과 전체 사용",
+   "label": "planks_repair_full_2x2.jpg",
+   "summary": "Seamless tileable game texture of worn wooden floor planks running left to right, with nails and knots. Repaint only the masked cross-shaped band so t…",
+   "group": "타일",
+   "tags": [
+    "타일",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/planks_repair_full_2x2.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/edits"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "걸린 시간",
+       "7.63초"
+      ],
+      [
+       "입력 토큰",
+       "1,101"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/tiles/planks.seamless.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Seamless tileable game texture of worn wooden floor planks running left to right, with nails and knots. Repaint only the masked cross-shaped band so the pattern continues naturally across it with no visible seam, matching the surrounding painting style, colors and lighting exactly. Keep everything outside the band unchanged."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/planks_repair_full_2x2.jpg"
+    }
+   ],
+   "search": "planks_repair_full_2x2.jpg 마스크 편집 결과 전체 사용 gpt-image-2.6-flare Seamless tileable game texture of worn wooden floor planks running left to right, with nails and knots. Repaint only the masked cross-shaped band so the pattern continues naturally across it with no visible seam, matching the surrounding painting style, colors and lighting exactly. Keep everything outside the band unchanged."
+  },
+  {
+   "id": "image-planks_repair_composite_fail_2x2",
+   "kind": "image",
+   "title": "띠만 합성 → 띠 경계에서 널빤지 선이 어긋남",
+   "label": "planks_repair_composite_fail_2x2.jpg",
+   "summary": "",
+   "group": "타일",
+   "tags": [
+    "타일",
+    "후처리"
+   ],
+   "thumb": "thumbs/image/planks_repair_composite_fail_2x2.webp",
+   "tw": 480,
+   "th": 480,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "후처리",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "만든 방법",
+       "생성한 그림을 도구로 후처리(모델 호출 없음)"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "512×512"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/tiles/planks.composite.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/planks_repair_composite_fail_2x2.jpg"
+    }
+   ],
+   "search": "planks_repair_composite_fail_2x2.jpg 띠만 합성 → 띠 경계에서 널빤지 선이 어긋남  "
+  },
+  {
+   "id": "image-lava_repair_full_2x2",
+   "kind": "image",
+   "title": "마스크 편집 결과 전체 사용",
+   "label": "lava_repair_full_2x2.jpg",
+   "summary": "Seamless tileable game texture of dark cracked volcanic rock with thin glowing orange lava cracks. Repaint only the masked cross-shaped band so the pa…",
+   "group": "타일",
+   "tags": [
+    "타일",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/lava_repair_full_2x2.webp",
+   "tw": 384,
+   "th": 384,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/edits"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "384×384"
+      ],
+      [
+       "걸린 시간",
+       "7.73초"
+      ],
+      [
+       "입력 토큰",
+       "1,097"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/tiles/lava.seamless.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Seamless tileable game texture of dark cracked volcanic rock with thin glowing orange lava cracks. Repaint only the masked cross-shaped band so the pattern continues naturally across it with no visible seam, matching the surrounding painting style, colors and lighting exactly. Keep everything outside the band unchanged."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/lava_repair_full_2x2.jpg"
+    }
+   ],
+   "search": "lava_repair_full_2x2.jpg 마스크 편집 결과 전체 사용 gpt-image-2.6-flare Seamless tileable game texture of dark cracked volcanic rock with thin glowing orange lava cracks. Repaint only the masked cross-shaped band so the pattern continues naturally across it with no visible seam, matching the surrounding painting style, colors and lighting exactly. Keep everything outside the band unchanged."
+  },
+  {
+   "id": "image-iconset_contact",
+   "kind": "image",
+   "title": "아이콘 8개(flare low, 병렬 7.9초). 긴 변 768",
+   "label": "iconset_contact.jpg",
+   "summary": "",
+   "group": "아이콘",
+   "tags": [
+    "아이콘",
+    "후처리"
+   ],
+   "thumb": "thumbs/image/iconset_contact.webp",
+   "tw": 480,
+   "th": 240,
+   "media": [
+    {
+     "src": "media/image/iconset_contact.webp",
+     "w": 768,
+     "h": 384,
+     "caption": ""
+    }
+   ],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "후처리",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "만든 방법",
+       "생성한 그림을 도구로 후처리(모델 호출 없음)"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "768×384"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/icons/*.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/iconset_contact.jpg"
+    }
+   ],
+   "search": "iconset_contact.jpg 아이콘 8개(flare low, 병렬 7.9초). 긴 변 768  "
+  },
+  {
+   "id": "image-icon_coin_256",
+   "kind": "image",
+   "title": "후처리 끝난 256 PNG(투명)",
+   "label": "icon_coin_256.png",
+   "summary": "A single game UI icon.\na shiny gold coin with a star embossed on it\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, so…",
+   "group": "아이콘",
+   "tags": [
+    "아이콘",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/icon_coin_256.webp",
+   "tw": 256,
+   "th": 256,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": true,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "transparent"
+      ],
+      [
+       "output_format",
+       "png"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "256×256"
+      ],
+      [
+       "걸린 시간",
+       "5.25초"
+      ],
+      [
+       "입력 토큰",
+       "82"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/icons/coin.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A single game UI icon.\na shiny gold coin with a star embossed on it\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/icon_coin_256.png"
+    }
+   ],
+   "search": "icon_coin_256.png 후처리 끝난 256 PNG(투명) gpt-image-2.6-flare A single game UI icon.\na shiny gold coin with a star embossed on it\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements."
+  },
+  {
+   "id": "image-icon_sword_256",
+   "kind": "image",
+   "title": "후처리 끝난 256 PNG(투명)",
+   "label": "icon_sword_256.png",
+   "summary": "A single game UI icon.\na short steel sword with a leather-wrapped hilt\nChunky stylized hand-painted look, thick dark outline, bright saturated colors,…",
+   "group": "아이콘",
+   "tags": [
+    "아이콘",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/icon_sword_256.webp",
+   "tw": 256,
+   "th": 256,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": true,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "transparent"
+      ],
+      [
+       "output_format",
+       "png"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "256×256"
+      ],
+      [
+       "걸린 시간",
+       "4.6초"
+      ],
+      [
+       "입력 토큰",
+       "83"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/icons/sword.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A single game UI icon.\na short steel sword with a leather-wrapped hilt\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/icon_sword_256.png"
+    }
+   ],
+   "search": "icon_sword_256.png 후처리 끝난 256 PNG(투명) gpt-image-2.6-flare A single game UI icon.\na short steel sword with a leather-wrapped hilt\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements."
+  },
+  {
+   "id": "image-icon_bomb_256",
+   "kind": "image",
+   "title": "후처리 끝난 256 PNG(투명)",
+   "label": "icon_bomb_256.png",
+   "summary": "A single game UI icon.\na round black bomb with a lit sparkling fuse\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, so…",
+   "group": "아이콘",
+   "tags": [
+    "아이콘",
+    "flare",
+    "low"
+   ],
+   "thumb": "thumbs/image/icon_bomb_256.webp",
+   "tw": 256,
+   "th": 256,
+   "media": [],
+   "flags": {
+    "ai": true,
+    "alpha": true,
+    "pixel": false,
+    "animated": false
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x1024"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "transparent"
+      ],
+      [
+       "output_format",
+       "png"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "256×256"
+      ],
+      [
+       "걸린 시간",
+       "4.73초"
+      ],
+      [
+       "입력 토큰",
+       "81"
+      ],
+      [
+       "출력 토큰",
+       "824"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/icons/bomb.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A single game UI icon.\na round black bomb with a lit sparkling fuse\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/icon_bomb_256.png"
+    }
+   ],
+   "search": "icon_bomb_256.png 후처리 끝난 256 PNG(투명) gpt-image-2.6-flare A single game UI icon.\na round black bomb with a lit sparkling fuse\nChunky stylized hand-painted look, thick dark outline, bright saturated colors, soft top-left highlight. One object only, centered, filling about 80% of the frame, fully visible with nothing cropped. No text, no letters, no frame, no ground shadow, no background elements."
+  },
+  {
+   "id": "image-gif_run_flare_4f",
+   "kind": "image",
+   "title": "output_format=gif, frame_count=4",
+   "label": "gif_run_flare_4f.gif",
+   "summary": "A small round orange fox character running in place, side view facing right, cel-shaded flat colors, plain background, looping run cycle.",
+   "group": "움직임",
+   "tags": [
+    "움직임",
+    "flare",
+    "low",
+    "GIF"
+   ],
+   "thumb": "thumbs/image/gif_run_flare_4f.webp",
+   "tw": 256,
+   "th": 160,
+   "media": [
+    {
+     "src": "media/image/gif_run_flare_4f.gif",
+     "w": 256,
+     "h": 160,
+     "caption": "",
+     "animated": true,
+     "frames": 4
+    }
+   ],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": true
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x640"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "output_format",
+       "gif"
+      ],
+      [
+       "frame_count",
+       "4"
+      ],
+      [
+       "frame_duration_ms",
+       "100"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "256×160"
+      ],
+      [
+       "걸린 시간",
+       "10.07초"
+      ],
+      [
+       "입력 토큰",
+       "56"
+      ],
+      [
+       "출력 토큰",
+       "1,584"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/gif_flare.gif"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A small round orange fox character running in place, side view facing right, cel-shaded flat colors, plain background, looping run cycle."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/gif_run_flare_4f.gif"
+    }
+   ],
+   "search": "gif_run_flare_4f.gif output_format=gif, frame_count=4 gpt-image-2.6-flare A small round orange fox character running in place, side view facing right, cel-shaded flat colors, plain background, looping run cycle."
+  },
+  {
+   "id": "image-gif_run_sunburst_8f",
+   "kind": "image",
+   "title": "output_format=gif, frame_count=8",
+   "label": "gif_run_sunburst_8f.gif",
+   "summary": "A small round orange fox character running in place, side view facing right, cel-shaded flat colors, plain background, looping run cycle.",
+   "group": "움직임",
+   "tags": [
+    "움직임",
+    "sunburst",
+    "low",
+    "GIF"
+   ],
+   "thumb": "thumbs/image/gif_run_sunburst_8f.webp",
+   "tw": 256,
+   "th": 160,
+   "media": [
+    {
+     "src": "media/image/gif_run_sunburst_8f.gif",
+     "w": 256,
+     "h": 160,
+     "caption": "",
+     "animated": true,
+     "frames": 8
+    }
+   ],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": true
+   },
+   "badge": "sunburst",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-sunburst"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "1024x640"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "output_format",
+       "gif"
+      ],
+      [
+       "frame_count",
+       "8"
+      ],
+      [
+       "frame_duration_ms",
+       "80"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "256×160"
+      ],
+      [
+       "걸린 시간",
+       "19.35초"
+      ],
+      [
+       "입력 토큰",
+       "56"
+      ],
+      [
+       "출력 토큰",
+       "1,584"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/gif_run_sunburst.gif"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A small round orange fox character running in place, side view facing right, cel-shaded flat colors, plain background, looping run cycle."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/gif_run_sunburst_8f.gif"
+    }
+   ],
+   "search": "gif_run_sunburst_8f.gif output_format=gif, frame_count=8 gpt-image-2.6-sunburst A small round orange fox character running in place, side view facing right, cel-shaded flat colors, plain background, looping run cycle."
+  },
+  {
+   "id": "image-gif_coin_transparent_flare",
+   "kind": "image",
+   "title": "gif + background=transparent (여기서는 회색 위에 깔아 저장)",
+   "label": "gif_coin_transparent_flare.gif",
+   "summary": "A spinning gold coin with a star on it, game pickup item, cel-shaded, looping spin animation.",
+   "group": "움직임",
+   "tags": [
+    "움직임",
+    "flare",
+    "low",
+    "GIF"
+   ],
+   "thumb": "thumbs/image/gif_coin_transparent_flare.webp",
+   "tw": 256,
+   "th": 256,
+   "media": [
+    {
+     "src": "media/image/gif_coin_transparent_flare.gif",
+     "w": 256,
+     "h": 256,
+     "caption": "",
+     "animated": true,
+     "frames": 6
+    }
+   ],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": true
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/generations"
+      ],
+      [
+       "size",
+       "816x816"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "background",
+       "transparent"
+      ],
+      [
+       "output_format",
+       "gif"
+      ],
+      [
+       "frame_count",
+       "6"
+      ],
+      [
+       "frame_duration_ms",
+       "80"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "256×256"
+      ],
+      [
+       "걸린 시간",
+       "12.16초"
+      ],
+      [
+       "입력 토큰",
+       "95"
+      ],
+      [
+       "출력 토큰",
+       "987"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/gif_transparent_flare.gif"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "A spinning gold coin with a star on it, game pickup item, cel-shaded, looping spin animation."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/gif_coin_transparent_flare.gif"
+    }
+   ],
+   "search": "gif_coin_transparent_flare.gif gif + background=transparent (여기서는 회색 위에 깔아 저장) gpt-image-2.6-flare A spinning gold coin with a star on it, game pickup item, cel-shaded, looping spin animation."
+  },
+  {
+   "id": "image-gif_robot_wave_edit_flare",
+   "kind": "image",
+   "title": "edits + gif: 기존 캐릭터 그림을 움직이게 함",
+   "label": "gif_robot_wave_edit_flare.gif",
+   "summary": "Animate exactly this robot character waving hello with its right hand while bouncing slightly, looping animation. Keep the design, colors and plain li…",
+   "group": "움직임",
+   "tags": [
+    "움직임",
+    "flare",
+    "low",
+    "GIF"
+   ],
+   "thumb": "thumbs/image/gif_robot_wave_edit_flare.webp",
+   "tw": 256,
+   "th": 256,
+   "media": [
+    {
+     "src": "media/image/gif_robot_wave_edit_flare.gif",
+     "w": 256,
+     "h": 256,
+     "caption": "",
+     "animated": true,
+     "frames": 6
+    }
+   ],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": false,
+    "animated": true
+   },
+   "badge": "flare",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "모델",
+       "gpt-image-2.6-flare"
+      ],
+      [
+       "호출",
+       "/images/edits"
+      ],
+      [
+       "size",
+       "816x816"
+      ],
+      [
+       "quality",
+       "low"
+      ],
+      [
+       "output_format",
+       "gif"
+      ],
+      [
+       "frame_count",
+       "6"
+      ],
+      [
+       "frame_duration_ms",
+       "120"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "256×256"
+      ],
+      [
+       "걸린 시간",
+       "11.69초"
+      ],
+      [
+       "입력 토큰",
+       "1,095"
+      ],
+      [
+       "출력 토큰",
+       "987"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/gif_edit_flare.gif"
+      ]
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "heading": "프롬프트",
+     "body": "Animate exactly this robot character waving hello with its right hand while bouncing slightly, looping animation. Keep the design, colors and plain light gray background identical in every frame."
+    }
+   ],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/gif_robot_wave_edit_flare.gif"
+    }
+   ],
+   "search": "gif_robot_wave_edit_flare.gif edits + gif: 기존 캐릭터 그림을 움직이게 함 gpt-image-2.6-flare Animate exactly this robot character waving hello with its right hand while bouncing slightly, looping animation. Keep the design, colors and plain light gray background identical in every frame."
+  },
+  {
+   "id": "image-sheet8_sliced_run",
+   "kind": "image",
+   "title": "sheet8 을 잘라 정렬해 만든 GIF",
+   "label": "sheet8_sliced_run.gif",
+   "summary": "",
+   "group": "움직임",
+   "tags": [
+    "움직임",
+    "후처리",
+    "GIF"
+   ],
+   "thumb": "thumbs/image/sheet8_sliced_run.webp",
+   "tw": 128,
+   "th": 128,
+   "media": [
+    {
+     "src": "media/image/sheet8_sliced_run.gif",
+     "w": 128,
+     "h": 128,
+     "caption": "",
+     "animated": true,
+     "frames": 8
+    }
+   ],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": true,
+    "animated": true
+   },
+   "badge": "후처리",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "만든 방법",
+       "생성한 그림을 도구로 후처리(모델 호출 없음)"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "128×128"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/sheet8_sunburst.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/sheet8_sliced_run.gif"
+    }
+   ],
+   "search": "sheet8_sliced_run.gif sheet8 을 잘라 정렬해 만든 GIF  "
+  },
+  {
+   "id": "image-sheet16_flare_sliced",
+   "kind": "image",
+   "title": "동작 지시 없는 4x4 시트를 잘라 만든 GIF(움직임이 어색함)",
+   "label": "sheet16_flare_sliced.gif",
+   "summary": "",
+   "group": "움직임",
+   "tags": [
+    "움직임",
+    "후처리",
+    "GIF"
+   ],
+   "thumb": "thumbs/image/sheet16_flare_sliced.webp",
+   "tw": 128,
+   "th": 128,
+   "media": [
+    {
+     "src": "media/image/sheet16_flare_sliced.gif",
+     "w": 128,
+     "h": 128,
+     "caption": "",
+     "animated": true,
+     "frames": 16
+    }
+   ],
+   "flags": {
+    "ai": true,
+    "alpha": false,
+    "pixel": true,
+    "animated": true
+   },
+   "badge": "후처리",
+   "detail": [
+    {
+     "heading": "어떻게 만들었나",
+     "rows": [
+      [
+       "만든 방법",
+       "생성한 그림을 도구로 후처리(모델 호출 없음)"
+      ]
+     ]
+    },
+    {
+     "heading": "숫자",
+     "rows": [
+      [
+       "사본 크기",
+       "128×128"
+      ],
+      [
+       "원본(저장소에 없음)",
+       "asset-studio/image/out/explore/sheet_flare.png"
+      ]
+     ]
+    }
+   ],
+   "texts": [],
+   "links": [
+    {
+     "label": "사례 연구 문서",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md"
+    },
+    {
+     "label": "원본 견본 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/samples/sheet16_flare_sliced.gif"
+    }
+   ],
+   "search": "sheet16_flare_sliced.gif 동작 지시 없는 4x4 시트를 잘라 만든 GIF(움직임이 어색함)  "
+  },
+  {
+   "id": "doc-knowledge",
+   "kind": "doc",
+   "title": "지식",
+   "label": "knowledge/README.md",
+   "summary": "게임 제작에 필요한 기술과 노하우를 모은다. 문서마다 사실의 근거를 적는다: 「확인」은 공식 문서나 직접 실행한 결과, 「미확인」은 기억이나 추정이다.",
+   "top": true,
+   "tags": [],
+   "children": [],
+   "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/README.md",
+   "thumb": "",
+   "media": [],
+   "flags": {},
+   "badge": "",
+   "detail": [],
+   "texts": [],
+   "links": [],
+   "search": "knowledge/README.md 지식"
+  },
+  {
+   "id": "doc-knowledge-character",
+   "kind": "doc",
+   "title": "캐릭터 리깅과 애니메이션",
+   "label": "knowledge/character/README.md",
+   "summary": "",
+   "top": false,
+   "tags": [],
+   "children": [
+    {
+     "title": "로블록스 캐릭터 리그 (R15 · R6 · 스킨드 메시)",
+     "file": "roblox-rig.md",
+     "desc": "R15·R6·고급 R15 사양, 치수, Transform 쓰는 법, IK",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/character/roblox-rig.md"
+    },
+    {
+     "title": "로블록스 애니메이션 자료 형식",
+     "file": "animation-data.md",
+     "desc": "애니메이션 자료 형식, 올리지 않고 재생하는 법, 공용 중간 형식",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/character/animation-data.md"
+    },
+    {
+     "title": "SMPL-X 공개 사양과 R15 리타게팅",
+     "file": "smplx.md",
+     "desc": "SMPL-X 사양과 허가 조건, R15 대응표, 리타게팅 식",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/character/smplx.md"
+    },
+    {
+     "title": "공개 모션 자료와 도구",
+     "file": "motion-sources.md",
+     "desc": "공개 모션 자료의 허가와 접근 가능 여부",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/character/motion-sources.md"
+    },
+    {
+     "title": "애니메이션 원칙을 계산할 수 있는 규칙으로",
+     "file": "animation-principles.md",
+     "desc": "12원칙과 게임 규칙을 숫자와 식으로",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/character/animation-principles.md"
+    }
+   ],
+   "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/character/README.md",
+   "thumb": "",
+   "media": [],
+   "flags": {},
+   "badge": "",
+   "detail": [],
+   "texts": [],
+   "links": [],
+   "search": "knowledge/character/README.md 캐릭터 리깅과 애니메이션 로블록스 캐릭터 리그 (R15 · R6 · 스킨드 메시) R15·R6·고급 R15 사양, 치수, Transform 쓰는 법, IK roblox-rig.md 로블록스 애니메이션 자료 형식 애니메이션 자료 형식, 올리지 않고 재생하는 법, 공용 중간 형식 animation-data.md SMPL-X 공개 사양과 R15 리타게팅 SMPL-X 사양과 허가 조건, R15 대응표, 리타게팅 식 smplx.md 공개 모션 자료와 도구 공개 모션 자료의 허가와 접근 가능 여부 motion-sources.md 애니메이션 원칙을 계산할 수 있는 규칙으로 12원칙과 게임 규칙을 숫자와 식으로 animation-principles.md"
+  },
+  {
+   "id": "doc-knowledge-design",
+   "kind": "doc",
+   "title": "게임 설계 지식",
+   "label": "knowledge/design/README.md",
+   "summary": "무엇을 만들지, 왜 다시 올지 정할 때 읽는 문서. 조사일 2026-12-30.",
+   "top": false,
+   "tags": [],
+   "children": [
+    {
+     "title": "로블록스 시장과 정책",
+     "file": "roblox-market.md",
+     "desc": "기획 전과 출시 전. 이용자, 나이 등급, 추천 신호, 수익화, 금지 사항",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/design/roblox-market.md"
+    },
+    {
+     "title": "핵심 루프와 다시 오게 하기",
+     "file": "core-loops-and-retention.md",
+     "desc": "기획할 때와 시험할 때. 루프 카드, 첫 5분 합격선, 손맛 점검표",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/design/core-loops-and-retention.md"
+    },
+    {
+     "title": "순위에 없는 게임을 찾는 법",
+     "file": "originality.md",
+     "desc": "새 게임을 찾을 때. 조합표, 발상 규칙, 새 후보 12개와 지난 후보 평가",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/design/originality.md"
+    }
+   ],
+   "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/design/README.md",
+   "thumb": "",
+   "media": [],
+   "flags": {},
+   "badge": "",
+   "detail": [],
+   "texts": [],
+   "links": [],
+   "search": "knowledge/design/README.md 게임 설계 지식 로블록스 시장과 정책 기획 전과 출시 전. 이용자, 나이 등급, 추천 신호, 수익화, 금지 사항 roblox-market.md 핵심 루프와 다시 오게 하기 기획할 때와 시험할 때. 루프 카드, 첫 5분 합격선, 손맛 점검표 core-loops-and-retention.md 순위에 없는 게임을 찾는 법 새 게임을 찾을 때. 조합표, 발상 규칙, 새 후보 12개와 지난 후보 평가 originality.md"
+  },
+  {
+   "id": "doc-knowledge-ideas",
+   "kind": "doc",
+   "title": "로블록스 게임 구상",
+   "label": "knowledge/ideas/README.md",
+   "summary": "2026-12-29 아이디어 회의에서 나온 것과 그 뒤에 만든 것을 적어 둔다.",
+   "top": false,
+   "tags": [],
+   "children": [
+    {
+     "title": "화살 키우기 (가제): 처음의 아이디어 메모",
+     "file": "arrow-idea.md",
+     "desc": "",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/ideas/arrow-idea.md"
+    }
+   ],
+   "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/ideas/README.md",
+   "thumb": "",
+   "media": [],
+   "flags": {},
+   "badge": "",
+   "detail": [],
+   "texts": [],
+   "links": [],
+   "search": "knowledge/ideas/README.md 로블록스 게임 구상 화살 키우기 (가제): 처음의 아이디어 메모  arrow-idea.md"
+  },
+  {
+   "id": "doc-knowledge-imagegen",
+   "kind": "doc",
+   "title": "knowledge/imagegen — 이미지 생성 API 로 게임 에셋 만들기",
+   "label": "knowledge/imagegen/README.md",
+   "summary": "OpenAI 이미지 API(gpt-image-2.6-flare, gpt-image-2.6-sunburst)를 직접 돌려 보고 적은 사례 연구다. 측정일 2026-12-30. 도구는 asset-studio/image/ 에 있다.",
+   "top": false,
+   "tags": [],
+   "children": [
+    {
+     "title": "OpenAI 이미지 API 실측 노트",
+     "file": "api-notes.md",
+     "desc": "매개변수 표(되는 것/안 되는 것), 토큰·시간 실측, 오류 문구, 알아 둘 동작",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/api-notes.md"
+    },
+    {
+     "title": "sunburst 와 flare 비교",
+     "file": "sunburst-vs-flare.md",
+     "desc": "같은 프롬프트로 나란히 비교. 어느 일에 무엇을 쓸지",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/sunburst-vs-flare.md"
+    },
+    {
+     "title": "게임 에셋 종류별 프롬프트 틀",
+     "file": "prompt-recipes.md",
+     "desc": "에셋 종류별 프롬프트 틀, 잘 된 예와 안 된 예",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/prompt-recipes.md"
+    },
+    {
+     "title": "그림체와 캐릭터를 일관되게 만드는 절차",
+     "file": "consistency.md",
+     "desc": "그림체·캐릭터를 일관되게 만드는 절차",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/consistency.md"
+    }
+   ],
+   "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/imagegen/README.md",
+   "thumb": "",
+   "media": [],
+   "flags": {},
+   "badge": "",
+   "detail": [],
+   "texts": [],
+   "links": [],
+   "search": "knowledge/imagegen/README.md knowledge/imagegen — 이미지 생성 API 로 게임 에셋 만들기 OpenAI 이미지 API 실측 노트 매개변수 표(되는 것/안 되는 것), 토큰·시간 실측, 오류 문구, 알아 둘 동작 api-notes.md sunburst 와 flare 비교 같은 프롬프트로 나란히 비교. 어느 일에 무엇을 쓸지 sunburst-vs-flare.md 게임 에셋 종류별 프롬프트 틀 에셋 종류별 프롬프트 틀, 잘 된 예와 안 된 예 prompt-recipes.md 그림체와 캐릭터를 일관되게 만드는 절차 그림체·캐릭터를 일관되게 만드는 절차 consistency.md"
+  },
+  {
+   "id": "doc-knowledge-platform",
+   "kind": "doc",
+   "title": "플랫폼 지식: 에셋을 로블록스에 넣기",
+   "label": "knowledge/platform/README.md",
+   "summary": "조사일 2026-12-30. 근거는 Roblox/creator-docs 와 API 덤프다. 스튜디오에서 시험한 것은 없다.",
+   "top": false,
+   "tags": [],
+   "children": [
+    {
+     "title": "에셋 반입 경로",
+     "file": "asset-ingest.md",
+     "desc": "반입 경로 비교. Open Cloud, 스튜디오, 실행 중 생성, 파트 조립, Rojo 파일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/platform/asset-ingest.md"
+    },
+    {
+     "title": "숫자 한도 모음",
+     "file": "limits.md",
+     "desc": "숫자 한도와 출처. 못 찾은 것도 적음",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/platform/limits.md"
+    },
+    {
+     "title": "보기 좋게, 가볍게",
+     "file": "rendering-and-performance.md",
+     "desc": "조명, 드로콜, 스트리밍, 표면 재질, 모바일",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/platform/rendering-and-performance.md"
+    }
+   ],
+   "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/platform/README.md",
+   "thumb": "",
+   "media": [],
+   "flags": {},
+   "badge": "",
+   "detail": [],
+   "texts": [],
+   "links": [],
+   "search": "knowledge/platform/README.md 플랫폼 지식: 에셋을 로블록스에 넣기 에셋 반입 경로 반입 경로 비교. Open Cloud, 스튜디오, 실행 중 생성, 파트 조립, Rojo 파일 asset-ingest.md 숫자 한도 모음 숫자 한도와 출처. 못 찾은 것도 적음 limits.md 보기 좋게, 가볍게 조명, 드로콜, 스트리밍, 표면 재질, 모바일 rendering-and-performance.md"
+  },
+  {
+   "id": "doc-knowledge-tech",
+   "kind": "doc",
+   "title": "기술 지식",
+   "label": "knowledge/tech/README.md",
+   "summary": "로블록스 게임을 짓기 전에 읽는 기술 문서. 조사일 2026-12-30.",
+   "top": false,
+   "tags": [],
+   "children": [
+    {
+     "title": "로블록스에서 2D 게임 만들기",
+     "file": "2d-in-roblox.md",
+     "desc": "2D·2.5D 게임을 시작할 때. 방식 고르기, 카메라 거리표, 시험한 충돌 코드",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/tech/2d-in-roblox.md"
+    },
+    {
+     "title": "로블록스 게임 구조",
+     "file": "architecture.md",
+     "desc": "새 게임 뼈대를 잡을 때와 출시 직전. 저장, 통신, 치트 방지, 한도 표",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/tech/architecture.md"
+    },
+    {
+     "title": "장르별 만드는 법",
+     "file": "genre-recipes.md",
+     "desc": "장르를 고를 때. 14개 장르의 루프, 함정, 최소 범위",
+     "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/tech/genre-recipes.md"
+    }
+   ],
+   "href": "https://github.com/EuiJKim/doppel-game/blob/main/knowledge/tech/README.md",
+   "thumb": "",
+   "media": [],
+   "flags": {},
+   "badge": "",
+   "detail": [],
+   "texts": [],
+   "links": [],
+   "search": "knowledge/tech/README.md 기술 지식 로블록스에서 2D 게임 만들기 2D·2.5D 게임을 시작할 때. 방식 고르기, 카메라 거리표, 시험한 충돌 코드 2d-in-roblox.md 로블록스 게임 구조 새 게임 뼈대를 잡을 때와 출시 직전. 저장, 통신, 치트 방지, 한도 표 architecture.md 장르별 만드는 법 장르를 고를 때. 14개 장르의 루프, 함정, 최소 범위 genre-recipes.md"
+  }
+ ]
+}

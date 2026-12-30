@@ -1,0 +1,61 @@
+{
+	"name": "ArrowGrow",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": {
+				"$path": "src/shared"
+			},
+			"Client": {
+				"$path": "src/client"
+			},
+			"Remotes": {
+				"$className": "Folder",
+				"Ready": {
+					"$className": "RemoteEvent"
+				},
+				"Shoot": {
+					"$className": "RemoteEvent"
+				},
+				"Action": {
+					"$className": "RemoteEvent"
+				},
+				"Sync": {
+					"$className": "RemoteEvent"
+				},
+				"Hit": {
+					"$className": "RemoteEvent"
+				},
+				"Loot": {
+					"$className": "RemoteEvent"
+				},
+				"Notice": {
+					"$className": "RemoteEvent"
+				}
+			}
+		},
+		"ServerScriptService": {
+			"Server": {
+				"$path": "src/server"
+			}
+		},
+		"Lighting": {
+			"$properties": {
+				"LightingStyle": "Realistic",
+				"PrioritizeLightingQuality": true
+			}
+		},
+		"StarterPlayer": {
+			"StarterPlayerScripts": {
+				"ArrowClient": {
+					"$path": "src/loader/ArrowClient.client.luau"
+				}
+			}
+		},
+		"Workspace": {
+			"$properties": {
+				"StreamingEnabled": false
+			}
+		}
+	}
+}

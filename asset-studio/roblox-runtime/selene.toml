@@ -1,0 +1,2 @@
+# selene 의 Roblox 표준 목록은 내려받아야 한다. 여기서는 Roblox 전역 이름만 알려 주는 작은 목록(rbx.yml)을 쓴다.
+std = "rbx"

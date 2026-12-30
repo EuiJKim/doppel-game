@@ -1,0 +1,19 @@
+{
+ "name": "boss_idle",
+ "score": 100,
+ "issues": [],
+ "metrics": {
+  "frames": 215,
+  "length": 7.1333,
+  "fps": 30.0,
+  "loop_pose_deg": 0.0,
+  "loop_vel_ratio": 0.04,
+  "limit_violations": 0,
+  "foot_slide": 0.0,
+  "max_step_deg": 0.32,
+  "peakRatio": 1.463,
+  "silhouette": 0.831,
+  "silhouette_frame": 63,
+  "silhouette_view": "front"
+ }
+}

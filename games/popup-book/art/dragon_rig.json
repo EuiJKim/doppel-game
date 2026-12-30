@@ -1,0 +1,391 @@
+{
+ "format": "doppel-rig",
+ "version": 1,
+ "name": "paper-dragon",
+ "units": "studs",
+ "forward": "+Z",
+ "up": "+Y",
+ "description": "종이 용. 몸통-목 마디 3개-머리, 날개 2, 꼬리 2. 책등에서 솟아 +Z 를 본다.",
+ "joints": [
+  {
+   "name": "Body",
+   "parent": null,
+   "offset": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "role": "hips",
+   "side": "C",
+   "part": "DragonBody",
+   "box": {
+    "size": [
+     11.4,
+     12,
+     11.4
+    ],
+    "center": [
+     0,
+     6,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Neck1",
+   "parent": "Body",
+   "offset": [
+    0.0,
+    12.0,
+    1.5
+   ],
+   "rest_rot": [
+    0.173648,
+    0.0,
+    0.0,
+    0.984808
+   ],
+   "role": "neck",
+   "side": "C",
+   "part": "DragonNeck1",
+   "limits": {
+    "x": [
+     -200,
+     200
+    ],
+    "y": [
+     -120,
+     120
+    ],
+    "z": [
+     -120,
+     120
+    ]
+   },
+   "box": {
+    "size": [
+     7.6,
+     8,
+     7.6
+    ],
+    "center": [
+     0,
+     4,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Neck2",
+   "parent": "Neck1",
+   "offset": [
+    0.0,
+    8.0,
+    0.0
+   ],
+   "rest_rot": [
+    0.173648,
+    0.0,
+    0.0,
+    0.984808
+   ],
+   "role": "neck",
+   "side": "C",
+   "part": "DragonNeck2",
+   "limits": {
+    "x": [
+     -200,
+     200
+    ],
+    "y": [
+     -120,
+     120
+    ],
+    "z": [
+     -120,
+     120
+    ]
+   },
+   "box": {
+    "size": [
+     7.6,
+     8,
+     7.6
+    ],
+    "center": [
+     0,
+     4,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Neck3",
+   "parent": "Neck2",
+   "offset": [
+    0.0,
+    8.0,
+    0.0
+   ],
+   "rest_rot": [
+    0.173648,
+    0.0,
+    0.0,
+    0.984808
+   ],
+   "role": "neck",
+   "side": "C",
+   "part": "DragonNeck3",
+   "limits": {
+    "x": [
+     -200,
+     200
+    ],
+    "y": [
+     -120,
+     120
+    ],
+    "z": [
+     -120,
+     120
+    ]
+   },
+   "box": {
+    "size": [
+     7.6,
+     8,
+     7.6
+    ],
+    "center": [
+     0,
+     4,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Head",
+   "parent": "Neck3",
+   "offset": [
+    0.0,
+    8.0,
+    0.0
+   ],
+   "rest_rot": [
+    -0.382683,
+    -0.0,
+    -0.0,
+    0.92388
+   ],
+   "role": "head",
+   "side": "C",
+   "part": "DragonHead",
+   "limits": {
+    "x": [
+     -200,
+     200
+    ],
+    "y": [
+     -120,
+     120
+    ],
+    "z": [
+     -120,
+     120
+    ]
+   },
+   "box": {
+    "size": [
+     8,
+     8,
+     15
+    ],
+    "center": [
+     0,
+     3,
+     4
+    ]
+   },
+   "tip": [
+    0.0,
+    2.5,
+    11.5
+   ]
+  },
+  {
+   "name": "WingR",
+   "parent": "Body",
+   "offset": [
+    6.0,
+    9.6,
+    -2.5
+   ],
+   "role": "upper_arm",
+   "side": "R",
+   "mirror": "WingL",
+   "part": "DragonWingR",
+   "limits": {
+    "x": [
+     -200,
+     200
+    ],
+    "y": [
+     -120,
+     120
+    ],
+    "z": [
+     -120,
+     120
+    ]
+   },
+   "box": {
+    "size": [
+     33,
+     24,
+     0.8
+    ],
+    "center": [
+     16.5,
+     8.1,
+     0
+    ]
+   },
+   "tip": [
+    32.4,
+    15.0,
+    0.0
+   ]
+  },
+  {
+   "name": "WingL",
+   "parent": "Body",
+   "offset": [
+    -6.0,
+    9.6,
+    -2.5
+   ],
+   "rest_rot": [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "role": "upper_arm",
+   "side": "L",
+   "mirror": "WingR",
+   "part": "DragonWingL",
+   "limits": {
+    "x": [
+     -200,
+     200
+    ],
+    "y": [
+     -120,
+     120
+    ],
+    "z": [
+     -120,
+     120
+    ]
+   },
+   "box": {
+    "size": [
+     33,
+     24,
+     0.8
+    ],
+    "center": [
+     16.5,
+     8.1,
+     0
+    ]
+   },
+   "tip": [
+    32.4,
+    15.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Tail1",
+   "parent": "Body",
+   "offset": [
+    0.0,
+    3.2,
+    -6.0
+   ],
+   "role": "tail",
+   "side": "C",
+   "part": "DragonTail1",
+   "limits": {
+    "x": [
+     -200,
+     200
+    ],
+    "y": [
+     -120,
+     120
+    ],
+    "z": [
+     -120,
+     120
+    ]
+   },
+   "box": {
+    "size": [
+     6.1,
+     6.1,
+     6.4
+    ],
+    "center": [
+     0,
+     0,
+     -3.2
+    ]
+   }
+  },
+  {
+   "name": "Tail2",
+   "parent": "Tail1",
+   "offset": [
+    0.0,
+    0.0,
+    -6.4
+   ],
+   "role": "tail",
+   "side": "C",
+   "part": "DragonTail2",
+   "limits": {
+    "x": [
+     -200,
+     200
+    ],
+    "y": [
+     -120,
+     120
+    ],
+    "z": [
+     -120,
+     120
+    ]
+   },
+   "box": {
+    "size": [
+     6,
+     6,
+     14
+    ],
+    "center": [
+     0,
+     0,
+     -7
+    ]
+   },
+   "tip": [
+    0.0,
+    0.0,
+    -14.0
+   ]
+  }
+ ]
+}

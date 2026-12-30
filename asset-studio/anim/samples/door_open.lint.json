@@ -1,0 +1,25 @@
+{
+ "name": "door_open",
+ "score": 88,
+ "issues": [
+  {
+   "rule": "no_anticipation",
+   "severity": "warn",
+   "message": "예비 동작이 없다(Hinge 의 반대 방향 움직임이 본 동작의 4%). principles.anticipation 을 쓴다.",
+   "value": 0.0363
+  }
+ ],
+ "metrics": {
+  "frames": 25,
+  "length": 0.8,
+  "fps": 30.0,
+  "limit_violations": 0,
+  "max_step_deg": 23.9,
+  "peakRatio": 3.211,
+  "antiRatio": 0.036,
+  "antiTime": 0.125,
+  "silhouette": 0.944,
+  "silhouette_frame": 13,
+  "silhouette_view": "front"
+ }
+}

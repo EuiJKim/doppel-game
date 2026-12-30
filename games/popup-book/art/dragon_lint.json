@@ -1,0 +1,260 @@
+[
+ {
+  "name": "Idle",
+  "score": 100,
+  "issues": [],
+  "metrics": {
+   "frames": 121,
+   "length": 4.0,
+   "fps": 30.0,
+   "loop_pose_deg": 0.0,
+   "loop_vel_ratio": 0.0279,
+   "limit_violations": 0,
+   "max_step_deg": 0.51,
+   "peakRatio": 1.482,
+   "silhouette": 0.937,
+   "silhouette_frame": 51,
+   "silhouette_view": "side"
+  },
+  "bytes": 3242,
+  "roundtrip_deg": 0.25,
+  "markers": []
+ },
+ {
+  "name": "Slam",
+  "score": 97,
+  "issues": [
+   {
+    "rule": "twinning",
+    "severity": "info",
+    "message": "두 팔이 0.37초 동안 똑같이 움직인다. 한쪽을 몇 도 틀거나 몇 프레임 늦춘다.",
+    "value": 0.3667
+   }
+  ],
+  "metrics": {
+   "frames": 82,
+   "length": 2.7,
+   "fps": 30.0,
+   "limit_violations": 0,
+   "max_step_deg": 34.3,
+   "peakRatio": 4.661,
+   "antiRatio": 1.602,
+   "antiTime": 0.395,
+   "windup": 1.13,
+   "active": 0.2,
+   "twin_time": 0.367,
+   "effector_lag": 0.0,
+   "arc_ratio": 2.3228,
+   "silhouette": 0.834,
+   "silhouette_frame": 32,
+   "silhouette_view": "front"
+  },
+  "bytes": 6888,
+  "roundtrip_deg": 0.246,
+  "markers": [
+   {
+    "t": 0.0,
+    "name": "Telegraph",
+    "value": ""
+   },
+   {
+    "t": 1.13,
+    "name": "ActiveStart",
+    "value": ""
+   },
+   {
+    "t": 1.2,
+    "name": "Hit",
+    "value": "0.0,0,28.1"
+   },
+   {
+    "t": 1.2,
+    "name": "Impact",
+    "value": "0.0,0,28.1"
+   },
+   {
+    "t": 1.33,
+    "name": "ActiveEnd",
+    "value": ""
+   },
+   {
+    "t": 1.75,
+    "name": "Cancel",
+    "value": ""
+   }
+  ]
+ },
+ {
+  "name": "Wind",
+  "score": 100,
+  "issues": [],
+  "metrics": {
+   "frames": 94,
+   "length": 3.1,
+   "fps": 30.0,
+   "limit_violations": 0,
+   "max_step_deg": 33.05,
+   "peakRatio": 5.49,
+   "antiRatio": 1.376,
+   "antiTime": 0.301,
+   "windup": 1.13,
+   "active": 1.2,
+   "twin_time": 0.3,
+   "silhouette": 0.888,
+   "silhouette_frame": 28,
+   "silhouette_view": "front"
+  },
+  "bytes": 9507,
+  "roundtrip_deg": 0.249,
+  "markers": [
+   {
+    "t": 0.0,
+    "name": "InhaleStart",
+    "value": ""
+   },
+   {
+    "t": 1.13,
+    "name": "Blow",
+    "value": "0,0,1"
+   },
+   {
+    "t": 1.13,
+    "name": "BlowStart",
+    "value": "0,0,1"
+   },
+   {
+    "t": 2.33,
+    "name": "BlowEnd",
+    "value": ""
+   }
+  ]
+ },
+ {
+  "name": "FoldSegment1",
+  "score": 100,
+  "issues": [],
+  "metrics": {
+   "frames": 31,
+   "length": 1.0,
+   "fps": 30.0,
+   "limit_violations": 0,
+   "max_step_deg": 9.18,
+   "peakRatio": 2.674,
+   "silhouette": 0.875,
+   "silhouette_frame": 6,
+   "silhouette_view": "front"
+  },
+  "bytes": 4754,
+  "roundtrip_deg": 0.25,
+  "markers": [
+   {
+    "t": 0.1,
+    "name": "FoldStart",
+    "value": "Neck3"
+   },
+   {
+    "t": 0.3,
+    "name": "Folded",
+    "value": "Neck3"
+   }
+  ]
+ },
+ {
+  "name": "FoldSegment2",
+  "score": 100,
+  "issues": [],
+  "metrics": {
+   "frames": 31,
+   "length": 1.0,
+   "fps": 30.0,
+   "limit_violations": 0,
+   "max_step_deg": 9.18,
+   "peakRatio": 2.674,
+   "silhouette": 0.863,
+   "silhouette_frame": 6,
+   "silhouette_view": "front"
+  },
+  "bytes": 4841,
+  "roundtrip_deg": 0.25,
+  "markers": [
+   {
+    "t": 0.1,
+    "name": "FoldStart",
+    "value": "Neck2"
+   },
+   {
+    "t": 0.3,
+    "name": "Folded",
+    "value": "Neck2"
+   }
+  ]
+ },
+ {
+  "name": "FoldSegment3",
+  "score": 100,
+  "issues": [],
+  "metrics": {
+   "frames": 31,
+   "length": 1.0,
+   "fps": 30.0,
+   "limit_violations": 0,
+   "max_step_deg": 9.18,
+   "peakRatio": 2.674,
+   "silhouette": 0.861,
+   "silhouette_frame": 6,
+   "silhouette_view": "front"
+  },
+  "bytes": 4927,
+  "roundtrip_deg": 0.25,
+  "markers": [
+   {
+    "t": 0.1,
+    "name": "FoldStart",
+    "value": "Neck1"
+   },
+   {
+    "t": 0.3,
+    "name": "Folded",
+    "value": "Neck1"
+   }
+  ]
+ },
+ {
+  "name": "FoldAway",
+  "score": 100,
+  "issues": [],
+  "metrics": {
+   "frames": 79,
+   "length": 2.6,
+   "fps": 30.0,
+   "limit_violations": 0,
+   "max_step_deg": 18.21,
+   "peakRatio": 3.236,
+   "antiRatio": 0.091,
+   "antiTime": 0.115,
+   "twin_time": 0.0,
+   "silhouette": 0.576,
+   "silhouette_frame": 78,
+   "silhouette_view": "side"
+  },
+  "bytes": 10540,
+  "roundtrip_deg": 0.25,
+  "markers": [
+   {
+    "t": 0.3,
+    "name": "Tuck",
+    "value": ""
+   },
+   {
+    "t": 1.75,
+    "name": "Flat",
+    "value": ""
+   },
+   {
+    "t": 2.45,
+    "name": "Hidden",
+    "value": ""
+   }
+  ]
+ }
+]
