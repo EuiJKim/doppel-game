@@ -957,6 +957,29 @@ def volcano(p):
     p.rect(0, 0.3, 40, 0.6, FF, shade(CREAM, 0.88), 0.3)
 
 
+@piece("PalmTree", 12, 18, note="바닷가의 야자수")
+def palm_tree(p):
+    d = shade(WOOD, 0.8)
+    p.seg((0, 0), (0.8, 6.5), 1.7, M, WOOD)
+    p.seg((0.8, 6.0), (0.2, 12.6), 1.5, M, WOOD)
+    for y in (2.2, 4.6, 7.4, 10.0):
+        p.rect(0.5, y, 1.9, 0.45, F, d, 0.3)
+    leaf, back = FOREST, DGREEN
+    for (ex, ey), z, c in (((-5.6, 12.6), B, back), ((5.8, 12.2), B, back), ((-4.6, 16.2), M, leaf), ((4.9, 16.0), M, leaf), ((0.3, 17.6), F, shade(leaf, 1.15)), ((-5.9, 9.6), F, leaf), ((5.9, 9.4), F, leaf)):
+        p.seg((0.2, 13.0), (ex, ey), 2.0, z, c)
+    p.disc(0.2, 13.0, 2.6, FF, shade(leaf, 1.15), 0.3)
+    p.disc(-0.8, 11.9, 1.3, FF, WOOD, 0.3)
+    p.disc(1.1, 11.8, 1.3, FF, d, 0.3)
+    p.rect(0, 0.3, 3.4, 0.6, FF, shade(CREAM, 0.88), 0.3)
+
+
+@piece("Starfish", 3, 3, note="바닷가의 불가사리(세워 둔 색종이)")
+def starfish(p):
+    p.star(0, 1.5, 1.5, B, shade(CORAL, 0.8))
+    p.star(0, 1.5, 1.2, F, CORAL)
+    p.disc(0, 1.5, 0.5, FF, MUSTARD, 0.3)
+
+
 @piece("Flame", 6, 10, note="색종이 불꽃")
 def flame(p):
     p.disc(0, 3.0, 6.0, B, CORAL)

@@ -13,6 +13,9 @@ end
 
 local LIT: Types.Cond = { min = { lamp1 = 0.9, lamp2 = 0.9, lamp3 = 0.9 } }
 
+-- 문루가 선 방향(도). 문·탑·담이 같은 방향으로 선다.
+local GATE_YAW = 40
+
 local pieces: { Types.PieceDef } = {
 	-- 하늘
 	{ piece = "Moon", at = { -30, 38, -54 }, scale = 1.8 },
@@ -52,13 +55,16 @@ local pieces: { Types.PieceDef } = {
 	p("CastleTower", 78, -49, nil, 1.3),
 	p("Banner", 52, -47, nil, 1.3),
 	p("Banner", 68, -47, nil, 1.3),
-	{ piece = "CastleGate", at = { 45, 0, 0 }, yaw = 40, scale = 1.2 },
-	p("CastleTower", 44, -15),
-	p("Lantern", 47, 15),
+	-- 문루: 문과 양옆의 탑, 안쪽 담이 한 줄로 선다(모두 GATE_YAW 방향). 다리에서 온 길이 문을 지난다.
+	{ piece = "CastleGate", at = { 52, 0, 0 }, yaw = GATE_YAW, scale = 1.2 },
+	{ piece = "CastleTower", at = { 43.6, 0, 7.1 }, yaw = GATE_YAW, scale = 0.9 },
+	{ piece = "CastleTower", at = { 60.4, 0, -7.1 }, yaw = GATE_YAW, scale = 0.9 },
+	{ piece = "CastleWall", at = { 69.6, 0, -14.8 }, yaw = GATE_YAW, scale = 0.5 },
+	p("Banner", 44, 14),
 	p("Bush", 76, 30, nil, 1.2),
-	p("Lantern", 52, -10),
-	p("Lantern", 52, 10),
-	p("Lantern", 74, -18),
+	p("Lantern", 45, -8),
+	p("Lantern", 60, 9),
+	p("Lantern", 77, -26),
 	p("CrenelStep", 68, -30),
 	p("Rock", 72, 12),
 }

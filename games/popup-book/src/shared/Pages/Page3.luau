@@ -27,10 +27,18 @@ local pieces: { Types.PieceDef } = {
 	p("PineS", -76, -28, nil, 1.2),
 	p("Rock", -48, -30, nil, 0.8),
 	p("Signpost", -58, 30),
-	p("Rock", -50, 44),
+	p("Rock", -54, 46),
 	p("Flower", -70, 10),
 	p("Bush", -77, 22, nil, 1.1),
 	p("Rock", -64, -32),
+	p("PalmTree", -68, -14, nil, 1.2),
+	p("PalmTree", -44, 40, nil, 0.9),
+	p("Starfish", -54, -10),
+	p("Starfish", -46, 16, nil, 0.8),
+	p("Starfish", -62, 46),
+	p("Seagull", -56, -40, nil, 1.2),
+	p("Rock", -45, 9, nil, 0.6),
+	p("Bush", -78, -6),
 	p("Bush", -74, 48, nil, 1.3),
 	{ piece = "Pier", at = { -31, 0, 0 } },
 	-- 바다
@@ -64,6 +72,13 @@ local pieces: { Types.PieceDef } = {
 	p("Flower", 70, 20),
 	p("Rock", 54, 34),
 	p("Signpost", 58, 46),
+	p("PalmTree", 75, 32, nil, 1.1),
+	p("PalmTree", 56, -30, nil, 0.9),
+	p("Starfish", 62, -6),
+	p("Starfish", 72, 14, nil, 0.8),
+	p("Starfish", 55, 26),
+	p("Seagull", 70, 0, nil, 1.2),
+	p("Rock", 76, -30),
 }
 
 -- 바닥 색종이(보이기만 한다).

@@ -50,6 +50,8 @@
   {"name": "SlamShadow", "size": [14.0, 0.21, 14.0], "parts": 2, "solid": false, "origin": "center_flat", "boundsMin": [-7.0, -0.0, -7.0], "boundsMax": [7.0, 0.21, 7.0], "note": "내려찍기 예고 그림자"},
   {"name": "HillBack", "size": [40.0, 14.7, 1.69], "parts": 12, "solid": false, "origin": "base", "boundsMin": [-20.0, 0.0, -0.65], "boundsMax": [20.0, 14.7, 1.05], "note": "쪽 뒤에 세우는 둥근 언덕 배경막"},
   {"name": "Volcano", "size": [44.0, 30.0, 1.69], "parts": 16, "solid": false, "origin": "base", "boundsMin": [-22.0, 0.0, -0.65], "boundsMax": [22.0, 30.0, 1.05], "note": "마지막 쪽의 화산 배경막"},
+  {"name": "PalmTree", "size": [12.82, 17.73, 1.69], "parts": 17, "solid": false, "origin": "base", "boundsMin": [-6.39, 0.0, -0.62], "boundsMax": [6.43, 17.73, 1.07], "note": "바닷가의 야자수"},
+  {"name": "Starfish", "size": [2.85, 2.71, 1.7], "parts": 23, "solid": false, "origin": "base", "boundsMin": [-1.43, 0.0, -0.65], "boundsMax": [1.43, 2.71, 1.05], "note": "바닷가의 불가사리(세워 둔 색종이)"},
   {"name": "Flame", "size": [6.0, 10.0, 1.68], "parts": 12, "solid": false, "origin": "base", "boundsMin": [-3.0, 0.0, -0.65], "boundsMax": [3.0, 10.0, 1.03], "note": "색종이 불꽃"},
   {"name": "PageSheet", "size": [160.0, 1.0, 110.0], "parts": 5, "solid": true, "origin": "book", "boundsMin": [-80.0, -1.0, -55.0], "boundsMax": [80.0, 0.0, 55.0], "note": "윗면 y=0. 책등은 x=0"},
   {"name": "BookCover", "size": [174.0, 2.08, 124.0], "parts": 10, "solid": true, "origin": "book", "boundsMin": [-87.0, -3.0, -62.0], "boundsMax": [87.0, -0.92, 62.0], "note": "윗면 y=-1 (쪽 종이 바로 아래)"},

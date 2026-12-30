@@ -187,7 +187,7 @@ return { name = "Acorn", title = "도토리", page = 1, w = 24, h = 24, colors =
 
 ## 썸네일과 아이콘
 
-- `store/thumbnail_1920x1080.jpg`: `out/concept/thumbnail.png`(1536×1024)의 가운데를 16:9 로 잘라 키웠다.
+- `store/thumbnail_1920x1080.jpg`: `out/concept/thumbnail.png` 을 편집 API(gpt-image-2.6-sunburst, medium, 호출 1회)로 고쳐 그린 `thumbnail_v2.png`(1536×1024)의 가운데를 16:9 로 잘라 키웠다. 처음 그림에는 게임에 없는 칼과 활이 있어서, 무기를 없애고 탐험가가 당김 탭을 당기는 모습으로 바꿨다.
   컨셉 그림이라 게임에 없는 것(칼, 활)이 보인다. 올리기 전에 사람이 판단해야 한다.
 - `store/icon_512.jpg`: 새로 만든 그림(gpt-image-2.6-sunburst, medium, 1024×1024, 참조 `out/concept/key.png`, 호출 1회)을 줄였다.
 - 「미확인」 로블록스의 썸네일·아이콘 규격은 과제에 적힌 숫자(1920×1080, 512×512)를 따랐다. 문서로 확인하지는 않았다.

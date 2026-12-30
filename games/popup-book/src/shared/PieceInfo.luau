@@ -107,6 +107,8 @@ flat("SlamShadow", 14, 0.2, 14, NAVY)
 stand("HillBack", 40, 14, FOREST)
 stand("Volcano", 44, 30, CORAL)
 stand("Flame", 6, 10, CORAL)
+stand("PalmTree", 12, 18, FOREST)
+stand("Starfish", 3, 3, CORAL)
 -- 환경
 flat("BookCover", 174, 2, 124, CORAL)
 flat("PageSheet", 160, 1, 110, CREAM)

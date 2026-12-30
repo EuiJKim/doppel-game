@@ -358,8 +358,9 @@ local function updateWarnings(dragon: Types.DragonState, now: number, parent: Fo
 			local k = if dragon.phase == "strike"
 				then 1
 				else math.clamp((now - dragon.at) / math.max(0.1, dragon.untilAt - dragon.at), 0, 1)
+			-- 바닥 색종이(윗면이 0.2 아래)보다 위에 둔다. 같은 높이에서 겹치면 깜빡거린다.
 			slam:ScaleTo(math.max(0.05, (0.35 + 0.65 * k) * (D.slamRadius * 2 / 14)))
-			slam:PivotTo(CFrame.new(dragon.tx, 0.06, dragon.tz))
+			slam:PivotTo(CFrame.new(dragon.tx, 0.24, dragon.tz))
 			slam.Parent = parent
 		else
 			slam.Parent = nil
@@ -368,7 +369,7 @@ local function updateWarnings(dragon: Types.DragonState, now: number, parent: Fo
 	if strip then
 		if warning and dragon.attack ~= "slam" then
 			local side = if dragon.attack == "windL" then -1 else 1
-			strip.CFrame = CFrame.new(side * D.windSpan / 2, 0.08, 0)
+			strip.CFrame = CFrame.new(side * D.windSpan / 2, 0.32, 0)
 			strip.Transparency = if dragon.phase == "strike" then 0.25 else 0.45 + 0.25 * math.sin(now * 14)
 			strip.Parent = parent
 		else

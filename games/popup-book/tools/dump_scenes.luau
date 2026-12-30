@@ -237,7 +237,7 @@ do
 	local scale = Config.Dragon.slamRadius * 2 / 14
 	table.insert(
 		items,
-		{ piece = "SlamShadow", cf = components(CFrame.new(tx, 0.06, tz) * PieceFactory.originOffset("SlamShadow", scale)), scale = scale }
+		{ piece = "SlamShadow", cf = components(CFrame.new(tx, 0.24, tz) * PieceFactory.originOffset("SlamShadow", scale)), scale = scale }
 	)
 	write("page5_dragon_slam", items, pageParts(page, warn, { { tx + 12, 0, tz + 4 } }))
 end
