@@ -5,6 +5,7 @@
 local Config = require(script.Parent:WaitForChild("Config"))
 local Fold = require(script.Parent:WaitForChild("Fold"))
 local PieceInfo = require(script.Parent:WaitForChild("PieceInfo"))
+local Pose = require(script.Parent:WaitForChild("Pose"))
 local Types = require(script.Parent:WaitForChild("Types"))
 local Ground = require(script:WaitForChild("Ground"))
 
@@ -153,6 +154,7 @@ local function prepare(page: Page): Page
 			{ id = "turntab", piece = "TurnTab", at = { (tab[1] + tab[3]) / 2, 0, (tab[2] + tab[4]) / 2 }, flat = true }
 		)
 	end
+	Pose.assignLayers(page.pieces)
 	return page
 end
 

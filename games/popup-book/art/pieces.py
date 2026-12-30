@@ -101,6 +101,19 @@ class Paper:
     def tri3(self, a, b, c_, z=M, c=CREAM, t=T, name=None):
         """아무 삼각형. 가장 긴 변에 내린 수선으로 직각삼각형 둘(쐐기 둘)로 나눈다."""
         pts = [np.array(p, float) for p in (a, b, c_)]
+        # 직각삼각형이면 쐐기 하나로 끝난다(파트를 아낀다)
+        for k in range(3):
+            R, P, C = pts[k], pts[(k + 1) % 3], pts[(k + 2) % 3]
+            leg, hv = P - R, C - R
+            ln, h = float(np.linalg.norm(leg)), float(np.linalg.norm(hv))
+            if ln < 1e-6 or h < 1e-6:
+                return self
+            if abs(float(leg @ hv)) < 1e-6 * ln * h:
+                yv, zv = hv / h, -leg / ln
+                Y = np.array([yv[0], yv[1], 0.0])
+                Z = np.array([zv[0], zv[1], 0.0])
+                ctr = R + hv / 2 + leg / 2
+                return self._put("Wedge", (t, h, ln), (ctr[0], ctr[1], self._lift(z)), np.stack([np.cross(Y, Z), Y, Z], axis=1), c, name)
         # 가장 긴 변이 AB 가 되게 돌린다
         i = int(np.argmax([np.linalg.norm(pts[(k + 1) % 3] - pts[k]) for k in range(3)]))
         A, Bp, C = pts[i], pts[(i + 1) % 3], pts[(i + 2) % 3]
@@ -352,8 +365,7 @@ def bush(p):
     p.disc(-2.0, 2.0, 4.0, F, FOREST)
     p.disc(0.9, 1.9, 3.4, F, FOREST)
     p.tri(-2.6, 0, 1.3, 1.5, FF, shade(CREAM, 0.92), 0.3)  # 종이 받침
-    p.rect(2.4, 2.2, 1.0, 1.0, FF, CORAL, 0.3, 45)
-    p.rect(2.4, 2.2, 1.0, 1.0, FF, CORAL, 0.3)
+    p.rect(2.4, 2.2, 1.1, 1.1, FF, CORAL, 0.3, 45)
     p.disc(2.4, 2.2, 0.5, FF + 0.2, MUSTARD, 0.2)
 
 
@@ -595,15 +607,15 @@ def moon(p):
 @piece("WaveStrip", 44, 5, note="옆으로 미는 파도 띠")
 def wave_strip(p):
     d = mix(TEAL, DGREEN, 0.55)
-    p.rect(0, 1.3, 44, 2.6, B, d)
-    for i in range(8):
-        p.disc(-19.25 + 5.5 * i, 2.25, 5.5, B, d)
+    # 뒤 겹: 한쪽으로 쏠린 물마루(직각삼각형 하나씩). 앞 겹: 둥근 물결.
+    p.rect(0, 1.65, 44, 3.3, B, d)
+    for i in range(6):
+        p.rtri(-22 + 44 / 6 * i, 3.3, 44 / 6, 1.7, "br", B, d)
     p.rect(0, 1.0, 44, 2.0, F, TEAL)
-    for i in range(11):
-        p.disc(-20 + 4 * i, 1.9, 4.0, F, TEAL)
-    for x in (-14, -2, 10, 18):
+    for i in range(10):
+        p.disc(-19.8 + 4.4 * i, 1.7, 4.4, F, TEAL)
+    for x in (-14, 2, 18):
         p.disc(x, 3.5, 1.3, FF, WHITE, 0.3)
-        p.rect(x - 1.0, 3.2, 1.8, 0.5, FF, WHITE, 0.3, -18)
 
 
 @piece("Lighthouse", 12, 38)
@@ -648,8 +660,6 @@ def seagull(p):
     p.tri3((0.9, 1.75), (0.9, 1.4), (1.5, 1.5), F, MUSTARD, 0.3)
     p.seg((-0.2, 1.5), (-1.9, 2.65), 0.6, F, WHITE)
     p.seg((0.2, 1.5), (1.7, 2.65), 0.6, B, shade(CREAM, 0.9))
-    p.seg((-1.5, 2.38), (-1.9, 2.65), 0.62, FF, STONE, 0.2)
-    p.seg((1.3, 2.34), (1.7, 2.65), 0.62, M, STONE, 0.2)
     p.rtri(-1.1, 0.85, 0.7, 0.5, "br", M, shade(CREAM, 0.9))
 
 
@@ -962,7 +972,7 @@ def palm_tree(p):
     d = shade(WOOD, 0.8)
     p.seg((0, 0), (0.8, 6.5), 1.7, M, WOOD)
     p.seg((0.8, 6.0), (0.2, 12.6), 1.5, M, WOOD)
-    for y in (2.2, 4.6, 7.4, 10.0):
+    for y in (3.4, 8.6):
         p.rect(0.5, y, 1.9, 0.45, F, d, 0.3)
     leaf, back = FOREST, DGREEN
     for (ex, ey), z, c in (((-5.6, 12.6), B, back), ((5.8, 12.2), B, back), ((-4.6, 16.2), M, leaf), ((4.9, 16.0), M, leaf), ((0.3, 17.6), F, shade(leaf, 1.15)), ((-5.9, 9.6), F, leaf), ((5.9, 9.4), F, leaf)):
@@ -975,8 +985,8 @@ def palm_tree(p):
 
 @piece("Starfish", 3, 3, note="바닷가의 불가사리(세워 둔 색종이)")
 def starfish(p):
-    p.star(0, 1.5, 1.5, B, shade(CORAL, 0.8))
-    p.star(0, 1.5, 1.2, F, CORAL)
+    p.disc(0, 1.5, 1.7, B, shade(CORAL, 0.8))
+    p.star(0, 1.5, 1.5, F, CORAL)
     p.disc(0, 1.5, 0.5, FF, MUSTARD, 0.3)
 
 

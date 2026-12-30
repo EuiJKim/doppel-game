@@ -34,6 +34,7 @@ export type PieceDef = {
 	spin: number?, -- 초당 도는 각도(도). 자기 Z 축 둘레(풍차 날개)
 	spinWhen: Cond?,
 	sticker: number?, -- 스티커 번호(1~3). 찾으면 사라진다
+	layer: number?, -- 누웠을 때의 층 번호(Pose.assignLayers 가 매긴다). 포개지는 조각끼리 다르다
 	vanish: boolean?, -- 다 누우면 아예 감춘다(주운 열쇠, 꺼진 등불 등). 공중에 뜬 조각은 늘 그렇게 한다
 }
 

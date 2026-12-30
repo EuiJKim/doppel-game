@@ -155,9 +155,12 @@ test("조각의 자세: 접는 선을 축으로 뒤로 눕는다. 덩어리와 �
 	t.near(standing.YVector.Y, 1, 1e-6, "서 있다")
 	local lying = Pose.cframe(tree, snap, 90)
 	t.near(lying.YVector.Z, -1, 1e-6, "누우면 위쪽이 뒤(-Z)를 본다")
-	t.near(lying.Position.Y, 0, 1e-6, "접는 선은 쪽 표면에 그대로 있다")
+	t.near(standing.Position.Y, 0, 1e-6, "서 있을 때 접는 선은 쪽 표면에 있다")
+	t.near(lying.Position.Y, Pose.lieLift(tree), 1e-6, "누우면 조금 떠서 눕는다(바닥 색종이 위)")
+	t.near(Pose.cframe(tree, snap, 45).Position.Y, Pose.lieLift(tree) / 2, 1e-6, "눕는 만큼 조금씩 뜬다")
 	local anti = Pose.cframe(tree, snap, -10)
 	t.ok(anti.YVector.Z > 0.1, "움찔할 때는 앞(+Z)으로 기운다")
+	t.near(anti.Position.Y, 0, 1e-6, "움찔할 때는 뜨지 않는다")
 	local hill = { piece = "Hill", at = { 0, 0, 0 } }
 	t.ok(Pose.cframe(hill, snap, 90).Position.Y < -12, "언덕 같은 덩어리는 쪽 아래로 가라앉는다")
 	local wheel = { piece = "DayNightWheel", at = { 0, 0, 0 } }
@@ -364,4 +367,110 @@ test("바닥 색종이: 쪽 안에 있고, 다른 색끼리 같은 높이에서 
 		-- 조각 수는 30~60개
 		t.between(#page.pieces, 30, 62, index .. "쪽의 조각 수")
 	end
+end)
+
+test("쪽별 파트 수가 한도를 넘지 않는다", function(t)
+	local m = modules(t)
+	local Pages = m.Pages
+	local sim = t.sim({})
+	local world = sim.engine:createWorld("server", sim.placeBytes)
+	local counts = {}
+	local function partsOf(name)
+		if counts[name] == nil then
+			local ok, data = pcall(function()
+				return sim.engine:requirePath(world, "ReplicatedStorage.Shared.Pieces." .. name)
+			end)
+			counts[name] = if ok and type(data) == "table" and type(data.parts) == "table" then #data.parts else 0
+			t.ok(counts[name] > 0, "조각 자료가 있다: " .. name)
+		end
+		return counts[name]
+	end
+	-- 어느 쪽에나 있는 것: 책상, 표지, 쪽 종이, 등불
+	local always = 0
+	for _, name in { "Desk", "BookCover", "PageSheet", "DeskLamp" } do
+		always += partsOf(name)
+	end
+	local LIMIT = 900
+	for index, page in Pages.list do
+		-- 조건에 따라 숨는 조각까지 모두 센다(가장 많을 때).
+		local total = always + #Pages.groundParts(index) + #page.hazards
+		for _, def in page.pieces do
+			total += partsOf(def.piece)
+		end
+		if index == Pages.count then
+			-- 용의 몸(골격에 붙는 조각)
+			for _, name in { "DragonHead", "DragonBody", "DragonTail", "DragonTab", "SlamShadow" } do
+				total += partsOf(name)
+			end
+			total += 4 * partsOf("DragonNeck") + 2 * partsOf("DragonWing")
+		end
+		t.ok(total <= LIMIT, string.format("%d쪽의 파트 수 %d (한도 %d)", index, total, LIMIT))
+	end
+end)
+
+test("누운 조각: 포개지는 조각끼리 높이가 다르고, 바닥 색종이보다 위에 눕는다", function(t)
+	local m = modules(t)
+	local Pages, Pose = m.Pages, m.Pose
+	local sim = t.sim({})
+	local world = sim.engine:createWorld("server", sim.placeBytes)
+	for index, page in Pages.list do
+		local snap = m.Rules.staticSnap(page, {}, false)
+		-- 바닥 색종이의 가장 높은 윗면
+		local paperTop = 0
+		for _, shape in Pages.groundParts(index) do
+			local thick = if shape.disc then shape.size[1] else shape.size[2]
+			paperTop = math.max(paperTop, shape.at[2] + thick / 2)
+		end
+		t.ok(
+			paperTop > 0.05 and paperTop <= 0.2 + 1e-6,
+			string.format("%d쪽 바닥 색종이의 가장 높은 윗면 %.3f", index, paperTop)
+		)
+		local thin = {}
+		for _, def in page.pieces do
+			if Pose.isThin(def) and not def.drive then
+				table.insert(thin, def)
+			end
+		end
+		t.ok(#thin >= 20, index .. "쪽의 얇은 조각 수: " .. #thin)
+		local same = {}
+		for i, a in thin do
+			-- 서 있을 때의 자리는 그대로다.
+			local up = Pose.cframe(a, snap, 0)
+			local base = Pose.base(a)
+			t.ok((up.Position - base.Position).Magnitude < 1e-6, index .. "쪽 " .. a.piece .. ": 서 있을 때 자리가 그대로")
+			-- 다 누우면 조각의 가장 낮은 면(뒷면)이 바닥 색종이보다 위에 있다.
+			local down = Pose.cframe(a, snap, 90)
+			local lift = down.Position.Y - a.at[2]
+			t.near(lift, Pose.lieLift(a), 1e-4, "누운 높이")
+			local data = sim.engine:requirePath(world, "ReplicatedStorage.Shared.Pieces." .. a.piece)
+			local lowest = lift + data.boundsMin[3] * (a.scale or 1)
+			if a.at[2] < 0.5 then
+				t.ok(
+					lowest > paperTop + 0.02,
+					string.format("%d쪽 %s: 누운 조각의 밑면 %.3f, 바닥 색종이 %.3f", index, a.piece, lowest, paperTop)
+				)
+			end
+			local ra = Pose.lieRect(a)
+			for j = i + 1, #thin do
+				local b = thin[j]
+				local rb = Pose.lieRect(b)
+				local overlap = math.min(ra[3], rb[3]) > math.max(ra[1], rb[1]) and math.min(ra[4], rb[4]) > math.max(ra[2], rb[2])
+				if overlap and math.abs(a.at[2] - b.at[2]) < 0.5 then
+					local other = Pose.cframe(b, snap, 90).Position.Y
+					if math.abs(down.Position.Y - other) < 0.02 then
+						table.insert(same, a.piece .. "/" .. b.piece)
+					end
+				end
+			end
+		end
+		t.eq(table.concat(same, " "), "", index .. "쪽: 포개지는데 높이가 같은 조각 쌍")
+	end
+	-- 층 번호를 지우면 실제로 겹치는 쌍이 있다(이 시험이 빈 시험이 아님을 본다).
+	local stacked = 0
+	for _, def in Pages.list[3].pieces do
+		if (def.layer or 0) > 0 then
+			stacked += 1
+		end
+	end
+	t.ok(stacked > 0, "3쪽에 층이 1 이상인 조각이 있다: " .. stacked)
 end)
