@@ -28,4 +28,63 @@ def calm(frames, C):
     return [mz.despeckle(mz.despeckle(f)) for f in frames]
 
 
-PATCH = {"DemonFlinch": calm, "CardCommon": card, "CardRare": card, "CardEpic": card, "CardLegend": card}
+def _tile(base, marks, C):
+    """16×16 바닥 한 장. marks: [(x, y, w, h, 색 이름)]"""
+    f = np.full((16, 16), C[base], int)
+    for x, y, w, h, col in marks:
+        f[y : y + h, x : x + w] = C[col]
+    return [f]
+
+
+def ground1(frames, C):
+    """돌바닥: 칸의 이음 금(아래와 오른쪽의 어두운 선)과 닳은 모서리(밝은 점). 가장 흔한 바닥이라 사각형을 아낀다."""
+    return _tile("violet_deep", [(0, 15, 16, 1, "ink"), (15, 0, 1, 15, "ink"), (1, 1, 2, 1, "violet")], C)
+
+
+def ground2(frames, C):
+    """돌바닥: 이음 금과 갈라진 금."""
+    return _tile("violet_deep", [(0, 15, 16, 1, "ink"), (15, 0, 1, 15, "ink"), (4, 5, 1, 2, "ink"), (5, 7, 2, 1, "ink"), (11, 3, 2, 1, "violet")], C)
+
+
+def ground3(frames, C):
+    """돌바닥: 이음 금과 이끼 점."""
+    return _tile("violet_deep", [(0, 15, 16, 1, "ink"), (15, 0, 1, 15, "ink"), (2, 3, 2, 1, "teal_dark"), (3, 4, 1, 1, "teal_dark"),
+                                 (11, 10, 1, 1, "teal_dark"), (8, 6, 1, 1, "violet")], C)
+
+
+def path(frames, C):
+    """길: 바닥보다 밝은 닳은 돌길. 어느 방향으로 이어 붙여도 맞게 방향 무늬가 없다. 가운데 디딤돌과 자갈 점."""
+    return _tile("violet", [(0, 15, 16, 1, "violet_deep"), (15, 0, 1, 15, "violet_deep"), (6, 6, 3, 3, "lavender"), (2, 2, 1, 1, "lavender"),
+                            (12, 11, 1, 1, "lavender"), (11, 3, 1, 1, "violet_deep"), (3, 11, 1, 1, "violet_deep")], C)
+
+
+def shield(frames, C):
+    """방패병을 다시 그린다: 뿔 달린 작은 몸 + 앞(오른쪽)에 든 둥근 금 방패. 두 프레임은 다리와 몸의 높이가 다르다."""
+    import mosaic as mz
+
+    out = []
+    yy, xx = np.mgrid[0:16, 0:16]
+    for step in (0, 1):
+        f = np.full((16, 16), -1, int)
+        b = step  # 둘째 프레임은 몸이 1칸 내려온다
+        f[5 + b : 12, 3:8] = C["crimson"]  # 머리와 몸
+        f[3 + b : 5 + b, 3] = C["gold"]  # 뿔
+        f[3 + b : 5 + b, 7] = C["gold"]
+        f[6 + b, 6] = C["ink"]  # 눈
+        f[9 + b, 2] = C["crimson"]  # 뒤로 뺀 팔
+        if step == 0:
+            f[12:14, 3:5] = C["crimson"]
+            f[12:14, 6:8] = C["crimson"]
+        else:
+            f[12:14, 2:4] = C["crimson"]
+            f[12:13, 6:8] = C["crimson"]
+        d2 = (xx - 10.5) ** 2 + (yy - (8 + b)) ** 2
+        f[d2 <= 4.6**2] = C["ink"]  # 방패의 테
+        f[d2 <= 3.6**2] = C["gold"]
+        f[d2 <= 2.3**2] = C["crimson"]
+        f[d2 <= 1.0**2] = C["gold"]
+        out.append(mz.add_outline(f, C["ink"]))
+    return out
+
+
+PATCH = {"TileGround1": ground1, "TileGround2": ground2, "TileGround3": ground3, "TilePath": path, "EnemyShield": shield, "DemonFlinch": calm, "CardCommon": card, "CardRare": card, "CardEpic": card, "CardLegend": card}

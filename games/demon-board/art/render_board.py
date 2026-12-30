@@ -4,7 +4,8 @@
     asset-studio/.venv/bin/python games/demon-board/art/render_board.py <장면.json 또는 폴더> ... [-o 출력폴더] [--scale 3]
 출력 폴더의 기본값은 games/demon-board/docs/preview. 파일 이름은 <name>.png.
 
-장면 형식 (tools/BOARD_SCENE_FORMAT.md 가 생기기 전의 가정. 달라지면 load_scene() 만 고친다):
+장면 형식은 tools/BOARD_SCENE_FORMAT.md 다: "unit": "px" 이고 x, y, margin 이 픽셀, 글자 size 는 글자 높이(픽셀), frame 은 0부터.
+load_scene() 이 픽셀을 칸으로 나눠 아래의 칸 단위 모양으로 바꾼다. "unit" 이 없는 파일(art/scenes_draft/)은 처음부터 칸 단위다:
     { "name": "board_draft", "cols": 16, "rows": 9, "cell": 16,
       "bg": [r,g,b] 또는 "TileGround1"(그 그림으로 판을 깐다. 선택),
       "margin": [왼, 위, 오른, 아래] (칸 단위. 판 바깥에 글자·초상을 둘 자리. 선택),
@@ -62,7 +63,7 @@ def korean_font():
 def draw_text(d: ImageDraw.ImageDraw, xy, text, color, size):
     path = korean_font()
     if path:
-        d.text(xy, text, fill=tuple(color), font=ImageFont.truetype(path, size))
+        d.text(xy, text, fill=tuple(color), font=ImageFont.truetype(path, size), stroke_width=max(1, size // 10), stroke_fill=BG)  # 어두운 테: 판 위에서도 읽힌다
         return
     font = ImageFont.load_default()
     x, y = xy
@@ -81,6 +82,13 @@ def load_scene(path: str) -> dict:
     sc.setdefault("cell", 16)
     sc.setdefault("layers", [])
     sc.setdefault("texts", [])
+    if sc.get("unit") == "px":  # 픽셀 -> 칸
+        c = float(sc["cell"])
+        sc["margin"] = [m / c for m in sc.get("margin", [0, 0, 0, 0])]
+        for it in sc["layers"] + sc["texts"]:
+            it["x"], it["y"] = it["x"] / c, it["y"] / c
+        for t in sc["texts"]:
+            t["px"] = True
     return sc
 
 
@@ -113,7 +121,8 @@ def render_scene(sc: dict, scale: int = 3):
         img.alpha_composite(im, (ox + int(round(it["x"] * cell)), oy + int(round(it["y"] * cell))))
     d = ImageDraw.Draw(img)
     for t in sc["texts"]:
-        draw_text(d, (ox + int(t["x"] * cell), oy + int(t["y"] * cell)), str(t["text"]), t.get("color", [243, 233, 207]), int(t.get("size", 12) * scale / 1.5))
+        draw_text(d, (ox + int(t["x"] * cell), oy + int(t["y"] * cell)), str(t["text"]), t.get("color", [243, 233, 207]),
+                  int(t.get("size", 12) * scale) if t.get("px") else int(t.get("size", 12) * scale / 1.5))
     return img.convert("RGB"), sorted(set(missing))
 
 

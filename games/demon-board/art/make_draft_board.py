@@ -1,6 +1,6 @@
 """임시 판 장면을 짠다(게임 쪽 장면이 나오기 전에 그림을 한 화면에서 보려고). 16×9 칸.
 
-실행: asset-studio/.venv/bin/python games/demon-board/art/make_draft_board.py  ->  art/scenes_draft/board_*.json
+실행: asset-studio/.venv/bin/python games/demon-board/art/make_draft_board.py  ->  art/scenes_draft/board_*_draft.json (지금은 지웠다. 게임 쪽 장면 docs/scenes 가 생겼다)
 """
 import json
 import os

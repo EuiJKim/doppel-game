@@ -27,7 +27,8 @@
 $PY games/demon-board/art/build_sprites.py            # 전부. 이름을 주면 그것만 16배로 art/out/view.png 에 그린다
 $PY games/demon-board/art/check_sprites.py            # 이름·크기·한도·색·겹침 검사
 $PY games/demon-board/art/make_draft_board.py         # 임시 장면 3개(16×9)
-$PY games/demon-board/art/render_board.py games/demon-board/art/scenes_draft     # 장면 JSON -> docs/preview/<name>.png
+$PY games/demon-board/art/render_board.py games/demon-board/docs/scenes        # 게임 쪽 장면 6개 -> docs/preview/<name>.png
+$PY games/demon-board/art/make_flow.py                # 흐름 GIF docs/preview/flow.gif (근사 미리보기)
 
 # 3D
 export PYTHONPATH=asset-studio
@@ -46,6 +47,7 @@ $PY games/demon-board/art/gen_store.py                # 4회
 
 2D 과정: 시트를 칸으로 자른다 → 두꺼운 외곽선을 벗긴다 → 양식의 팔레트로 칸마다 다수결 → 1칸 외곽선을 다시 두른다 → 사각형으로 합친다.
 도구는 `asset-studio/image/mosaic.py` 다. 칸 단위 손질은 `patches.py` 에 있다(카드 틀의 창을 반듯하게, 움찔 초상의 얼룩 지우기).
+바닥 3종, 길(`TilePath`), 방패병(`EnemyShield`)은 생성 그림을 쓰지 않고 `patches.py` 에서 칸 단위로 직접 그렸다.
 
 ## 게임 쪽이 알아야 할 것
 
@@ -67,7 +69,7 @@ $PY games/demon-board/art/gen_store.py                # 4회
 
 ## 2D 그림 표
 
-「확인」 `check_sprites.py` 통과. 합계: 그림 82종, 사각형 4641개(프레임 최대 기준), 103238 바이트.
+「확인」 `check_sprites.py` 통과. 합계: 그림 82종, 사각형 4637개(프레임 최대 기준), 103165 바이트.
 한도: 8×8·16×16 은 60, 24×24·16×32·32×16 은 120, 32×44 는 200, 48×48 은 300.
 
 | 이름 | 크기 | 프레임 | 사각형 | 바이트 |
@@ -89,13 +91,13 @@ $PY games/demon-board/art/gen_store.py                # 4회
 | `EnemyGrunt` | 16×16 | 2 | 56 | 1647 |
 | `EnemyArmor` | 16×16 | 2 | 52 | 1685 |
 | `EnemyRunner` | 16×16 | 2 | 49 | 1565 |
-| `EnemyShield` | 16×16 | 2 | 58 | 1822 |
+| `EnemyShield` | 16×16 | 2 | 50 | 1621 |
 | `EnemyBreaker` | 16×16 | 2 | 47 | 1561 |
 | `EnemyDemonKing` | 24×24 | 2 | 110 | 3186 |
-| `TileGround1` | 16×16 | 1 | 1 | 436 |
-| `TileGround2` | 16×16 | 1 | 13 | 591 |
-| `TileGround3` | 16×16 | 1 | 12 | 574 |
-| `TilePath` | 16×16 | 1 | 28 | 795 |
+| `TileGround1` | 16×16 | 1 | 7 | 539 |
+| `TileGround2` | 16×16 | 1 | 14 | 619 |
+| `TileGround3` | 16×16 | 1 | 17 | 672 |
+| `TilePath` | 16×16 | 1 | 20 | 694 |
 | `Gate` | 16×32 | 1 | 80 | 1471 |
 | `Castle` | 16×32 | 1 | 69 | 1349 |
 | `ShotArrow` | 8×8 | 1 | 5 | 493 |
@@ -222,5 +224,6 @@ $PY games/demon-board/art/gen_store.py                # 4회
 - 「확인」 2D 초상과 3D 마왕은 같은 색(진홍 피부, 금 뿔과 왕관, 보라 깃)과 같은 뿔 모양(위로 솟아 안으로 굽음)이다.
 - 「확인」 썸네일과 아이콘에 글자가 없고, 게임에 있는 것(판, 벽, 탑, 문, 성, 병사, 붉은 눈, 표적, 마왕)만 있다. 눈으로 봤다.
 - 「미확인」 로블록스 엔진 안에서의 모습과 성능 전부(스튜디오 없음). 3D 미리보기는 Blender 로 그린 것이다.
-- 「미확인」 `render_board.py` 의 장면 형식은 가정이다. 게임 쪽 형식 문서(`tools/BOARD_SCENE_FORMAT.md`)와 장면(`docs/scenes/`)이 이 작업이 끝날 때까지 없었다.
-- 아쉬운 점: 바닥 타일이 밋밋하다. `TilePath` 의 붉은 무늬가 발자국으로 읽히지 않는다. `EnemyShield` 는 조금 복잡해 보인다. GIF 7개가 합쳐 2.3 MB 다.
+- 「확인」 `render_board.py` 는 `tools/BOARD_SCENE_FORMAT.md`(픽셀 단위)를 읽는다. 게임 쪽 장면 6개를 그려 눈으로 봤다. 글자에는 어두운 테를 둘렀다(판 위에서 읽히게).
+- 「확인」 `flow.gif`(20프레임, 10.6초, 97 KB)를 프레임으로 펼쳐 봤다. 눈의 움직임·빛줄기·받아침 표식의 자리는 이 폴더가 어림으로 얹은 것이다.
+- 아쉬운 점: 카드·결과 화면의 글자가 판 위에 바로 얹힌다(장면 형식에 어두운 바탕이 없다). GIF 7개(마왕 동작)가 합쳐 2.3 MB 다.

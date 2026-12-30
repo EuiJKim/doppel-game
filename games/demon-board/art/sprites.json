@@ -174,8 +174,8 @@
   "w": 16,
   "h": 16,
   "frames": 2,
-  "rects": 58,
-  "bytes": 1822,
+  "rects": 50,
+  "bytes": 1621,
   "limit": 60,
   "colors": 3
  },
@@ -204,40 +204,40 @@
   "w": 16,
   "h": 16,
   "frames": 1,
-  "rects": 1,
-  "bytes": 436,
+  "rects": 7,
+  "bytes": 539,
   "limit": 60,
-  "colors": 1
+  "colors": 3
  },
  {
   "name": "TileGround2",
   "w": 16,
   "h": 16,
   "frames": 1,
-  "rects": 13,
-  "bytes": 591,
+  "rects": 14,
+  "bytes": 619,
   "limit": 60,
-  "colors": 2
+  "colors": 3
  },
  {
   "name": "TileGround3",
   "w": 16,
   "h": 16,
   "frames": 1,
-  "rects": 12,
-  "bytes": 574,
+  "rects": 17,
+  "bytes": 672,
   "limit": 60,
-  "colors": 2
+  "colors": 4
  },
  {
   "name": "TilePath",
   "w": 16,
   "h": 16,
   "frames": 1,
-  "rects": 28,
-  "bytes": 795,
+  "rects": 20,
+  "bytes": 694,
   "limit": 60,
-  "colors": 4
+  "colors": 3
  },
  {
   "name": "Gate",
