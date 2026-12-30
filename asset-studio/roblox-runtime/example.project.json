@@ -1,0 +1,26 @@
+{
+	"name": "AssetKitDemo",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"AssetKit": {
+				"$path": "src"
+			},
+			"SampleAssets": {
+				"$path": "../mesh/samples/luau"
+			}
+		},
+		"ServerScriptService": {
+			"PartKitDemo": {
+				"$path": "example/PartKitDemo.server.luau"
+			}
+		},
+		"StarterPlayer": {
+			"StarterPlayerScripts": {
+				"MeshKitDemo": {
+					"$path": "example/MeshKitDemo.client.luau"
+				}
+			}
+		}
+	}
+}

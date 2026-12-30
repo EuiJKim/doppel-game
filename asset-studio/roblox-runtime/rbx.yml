@@ -1,0 +1,30 @@
+---
+base: luau
+name: rbx
+globals:
+  game:
+    any: true
+  workspace:
+    any: true
+  script:
+    any: true
+  Instance:
+    any: true
+  Vector3:
+    any: true
+  Vector2:
+    any: true
+  CFrame:
+    any: true
+  Color3:
+    any: true
+  Enum:
+    any: true
+  Content:
+    any: true
+  task:
+    any: true
+  buffer:
+    any: true
+  warn:
+    any: true
