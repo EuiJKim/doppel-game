@@ -1,0 +1,4 @@
+이 폴더는 복사본이다. 직접 고치지 않는다.
+원본: asset-studio/roblox-runtime-anim/src
+복사: bash tools/sync_kit.sh
+원본 내용 지문(sha256, 파일 이름 순서로 이어 붙인 것): fe8f607f784c40a0243c6146ddad1ee3b38bacb30f2f131ccf6201e4b891bf8e

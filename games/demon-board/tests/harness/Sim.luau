@@ -1,0 +1,743 @@
+-- 시험용 작은 세계: 서버 하나와 클라이언트 여럿을 세우고, 플레이어·캐릭터·입력·저장소를 흉내 낸다.
+
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+
+local Engine = require("./Engine")
+
+local R = Engine.R
+local Vector3, CFrame, Enum = R.Vector3, R.CFrame, R.Enum
+
+local Sim = {}
+Sim.__index = Sim
+
+local Client = {}
+Client.__index = Client
+
+local placeCache = {}
+local function readPlace(path)
+	local bytes = placeCache[path]
+	if not bytes then
+		bytes = fs.readFile(path)
+		placeCache[path] = bytes
+	end
+	return bytes
+end
+
+export type Options = Engine.Options & { place: string? }
+
+function Sim.new(options)
+	options = options or {}
+	local self = setmetatable({}, Sim)
+	self.engine = Engine.new(options)
+	self.sched = self.engine.sched
+	self.placeBytes = readPlace(options.place or "build/DemonBoard.rbxl")
+	self.clients = {}
+	self.dt = 1 / 60
+	self.patch = options.patch -- function(Config) : 서버와 클라이언트의 Config 를 같은 식으로 고친다
+	self.patchData = options.patchData -- function(Data) : 규칙 수치(Sim/Data)를 같은 식으로 고친다
+	local sim = self
+	self.engine.preFrame = {
+		function()
+			sim:replicate()
+		end,
+	}
+	return self
+end
+
+-- 저장소 흉내. mode: "ok" 정상, "noaccess" 저장소를 열 수 없음, "failing" 요청이 늘 실패.
+function Sim.newStore(mode)
+	return { mode = mode or "ok", data = {}, gets = 0, sets = 0, failNext = 0, lastSetAt = {}, minInterval = math.huge, delay = 0.1 }
+end
+
+local function checkStorable(value, path)
+	local kind = type(value)
+	if kind == "number" then
+		assert(value == value and math.abs(value) ~= math.huge, "저장할 수 없는 수(NaN/무한대): " .. path)
+	elseif kind == "table" then
+		assert(getmetatable(value) == nil, "저장할 수 없는 표: " .. path)
+		local count, strings = 0, 0
+		for key in value do
+			count += 1
+			if type(key) == "string" then
+				strings += 1
+			else
+				assert(type(key) == "number", "저장할 수 없는 키: " .. path)
+			end
+		end
+		assert(strings == 0 or strings == count, "숫자 키와 글자 키가 섞인 표는 저장하면 깨진다: " .. path)
+		if strings == 0 then
+			assert(count == #value, "빈 칸이 있는 배열은 저장하면 깨진다: " .. path)
+		end
+		for key, item in value do
+			checkStorable(item, path .. "." .. tostring(key))
+		end
+	elseif kind ~= "string" and kind ~= "boolean" and kind ~= "nil" then
+		error("저장할 수 없는 값 종류(" .. kind .. "): " .. path)
+	end
+end
+
+function Sim:attachStore(world, store)
+	local sched = self.sched
+	local handle = {}
+	local function maybeFail()
+		if store.mode == "failing" then
+			error("DataStore 요청 실패(흉내)")
+		end
+		if store.failNext > 0 then
+			store.failNext -= 1
+			error("DataStore 요청 실패(흉내)")
+		end
+	end
+	function handle.GetAsync(_self, key)
+		assert(type(key) == "string", "GetAsync(키)")
+		sched:wait(store.getDelay or store.delay)
+		store.gets += 1
+		maybeFail()
+		local raw = store.data[key]
+		if raw == nil then
+			return nil
+		end
+		return serde.decode("json", raw)
+	end
+	function handle.SetAsync(_self, key, value)
+		assert(type(key) == "string", "SetAsync(키, 값)")
+		checkStorable(value, key)
+		sched:wait(store.setDelay or store.delay)
+		store.sets += 1
+		maybeFail()
+		local last = store.lastSetAt[key]
+		if last then
+			store.minInterval = math.min(store.minInterval, sched.now - last)
+		end
+		store.lastSetAt[key] = sched.now
+		store.data[key] = serde.encode("json", value)
+	end
+	store.handle = handle
+	store.lastSetAt = {} -- 서버가 바뀌면 시계도 새로 시작한다
+	world.datastore = store
+end
+
+function Sim:startServer(options)
+	options = options or {}
+	local engine = self.engine
+	local world = engine:createWorld("server", self.placeBytes)
+	self.server = world
+	if options.store then
+		self:attachStore(world, options.store)
+	end
+	if self.patch then
+		self.patch(engine:requirePath(world, "ReplicatedStorage.Shared.Config"))
+	end
+	if self.patchData then
+		self.patchData(engine:requirePath(world, "ReplicatedStorage.Shared.Sim.Data"))
+	end
+	for _, item in world.dm:GetService("ServerScriptService"):GetDescendants() do
+		if item.ClassName == "Script" then
+			engine:runScript(world, item)
+		end
+	end
+	world.running = true
+	return world
+end
+
+local function buildCharacter(name, position)
+	local model = R.Instance.new("Model")
+	model.Name = name
+
+	local root = R.Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = Vector3.new(2, 2, 1)
+	root.Transparency = 1
+	root.CFrame = CFrame.new(position) * CFrame.Angles(0, -math.pi / 2, 0)
+	root.Parent = model
+	model.PrimaryPart = root
+
+	local head = R.Instance.new("Part")
+	head.Name = "Head"
+	head.Size = Vector3.new(2, 1, 1)
+	head.CFrame = root.CFrame * CFrame.new(0, 1.5, 0)
+	head.Parent = model
+	local torso = R.Instance.new("Part")
+	torso.Name = "Torso"
+	torso.Size = Vector3.new(2, 2, 1)
+	torso.CFrame = root.CFrame
+	torso.Parent = model
+
+	local humanoid = R.Instance.new("Humanoid")
+	humanoid.MaxHealth = 100
+	humanoid.Health = 100
+	humanoid.CameraOffset = Vector3.new(0, 0, 0)
+	humanoid.HipHeight = 0
+	humanoid.RigType = Enum.HumanoidRigType.R6
+	humanoid.Parent = model
+	return model
+end
+
+function Sim:addClient(options)
+	options = options or {}
+	local engine = self.engine
+	local server = self.server
+	local userId = options.userId or (1000 + #self.clients + 1)
+	local name = options.name or ("Tester" .. (#self.clients + 1))
+
+	local serverPlayer = R.Instance.new("Player")
+	serverPlayer.Name = name
+	serverPlayer.DisplayName = options.displayName or name
+	serverPlayer.UserId = userId
+
+	local world = engine:createWorld("client", self.placeBytes)
+	world.server = server
+	world.serverPlayer = serverPlayer
+	server.clientOfPlayer[serverPlayer] = world
+	if options.touch then
+		world.input = { TouchEnabled = true, MouseEnabled = false, KeyboardEnabled = false, GamepadEnabled = false }
+	end
+	if options.input then
+		world.input = options.input -- 달린 장치를 직접 정한다(예: 터치 화면이 달린 노트북)
+	end
+	if options.noPreferredInput then
+		world.preferredInputMissing = true -- "주로 쓰는 조작 장치" 값을 읽을 수 없는 경우
+	end
+	if options.viewport then
+		world.viewport = options.viewport
+	end
+
+	local players = world.dm:GetService("Players")
+	local localPlayer = R.Instance.new("Player")
+	localPlayer.Name = name
+	localPlayer.DisplayName = options.displayName or name
+	localPlayer.UserId = userId
+	localPlayer.Parent = players
+	players.LocalPlayer = localPlayer
+
+	local playerGui = R.Instance.new("PlayerGui")
+	playerGui.Parent = localPlayer
+	local playerScripts = R.Instance.new("PlayerScripts")
+	playerScripts.Parent = localPlayer
+
+	local camera = R.Instance.new("Camera")
+	camera.Parent = world.dm:GetService("Workspace")
+	world.dm:GetService("Workspace").CurrentCamera = camera
+
+	local client = setmetatable({
+		sim = self,
+		engine = engine,
+		world = world,
+		player = localPlayer,
+		serverPlayer = serverPlayer,
+		name = name,
+		userId = userId,
+		mirrors = {}, -- 다른 플레이어의 서버 Player -> 이 클라이언트 쪽 Player
+		inputs = {},
+	}, Client)
+	world.client = client
+	table.insert(self.clients, client)
+	if options.touch and not options.lateTouchGui then
+		client:addTouchGui()
+	end
+
+	if self.patch then
+		self.patch(engine:requirePath(world, "ReplicatedStorage.Shared.Config"))
+	end
+	if self.patchData then
+		self.patchData(engine:requirePath(world, "ReplicatedStorage.Shared.Sim.Data"))
+	end
+
+	-- 서버가 만든 맵이 클라이언트에도 보인다.
+	local bookWorld = server.dm:GetService("Workspace"):FindFirstChild("ThroneRoom")
+	if bookWorld then
+		bookWorld:Clone().Parent = world.dm:GetService("Workspace")
+	end
+
+	-- 접속
+	serverPlayer.Parent = server.dm:GetService("Players")
+	engine:fire(server.dm:GetService("Players"), "PlayerAdded", engine:wrap(serverPlayer))
+	self.sched:flushDeferred()
+
+	if options.character ~= false then
+		client:spawnCharacter(options.position)
+	end
+
+	if options.scripts ~= false then
+		client:startScripts()
+	end
+	return client
+end
+
+-- 서버 쪽 자료를 클라이언트 쪽으로 옮긴다(실제 로블록스의 복제를 흉내).
+function Sim:replicate()
+	local server = self.server
+	if not server then
+		return
+	end
+	for _, owner in self.clients do
+		if not owner.world.connected then
+			continue
+		end
+		-- 자기 캐릭터의 위치는 클라이언트가 정하고 서버가 받는다.
+		-- 다만 서버가 캐릭터를 옮겼으면(PivotTo) 그 자리가 클라이언트에 전해진다.
+		-- 고정된(Anchored) 파트는 늘 서버의 것이다: 클라이언트가 고정된 몸을 옮겨도 서버로 가지 않는다.
+		-- (화면 쪽에서만 고정한 경우도 같다. 그 화면의 물리 계산에서 빠지므로 움직임을 보내지 않는다.)
+		-- 서버가 바꾼 Anchored 는 클라이언트로 전해지고, 클라이언트가 바꾼 Anchored 는 서버로 가지 않는다.
+		if owner.character and owner.serverCharacter then
+			local root = owner.character:FindFirstChild("HumanoidRootPart")
+			local serverRoot = owner.serverCharacter:FindFirstChild("HumanoidRootPart")
+			if root and serverRoot then
+				if owner.lastServerAnchored ~= serverRoot.Anchored then
+					owner.lastServerAnchored = serverRoot.Anchored
+					root.Anchored = serverRoot.Anchored
+				end
+				if owner.lastServerCFrame and serverRoot.CFrame ~= owner.lastServerCFrame then
+					root.CFrame = serverRoot.CFrame
+					owner.teleports = (owner.teleports or 0) + 1
+				elseif not root.Anchored and not serverRoot.Anchored then
+					serverRoot.CFrame = root.CFrame
+				end
+				owner.lastServerCFrame = serverRoot.CFrame
+			end
+		end
+		-- 플레이어에 붙은 표시(attribute)는 모든 클라이언트에 보인다.
+		for _, viewer in self.clients do
+			if not viewer.world.connected then
+				continue
+			end
+			local target
+			if viewer == owner then
+				target = viewer.player
+			else
+				target = viewer.mirrors[owner.serverPlayer]
+				if not target then
+					target = R.Instance.new("Player")
+					target.Name = owner.name
+					target.UserId = owner.userId
+					target.Parent = viewer.world.dm:GetService("Players")
+					viewer.mirrors[owner.serverPlayer] = target
+					self.engine:fire(viewer.world.dm:GetService("Players"), "PlayerAdded", self.engine:wrap(target))
+				end
+				-- 다른 사람의 캐릭터도 보인다.
+				if owner.serverCharacter then
+					local mirrorCharacter = target.Character
+					if not mirrorCharacter then
+						mirrorCharacter = buildCharacter(owner.name, Vector3.new(0, 3, 0))
+						mirrorCharacter.Parent = viewer.world.dm:GetService("Workspace")
+						target.Character = mirrorCharacter
+					end
+					local from = owner.serverCharacter:FindFirstChild("HumanoidRootPart")
+					local to = mirrorCharacter:FindFirstChild("HumanoidRootPart")
+					if from and to then
+						-- 서버의 값이 바뀌었을 때만 보낸다. 고정된 몸은 서버가 옮기지 않는 한 새 자리가 오지 않으므로,
+						-- 보는 화면이 그 몸을 제 화면에서만 옮겨 그릴 수 있다.
+						viewer.sent = viewer.sent or {}
+						local sent = viewer.sent[owner.serverPlayer]
+						if not sent or sent.character ~= owner.serverCharacter then
+							sent = { character = owner.serverCharacter }
+							viewer.sent[owner.serverPlayer] = sent
+						end
+						if sent.cframe ~= from.CFrame then
+							sent.cframe = from.CFrame
+							to.CFrame = from.CFrame
+						end
+						if sent.anchored ~= from.Anchored then
+							sent.anchored = from.Anchored
+							to.Anchored = from.Anchored
+						end
+					end
+				end
+			end
+			for key, value in owner.serverPlayer:GetAttributes() do
+				if target:GetAttribute(key) ~= value then
+					target:SetAttribute(key, value)
+				end
+			end
+		end
+	end
+end
+
+function Sim:run(seconds)
+	local frames = math.max(1, math.floor(seconds / self.dt + 0.5))
+	for _ = 1, frames do
+		self.sched:step(self.dt)
+	end
+end
+
+-- 조건이 참이 될 때까지 돌린다. 시간 안에 참이 되지 않으면 false.
+function Sim:runUntil(predicate, timeout)
+	local deadline = self.sched.now + (timeout or 30)
+	while self.sched.now < deadline do
+		if predicate() then
+			return true
+		end
+		self.sched:step(self.dt)
+	end
+	return predicate()
+end
+
+function Sim:removeClient(client)
+	local engine = self.engine
+	local server = self.server
+	engine:fire(server.dm:GetService("Players"), "PlayerRemoving", engine:wrap(client.serverPlayer))
+	self.sched:flushDeferred()
+	client.serverPlayer.Parent = nil
+	if client.serverCharacter then
+		client.serverCharacter.Parent = nil
+	end
+	client.world.connected = false
+	client.world.running = false
+	server.clientOfPlayer[client.serverPlayer] = nil
+end
+
+-- 서버 종료: 남은 플레이어가 나가고, BindToClose 로 걸어 둔 함수가 끝날 때까지 기다린다.
+function Sim:shutdownServer()
+	local server = self.server
+	for _, client in self.clients do
+		if client.world.connected then
+			self:removeClient(client)
+		end
+	end
+	local pending = #server.closeCallbacks
+	for _, callback in server.closeCallbacks do
+		self.sched:spawn(function()
+			callback()
+			pending -= 1
+		end)
+	end
+	local finished = self:runUntil(function()
+		return pending == 0
+	end, 35)
+	server.running = false
+	return finished
+end
+
+function Sim:errors()
+	return self.sched.errors
+end
+
+----------------------------------------------------------------------------------------------------
+-- 클라이언트 한 명
+
+-- 로블록스가 터치 기기에서 만들어 주는 조작 화면(점프 버튼)을 흉내 낸다.
+-- 실제로는 캐릭터가 생긴 뒤에 나타나므로, 늦게 나타나는 경우도 시험할 수 있게 따로 부를 수 있다.
+function Client:addTouchGui()
+	local playerGui = self:gui()
+	local touchGui = R.Instance.new("ScreenGui")
+	touchGui.Name = "TouchGui"
+	local frame = R.Instance.new("Frame")
+	frame.Name = "TouchControlFrame"
+	frame.Size = R.UDim2.fromScale(1, 1)
+	frame.Parent = touchGui
+	local jump = R.Instance.new("ImageButton")
+	jump.Name = "JumpButton"
+	jump.Size = R.UDim2.fromOffset(70, 70)
+	jump.Position = R.UDim2.new(1, -95, 1, -90)
+	jump.Parent = frame
+	touchGui.Parent = playerGui
+	self.engine:fire(playerGui, "ChildAdded", self.engine:wrap(touchGui))
+	self.sim.sched:flushDeferred()
+	return jump
+end
+
+function Client:spawnCharacter(position)
+	local engine = self.engine
+	local server = self.sim.server
+	position = position or Vector3.new(0, 5, -44)
+	self.lastServerCFrame = nil
+
+	if self.serverCharacter then
+		self.serverCharacter.Parent = nil
+	end
+	if self.character then
+		self.character.Parent = nil
+	end
+
+	-- 실제 로블록스의 순서를 따른다: Character 지정 -> CharacterAdded -> (그 뒤에) Workspace 에 놓임.
+	-- 그래서 서버의 CharacterAdded 처리기가 돌 때 캐릭터는 아직 세계 밖에 있다.
+	-- (Lune 에서는 장소 밖의 인스턴스를 Character 로 가리키면 nil 로 읽힌다. 그래서 세계가 아닌
+	--  보관함(ServerStorage)에 잠깐 두어, "Character 는 정해졌지만 아직 세계 밖"인 상태를 만든다.)
+	self.serverCharacter = buildCharacter(self.name, position)
+	self.serverCharacter.Parent = server.dm:GetService("ServerStorage")
+	self.serverPlayer.Character = self.serverCharacter
+	engine:fire(self.serverPlayer, "CharacterAdded", engine:wrap(self.serverCharacter))
+	self.sim.sched:flushDeferred()
+	self.serverCharacter.Parent = server.dm:GetService("Workspace")
+
+	self.character = buildCharacter(self.name, position)
+	self.character.Parent = self.world.dm:GetService("Workspace")
+	self.player.Character = self.character
+	engine:fire(self.player, "CharacterAdded", engine:wrap(self.character))
+	self.sim.sched:flushDeferred()
+end
+
+function Client:startScripts()
+	local engine = self.engine
+	local world = self.world
+	local starter = world.dm:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts")
+	local playerScripts = self.player:FindFirstChildOfClass("PlayerScripts")
+	if starter then
+		for _, item in starter:GetChildren() do
+			item:Clone().Parent = playerScripts
+		end
+	end
+	world.running = true
+	for _, item in playerScripts:GetDescendants() do
+		if item.ClassName == "LocalScript" then
+			engine:runScript(world, item)
+		end
+	end
+end
+
+function Client:require(path)
+	return self.engine:requirePath(self.world, path)
+end
+
+function Client:state()
+	return self:require("ReplicatedStorage.Client.ClientState").get()
+end
+
+-- 발바닥이 (x, y, z) 에 오도록 캐릭터를 옮긴다(걸어가는 과정은 흉내 내지 않는다).
+function Client:standAt(x, y, z)
+	local root = self:root()
+	local cf = root.CFrame
+	root.CFrame = CFrame.new(x, y + 3.05, z) * (cf - cf.Position)
+end
+
+-- 발바닥의 자리.
+function Client:feet()
+	local p = self:root().CFrame.Position
+	return p.X, p.Y - 3, p.Z
+end
+
+function Client:root()
+	return self.character:FindFirstChild("HumanoidRootPart")
+end
+
+function Client:position()
+	return self:root().CFrame.Position
+end
+
+-- 캐릭터를 옮긴다(걸어가는 과정은 흉내 내지 않는다).
+function Client:moveTo(x, z)
+	local root = self:root()
+	local cf = root.CFrame
+	root.CFrame = CFrame.new(x, 3, z) * (cf - cf.Position)
+end
+
+-- 마우스가 가리키는 곳을 정한다. 카메라는 캐릭터 뒤쪽 위에 둔다.
+function Client:aimAt(target)
+	self.world.aimTarget = target
+	local position = self:position()
+	local back = Vector3.new(position.X - target.X, 0, position.Z - target.Z)
+	if back.Magnitude < 0.01 then
+		back = Vector3.new(0, 0, 1)
+	end
+	local camera = self.world.dm:GetService("Workspace").CurrentCamera
+	local from = position + back.Unit * 12 + Vector3.new(0, 7, 0)
+	camera.CFrame = CFrame.lookAt(from, target)
+end
+
+-- 키가 아닌 입력(마우스, 터치)의 KeyCode. 로블록스에서는 값이 0인 항목이다.
+local NO_KEY
+for _, item in Enum.KeyCode:GetEnumItems() do
+	if item.Value == 0 then
+		NO_KEY = item
+	end
+end
+
+function Client:input(userInputType, keyCode, state)
+	local input = R.Instance.new("InputObject")
+	input.UserInputType = userInputType
+	input.KeyCode = keyCode or NO_KEY
+	input.UserInputState = state or Enum.UserInputState.Begin
+	return input
+end
+
+function Client:fireInput(name, input, processed)
+	local service = self.world.dm:GetService("UserInputService")
+	self.engine:fire(service, name, self.engine:wrap(input), processed == true)
+	self.sim.sched:flushDeferred()
+end
+
+function Client:mouseDown(processed)
+	self.inputs.mouse = self:input(Enum.UserInputType.MouseButton1)
+	self:fireInput("InputBegan", self.inputs.mouse, processed)
+end
+
+function Client:mouseUp()
+	local input = self.inputs.mouse or self:input(Enum.UserInputType.MouseButton1)
+	self.inputs.mouse = nil
+	self:fireInput("InputEnded", input, false)
+end
+
+function Client:keyPress(keyCode, processed)
+	local userInputType = if string.sub(keyCode.Name, 1, 6) == "Button" then Enum.UserInputType.Gamepad1 else Enum.UserInputType.Keyboard
+	local input = self:input(userInputType, keyCode)
+	self:fireInput("InputBegan", input, processed)
+	self:fireInput("InputEnded", input, false)
+end
+
+function Client:keyDown(keyCode)
+	local userInputType = if string.sub(keyCode.Name, 1, 6) == "Button" then Enum.UserInputType.Gamepad1 else Enum.UserInputType.Keyboard
+	local input = self:input(userInputType, keyCode)
+	self.inputs[keyCode.Name] = input
+	self:fireInput("InputBegan", input, false)
+end
+
+function Client:keyUp(keyCode)
+	local input = self.inputs[keyCode.Name]
+	self.inputs[keyCode.Name] = nil
+	if input then
+		self:fireInput("InputEnded", input, false)
+	end
+end
+
+-- 화면의 버튼을 손가락으로 누른다/뗀다.
+function Client:touchDown(button)
+	local input = self:input(Enum.UserInputType.Touch)
+	self.inputs.touch = input
+	self.engine:fire(button, "InputBegan", self.engine:wrap(input))
+	self:fireInput("InputBegan", input, true)
+end
+
+function Client:touchUp()
+	local input = self.inputs.touch
+	self.inputs.touch = nil
+	if input then
+		input.UserInputState = Enum.UserInputState.End
+		self:fireInput("InputEnded", input, true)
+		self:fireInput("TouchEnded", input, true)
+	end
+end
+
+-- 다른 곳에서 누르기 시작한 손가락이 버튼 위로 미끄러져 들어온다(화면을 돌리던 손가락 등).
+-- 실제 로블록스는 이때도 그 버튼의 InputBegan 을 울린다. 다만 입력 상태가 "시작"이 아니라 "바뀜"이다.
+function Client:touchSlideOnto(button)
+	local input = self:input(Enum.UserInputType.Touch, nil, Enum.UserInputState.Change)
+	self.inputs.slide = input
+	self.engine:fire(button, "InputBegan", self.engine:wrap(input))
+	self.sim.sched:flushDeferred()
+	return input
+end
+
+function Client:touchSlideUp()
+	local input = self.inputs.slide
+	self.inputs.slide = nil
+	if input then
+		input.UserInputState = Enum.UserInputState.End
+		self:fireInput("InputEnded", input, false)
+		self:fireInput("TouchEnded", input, false)
+	end
+end
+
+-- 게임패드의 버튼을 누르고 있다/뗀다. 누름 신호는 울리지 않는다(물어봐야만 알 수 있는 경우).
+function Client:padHold(keyCode, down)
+	self.world.input.GamepadEnabled = true
+	self.world.padDown[keyCode.Name] = down or nil
+end
+
+-- 로블록스가 골라 주는 "주로 쓰는 조작 장치"가 바뀐다.
+function Client:setPreferredInput(item)
+	self.world.preferredInput = item
+	local service = self.world.dm:GetService("UserInputService")
+	self.engine:fire(service, "Changed:PreferredInput")
+	self.sim.sched:flushDeferred()
+end
+
+-- 로블록스 메뉴(Esc)를 연다.
+function Client:openRobloxMenu()
+	self.world.menuOpen = true
+	local service = self.world.dm:GetService("GuiService")
+	self.engine:fire(service, "MenuOpened")
+	self.sim.sched:flushDeferred()
+end
+
+function Client:closeRobloxMenu()
+	self.world.menuOpen = false
+end
+
+function Client:gui()
+	return self.player:FindFirstChildOfClass("PlayerGui")
+end
+
+-- "ArrowHud.Root.Target.Title" 같은 경로로 화면 요소를 찾는다.
+function Client:find(path)
+	local current = self:gui()
+	for _, name in string.split(path, ".") do
+		current = current and current:FindFirstChild(name)
+		if not current then
+			return nil
+		end
+	end
+	return current
+end
+
+function Client:text(path)
+	local item = self:find(path)
+	assert(item, "화면에 없는 요소: " .. path)
+	return item.Text
+end
+
+-- 지금 눌러질 수 있는 상태인가(자신과 조상이 모두 보이고, 버튼이 켜져 있다).
+function Client:clickable(button)
+	if not button.Active then
+		return false
+	end
+	local current = button
+	while current do
+		if Engine.isA(current.ClassName, "GuiObject") and not current.Visible then
+			return false
+		end
+		if Engine.isA(current.ClassName, "LayerCollector") and not current.Enabled then
+			return false
+		end
+		current = current.Parent
+	end
+	return true
+end
+
+-- 버튼을 누른다. 눌러질 수 없는 상태면 아무 일도 없고 false 를 돌려준다.
+function Client:click(pathOrButton)
+	local button = if type(pathOrButton) == "string" then self:find(pathOrButton) else pathOrButton
+	assert(button, "화면에 없는 버튼: " .. tostring(pathOrButton))
+	if not self:clickable(button) then
+		return false
+	end
+	local input = self:input(Enum.UserInputType.MouseButton1)
+	self.engine:fire(button, "Activated", self.engine:wrap(input), 1)
+	self.sim.sched:flushDeferred()
+	return true
+end
+
+-- 화면에 보이는(조상까지 모두 Visible) 글자들을 모은다. 시험에서 "이 글자가 떠 있는가"를 볼 때 쓴다.
+function Client:visibleTexts()
+	local texts = {}
+	for _, item in self:gui():GetDescendants() do
+		if (item.ClassName == "TextLabel" or item.ClassName == "TextButton") and item.Text ~= "" then
+			local shown = true
+			local current = item
+			while current and shown do
+				if Engine.isA(current.ClassName, "GuiObject") and not current.Visible then
+					shown = false
+				end
+				current = current.Parent
+			end
+			if shown then
+				table.insert(texts, item.Text)
+			end
+		end
+	end
+	return texts
+end
+
+function Client:sees(fragment)
+	for _, text in self:visibleTexts() do
+		if string.find(text, fragment, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+Sim.Engine = Engine
+Sim.R = R
+
+return Sim

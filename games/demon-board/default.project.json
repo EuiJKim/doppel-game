@@ -1,0 +1,53 @@
+{
+	"name": "DemonBoard",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": {
+				"$path": "src/shared"
+			},
+			"Client": {
+				"$path": "src/client"
+			},
+			"Remotes": {
+				"$className": "Folder",
+				"Ready": { "$className": "RemoteEvent" },
+				"Cmd": { "$className": "RemoteEvent" },
+				"Sync": { "$className": "RemoteEvent" },
+				"Snapshot": { "$className": "RemoteEvent" },
+				"Tick": { "$className": "RemoteEvent" },
+				"Notice": { "$className": "RemoteEvent" }
+			}
+		},
+		"ServerScriptService": {
+			"Server": {
+				"$path": "src/server"
+			}
+		},
+		"Lighting": {
+			"$properties": {
+				"LightingStyle": "Realistic",
+				"PrioritizeLightingQuality": true
+			}
+		},
+		"StarterPlayer": {
+			"$properties": {
+				"CharacterUseJumpPower": false,
+				"CharacterJumpHeight": 7.2,
+				"CharacterWalkSpeed": 16,
+				"DevTouchMovementMode": "Scriptable"
+			},
+			"StarterPlayerScripts": {
+				"DemonClient": {
+					"$path": "src/loader/DemonClient.client.luau"
+				}
+			}
+		},
+		"Workspace": {
+			"$properties": {
+				"StreamingEnabled": false,
+				"Gravity": 196.2
+			}
+		}
+	}
+}
