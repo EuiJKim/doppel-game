@@ -1,0 +1,3 @@
+tools/.cache/
+build/*.tmp
+build/*.log
