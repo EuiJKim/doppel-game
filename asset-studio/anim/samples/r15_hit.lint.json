@@ -1,0 +1,16 @@
+{
+ "name": "r15_hit",
+ "score": 100,
+ "issues": [],
+ "metrics": {
+  "frames": 16,
+  "length": 0.5,
+  "fps": 30.0,
+  "limit_violations": 0,
+  "max_step_deg": 30.2,
+  "peakRatio": 2.241,
+  "silhouette": 0.8,
+  "silhouette_frame": 4,
+  "silhouette_view": "front"
+ }
+}

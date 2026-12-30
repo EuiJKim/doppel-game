@@ -1,0 +1,842 @@
+{
+ "format": "doppel-rig",
+ "version": 1,
+ "name": "quadruped",
+ "units": "studs",
+ "forward": "-Z",
+ "up": "+Y",
+ "description": "네 발 짐승(늑대 크기). 앞다리는 front_* 역할, 뒷다리는 다리 역할.",
+ "joints": [
+  {
+   "name": "Root",
+   "parent": null,
+   "offset": [
+    0.0,
+    3.0,
+    1.6
+   ],
+   "role": "hips",
+   "side": "C",
+   "part": "Hips",
+   "box": {
+    "size": [
+     1.6,
+     1.5,
+     1.8
+    ],
+    "center": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "Spine",
+   "parent": "Root",
+   "offset": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "role": "spine",
+   "side": "C",
+   "part": "Belly",
+   "limits": {
+    "x": [
+     -60,
+     45
+    ],
+    "y": [
+     -50,
+     50
+    ],
+    "z": [
+     -40,
+     40
+    ]
+   },
+   "box": {
+    "size": [
+     1.7,
+     1.6,
+     1.8
+    ],
+    "center": [
+     0.0,
+     0.0,
+     -0.8
+    ]
+   }
+  },
+  {
+   "name": "Chest",
+   "parent": "Spine",
+   "offset": [
+    0.0,
+    0.0,
+    -1.6
+   ],
+   "role": "chest",
+   "side": "C",
+   "part": "Chest",
+   "limits": {
+    "x": [
+     -60,
+     45
+    ],
+    "y": [
+     -50,
+     50
+    ],
+    "z": [
+     -40,
+     40
+    ]
+   },
+   "box": {
+    "size": [
+     1.9,
+     1.8,
+     1.6
+    ],
+    "center": [
+     0.0,
+     0.0,
+     -0.5
+    ]
+   }
+  },
+  {
+   "name": "Neck",
+   "parent": "Chest",
+   "offset": [
+    0.0,
+    0.5,
+    -1.1
+   ],
+   "role": "neck",
+   "side": "C",
+   "part": "NeckPart",
+   "limits": {
+    "x": [
+     -60,
+     60
+    ],
+    "y": [
+     -80,
+     80
+    ],
+    "z": [
+     -45,
+     45
+    ]
+   },
+   "box": {
+    "size": [
+     1.0,
+     1.0,
+     1.4
+    ],
+    "center": [
+     0.0,
+     0.3,
+     -0.5
+    ]
+   }
+  },
+  {
+   "name": "Head",
+   "parent": "Neck",
+   "offset": [
+    0.0,
+    0.7,
+    -1.0
+   ],
+   "role": "head",
+   "side": "C",
+   "part": "HeadPart",
+   "limits": {
+    "x": [
+     -60,
+     60
+    ],
+    "y": [
+     -80,
+     80
+    ],
+    "z": [
+     -45,
+     45
+    ]
+   },
+   "box": {
+    "size": [
+     1.2,
+     1.1,
+     1.6
+    ],
+    "center": [
+     0.0,
+     0.1,
+     -0.6
+    ]
+   },
+   "tip": [
+    0.0,
+    0.0,
+    -1.4
+   ]
+  },
+  {
+   "name": "Jaw",
+   "parent": "Head",
+   "offset": [
+    0.0,
+    -0.3,
+    -0.5
+   ],
+   "role": "jaw",
+   "side": "C",
+   "part": "JawPart",
+   "limits": {
+    "x": [
+     -5,
+     60
+    ],
+    "y": [
+     -10,
+     10
+    ],
+    "z": [
+     -10,
+     10
+    ]
+   },
+   "box": {
+    "size": [
+     0.9,
+     0.3,
+     1.1
+    ],
+    "center": [
+     0.0,
+     -0.1,
+     -0.5
+    ]
+   },
+   "tip": [
+    0.0,
+    0.0,
+    -1.0
+   ]
+  },
+  {
+   "name": "Tail1",
+   "parent": "Root",
+   "offset": [
+    0.0,
+    0.4,
+    0.9
+   ],
+   "role": "tail",
+   "side": "C",
+   "part": "TailA",
+   "limits": {
+    "x": [
+     -70,
+     70
+    ],
+    "y": [
+     -70,
+     70
+    ],
+    "z": [
+     -40,
+     40
+    ]
+   },
+   "box": {
+    "size": [
+     0.5,
+     0.5,
+     1.0
+    ],
+    "center": [
+     0.0,
+     0.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "name": "Tail2",
+   "parent": "Tail1",
+   "offset": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "role": "tail",
+   "side": "C",
+   "part": "TailB",
+   "limits": {
+    "x": [
+     -70,
+     70
+    ],
+    "y": [
+     -70,
+     70
+    ],
+    "z": [
+     -40,
+     40
+    ]
+   },
+   "box": {
+    "size": [
+     0.4,
+     0.4,
+     1.0
+    ],
+    "center": [
+     0.0,
+     0.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "name": "Tail3",
+   "parent": "Tail2",
+   "offset": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "role": "tail",
+   "side": "C",
+   "part": "TailC",
+   "limits": {
+    "x": [
+     -70,
+     70
+    ],
+    "y": [
+     -70,
+     70
+    ],
+    "z": [
+     -40,
+     40
+    ]
+   },
+   "box": {
+    "size": [
+     0.3,
+     0.3,
+     1.0
+    ],
+    "center": [
+     0.0,
+     0.0,
+     0.5
+    ]
+   },
+   "tip": [
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "FrontLeftShoulder",
+   "parent": "Chest",
+   "offset": [
+    -0.7,
+    -0.5,
+    -0.4
+   ],
+   "role": "front_upper_leg",
+   "side": "L",
+   "mirror": "FrontRightShoulder",
+   "part": "FrontLeftUpperLeg",
+   "limits": {
+    "x": [
+     -90,
+     90
+    ],
+    "y": [
+     -30,
+     30
+    ],
+    "z": [
+     -50,
+     35
+    ]
+   },
+   "box": {
+    "size": [
+     0.6,
+     1.4,
+     0.7
+    ],
+    "center": [
+     0.0,
+     -0.6,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "FrontLeftElbow",
+   "parent": "FrontLeftShoulder",
+   "offset": [
+    0.0,
+    -1.2,
+    0.0
+   ],
+   "role": "front_lower_leg",
+   "side": "L",
+   "mirror": "FrontRightElbow",
+   "part": "FrontLeftLowerLeg",
+   "limits": {
+    "x": [
+     -140,
+     140
+    ],
+    "y": [
+     -20,
+     20
+    ],
+    "z": [
+     -10,
+     10
+    ]
+   },
+   "box": {
+    "size": [
+     0.5,
+     1.2,
+     0.5
+    ],
+    "center": [
+     0.0,
+     -0.55,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "FrontLeftWrist",
+   "parent": "FrontLeftElbow",
+   "offset": [
+    0.0,
+    -1.1,
+    0.0
+   ],
+   "role": "front_foot",
+   "side": "L",
+   "mirror": "FrontRightWrist",
+   "part": "FrontLeftPaw",
+   "limits": {
+    "x": [
+     -90,
+     90
+    ],
+    "y": [
+     -35,
+     35
+    ],
+    "z": [
+     -35,
+     35
+    ]
+   },
+   "box": {
+    "size": [
+     0.6,
+     0.2,
+     0.8
+    ],
+    "center": [
+     0.0,
+     -0.1,
+     -0.1
+    ]
+   },
+   "tip": [
+    0.0,
+    -0.1,
+    -0.4
+   ]
+  },
+  {
+   "name": "BackLeftHip",
+   "parent": "Root",
+   "offset": [
+    -0.7,
+    -0.5,
+    0.3
+   ],
+   "role": "upper_leg",
+   "side": "L",
+   "mirror": "BackRightHip",
+   "part": "BackLeftUpperLeg",
+   "limits": {
+    "x": [
+     -50,
+     130
+    ],
+    "y": [
+     -50,
+     50
+    ],
+    "z": [
+     -70,
+     35
+    ]
+   },
+   "box": {
+    "size": [
+     0.6,
+     1.4,
+     0.8
+    ],
+    "center": [
+     0.0,
+     -0.6,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "BackLeftKnee",
+   "parent": "BackLeftHip",
+   "offset": [
+    0.0,
+    -1.2,
+    0.0
+   ],
+   "role": "lower_leg",
+   "side": "L",
+   "mirror": "BackRightKnee",
+   "part": "BackLeftLowerLeg",
+   "limits": {
+    "x": [
+     -155,
+     5
+    ],
+    "y": [
+     -25,
+     25
+    ],
+    "z": [
+     -22,
+     22
+    ]
+   },
+   "box": {
+    "size": [
+     0.5,
+     1.2,
+     0.5
+    ],
+    "center": [
+     0.0,
+     -0.55,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "BackLeftAnkle",
+   "parent": "BackLeftKnee",
+   "offset": [
+    0.0,
+    -1.1,
+    0.0
+   ],
+   "role": "foot",
+   "side": "L",
+   "mirror": "BackRightAnkle",
+   "part": "BackLeftPaw",
+   "limits": {
+    "x": [
+     -65,
+     65
+    ],
+    "y": [
+     -35,
+     35
+    ],
+    "z": [
+     -35,
+     35
+    ]
+   },
+   "box": {
+    "size": [
+     0.6,
+     0.2,
+     0.8
+    ],
+    "center": [
+     0.0,
+     -0.1,
+     -0.1
+    ]
+   },
+   "tip": [
+    0.0,
+    -0.1,
+    -0.4
+   ]
+  },
+  {
+   "name": "FrontRightShoulder",
+   "parent": "Chest",
+   "offset": [
+    0.7,
+    -0.5,
+    -0.4
+   ],
+   "role": "front_upper_leg",
+   "side": "R",
+   "mirror": "FrontLeftShoulder",
+   "part": "FrontRightUpperLeg",
+   "limits": {
+    "x": [
+     -90,
+     90
+    ],
+    "y": [
+     -30,
+     30
+    ],
+    "z": [
+     -35,
+     50
+    ]
+   },
+   "box": {
+    "size": [
+     0.6,
+     1.4,
+     0.7
+    ],
+    "center": [
+     0.0,
+     -0.6,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "FrontRightElbow",
+   "parent": "FrontRightShoulder",
+   "offset": [
+    0.0,
+    -1.2,
+    0.0
+   ],
+   "role": "front_lower_leg",
+   "side": "R",
+   "mirror": "FrontLeftElbow",
+   "part": "FrontRightLowerLeg",
+   "limits": {
+    "x": [
+     -140,
+     140
+    ],
+    "y": [
+     -20,
+     20
+    ],
+    "z": [
+     -10,
+     10
+    ]
+   },
+   "box": {
+    "size": [
+     0.5,
+     1.2,
+     0.5
+    ],
+    "center": [
+     0.0,
+     -0.55,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "FrontRightWrist",
+   "parent": "FrontRightElbow",
+   "offset": [
+    0.0,
+    -1.1,
+    0.0
+   ],
+   "role": "front_foot",
+   "side": "R",
+   "mirror": "FrontLeftWrist",
+   "part": "FrontRightPaw",
+   "limits": {
+    "x": [
+     -90,
+     90
+    ],
+    "y": [
+     -35,
+     35
+    ],
+    "z": [
+     -35,
+     35
+    ]
+   },
+   "box": {
+    "size": [
+     0.6,
+     0.2,
+     0.8
+    ],
+    "center": [
+     0.0,
+     -0.1,
+     -0.1
+    ]
+   },
+   "tip": [
+    0.0,
+    -0.1,
+    -0.4
+   ]
+  },
+  {
+   "name": "BackRightHip",
+   "parent": "Root",
+   "offset": [
+    0.7,
+    -0.5,
+    0.3
+   ],
+   "role": "upper_leg",
+   "side": "R",
+   "mirror": "BackLeftHip",
+   "part": "BackRightUpperLeg",
+   "limits": {
+    "x": [
+     -50,
+     130
+    ],
+    "y": [
+     -50,
+     50
+    ],
+    "z": [
+     -35,
+     70
+    ]
+   },
+   "box": {
+    "size": [
+     0.6,
+     1.4,
+     0.8
+    ],
+    "center": [
+     0.0,
+     -0.6,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "BackRightKnee",
+   "parent": "BackRightHip",
+   "offset": [
+    0.0,
+    -1.2,
+    0.0
+   ],
+   "role": "lower_leg",
+   "side": "R",
+   "mirror": "BackLeftKnee",
+   "part": "BackRightLowerLeg",
+   "limits": {
+    "x": [
+     -155,
+     5
+    ],
+    "y": [
+     -25,
+     25
+    ],
+    "z": [
+     -22,
+     22
+    ]
+   },
+   "box": {
+    "size": [
+     0.5,
+     1.2,
+     0.5
+    ],
+    "center": [
+     0.0,
+     -0.55,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "BackRightAnkle",
+   "parent": "BackRightKnee",
+   "offset": [
+    0.0,
+    -1.1,
+    0.0
+   ],
+   "role": "foot",
+   "side": "R",
+   "mirror": "BackLeftAnkle",
+   "part": "BackRightPaw",
+   "limits": {
+    "x": [
+     -65,
+     65
+    ],
+    "y": [
+     -35,
+     35
+    ],
+    "z": [
+     -35,
+     35
+    ]
+   },
+   "box": {
+    "size": [
+     0.6,
+     0.2,
+     0.8
+    ],
+    "center": [
+     0.0,
+     -0.1,
+     -0.1
+    ]
+   },
+   "tip": [
+    0.0,
+    -0.1,
+    -0.4
+   ]
+  }
+ ]
+}

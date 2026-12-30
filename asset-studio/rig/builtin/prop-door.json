@@ -1,0 +1,78 @@
+{
+ "format": "doppel-rig",
+ "version": 1,
+ "name": "prop-door",
+ "units": "studs",
+ "forward": "-Z",
+ "up": "+Y",
+ "description": "문. Hinge 가 Y 축으로 돈다.",
+ "joints": [
+  {
+   "name": "Frame",
+   "parent": null,
+   "offset": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "role": "prop_base",
+   "side": "C",
+   "part": "Frame",
+   "box": {
+    "size": [
+     4.6,
+     7.4,
+     0.5
+    ],
+    "center": [
+     0.0,
+     3.7,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "Hinge",
+   "parent": "Frame",
+   "offset": [
+    -2.0,
+    0.0,
+    0.0
+   ],
+   "role": "prop",
+   "side": "C",
+   "part": "Door",
+   "limits": {
+    "x": [
+     0,
+     0
+    ],
+    "y": [
+     -110,
+     110
+    ],
+    "z": [
+     0,
+     0
+    ]
+   },
+   "box": {
+    "size": [
+     4.0,
+     7.0,
+     0.3
+    ],
+    "center": [
+     2.0,
+     3.5,
+     0.0
+    ]
+   },
+   "tip": [
+    4.0,
+    0.0,
+    0.0
+   ]
+  }
+ ]
+}

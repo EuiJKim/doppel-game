@@ -1,0 +1,42 @@
+{
+ "name": "boss_slam",
+ "score": 91,
+ "issues": [
+  {
+   "rule": "joint_limit",
+   "severity": "info",
+   "message": "관절 한계를 넘는다: Jaw.x +2°",
+   "value": 2.2547
+  },
+  {
+   "rule": "twinning",
+   "severity": "info",
+   "message": "두 팔이 0.43초 동안 똑같이 움직인다. 한쪽을 몇 도 틀거나 몇 프레임 늦춘다.",
+   "value": 0.4333
+  },
+  {
+   "rule": "no_follow",
+   "severity": "info",
+   "message": "끝 관절(RightWrist)의 최고 속도가 몸통보다 0.03초 먼저 온다. 몸통이 먼저 움직이고 끝이 따라와야 한다.",
+   "value": -0.0333
+  }
+ ],
+ "metrics": {
+  "frames": 94,
+  "length": 3.1,
+  "fps": 30.0,
+  "limit_violations": 1,
+  "max_step_deg": 60.25,
+  "peakRatio": 4.409,
+  "antiRatio": 0.207,
+  "antiTime": 0.097,
+  "windup": 0.985,
+  "active": 0.436,
+  "twin_time": 0.433,
+  "effector_lag": -0.033,
+  "arc_ratio": 10.2279,
+  "silhouette": 0.777,
+  "silhouette_frame": 31,
+  "silhouette_view": "front"
+ }
+}

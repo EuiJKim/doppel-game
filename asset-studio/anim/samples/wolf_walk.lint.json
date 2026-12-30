@@ -1,0 +1,19 @@
+{
+ "name": "wolf_walk",
+ "score": 100,
+ "issues": [],
+ "metrics": {
+  "frames": 21,
+  "length": 0.6667,
+  "fps": 30.0,
+  "loop_pose_deg": 0.0,
+  "loop_vel_ratio": 0.6745,
+  "limit_violations": 0,
+  "foot_slide": 0.0,
+  "max_step_deg": 24.64,
+  "peakRatio": 3.126,
+  "silhouette": 0.889,
+  "silhouette_frame": 9,
+  "silhouette_view": "side"
+ }
+}

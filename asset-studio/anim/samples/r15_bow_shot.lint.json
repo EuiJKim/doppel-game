@@ -1,0 +1,30 @@
+{
+ "name": "r15_bow_shot",
+ "score": 97,
+ "issues": [
+  {
+   "rule": "joint_limit",
+   "severity": "info",
+   "message": "관절 한계를 넘는다: RightShoulder.y +12°",
+   "value": 11.879
+  }
+ ],
+ "metrics": {
+  "frames": 46,
+  "length": 1.5,
+  "fps": 30.0,
+  "limit_violations": 1,
+  "max_step_deg": 62.0,
+  "peakRatio": 3.188,
+  "antiRatio": 0.081,
+  "antiTime": 0.067,
+  "windup": 0.8,
+  "active": 0.07,
+  "twin_time": 0.067,
+  "effector_lag": 0.0,
+  "arc_ratio": 1.2664,
+  "silhouette": 0.741,
+  "silhouette_frame": 31,
+  "silhouette_view": "side"
+ }
+}

@@ -1,0 +1,34 @@
+{
+ "name": "boss_roar",
+ "score": 94,
+ "issues": [
+  {
+   "rule": "joint_limit",
+   "severity": "info",
+   "message": "관절 한계를 넘는다: Jaw.x +11°",
+   "value": 11.2
+  },
+  {
+   "rule": "twinning",
+   "severity": "info",
+   "message": "두 팔이 0.43초 동안 똑같이 움직인다. 한쪽을 몇 도 틀거나 몇 프레임 늦춘다.",
+   "value": 0.4333
+  }
+ ],
+ "metrics": {
+  "frames": 110,
+  "length": 3.6333,
+  "fps": 30.0,
+  "limit_violations": 1,
+  "max_step_deg": 38.55,
+  "peakRatio": 6.913,
+  "antiRatio": 0.473,
+  "antiTime": 0.211,
+  "windup": 1.123,
+  "active": 1.604,
+  "twin_time": 0.433,
+  "silhouette": 0.882,
+  "silhouette_frame": 30,
+  "silhouette_view": "front"
+ }
+}

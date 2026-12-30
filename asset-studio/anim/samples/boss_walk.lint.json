@@ -1,0 +1,19 @@
+{
+ "name": "boss_walk",
+ "score": 100,
+ "issues": [],
+ "metrics": {
+  "frames": 43,
+  "length": 1.4,
+  "fps": 30.0,
+  "loop_pose_deg": 0.0,
+  "loop_vel_ratio": 0.9673,
+  "limit_violations": 0,
+  "foot_slide": 0.0,
+  "max_step_deg": 10.52,
+  "peakRatio": 2.896,
+  "silhouette": 0.822,
+  "silhouette_frame": 24,
+  "silhouette_view": "front"
+ }
+}

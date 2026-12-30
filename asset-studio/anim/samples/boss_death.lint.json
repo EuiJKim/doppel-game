@@ -1,0 +1,23 @@
+{
+ "name": "boss_death",
+ "score": 97,
+ "issues": [
+  {
+   "rule": "joint_limit",
+   "severity": "info",
+   "message": "관절 한계를 넘는다: Jaw.x +7°",
+   "value": 7.3302
+  }
+ ],
+ "metrics": {
+  "frames": 81,
+  "length": 2.6667,
+  "fps": 30.0,
+  "limit_violations": 1,
+  "max_step_deg": 20.04,
+  "peakRatio": 3.309,
+  "silhouette": 0.556,
+  "silhouette_frame": 46,
+  "silhouette_view": "side"
+ }
+}
