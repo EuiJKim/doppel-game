@@ -1,0 +1,45 @@
+{
+	"name": "TrapRing",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": {
+				"$path": "src/shared"
+			},
+			"Client": {
+				"$path": "src/client"
+			},
+			"Remotes": {
+				"$className": "Folder",
+				"Ready": { "$className": "RemoteEvent" },
+				"Report": { "$className": "RemoteEvent" },
+				"Again": { "$className": "RemoteEvent" },
+				"State": { "$className": "RemoteEvent" },
+				"Event": { "$className": "RemoteEvent" }
+			}
+		},
+		"ServerScriptService": {
+			"Server": {
+				"$path": "src/server"
+			}
+		},
+		"StarterPlayer": {
+			"$properties": {
+				"CharacterUseJumpPower": false,
+				"CharacterJumpHeight": 7.2,
+				"CharacterWalkSpeed": 16
+			},
+			"StarterPlayerScripts": {
+				"TrapRingClient": {
+					"$path": "src/loader/TrapRingClient.client.luau"
+				}
+			}
+		},
+		"Workspace": {
+			"$properties": {
+				"StreamingEnabled": false,
+				"Gravity": 196.2
+			}
+		}
+	}
+}
