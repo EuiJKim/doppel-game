@@ -128,7 +128,7 @@ local function remain(me)
 	local count = (1 - (1 - special.chance) ^ left) / special.chance
 	local seconds = count * killTime(me, m.Formulas.bossHp(stage, false))
 	if not me.profile.gates[slot] then
-		seconds += killTime(me, m.Formulas.stageDef(stage).gateHp)
+		seconds += killTime(me, m.Formulas.stageDef(stage).gateHp / m.Rules.gateCrack(me.profile, stage))
 	end
 	return seconds
 end
@@ -394,7 +394,8 @@ local function step(me)
 	if profile.gates[slot] then
 		damage, seconds = bite(me, session.bossHp[slot], hp, def.armorCells)
 	else
-		damage, seconds = bite(me, session.gateHp[slot], hp, def.gateCells)
+		local crack = m.Rules.gateCrack(profile, stage)
+		damage, seconds = bite(me, session.gateHp[slot] / crack, hp / crack, def.gateCells)
 	end
 	me.gift = 0
 	if golden and clock(me) + seconds > session.goldenEnd[slot] then

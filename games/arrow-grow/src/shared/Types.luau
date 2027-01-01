@@ -72,6 +72,7 @@ export type Profile = {
 	tierEnh: number,
 	tierMats: number,
 	tierPity: number,
+	tierAt: number, -- 그 화살을 얻었을 때, 이번 판에 쏜 시간(초)
 	tierGate: number, -- 10번 자리에서 이번 판에 문을 부순 가장 높은 성 번호. 없으면 0
 	deepKills: number, -- 11번 이상 성에서 잡은 보스 수
 	tailPity: number, -- 화살과 따로 굴리는 꼬리를 못 얻은 횟수. 꼬리처럼 환생해도 남는다

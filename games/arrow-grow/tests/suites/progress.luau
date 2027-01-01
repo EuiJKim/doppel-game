@@ -107,6 +107,109 @@ test("하루 30분인 사람도 30일째까지 기록을 세우고, 새 일이 �
 	t.ok(Journey.percentile(later, 0.99) <= 900, string.format("그 뒤 99%%가 15분 안(%.0f초)", Journey.percentile(later, 0.99)))
 end, 12)
 
+test("하루 120분인 사람도 7일 뒤 빈틈 99%가 12분, 가장 긴 것이 20분 안이고, 첫날은 10분 안", function(t)
+	local list = crowd(modules(t), 12, 120, 30)
+	local first, later = {}, {}
+	for _, me in list do
+		for _, gap in Journey.gaps(me.big, 0, 7200) do
+			table.insert(first, gap / 60)
+		end
+		for _, gap in Journey.gaps(me.big, 7 * 7200, 30 * 7200) do
+			table.insert(later, gap / 60)
+		end
+	end
+	local p = Journey.percentile
+	print(
+		string.format(
+			"        첫날 가장 긴 것 %.1f분 · 7일 뒤 99%% %.1f분, 가장 긴 것 %.1f분",
+			p(first, 1),
+			p(later, 0.99),
+			p(later, 1)
+		)
+	)
+	t.ok(p(first, 1) <= 10, string.format("첫날 %.1f분", p(first, 1)))
+	t.ok(p(later, 0.99) <= 12, string.format("99%% %.1f분", p(later, 0.99)))
+	t.ok(p(later, 1) <= 20, string.format("가장 긴 것 %.1f분", p(later, 1)))
+end, 60)
+
+test("깊은 번호에서 9분을 쏘았으면 다음 보스가 꼭 주고, 그 시각은 저장된다", function(t)
+	local m = modules(t)
+	local Rules, Profile, patience = m.Rules, m.Profile, m.Config.Deep.patience
+	local function never()
+		return 0.9999
+	end
+	local function at(seconds)
+		local p = Profile.new()
+		for i = 1, 10 do
+			p.owned[i] = true
+		end
+		p.tier, p.equipped, p.best, p.tierAt = 20, 20, 20, 100
+		p.paceNow[#p.paceNow] = 100 + seconds
+		return p
+	end
+	t.eq(Rules.rollLoot(at(patience - 1), 20, never).arrow, 0, "아직")
+	local p = at(patience)
+	local loot = Rules.rollLoot(p, 20, never)
+	t.eq({ loot.arrow, loot.guaranteed }, { 21, true }, "꼭 준다")
+	t.eq(p.tierAt, 100 + patience, "새 번호부터 다시 센다")
+	t.eq(Rules.rollLoot(p, 21, never).arrow, 0, "바로 또 주지는 않는다")
+	t.eq(Rules.rollLoot(at(patience), 19, never).arrow, 0, "지나온 번호에서는 아니다")
+	t.eq(Profile.sanitize(Profile.pack(p)).tierAt, 100 + patience, "저장된다")
+	local old = Profile.pack(at(300))
+	old.tierAt = nil
+	t.eq(Profile.sanitize(old).tierAt, 400, "옛 저장은 지금부터 센다")
+	for _, bad in { -5, 1e9, "x", 0 / 0 } do
+		old.tierAt = bad
+		local read = Profile.sanitize(old).tierAt
+		t.ok(read >= 0 and read <= 400, "이상한 값: " .. tostring(bad))
+	end
+	p.wear, p.best = 1e6, 40
+	t.eq((Rules.rebirth(p, Rules.newSession(p), 1)), true, "환생")
+	t.eq(p.tierAt, 0, "새 판은 0부터")
+end)
+
+test("환생한 뒤 첫 성문은 10초면 부서지고, 골드는 그대로다. 그다음 문은 보통 문이다", function(t)
+	local m = modules(t)
+	local Rules, F = m.Rules, m.Formulas
+	-- 30일째의 사람처럼: 최고 62번, 시작 화살 47번, 골드 0
+	local function fresh()
+		local p = m.Profile.new()
+		for i = 1, 10 do
+			p.owned[i] = true
+		end
+		p.rebirths, p.best, p.tier, p.equipped, p.starLv.power = 160, 62, 47, 47, 40
+		p.speedLv = 24
+		return p
+	end
+	local p = fresh()
+	local s = Rules.newSession(p)
+	s.charge, s.greeted = -1e9, 1e9
+	local plain = F.stageDef(47).gateHp / F.dps(p)
+	t.ok(plain > 600, string.format("보통 문이면 %.0f초 걸린다", plain))
+	local now, shots, gold = 1e9, 0, 0
+	local result
+	repeat
+		now += 1 / F.attackSpeed(p.speedLv)
+		result = Rules.resolveShot(p, s, 10, function()
+			return 0.9999
+		end, now)
+		s.charge = -1e9
+		shots += 1
+		gold += result.gold
+		t.ok(result.damage <= F.shotDamage(p) * F.forks(47, false, 160) + 1, "피해 숫자는 부풀리지 않는다")
+	until result.flag or shots > 2000
+	t.between(shots / F.attackSpeed(p.speedLv), 3, 11, "부수는 데 든 초")
+	t.ok(gold >= F.gateGold(47, F.goldScale(p)), "문의 골드를 다 받았다")
+	t.eq(Rules.gateCrack(p, 47), 1, "한 번뿐이다")
+	local first = fresh()
+	first.rebirths = 0
+	t.eq(Rules.gateCrack(first, 47), 1, "첫 판에는 없다")
+	t.eq(Rules.gateCrack(fresh(), 46), 1, "가장 높은 성에서만")
+	local early = m.Profile.new()
+	early.rebirths, early.starLv.power = 3, 20
+	t.eq(Rules.gateCrack(early, 1), 1, "이미 쉬운 문은 그대로다")
+end)
+
 test("환생을 일찍 하든 늦게 하든, 서툴든 잘하든 30일 결과가 비슷하다", function(t)
 	local m = modules(t)
 	local function best(options)

@@ -38,6 +38,11 @@ function Pace.tick(profile: Types.Profile, seconds: number)
 	profile.paceNow[CLOCK] += seconds
 end
 
+-- 이번 판에 쏜 시간(초).
+function Pace.seconds(profile: Types.Profile): number
+	return profile.paceNow[CLOCK]
+end
+
 local function mark(profile: Types.Profile, index: number)
 	if index < CLOCK and profile.paceNow[index] == 0 then
 		profile.paceNow[index] = math.max(1, math.floor(profile.paceNow[CLOCK]))

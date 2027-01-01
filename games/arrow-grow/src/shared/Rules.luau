@@ -208,6 +208,7 @@ local function grantArrow(profile: Profile, n: number)
 		profile.tierEnh = 0
 		profile.tierMats = 0
 		profile.tierPity = 0
+		profile.tierAt = Pace.seconds(profile)
 	end
 	profile.equipped = math.max(profile.equipped, n)
 	profile.best = math.max(profile.best, n)
@@ -293,6 +294,10 @@ function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden
 	loot.pityMax = special.pity
 	local streak = Rules.pityOf(profile, stageIndex) + 1
 	local guaranteed = special.pity > 0 and streak >= special.pity
+	if stageIndex > Config.TIERS and special.arrow > 0 then
+		-- 깊은 성은 시간으로도 보장한다. 보스 하나가 오래 버티는 번호에서도 새 화살이 끝없이 밀리지 않는다.
+		guaranteed = guaranteed or Pace.seconds(profile) - profile.tierAt >= Config.Deep.patience
+	end
 	local won = guaranteed or roll() < special.chance
 	if not won then
 		setPity(profile, stageIndex, streak)
@@ -414,6 +419,20 @@ local function openPlace(profile: Profile, session: Session, place: Types.Place)
 	end
 end
 
+-- 환생한 뒤의 첫 성문은 금이 가 있어 그만큼 더 깎인다(1 이면 보통 문).
+-- 높은 시작 화살로 떠나면 골드가 없어 힘을 못 올린 채 아주 단단한 문 앞에 서기 때문이다. 주는 골드는 그대로다.
+function Rules.gateCrack(profile: Profile, stageIndex: number): number
+	if profile.rebirths == 0 or stageIndex ~= Profile.bestOwned(profile) or profile.tierGate > 0 then
+		return 1
+	end
+	for _, broken in profile.gates do
+		if broken then
+			return 1
+		end
+	end
+	return math.max(1, Formulas.stageDef(stageIndex).gateHp / (Formulas.dps(profile) * Config.Rebirth.firstGate))
+end
+
 -- 지금 목표에 피해를 준다: 조각과 골드, 성문이 부서짐, 보스가 쓰러지고 새로 섬.
 local function strike(profile: Profile, session: Session, slot: number, result: ShotResult, damage: number, roll: Roll, now: number): Loot?
 	local stageIndex = result.stage
@@ -421,7 +440,8 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 	local scale = Formulas.goldScale(profile)
 	local golden = result.golden
 	local before = result.hp
-	local hp = math.max(0, before - damage)
+	local crack = if profile.gates[slot] then 1 else Rules.gateCrack(profile, stageIndex)
+	local hp = math.max(0, before - damage * crack)
 	result.damage = damage
 	result.hp = hp
 	result.flag = hp <= 0
@@ -1247,6 +1267,7 @@ function Rules.rebirth(profile: Profile, session: Session, now: number): (boolea
 	profile.tierEnh = 0
 	profile.tierMats = 0
 	profile.tierPity = 0
+	profile.tierAt = 0
 	profile.tierGate = 0
 	profile.equipped = 1
 	grantArrow(profile, Formulas.startArrow(profile))

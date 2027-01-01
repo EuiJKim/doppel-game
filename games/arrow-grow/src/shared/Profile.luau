@@ -51,6 +51,7 @@ function Profile.new(): Profile
 		tierEnh = 0,
 		tierMats = 0,
 		tierPity = 0,
+		tierAt = 0,
 		tierGate = 0,
 		deepKills = 0,
 		tailPity = 0,
@@ -224,6 +225,9 @@ function Profile.sanitize(raw: any): Profile
 	profile.autoFire = raw.autoFire == true
 	profile.pace = Pace.clean(raw.pace)
 	profile.paceNow = Pace.clean(raw.paceNow)
+	-- 옛 저장에는 없다: 지금부터 센다. 이번 판보다 뒤일 수는 없다.
+	local played = Pace.seconds(profile)
+	profile.tierAt = cleanInt(raw.tierAt, 0, played, played)
 	profile.frag = cleanInt(raw.frag, 0, MAX_COUNT, 0)
 	profile.crystals = cleanInt(raw.crystals, 0, MAX_COUNT, 0)
 	profile.blastLv = cleanInt(raw.blastLv, 0, MAX_LEVEL, 0)
@@ -302,6 +306,7 @@ function Profile.copy(profile: Profile): Profile
 		tierEnh = profile.tierEnh,
 		tierMats = profile.tierMats,
 		tierPity = profile.tierPity,
+		tierAt = math.floor(profile.tierAt),
 		tierGate = profile.tierGate,
 		deepKills = profile.deepKills,
 		tailPity = profile.tailPity,
