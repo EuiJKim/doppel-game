@@ -1,0 +1,224 @@
+--!strict
+-- 부서진 조각(파편). 미리 만든 파트를 돌려 쓰고, 물리 없이 포물선을 계산해 한꺼번에 옮긴다.
+-- 조각은 1.2초 안에 날아가 한 번 튕긴 뒤 땅에 남고, 모두 2.6초가 되면 땅속으로 가라앉아 사라진다.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local InputMode = require(script.Parent:WaitForChild("InputMode"))
+
+local DebrisPool = {}
+
+DebrisPool.FLY = 1.2
+DebrisPool.LIFE = 2.6 -- 바닥의 알림을 오래 덮지 않게 성(4초)보다 짧다
+DebrisPool.PARK = CFrame.new(0, -60, 0) -- 쉬는 파트를 섬 아래 보이지 않는 곳에 둔다
+
+local SINK = 0.5 -- 마지막에 가라앉는 시간
+local GRAVITY = 120
+local FIRST_LANDING = 0.8 -- 아무리 높은 곳이라도 이 안에 땅에 닿게 중력을 맞춘다
+local GROUND = 0.2
+
+type Piece = {
+	part: Part,
+	busy: boolean,
+	resting: boolean,
+	age: number,
+	-- 처음 자리와 속도
+	x: number,
+	y: number,
+	z: number,
+	vx: number,
+	vy: number,
+	vz: number,
+	gravity: number,
+	floor: number,
+	land: number, -- 처음 땅에 닿는 때
+	hop: number, -- 튕겨서 떠 있는 시간
+	turn: CFrame,
+	axis: Vector3,
+	spin: number,
+}
+
+local pieces: { Piece } = {}
+local cursor = 0
+local folder: Folder? = nil
+local parts: { BasePart } = {}
+local frames: { CFrame } = {}
+
+function DebrisPool.limits()
+	return if InputMode.get() == "touch" then Config.Draw.touch else Config.Draw.desktop
+end
+
+-- 돌려 쓰는 파트를 모아 두는 곳.
+function DebrisPool.folder(): Folder
+	local current = folder
+	if current and current.Parent then
+		return current
+	end
+	local made = Instance.new("Folder")
+	made.Name = "ArrowDebris"
+	made.Parent = Workspace
+	folder = made
+	table.clear(pieces)
+	cursor = 0
+	return made
+end
+
+-- 보이기만 하는 파트. 부딪히지 않고 조준선에도 걸리지 않는다.
+function DebrisPool.newPart(name: string): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.CFrame = DebrisPool.PARK
+	return part
+end
+
+-- 포물선 하나의 값을 정한다: 중력, 처음 닿는 때, 튕기는 시간.
+function DebrisPool.arc(y: number, vy: number, floor: number): (number, number, number)
+	local drop = math.max(0, y - floor)
+	local gravity = math.max(GRAVITY, 2 * (drop + math.max(0, vy) * FIRST_LANDING) / (FIRST_LANDING * FIRST_LANDING))
+	local land = (vy + math.sqrt(vy * vy + 2 * gravity * drop)) / gravity
+	return gravity, land, math.min(DebrisPool.FLY - FIRST_LANDING, land * 0.45)
+end
+
+-- 시각 t 에서의 높이와, 옆으로 간 거리를 셈하는 시간(튕긴 뒤에는 느려진다).
+function DebrisPool.at(y: number, vy: number, gravity: number, floor: number, land: number, hop: number, t: number): (number, number)
+	if t < land then
+		return y + vy * t - gravity * t * t / 2, t
+	end
+	local after = math.min(t - land, hop)
+	return floor + gravity * after * (hop - after) / 2 * 0.8, land + after * 0.45
+end
+
+-- 조각 하나를 튀긴다. 한도를 넘으면 가장 오래된 조각을 다시 쓴다.
+function DebrisPool.spawn(cf: CFrame, size: Vector3, color: Color3, material: Enum.Material, velocity: Vector3, shape: Enum.PartType?)
+	local home = DebrisPool.folder()
+	local limit = DebrisPool.limits().debris
+	cursor = cursor % limit + 1
+	local piece = pieces[cursor]
+	if not piece then
+		local part = DebrisPool.newPart("Chip")
+		part.Parent = home
+		piece = {
+			part = part,
+			busy = false,
+			resting = false,
+			age = 0,
+			x = 0,
+			y = 0,
+			z = 0,
+			vx = 0,
+			vy = 0,
+			vz = 0,
+			gravity = GRAVITY,
+			floor = 0,
+			land = 0,
+			hop = 0,
+			turn = CFrame.identity,
+			axis = Vector3.xAxis,
+			spin = 0,
+		}
+		pieces[cursor] = piece
+	end
+	local part = piece.part
+	part.Shape = shape or Enum.PartType.Block
+	part.Size = size
+	part.Color = color
+	part.Material = material
+
+	local position = cf.Position
+	piece.busy = true
+	piece.resting = false
+	piece.age = 0
+	piece.x, piece.y, piece.z = position.X, position.Y, position.Z
+	piece.vx, piece.vy, piece.vz = velocity.X, velocity.Y, velocity.Z
+	piece.floor = GROUND + math.min(size.X, size.Y, size.Z) / 2
+	piece.y = math.max(piece.y, piece.floor)
+	piece.gravity, piece.land, piece.hop = DebrisPool.arc(piece.y, piece.vy, piece.floor)
+	piece.turn = cf.Rotation
+	piece.axis = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5 + 0.01).Unit
+	piece.spin = math.random(40, 130) / 10
+end
+
+-- 한곳에서 사방으로 여러 개를 튀긴다(동전, 큰 몸통이 깨질 때).
+function DebrisPool.shower(
+	point: Vector3,
+	count: number,
+	size: number,
+	color: Color3,
+	material: Enum.Material,
+	speed: number,
+	shape: Enum.PartType?
+)
+	for _ = 1, count do
+		local s = size * (0.7 + math.random() * 0.6)
+		local dims = if shape == Enum.PartType.Cylinder
+			then Vector3.new(s * 0.25, s, s)
+			elseif shape then Vector3.new(s, s, s)
+			else Vector3.new(s, s * 0.7, s * (0.8 + math.random() * 0.6))
+		DebrisPool.spawn(
+			CFrame.new(point),
+			dims,
+			color,
+			material,
+			Vector3.new((math.random() * 2 - 1) * speed, (0.4 + math.random()) * speed, (math.random() * 1.3 - 0.2) * speed),
+			shape
+		)
+	end
+end
+
+-- 지금 보이는 조각 수.
+function DebrisPool.active(): number
+	local count = 0
+	for _, piece in pieces do
+		if piece.busy then
+			count += 1
+		end
+	end
+	return count
+end
+
+function DebrisPool.step(dt: number)
+	table.clear(parts)
+	table.clear(frames)
+	local life, fly = DebrisPool.LIFE, DebrisPool.FLY
+	local limit = DebrisPool.limits().debris
+	for index, piece in pieces do
+		if not piece.busy then
+			continue
+		end
+		piece.age += dt
+		local age = piece.age
+		if age >= life or index > limit then
+			piece.busy = false
+			table.insert(parts, piece.part)
+			table.insert(frames, DebrisPool.PARK)
+		elseif not piece.resting or age > life - SINK then
+			local y, along = DebrisPool.at(piece.y, piece.vy, piece.gravity, piece.floor, piece.land, piece.hop, age)
+			piece.resting = age >= fly
+			if age > life - SINK then
+				y -= (age - life + SINK) / SINK * 3
+			end
+			table.insert(parts, piece.part)
+			table.insert(
+				frames,
+				CFrame.new(piece.x + piece.vx * along, y, piece.z + piece.vz * along)
+					* CFrame.fromAxisAngle(piece.axis, piece.spin * along)
+					* piece.turn
+			)
+		end
+	end
+	if #parts > 0 then
+		Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+return DebrisPool

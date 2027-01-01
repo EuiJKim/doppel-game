@@ -1,0 +1,33 @@
+{
+	"name": "ArrowDuelTest",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": { "$path": "src/shared" },
+			"Client": { "$path": "src/client" }
+		},
+		"ServerScriptService": {
+			"Server": { "$path": "src/server" }
+		},
+		"Lighting": {
+			"$properties": { "LightingStyle": "Realistic", "PrioritizeLightingQuality": true }
+		},
+		"StarterPlayer": {
+			"$properties": {
+				"CharacterUseJumpPower": false,
+				"CharacterJumpHeight": 0,
+				"CharacterWalkSpeed": 16,
+				"AutoJumpEnabled": false,
+				"EnableMouseLockOption": false,
+				"DevComputerMovementMode": "KeyboardMouse",
+				"DevTouchMovementMode": "DynamicThumbstick"
+			},
+			"StarterPlayerScripts": {
+				"DuelClient": { "$path": "src/loader/DuelClient.client.luau" }
+			}
+		},
+		"Workspace": {
+			"$properties": { "StreamingEnabled": false }
+		}
+	}
+}
