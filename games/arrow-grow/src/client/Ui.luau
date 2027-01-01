@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Formulas = require(Shared:WaitForChild("Formulas"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
 local Ui = {}
@@ -95,6 +96,13 @@ function Ui.list(parent: Instance, direction: Enum.FillDirection, gap: number): 
 	return layout
 end
 
+-- n번 화살(1~120)을 나타내는 색. 11번부터는 재질의 빛나는 색이다.
+function Ui.arrowColor(n: number): Color3
+	local body, finish = Formulas.look(n)
+	local look = Theme.finishes[finish]
+	return if look then look.base else Theme.Arrows[body].shaft
+end
+
 -- 패널 모양(어두운 바탕, 둥근 모서리, 테두리).
 function Ui.panel(props: Props?): Frame
 	local frame = Ui.frame(props)
@@ -113,12 +121,17 @@ end
 
 -- 화면 크기에 맞춰 전체를 줄이거나 키우는 뿌리 프레임. 1280x720을 기준으로 그린다.
 function Ui.scaledRoot(gui: ScreenGui): Frame
+	return Ui.scaledInto(gui, gui)
+end
+
+-- 같은 배율의 뿌리 프레임을 parent 안에 만든다.
+function Ui.scaledInto(gui: ScreenGui, parent: Instance): Frame
 	local root = Instance.new("Frame")
 	root.Name = "Root"
 	root.BackgroundTransparency = 1
 	root.BorderSizePixel = 0
 	root.Size = UDim2.fromScale(1, 1)
-	root.Parent = gui
+	root.Parent = parent
 
 	local scale = Instance.new("UIScale")
 	scale.Parent = root

@@ -1,7 +1,8 @@
 -- 미리보기용: 흉내 엔진에서 실제 게임 코드로 장면을 만들고, 보이는 파트를 JSON 으로 뽑는다.
 --   게임 폴더에서: rojo build default.project.json -o <장소 파일>
 --                  lune run docs/preview/src/dump.luau <장소 파일> <결과 폴더> [장면 이름]
--- 뽑은 것은 render.py 가 그린다. 빛 조각(파티클)은 여기 나오지 않는다.
+-- 뽑은 것은 render.py 가 그린다. 꼬리 띠는 지나온 자리를 적어 두었다가 얇은 판으로 바꾼다.
+-- 빛 조각(파티클)은 여기 나오지 않는다.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -20,44 +21,122 @@ local function world(stage, options)
 	sim.engine:requirePath(server, "ServerScriptService.Server.WorldBuilder").build()
 	local client = sim:addClient({ scripts = false, position = Vector3.new(0, 3, 0) })
 	local m = {}
-	for _, name in { "ArrowFx", "StageView", "ClientState", "Rubble", "DebrisPool", "Bodies" } do
+	for _, name in { "ArrowFx", "StageView", "ClientState", "Rubble", "DebrisPool", "Bodies", "Aura", "Rebirth" } do
 		m[name] = client:require("ReplicatedStorage.Client." .. name)
 	end
 	for _, name in { "Config", "Layout", "Formulas", "Theme" } do
 		m[name] = client:require("ReplicatedStorage.Shared." .. name)
 	end
+	local slot = m.Layout.slot(stage)
+	local def = m.Formulas.stageDef(stage)
 	local x = m.Layout.stageX(stage)
 	client:moveTo(x + (options.dx or 4), options.z or 8)
 	local camera = client.world.dm:GetService("Workspace").CurrentCamera
 	local eye = Vector3.new(x + (options.ex or 15), options.ey or 9, options.ez or 30)
-	local look = Vector3.new(x + (options.lx or 0), options.ly or m.Config.Stages[stage].bossH * 0.62, m.Layout.WALL_Z)
+	local look = Vector3.new(x + (options.lx or 0), options.ly or def.bossH * 0.62, m.Layout.WALL_Z)
+	if options.start then
+		-- 게임을 시작할 때의 진짜 자리와 카메라
+		local _, z = m.Layout.startPoint(stage)
+		local pitch = m.Layout.startPitch(stage)
+		local y, far = m.Layout.startCamera(z, pitch)
+		client:moveTo(x, z)
+		eye = Vector3.new(x + (options.ex or 0), y, far)
+		look = Vector3.new(x, eye.Y + math.tan(pitch) * (far - m.Layout.WALL_Z), m.Layout.WALL_Z)
+	end
 	camera.CFrame = CFrame.lookAt(eye, look)
 
 	local gates, gateHp, bossHp, golden = {}, {}, {}, {}
 	for i, def in m.Config.Stages do
-		gates[i] = i <= stage and not options.gate
+		gates[i] = i <= slot and not options.gate
 		gateHp[i], bossHp[i], golden[i] = def.gateHp, def.bossHp, 0
 	end
 	if options.golden then
-		golden[stage] = 1e12
+		golden[slot] = 1e12
 	end
+	gateHp[slot], bossHp[slot] = def.gateHp, m.Formulas.bossHp(stage, options.golden == true)
+	m.StageView.setSlotStage(slot, stage)
 	m.ClientState.set({
-		profile = { equipped = options.tier or stage, gates = gates, skin = options.skin or "default" },
-		session = { gateHp = gateHp, bossHp = bossHp, goldenEnd = golden, charge = 0, stormEnd = 0 },
+		profile = { equipped = options.tier or stage, gates = gates, skin = options.skin or "default", rebirths = 0 },
+		session = { gateHp = gateHp, bossHp = bossHp, goldenEnd = golden, charge = 0, stormEnd = 0, deep = math.max(10, stage) },
 	})
 	m.StageView.start()
 	m.ArrowFx.start()
+	m.Aura.start()
+	m.Aura.set(options.light or 1)
 	client.world.running = true
-	sim:run(0.3)
+	sim:run(if stage > 10 then 3 else 0.3)
 	m.sim, m.client, m.stage, m.x, m.eye, m.look = sim, client, stage, x, eye, look
+	m.trails = {}
 	m.bow = client:position() + Vector3.new(1, 1.5, -1.5)
 	return m
 end
 
+-- 시간을 보내면서 꼬리 띠가 지나간 자리를 적는다.
+local function run(m, seconds)
+	for _ = 1, math.max(1, math.floor(seconds * 60 + 0.5)) do
+		m.sim:run(1 / 60)
+		m.now = (m.now or 0) + 1 / 60
+		for _, trail in m.ArrowFx.folder():GetDescendants() do
+			if trail.ClassName == "Trail" and trail.Enabled then
+				local a, b = trail.Attachment0, trail.Attachment1
+				local cf = trail.Parent.CFrame
+				local list = m.trails[trail] or {}
+				m.trails[trail] = list
+				table.insert(list, 1, { at = cf.Position, wide = (a.Position - b.Position).Magnitude, age = m.now, color = trail.Color })
+			end
+		end
+		for trail, list in m.trails do
+			-- 꺼진 꼬리도 사라질 때까지는 그 자리에 남는다.
+			while #list > 0 and m.now - list[#list].age > 0.6 do
+				table.remove(list)
+			end
+			if #list == 0 then
+				m.trails[trail] = nil
+			end
+		end
+	end
+end
+
+-- 적어 둔 자리를 카메라를 보는 얇은 판으로 바꾼다.
+local function ribbons(m, parts, eye)
+	for trail, list in m.trails do
+		for n = 2, #list do
+			local a, b = list[n - 1], list[n]
+			local share = (m.now - b.age) / trail.Lifetime
+			local way = a.at - b.at
+			if share < 1 and way.Magnitude > 0.05 and way.Magnitude < 25 and a.age - b.age < 0.03 then
+				local middle = (a.at + b.at) / 2
+				local side = way:Cross(eye - middle)
+				if side.Magnitude > 1e-4 then
+					local cf = CFrame.fromMatrix(middle, side.Unit, way.Unit)
+					local keys = a.color.Keypoints
+					local color = keys[#keys].Value
+					for k = 2, #keys do
+						if share <= keys[k].Time then
+							local from, to = keys[k - 1], keys[k]
+							color = from.Value:Lerp(to.Value, (share - from.Time) / math.max(1e-6, to.Time - from.Time))
+							break
+						end
+					end
+					table.insert(parts, {
+						n = "Trail",
+						cf = { cf:GetComponents() },
+						s = { b.wide * (1 - 0.8 * share), way.Magnitude * 1.05, 0.02 },
+						c = { color.R, color.G, color.B },
+						m = "Neon",
+						t = 0.4 + 0.6 * share,
+						k = "Block",
+					})
+				end
+			end
+		end
+	end
+end
+
 -- 서버 없이 결과를 꾸며 넣는다.
 local function hit(m, point, share, extra)
-	local def = m.Config.Stages[m.stage]
-	local gate = not m.ClientState.get().profile.gates[m.stage]
+	local def = m.Formulas.stageDef(m.stage)
+	local gate = not m.ClientState.get().profile.gates[m.Layout.slot(m.stage)]
 	local maxHp = if gate then def.gateHp else def.bossHp
 	local result = {
 		kind = if gate then 1 else 2,
@@ -84,13 +163,13 @@ local function pour(m, seconds, rate, forks, storm, from, to)
 	for n = 1, shots do
 		local aim = m.StageView.aimPoint(m.stage, 1)
 		m.ArrowFx.volley(m.bow, aim, m.ClientState.get().profile.equipped, "default", forks, storm, m.stage)
-		m.sim:run(1 / rate)
+		run(m, 1 / rate)
 		hit(m, aim, from + (to - from) * n / shots)
 	end
 end
 
 local function dump(m, name, extra)
-	local parts, trails = {}, {}
+	local parts = {}
 	local workspace = m.client.world.dm:GetService("Workspace")
 	for _, item in workspace:GetDescendants() do
 		if item:IsA("BasePart") and item.Transparency < 1 and item.Name ~= "RightHand" then
@@ -114,10 +193,14 @@ local function dump(m, name, extra)
 			end
 		end
 	end
-	local sky = m.Theme.Sky[m.stage] or m.Theme.Day
+	local camera = workspace.CurrentCamera.CFrame
+	if m.live then
+		m.eye, m.look = camera.Position, camera.Position + camera.LookVector * 30
+	end
+	ribbons(m, parts, m.eye)
+	local sky = m.Theme.skyLook(m.stage) or m.Theme.Day
 	local out = {
 		parts = parts,
-		trails = trails,
 		eye = { m.eye.X, m.eye.Y, m.eye.Z },
 		look = { m.look.X, m.look.Y, m.look.Z },
 		root = { m.client:position().X, 3, m.client:position().Z },
@@ -176,51 +259,51 @@ function scenes.arrows()
 end
 
 function scenes.pour()
-	local m = world(5, { ex = 20, ey = 11, ez = 24, ly = 20, lx = -3 })
+	local m = world(5, { start = true, ex = 7, light = 2 })
 	pour(m, 2.4, 6, 3, false, 1, 0.62)
 	pour(m, 1.9, 8, 6, true, 0.62, 0.35)
 	m.ArrowFx.volley(m.bow, m.StageView.aimPoint(5, 1), 5, "default", 6, true, 5)
-	m.sim:run(0.16)
+	run(m, 0.16)
 	dump(m, "pour")
 end
 
 function scenes.finale()
-	local m = world(7, { ex = -14, ey = 9, ez = 34, ly = 40, lx = 14 })
+	local m = world(7, { start = true, ex = -8, light = 3 })
 	pour(m, 1.6, 8, 8, true, 0.8, 0.55)
 	local aim = m.StageView.aimPoint(7, 0)
 	m.ArrowFx.finale(m.bow, aim, 7, "default", 7)
-	m.sim:run(0.2 + 0.3)
+	run(m, 0.2 + 0.3)
 	dump(m, "finale_fall")
-	m.sim:run(0.2)
+	run(m, 0.2)
 	hit(m, aim, 0.2, { finale = true })
-	m.sim:run(0.2)
+	run(m, 0.2)
 	dump(m, "finale")
 end
 
 function scenes.moon()
-	local m = world(10, { ex = 30, ey = 8, ez = 33, ly = 46, lx = -2 })
+	local m = world(10, { start = true, ex = 10, light = 4 })
 	pour(m, 2.2, 8, 12, true, 0.9, 0.5)
-	m.sim:run(0.8)
+	run(m, 0.8)
 	m.ArrowFx.volley(m.bow, m.StageView.aimPoint(10, 1), 10, "default", 12, true, 10)
-	m.sim:run(0.1)
+	run(m, 0.1)
 	m.ArrowFx.volley(m.bow, m.StageView.aimPoint(10, 1), 10, "default", 12, true, 10)
-	m.sim:run(0.24)
+	run(m, 0.24)
 	dump(m, "moon")
 end
 
 function scenes.collapse()
-	local m = world(6, { ex = 34, ey = 16, ez = 52, ly = 30, lx = 0 })
+	local m = world(6, { start = true, ex = 12 })
 	pour(m, 1, 6, 4, false, 1, 0.5)
 	m.StageView.collapse(6)
-	m.sim:run(0.72)
+	run(m, 0.72)
 	dump(m, "collapse")
-	m.sim:run(3)
+	run(m, 3)
 	dump(m, "ruin")
 end
 
 function scenes.castles()
 	for stage = 6, 10 do
-		local m = world(stage, { ex = 20, ey = 22, ez = 82, ly = 46, gate = stage % 2 == 0 })
+		local m = world(stage, { start = true, ex = 9, gate = stage % 2 == 0 })
 		dump(m, "castle" .. stage)
 		m.client.world.running = false
 	end
@@ -236,8 +319,111 @@ function scenes.bosses()
 	end
 end
 
-for name, run in scenes do
+-- 11번부터의 화살: 몸통 여섯에 재질을 입힌 것. from 번부터 재질 셋(열여덟 개).
+local function finishes(name, from)
+	local m = world(1, {})
+	local parts, labels = {}, {}
+	for index = 0, 17 do
+		local tier = from + index
+		local shape = m.Bodies.shape(tier)
+		local column, row = index % 6, index // 6
+		local center = CFrame.new((column - 2.5) * 10.9, 11.5 - row * 12, 0)
+		local turn = if shape.upright then CFrame.Angles(0.12, 0.3, 0) else CFrame.Angles(0.12, -1.0, 0)
+		local size = math.min(if tier % 6 == 2 then 3.9 else 4.9, 7.6 / shape.length)
+		local body = m.Formulas.look(tier)
+		local function put(piece, base, scale, n)
+			local color = if piece.colors then piece.colors[n % #piece.colors + 1] else piece.color
+			local s = piece.size * scale
+			table.insert(parts, {
+				n = "Show",
+				cf = { m.Bodies.place(base, piece, scale, 0.1):GetComponents() },
+				s = { s.X, s.Y, s.Z },
+				c = { color.R, color.G, color.B },
+				m = piece.material.Name,
+				t = piece.clear or 0,
+				k = if piece.round then "Egg" else piece.shape.Name,
+			})
+		end
+		for n, piece in shape.pieces do
+			put(piece, center * turn * CFrame.new(0, 0, (piece.lag or 0) * size - (if body == 6 then 1.6 * size else 0)), size, n)
+		end
+		for n = 1, 3 do
+			local base = center * CFrame.new((n - 2) * 2.3, -4.2 + (n % 2) * 0.5, 2) * CFrame.Angles(0.15, -1.0, 0)
+			for _, piece in m.Bodies.small(tier) do
+				put(piece, base, 0.5, n + tier)
+			end
+		end
+		table.insert(
+			labels,
+			{ x = (column - 2.5) * 10.9, y = 11.5 - row * 12 - 5.6, text = tier .. ". " .. m.Formulas.arrowDef(tier).name }
+		)
+	end
+	local out = { parts = parts, labels = labels, eye = { 0, 0, 52 }, look = { 0, -0.5, 0 }, board = true, fov = 40, stage = 0 }
+	fs.writeFile(OUT .. "/" .. name .. ".json", serde.encode("json", out))
+	print(name, #parts)
+end
+
+function scenes.finishes()
+	finishes("finishes1", 11)
+	finishes("finishes2", 29)
+end
+
+-- 빛의 단계 일곱: 같은 성, 같은 화살에서 빛만 바꾼다.
+function scenes.lights()
+	for light = 1, 7 do
+		local m = world(5, { ex = 13, ey = 8, ez = 27, ly = 17, lx = -2, light = light, tier = 3 })
+		pour(m, 2, 9, 6, false, 1, 0.7)
+		for _ = 1, 6 do
+			m.ArrowFx.volley(m.bow, m.StageView.aimPoint(5, 1), 3, "default", 6, false, 5)
+			run(m, 0.1)
+		end
+		m.Aura.mark(Vector3.new(m.x + 2, 12, m.StageView.aimPoint(5, 0).Z), 5, true)
+		run(m, 0.07)
+		dump(m, "light" .. light)
+	end
+end
+
+function scenes.levelup()
+	local m = world(5, { ex = 13, ey = 8, ez = 27, ly = 17, lx = -2, light = 3, tier = 3 })
+	pour(m, 1, 6, 4, false, 1, 0.7)
+	m.Aura.levelUp(4)
+	run(m, 0.85)
+	dump(m, "levelup")
+end
+
+function scenes.deep()
+	for _, stage in { 11, 12, 13, 17, 23, 29, 35, 41, 47 } do
+		dump(world(stage, { ex = 20, ey = 60, ez = 72, ly = 36 }), "deep" .. stage)
+	end
+end
+
+function scenes.deepfight()
+	for _, stage in { 13, 18, 28 } do
+		local m = world(stage, { ex = 30, ey = 8, ez = 33, ly = 46, lx = -2, light = 6 })
+		pour(m, 1.6, 8, 12, true, 0.9, 0.5)
+		run(m, 0.14)
+		dump(m, "deepfight" .. stage)
+	end
+end
+
+-- 환생: 시위가 끊어지고, 화살이 올라가고, 별자리가 서고, 새 시위가 감긴다.
+function scenes.rebirth()
+	local m = world(1, { start = true, tier = 1 })
+	m.live = true
+	m.StageView.rebirth(function() end, 28)
+	local at = 0
+	for _, shot in
+		{ { "rebirth0", 0.95 }, { "rebirth1", 1.38 }, { "rebirth2", 3.3 }, { "rebirth3", 6.6 }, { "rebirth4", 9.8 }, { "rebirth5", 11.3 } }
+	do
+		run(m, shot[2] - at)
+		at = shot[2]
+		local clock = m.client.world.dm:GetService("Lighting").ClockTime
+		dump(m, shot[1], { night = clock < 5 or clock > 19, haze = if clock < 5 or clock > 19 then { 0.16, 0.16, 0.36 } else nil })
+	end
+end
+
+for name, play in scenes do
 	if not ONLY or ONLY == name then
-		run()
+		play()
 	end
 end

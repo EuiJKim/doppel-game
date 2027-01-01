@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
+local Layout = require(Shared:WaitForChild("Layout"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
 local BossBuilder = {}
@@ -27,7 +29,7 @@ type Spec = {
 
 -- 움직일 때 쓰는 자료: 파트와, 발 가운데에서 본 제자리.
 export type RigPart = { part: Part, cf: CFrame, wave: number, phase: number, orbit: boolean }
-export type Rig = { parts: { RigPart }, armor: { Part }, orbitY: number }
+export type Rig = { parts: { RigPart }, armor: { Part }, plates: number, orbitY: number }
 
 local COMMON: { Spec } = {
 	{ n = "LegL", p = { -0.1, 0.19, 0 }, s = { 0.15, 0.38, 0.2 }, c = "body" },
@@ -316,7 +318,7 @@ local ARMOR_COLORS = {
 
 local GOLD, GOLD_LIGHT, GOLD_DARK = rgb(255, 200, 44), rgb(255, 236, 140), rgb(206, 142, 24)
 
-local function paint(part: Part, kind: string, look: Theme.StageLook, golden: boolean)
+local function paint(part: Part, kind: string, look: Theme.StageLook, golden: boolean, finish: Theme.Finish?)
 	if kind == "eye" or kind == "hot" then
 		part.Color = if golden then rgb(255, 255, 232) elseif kind == "eye" then look.eye else look.accent
 		part.Material = Enum.Material.Neon
@@ -349,6 +351,9 @@ local function paint(part: Part, kind: string, look: Theme.StageLook, golden: bo
 		part.Color = look.body
 		part.Material = look.bodyMaterial
 		part.Transparency = look.bodyTransparency
+	end
+	if finish and not golden and (kind == "steel" or kind == "red" or kind == "gold" or kind == "white") then
+		part.Color = part.Color:Lerp(finish.light, 0.55) -- 끝없는 성의 보스는 장식까지 그 재질의 빛을 띤다
 	end
 end
 
@@ -388,17 +393,19 @@ local function form(part: Part, shape: string?, size: Vector3): CFrame
 end
 
 -- n번 성의 보스를 만든다. 모형, 발 가운데에 있는 보이지 않는 기준 조각, 움직일 때 쓰는 자료를 돌려준다.
--- 모형은 원점(발이 0,0,0)에 만들어진다.
-function BossBuilder.build(stage: number, golden: boolean?): (Model, Part, Rig)
-	local look = Theme.Stages[stage]
-	local def = Config.Stages[stage]
-	local height = def.bossH
+-- 모형은 원점(발이 0,0,0)에 만들어진다. 11번부터는 5~10번 보스의 모습이 다른 재질을 입고 나온다.
+function BossBuilder.build(number: number, golden: boolean?): (Model, Part, Rig)
+	local slot = Layout.slot(number)
+	local stage, finish = Theme.lookOf(number)
+	local look = Theme.stageLook(number)
+	local height = Config.Stages[slot].bossH
+	local armorCells = Formulas.stageDef(number).armorCells
 	local gold = golden == true
 
 	local model = Instance.new("Model")
-	model.Name = "Boss" .. stage
+	model.Name = "Boss" .. slot
 
-	local rig: Rig = { parts = {}, armor = {}, orbitY = 0.86 * height }
+	local rig: Rig = { parts = {}, armor = {}, plates = 0, orbitY = 0.86 * height }
 	local function join(part: Part, cf: CFrame, wave: number, orbit: boolean)
 		part.CFrame = cf
 		part.Parent = model
@@ -419,7 +426,7 @@ function BossBuilder.build(stage: number, golden: boolean?): (Model, Part, Rig)
 		if spec.r then
 			cf *= CFrame.fromOrientation(math.rad(spec.r[1]), math.rad(spec.r[2]), math.rad(spec.r[3]))
 		end
-		paint(part, spec.c, look, gold)
+		paint(part, spec.c, look, gold, finish)
 		join(part, cf * stand, spec.wave or 0, spec.orbit == true)
 	end
 
@@ -435,15 +442,16 @@ function BossBuilder.build(stage: number, golden: boolean?): (Model, Part, Rig)
 	end
 
 	local places = ARMOR_OF[stage] or ARMOR
-	for index = 1, math.min(def.armorCells, #places * 2) do
+	for index = 1, math.min(armorCells, #places * 2) do
 		local place = places[(index + 1) // 2]
 		local side = if index % 2 == 1 then -1 else 1
 		local plate = newPart("Armor")
 		plate.Size = Vector3.new(place[4], place[5], place[6]) * height
-		plate.Color = if gold then GOLD_LIGHT else ARMOR_COLORS[stage]
-		plate.Material = if gold then Enum.Material.Foil else Enum.Material.Metal
+		plate.Color = if gold then GOLD_LIGHT elseif finish then finish.light:Lerp(look.wall, 0.35) else ARMOR_COLORS[stage]
+		plate.Material = if gold then Enum.Material.Foil elseif finish then look.bodyMaterial else Enum.Material.Metal
 		join(plate, CFrame.new(side * place[1] * height, place[2] * height, place[3] * height), 0, false)
 		rig.armor[index] = plate
+		rig.plates = index
 	end
 
 	if gold then

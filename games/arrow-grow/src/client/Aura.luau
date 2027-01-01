@@ -1,0 +1,586 @@
+--!strict
+-- 빛의 단계: 강해질수록 달라지는 꼬리, 맞은 자국, 발밑.
+--   한 단계에 굵은 것 하나만 바뀌고, 옛 그림은 뺀다. 더하는 파트와 입자의 수는 Config.Light 의 상한을 넘지 않는다.
+--   꼬리의 색은 ArrowFx 가 Aura.tail 로 물어 가서 화살에 단다.
+--   남의 빛은 꼬리와 발밑만, 절반 크기로, 가까운 네 사람까지만 그린다.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
+local Layout = require(Shared:WaitForChild("Layout"))
+local Theme = require(Shared:WaitForChild("Theme"))
+
+local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
+local InputMode = require(script.Parent:WaitForChild("InputMode"))
+
+local Aura = {}
+
+Aura.LEVEL_SECONDS = 1.5 -- 단계가 오르는 연출
+Aura.FACE = 0.7 -- 보스 키의 이만큼보다 위에는 자국을 그리지 않는다(얼굴과 갑옷 테두리가 보이게)
+Aura.OTHERS = 4 -- 남의 빛은 가까운 네 사람까지
+
+local HUSH = 0.3 -- 단계가 오르기 전에 비우는 시간
+local OTHERS_RANGE = 120
+local OTHERS_CHECK = 0.5
+local PETALS_OTHER = 4 -- 남의 발밑 꽃잎 수
+local RISE_PARTS = 8 -- 단계가 오를 때 솟는 빛기둥 수
+local FOOT = 2.85 -- 몸 가운데에서 발바닥까지
+local TOP = #Theme.Light
+
+-- 자국 한 벌에 쓰는 파트 수, 보이는 시간, 다음 자국까지의 간격
+type MarkKind = { parts: number, touchParts: number, seconds: number, gap: number }
+local MARKS: { [string]: MarkKind } = {
+	scorch = { parts = 2, touchParts = 2, seconds = 0.7, gap = 0.36 },
+	bolt = { parts = 6, touchParts = 3, seconds = 0.24, gap = 0.42 },
+	frost = { parts = 4, touchParts = 4, seconds = 0.9, gap = 0.46 },
+}
+
+local RAINBOW_TAILS: { ColorSequence } = {}
+for index, color in Theme.Rainbow do
+	RAINBOW_TAILS[index] = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.15), color)
+end
+
+type Mark = { kind: string, first: number, count: number, age: number, at: Vector3, from: Vector3, turn: number, size: number }
+type Ring = { parts: { Part }, scale: number, level: number }
+
+local level = 1
+local clock = 0
+local home: Folder? = nil
+local markParts: { Part } = {}
+local marks: { Mark } = {}
+local markIndex = 0
+local markWait = 0
+local mine: Ring = { parts = {}, scale = 1, level = 1 }
+local others: { [Player]: Ring } = {}
+local nearby: { [Player]: boolean } = {}
+local othersTimer = 0
+local spare: { Part } = {} -- 돌려받은 꽃잎
+local sparkAnchor: Part? = nil
+local sparkEmitter: ParticleEmitter? = nil
+local sparkLeft = 0
+local sparked = 0 -- 이제까지 흘린 빛의 수(시험용)
+local riseAge = math.huge
+local riseParts: { Part } = {}
+local riseRing: Part? = nil
+local riseLevel = 1
+local moveParts: { BasePart } = {}
+local moveFrames: { CFrame } = {}
+
+local function touch(): boolean
+	return InputMode.get() == "touch"
+end
+
+-- 이 단계에서 더할 수 있는 파트 수와 초당 입자 수.
+local function caps(at: number): (number, number)
+	local def = Config.Light[at]
+	return if touch() then def.parts.touch else def.parts.desktop, if touch() then def.rate.touch else def.rate.desktop
+end
+
+local function push(part: BasePart, frame: CFrame)
+	table.insert(moveParts, part)
+	table.insert(moveFrames, frame)
+end
+
+function Aura.folder(): Folder
+	local current = home
+	if current and current.Parent then
+		return current
+	end
+	local made = Instance.new("Folder")
+	made.Name = "ArrowAura"
+	made.Parent = Workspace
+	home = made
+	return made
+end
+
+local function glowPart(name: string, color: Color3): Part
+	local part = DebrisPool.newPart(name)
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Parent = Aura.folder()
+	return part
+end
+
+local function park(list: { Part })
+	for _, part in list do
+		part.CFrame = DebrisPool.PARK
+	end
+end
+
+local function clear(list: { Part })
+	for _, part in list do
+		part:Destroy()
+	end
+	table.clear(list)
+end
+
+----------------------------------------------------------------------------------------------------
+-- 꼬리와 흩날리는 빛
+
+-- 그 단계의 꼬리 색과 폭(화살 굵기의 몇 배). 산 꼬리가 있으면 꼬리 자리는 산 것을 쓴다. 없으면 nil.
+-- index 는 한 번에 나가는 화살 가운데 몇 번째인가. 무지개 단계에서는 화살마다 꼬리 색이 다르다.
+function Aura.tail(at: number, skinId: string, index: number?): (ColorSequence?, number)
+	if skinId ~= "default" and Theme.Skins[skinId] then
+		return Theme.skin(skinId).trail, 2
+	end
+	local look = Theme.light(at)
+	if at >= 7 and index then
+		return RAINBOW_TAILS[(index - 1) % #RAINBOW_TAILS + 1], look.wide
+	end
+	return look.trail, look.wide
+end
+
+function Aura.level(): number
+	return level
+end
+
+-- 지금 비어 있는 때인가(단계가 오르기 바로 앞 0.3초). 그동안은 꼬리도 자국도 그리지 않는다.
+function Aura.hushed(): boolean
+	return riseAge < HUSH
+end
+
+-- 맞은 자리에서 튀는 빛의 색. 산 꼬리가 없을 때 단계의 색을 쓴다.
+function Aura.burstColor(skinId: string): Color3
+	local look = Theme.light(level)
+	return if skinId == "default" and look.spark then look.spark else Theme.skin(skinId).burst
+end
+
+local function buildSpark()
+	local anchor = DebrisPool.newPart("Spark")
+	anchor.Size = Vector3.one * 0.4
+	anchor.Transparency = 1
+	anchor.Parent = Aura.folder()
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Enabled = false
+	emitter.Rate = 0
+	emitter.Lifetime = NumberRange.new(0.3, 0.6)
+	emitter.Speed = NumberRange.new(2, 7)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Size = NumberSequence.new(0.7, 0)
+	emitter.LightEmission = 0.9
+	emitter.Parent = anchor
+	sparkAnchor = anchor
+	sparkEmitter = emitter
+end
+
+-- 날아가는 화살 곁에서 빛을 하나 흘린다. 초당 수를 넘으면 그리지 않는다.
+function Aura.spark(position: Vector3)
+	local color = Theme.light(level).spark
+	local anchor, emitter = sparkAnchor, sparkEmitter
+	if not color or not anchor or not emitter or sparkLeft < 1 or Aura.hushed() then
+		return
+	end
+	sparkLeft -= 1
+	sparked += 1
+	anchor.Position = position
+	emitter.Color = ColorSequence.new(color)
+	emitter:Emit(1)
+end
+
+----------------------------------------------------------------------------------------------------
+-- 맞은 자국
+
+-- 자국에 쓸 파트를 단계에 맞게 갖춘다. 발밑에 쓰는 단계에서는 자국이 없다.
+local function buildMarks()
+	table.clear(marks)
+	markIndex = 0
+	local look = Theme.light(level)
+	local kind = look.mark
+	if not kind then
+		clear(markParts)
+		return
+	end
+	local want = caps(level)
+	while #markParts > want do
+		(table.remove(markParts) :: Part):Destroy()
+	end
+	while #markParts < want do
+		table.insert(markParts, glowPart("Mark", look.color))
+	end
+	park(markParts)
+	for index, part in markParts do
+		part.Transparency = 0
+		part.Material = Enum.Material.Neon
+		part.Color = look.color
+		if kind == "frost" then
+			part.Material = Enum.Material.Glass
+			part.Color = if index % 2 == 0 then Color3.fromRGB(236, 252, 255) else Color3.fromRGB(120, 214, 255)
+		end
+	end
+	local form = MARKS[kind]
+	local each = math.min(if touch() then form.touchParts else form.parts, want)
+	for first = 1, want - each + 1, each do
+		table.insert(marks, {
+			kind = kind,
+			first = first,
+			count = each,
+			age = math.huge,
+			at = Vector3.zero,
+			from = Vector3.zero,
+			turn = 0,
+			size = 1,
+		})
+	end
+end
+
+-- 화살이 닿은 자리에 자국을 남긴다. 보스의 얼굴에는 그리지 않고 가슴 아래로 내린다.
+function Aura.mark(point: Vector3, stage: number, boss: boolean)
+	if #marks == 0 or markWait > 0 or Aura.hushed() then
+		return
+	end
+	local kind = marks[1].kind
+	local form = MARKS[kind]
+	local height = Formulas.stageDef(stage).bossH
+	local size = math.clamp(height * 0.32, 5, 16)
+	local x, y = point.X, math.max(point.Y, size * 0.5)
+	if boss then
+		y = math.min(y, height * Aura.FACE - size * 0.5)
+	end
+	markWait = if ClientState.reduced() then form.gap * 2 else form.gap
+	markIndex = markIndex % #marks + 1
+	local mark = marks[markIndex]
+	mark.age = 0
+	mark.size = size
+	mark.at = Vector3.new(x, y, point.Z + 0.6)
+	mark.turn = math.random() * math.pi
+	if kind == "bolt" then
+		-- 번개는 옆 하늘에서 들어온다. 위에서 곧장 내려오면 얼굴을 지난다.
+		local side = if x >= Layout.stageX(stage) then 1 else -1
+		mark.from = mark.at + Vector3.new(side * height * 0.62, height * 0.42, 1)
+	end
+end
+
+local function shapeMark(mark: Mark)
+	local form = MARKS[mark.kind]
+	local ratio = mark.age / form.seconds
+	if mark.kind == "scorch" then
+		-- 그을린 네모 별: 주황으로 확 피었다가 숯빛으로 식는다.
+		local open = math.min(1, 0.45 + ratio * 4)
+		local cold = math.clamp((ratio - 0.2) / 0.6, 0, 1)
+		for index = 1, mark.count do
+			local part = markParts[mark.first + index - 1]
+			local long = mark.size * open * (if index == 1 then 1 else 0.72)
+			part.Size = Vector3.new(long, long * 0.2, 0.25)
+			part.Color = Color3.fromRGB(255, 150, 40):Lerp(Color3.fromRGB(70, 26, 18), cold)
+			part.Transparency = math.max(0, ratio * 2 - 1)
+			push(part, CFrame.new(mark.at) * CFrame.Angles(0, 0, mark.turn + (index - 1) * math.pi / 2))
+		end
+	elseif mark.kind == "bolt" then
+		-- 꺾인 번개 한 줄. 꺾이는 자리는 한 번 정하면 그대로다(떨리지 않는다).
+		local last = mark.from
+		local across = (mark.at - mark.from).Unit:Cross(Vector3.zAxis)
+		for index = 1, mark.count do
+			local part = markParts[mark.first + index - 1]
+			local goal = mark.from:Lerp(mark.at, index / mark.count)
+			if index < mark.count then
+				local bend = (if index % 2 == 0 then 1 else -1) * mark.size * (0.24 + 0.16 * math.sin(mark.turn * 7 + index * 2.3))
+				goal += across * bend
+			end
+			local length = (goal - last).Magnitude
+			local thick = mark.size * 0.11 * (0.7 + 0.5 * index / mark.count)
+			part.Size = Vector3.new(thick, thick, length + thick * 0.6)
+			part.Transparency = if ClientState.reduced() then 0.5 + ratio * 0.5 else math.max(0, ratio * 1.6 - 0.6)
+			push(part, CFrame.lookAt((last + goal) / 2, goal))
+			last = goal
+		end
+	else
+		-- 얼음 가시: 맞은 자리에서 사방으로 쑥 자랐다가 사라진다.
+		local grow = math.min(1, ratio * 7)
+		for index = 1, mark.count do
+			local part = markParts[mark.first + index - 1]
+			local long = mark.size * (0.42 + 0.4 * ((index * 7) % 4) / 3) * grow
+			part.Size = Vector3.new(mark.size * 0.1, math.max(0.1, long), mark.size * 0.1)
+			part.Transparency = math.max(0.05, ratio * 2.2 - 1.2)
+			local angle = mark.turn + (index + 0.3 * (index % 2)) / mark.count * math.pi * 2
+			push(
+				part,
+				CFrame.new(mark.at)
+					* CFrame.Angles(0, 0, angle)
+					* CFrame.Angles(0.45, 0, 0)
+					* CFrame.new(0, long / 2, 0)
+					* CFrame.Angles(0, math.pi / 4, 0)
+			)
+		end
+	end
+end
+
+local function stepMarks(dt: number)
+	markWait = math.max(0, markWait - dt)
+	for _, mark in marks do
+		if mark.age == math.huge then
+			continue
+		end
+		mark.age += dt
+		if mark.age >= MARKS[mark.kind].seconds then
+			mark.age = math.huge
+			for index = mark.first, mark.first + mark.count - 1 do
+				push(markParts[index], DebrisPool.PARK)
+			end
+		else
+			shapeMark(mark)
+		end
+	end
+end
+
+----------------------------------------------------------------------------------------------------
+-- 발밑
+
+local PINK = { Color3.fromRGB(255, 150, 196), Color3.fromRGB(255, 214, 232) }
+
+local function newPetal(): Part
+	local ready = table.remove(spare)
+	if ready then
+		return ready
+	end
+	local part = glowPart("Petal", PINK[1])
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	return part
+end
+
+local function dressRing(ring: Ring, at: number, count: number)
+	for _, part in ring.parts do
+		part.CFrame = DebrisPool.PARK
+		table.insert(spare, part)
+	end
+	table.clear(ring.parts)
+	ring.level = at
+	if not Theme.light(at).feet then
+		return
+	end
+	for index = 1, count do
+		local part = newPetal()
+		part.Size = Vector3.new(1.05, 0.22, 2.1) * ring.scale
+		part.Color = if at >= 7 then Theme.Rainbow[(index - 1) % #Theme.Rainbow + 1] else PINK[index % 2 + 1]
+		ring.parts[index] = part
+	end
+end
+
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function stepRing(ring: Ring, root: BasePart?)
+	local count = #ring.parts
+	local time = if ClientState.reduced() then 0 else clock -- 움직임을 줄인 사람에게는 멈춘 그림으로
+	for index, part in ring.parts do
+		if not root then
+			push(part, DebrisPool.PARK)
+			continue
+		end
+		local center = root.Position - Vector3.new(0, FOOT, 0)
+		local radius = 4.1 * ring.scale
+		local angle = time * 1.1 + index / count * math.pi * 2
+		local lift = 0.35 + 0.3 * math.sin(time * 2.2 + index * 1.9)
+		push(
+			part,
+			CFrame.new(center + Vector3.new(math.cos(angle) * radius, lift * ring.scale, math.sin(angle) * radius))
+				* CFrame.Angles(0, -angle + 0.5, 0)
+				* CFrame.Angles(0.25, 0, 0.35)
+		)
+	end
+end
+
+-- 남의 빛의 단계. 가까운 네 사람이 아니면 1(맨 화살)로 본다.
+function Aura.levelOf(player: Player): number
+	if not nearby[player] then
+		return 1
+	end
+	local at = player:GetAttribute("LightLevel")
+	return if type(at) == "number" then math.clamp(at, 1, TOP) else 1
+end
+
+-- 가까운 네 사람을 고르고, 그들의 단계가 바뀌었으면 꽃잎을 맞춘다.
+local function chooseOthers()
+	local camera = Workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
+	local list: { { player: Player, gap: number } } = {}
+	for _, player in Players:GetPlayers() do
+		local root = rootOf(player)
+		if player ~= Players.LocalPlayer and root then
+			local gap = (root.Position - eye).Magnitude
+			if gap < OTHERS_RANGE then
+				table.insert(list, { player = player, gap = gap })
+			end
+		end
+	end
+	table.sort(list, function(a, b): boolean
+		return a.gap < b.gap
+	end)
+	table.clear(nearby)
+	for index = 1, math.min(#list, Aura.OTHERS) do
+		nearby[list[index].player] = true
+	end
+	for player, ring in others do
+		if not nearby[player] then
+			dressRing(ring, 1, 0)
+			others[player] = nil
+		end
+	end
+	for player in nearby do
+		local ring = others[player] or { parts = {}, scale = 0.5, level = 1 }
+		others[player] = ring
+		local at = Aura.levelOf(player)
+		if ring.level ~= at then
+			dressRing(ring, at, PETALS_OTHER)
+		end
+	end
+end
+
+----------------------------------------------------------------------------------------------------
+-- 단계가 오른다
+
+local function endRise()
+	clear(riseParts)
+	if riseRing then
+		riseRing:Destroy()
+		riseRing = nil
+	end
+	riseAge = math.huge
+end
+
+-- 1.5초: 0.3초 비우고 -> 발밑에서 고리가 퍼지고 빛기둥이 나선으로 솟는다 -> 새 그림이 켜진다. 화살은 멈추지 않는다.
+function Aura.levelUp(at: number)
+	endRise()
+	riseLevel = math.clamp(at, 1, TOP)
+	riseAge = 0
+	park(markParts)
+	for _, mark in marks do
+		mark.age = math.huge
+	end
+	dressRing(mine, 1, 0)
+	local color = Theme.light(riseLevel).color
+	for index = 1, if touch() then RISE_PARTS // 2 else RISE_PARTS do
+		local tint = if riseLevel >= 7 then Theme.Rainbow[(index - 1) % #Theme.Rainbow + 1] else color
+		riseParts[index] = glowPart("Rise", tint)
+	end
+	local ring = glowPart("RiseRing", color)
+	ring.Shape = Enum.PartType.Cylinder
+	riseRing = ring
+end
+
+local function stepRise(dt: number)
+	if riseAge == math.huge then
+		return
+	end
+	riseAge += dt
+	local root = rootOf(Players.LocalPlayer)
+	if riseAge >= Aura.LEVEL_SECONDS or not root then
+		endRise()
+		Aura.set(riseLevel, true)
+		return
+	end
+	if riseAge < HUSH then
+		return
+	end
+	local ratio = (riseAge - HUSH) / (Aura.LEVEL_SECONDS - HUSH)
+	local calm = ClientState.reduced()
+	local foot = root.Position - Vector3.new(0, FOOT - 0.1, 0)
+	local ring = riseRing
+	if ring then
+		local wide = if calm then 9 else 4 + 30 * (1 - (1 - ratio) * (1 - ratio))
+		ring.Size = Vector3.new(0.14, wide, wide)
+		ring.Transparency = 0.72 + 0.28 * ratio
+		push(ring, CFrame.new(foot) * CFrame.Angles(0, 0, math.pi / 2))
+	end
+	for index, part in riseParts do
+		-- 몸 둘레를 돌며 솟는다. 보스는 그 사이로 그대로 보인다.
+		local lag = math.clamp(ratio * 1.35 - index * 0.04, 0, 1)
+		local angle = index / #riseParts * math.pi * 2 + (if calm then 0 else lag * 5)
+		local long = 5.5 * math.sin(lag * math.pi) + 0.1
+		local up = if calm then 0 else lag * 9
+		part.Size = Vector3.new(0.24, long, 0.24)
+		part.Transparency = 0.1 + 0.9 * lag * lag
+		push(
+			part,
+			CFrame.new(foot + Vector3.new(math.cos(angle) * 3.4, up + long / 2, math.sin(angle) * 3.4))
+				* CFrame.Angles(0, -angle, if calm then 0 else 0.3)
+		)
+	end
+end
+
+----------------------------------------------------------------------------------------------------
+
+-- 내 빛의 단계를 정한다. 연출 없이 바로 바뀐다(접속했을 때). force 면 같은 단계라도 다시 갖춘다.
+function Aura.set(at: number, force: boolean?)
+	local goal = math.clamp(at, 1, TOP)
+	if riseAge < math.huge then
+		riseLevel = math.max(riseLevel, goal) -- 오르는 중에 온 것은 끝날 때 입힌다
+		return
+	end
+	if goal == level and not force then
+		return
+	end
+	level = goal
+	buildMarks()
+	dressRing(mine, level, (caps(level)))
+end
+
+-- 지금 내 빛 때문에 더 그리는 파트 수(시험용). 남의 것과 1.5초 연출은 따로 센다.
+function Aura.stats(): { parts: number, others: number, rising: number, sparked: number }
+	local shared = 0
+	for _, ring in others do
+		shared += #ring.parts
+	end
+	return {
+		parts = #markParts + #mine.parts,
+		others = shared,
+		rising = #riseParts + (if riseRing then 1 else 0),
+		sparked = sparked,
+	}
+end
+
+function Aura.step(dt: number)
+	clock += dt
+	local _, perSecond = caps(level)
+	sparkLeft = math.min(1, sparkLeft + perSecond * dt)
+	othersTimer -= dt
+	if othersTimer <= 0 then
+		othersTimer = OTHERS_CHECK
+		chooseOthers()
+	end
+	stepRise(dt)
+	stepMarks(dt)
+	local root = rootOf(Players.LocalPlayer)
+	stepRing(mine, root)
+	for player, ring in others do
+		stepRing(ring, rootOf(player))
+	end
+	-- 꽃잎이 도는 동안에는 발밑에서도 빛이 흩날린다.
+	if #mine.parts > 0 and root and not ClientState.reduced() then
+		local angle = clock * 2.7
+		Aura.spark(root.Position + Vector3.new(math.cos(angle) * 4, -2.2, math.sin(angle) * 4))
+	end
+	if #moveParts > 0 then
+		Workspace:BulkMoveTo(moveParts, moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
+		table.clear(moveParts)
+		table.clear(moveFrames)
+	end
+end
+
+function Aura.start()
+	buildSpark()
+	InputMode.changed:Connect(function()
+		Aura.set(level, true) -- 조작 방법이 바뀌면 상한도 바뀐다
+	end)
+	RunService.RenderStepped:Connect(Aura.step)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		local ring = others[player]
+		if ring then
+			dressRing(ring, 1, 0)
+			others[player] = nil
+		end
+		nearby[player] = nil
+	end)
+end
+
+return Aura

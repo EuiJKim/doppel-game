@@ -5,11 +5,12 @@ local Types = require(script.Parent:WaitForChild("Types"))
 
 local Config = {}
 
-Config.SAVE_VERSION = 2
+Config.SAVE_VERSION = 3
 Config.STORE_NAME = "ArrowGrow_v1" -- 저장소 이름. 바꾸면 기존 저장 자료와 끊어진다
 Config.AUTOSAVE_SECONDS = 60
 
-Config.TIERS = 10 -- 화살 종류 수이자 성 개수
+Config.TIERS = 10 -- 땅에 서 있는 성 개수이자, 아래 표에 하나씩 적어 둔 화살 수
+Config.MAX_STAGE = 120 -- 화살과 성 번호의 끝. 11번부터는 아래 Deep 으로 셈한다
 
 -- 화살. 활은 바뀌지 않고 화살만 바뀐다.
 Config.Arrows = {
@@ -116,7 +117,7 @@ Config.Arrows = {
 } :: { Types.ArrowDef }
 
 -- 성. n번 성문은 n번 화살 이상으로만 부술 수 있고, n번 보스는 n+1번 화살을 확률로 떨어뜨린다.
--- 마지막 성의 보스는 화살 대신 스킨(불씨 꼬리)을 떨어뜨린다.
+-- 10번 보스는 11번 화살과 따로 별똥별 꼬리도 굴린다.
 Config.Stages = {
 	{
 		gateName = "나무 성문",
@@ -226,8 +227,8 @@ Config.Stages = {
 		gold = 24000,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.027,
-		pity = 90,
+		dropChance = 0.05,
+		pity = 40,
 		gateCells = 30,
 		armorCells = 12,
 		gateW = 31,
@@ -241,13 +242,13 @@ Config.Stages = {
 	{
 		gateName = "바닷속 성문",
 		bossName = "심해 대왕",
-		gateHp = 60000000,
-		bossHp = 60000000,
+		gateHp = 120000000,
+		bossHp = 120000000,
 		gold = 100000,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.018,
-		pity = 130,
+		dropChance = 0.05,
+		pity = 40,
 		gateCells = 30,
 		armorCells = 12,
 		gateW = 32,
@@ -261,13 +262,13 @@ Config.Stages = {
 	{
 		gateName = "구름 성문",
 		bossName = "천둥 장군",
-		gateHp = 350000000,
-		bossHp = 350000000,
+		gateHp = 1200000000,
+		bossHp = 1200000000,
 		gold = 400000,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.012,
-		pity = 180,
+		dropChance = 0.05,
+		pity = 40,
 		gateCells = 30,
 		armorCells = 12,
 		gateW = 33,
@@ -281,13 +282,13 @@ Config.Stages = {
 	{
 		gateName = "불의 산문",
 		bossName = "용암 군주",
-		gateHp = 1600000000,
-		bossHp = 1600000000,
+		gateHp = 12000000000,
+		bossHp = 12000000000,
 		gold = 1600000,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.009,
-		pity = 240,
+		dropChance = 0.05,
+		pity = 40,
 		gateCells = 30,
 		armorCells = 12,
 		gateW = 34,
@@ -301,13 +302,13 @@ Config.Stages = {
 	{
 		gateName = "밤하늘의 문",
 		bossName = "별지기",
-		gateHp = 8000000000,
-		bossHp = 8000000000,
+		gateHp = 120000000000,
+		bossHp = 120000000000,
 		gold = 6400000,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.01,
-		pity = 200,
+		dropChance = 0.05,
+		pity = 40,
 		gateCells = 30,
 		armorCells = 12,
 		gateW = 36,
@@ -319,6 +320,19 @@ Config.Stages = {
 		towerW = 20,
 	},
 } :: { Types.StageDef }
+
+-- 끝없는 성(11번부터). 10번 성 자리에서 색과 재질만 바꿔 다시 선다.
+-- 체력 10배, 화살 4배, 강화 비용 1.8배는 함께 움직여야 한다. 하나만 고치면 며칠 만에 숫자가 터진다.
+Config.Deep = {
+	hpGrowth = 10,
+	goldGrowth = 4,
+	damageGrowth = 4,
+	dropChance = 0.08,
+	pity = 25,
+	armorCells = 24, -- 벽에 막혀 보스가 오래 버틸 때도 조각과 골드가 자주 떨어지게 한다
+	firstBody = 5, -- 통나무부터 달까지 여섯 몸통을 돌려 쓴다
+	finishes = { "얼음", "불", "수정", "황금", "무지개", "은하" },
+}
 
 -- 화살 강화: 그 화살의 재료를 써서 피해를 올린다. 실패는 없다.
 Config.Enhance = {
@@ -336,6 +350,56 @@ Config.Speed = {
 	costBase = 30,
 	costGrowth = 1.7,
 }
+
+-- 화살 힘: 모든 화살의 피해가 곱으로 오른다. 끝이 없다.
+Config.Power = { perLevel = 1.15, costBase = 6000, costGrowth = 1.8 }
+
+-- 골드 자석: 성문과 보스가 주는 골드가 는다. 끝이 없다.
+Config.Magnet = { perLevel = 0.1, costBase = 400, costGrowth = 1.8 }
+
+-- 환생
+Config.Rebirth = {
+	tier = 6, -- 이번 판에 이 화살을 얻어야 한다
+	wearBase = 480, -- 활시위가 닳는 시간(쏘고 있는 초). 얕은 환생을 되풀이하지 못하게 한다
+	wearStep = 15, -- 환생할 때마다 더
+	wearMax = 1200,
+	startRecord = 5, -- 첫 환생이 넘어야 하는 기록
+	recordStars = 10, -- 지난 환생 기록을 넘은 화살마다 받는 별
+	forksBase = 2, -- 환생한 사람은 모든 화살이 적어도 (이 값 + 환생 수) 갈래
+	forksMax = 6,
+	startBack = 15, -- 시작 화살은 최고 기록보다 이만큼 아래까지만
+}
+
+-- 별 강화. 환생해도 남는다. cost = base + step * 지금 단계
+Config.Stars = {
+	{ id = "power", name = "별의 힘", base = 3, step = 1, perLevel = 1.25 },
+	{ id = "gold", name = "황금 별", base = 3, step = 2, perLevel = 0.25 },
+	{ id = "start", name = "시작 화살", base = 2, step = 1, perLevel = 1 },
+} :: { Types.StarDef }
+
+-- 빛의 단계. 이제까지 가장 높았던 1초 피해가 need 를 넘으면 오르고, 내려가지 않는다.
+-- parts(더하는 파트)와 rate(초당 입자)는 지금 쓰는 것 위에 더하는 상한이다. 실제 기기에서 확인하지 못한 값이다.
+Config.LIGHT_MAX = 7 -- 지금 그리는 단계까지만 오른다(8~12는 다음 판)
+Config.Light = {
+	{ name = "맨 화살", need = 0, parts = { desktop = 0, touch = 0 }, rate = { desktop = 0, touch = 0 } },
+	{ name = "불씨", need = 500, parts = { desktop = 0, touch = 0 }, rate = { desktop = 10, touch = 6 } },
+	{ name = "불꽃", need = 3e4, parts = { desktop = 4, touch = 2 }, rate = { desktop = 20, touch = 10 } },
+	{ name = "번개", need = 1e6, parts = { desktop = 6, touch = 3 }, rate = { desktop = 12, touch = 6 } },
+	{ name = "서리", need = 1e8, parts = { desktop = 8, touch = 4 }, rate = { desktop = 12, touch = 6 } },
+	{ name = "꽃잎", need = 1e11, parts = { desktop = 8, touch = 4 }, rate = { desktop = 24, touch = 12 } },
+	{ name = "무지개", need = 1e14, parts = { desktop = 8, touch = 4 }, rate = { desktop = 16, touch = 8 } },
+	{ name = "오로라", need = 1e17, parts = { desktop = 10, touch = 5 }, rate = { desktop = 10, touch = 6 } },
+	{ name = "유성", need = 1e20, parts = { desktop = 12, touch = 6 }, rate = { desktop = 20, touch = 10 } },
+	{ name = "달무리", need = 1e25, parts = { desktop = 14, touch = 6 }, rate = { desktop = 16, touch = 8 } },
+	{ name = "은하", need = 1e32, parts = { desktop = 14, touch = 6 }, rate = { desktop = 24, touch = 12 } },
+	{ name = "새벽", need = 1e39, parts = { desktop = 16, touch = 8 }, rate = { desktop = 24, touch = 12 } },
+}
+
+-- 계속 쏘기: 이만큼 아무 조작이 없으면 멈춘다(초).
+Config.AUTO_IDLE_SECONDS = 120
+
+-- 한 발에 보스가 쓰러질 만큼 세지면 소식이 쏟아지므로 이 간격으로 모아 보인다(초).
+Config.BATCH_SECONDS = 0.25
 
 -- 치명타: 확률로 피해가 배로 들어간다.
 Config.Crit = {
@@ -417,9 +481,10 @@ Config.Skins = {
 } :: { Types.SkinDef }
 
 -- 보스가 떨어뜨리는 스킨. 그 성의 다음 화살을 가진 뒤에 굴린다.
+-- apart 면 화살과 따로 굴린다: 화살을 먼저 얻게 하면 환생할 때마다 꼬리를 굴려 보지 못한다.
 Config.BossSkins = {
-	{ stage = 5, id = "ember", chance = 0.025, pity = 100 },
-	{ stage = 10, id = "meteor", chance = 0.01, pity = 200 },
+	{ stage = 5, id = "ember", chance = 0.025, pity = 100, apart = false },
+	{ stage = 10, id = "meteor", chance = 0.01, pity = 200, apart = true },
 }
 
 return Config

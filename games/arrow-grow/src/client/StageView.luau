@@ -21,10 +21,13 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
+local Aura = require(script.Parent:WaitForChild("Aura"))
 local BossBuilder = require(script.Parent:WaitForChild("BossBuilder"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
+local Rebirth = require(script.Parent:WaitForChild("Rebirth"))
 local Rubble = require(script.Parent:WaitForChild("Rubble"))
+local SlotSkin = require(script.Parent:WaitForChild("SlotSkin"))
 
 local StageView = {}
 
@@ -47,7 +50,9 @@ local CRACK_STRIPS = 3
 type Cell = { part: Part, home: CFrame, cracked: boolean }
 
 type View = {
-	index: number,
+	index: number, -- 자리(1~10)
+	rising: number, -- 0보다 크면 옛 성이 무너지는 중이고, 이 시간(초) 뒤에 새 성이 올라온다
+	number: number, -- 그 자리에 선 성의 번호. 10번 자리에는 11번, 12번 ... 도 선다
 	door: Model?,
 	cells: { Cell },
 	bands: { Part },
@@ -66,6 +71,7 @@ type View = {
 }
 
 local views: { View } = {}
+local early: { [number]: number } = {} -- 시작하기 전에 정해진 성 번호
 local targets: Folder? = nil
 local clock = 0
 local parts: { BasePart } = {}
@@ -73,6 +79,12 @@ local frames: { CFrame } = {}
 
 local flashedAt = -math.huge
 local shookAt = -math.huge
+local fellAt = -math.huge -- 마지막으로 보스가 무너지는 그림을 보인 때
+local FALL_SECONDS = 1.1 -- 다음 번호의 성이 올라오기 전에, 무너지는 것을 보이는 시간
+local rebirths = 0
+local rebirthSlot = 0 -- 환생 연출이 벌어지는 자리. 아니면 0
+local lastRun = 1 -- 바로 앞 판에서 든 가장 높은 화살
+local runArrow = 1 -- 이번 판에 든 가장 높은 화살. 환생 연출에서 하늘로 올라간다
 
 local skyStage = 0
 local skyTimer = 0
@@ -138,8 +150,8 @@ end
 
 local function buildDoor(view: View)
 	local index = view.index
-	local def = Config.Stages[index]
-	local look = Theme.Stages[index]
+	local def = Formulas.stageDef(view.number)
+	local look = Theme.stageLook(view.number)
 	local x = Layout.stageX(index)
 
 	local model = Instance.new("Model")
@@ -236,7 +248,7 @@ local function popCells(view: View, point: Vector3, direction: Vector3, count: n
 	end
 	if popped > 0 then
 		hideStrips(view)
-		local total = Config.Stages[view.index].gateCells
+		local total = Formulas.stageDef(view.number).gateCells
 		if #view.cells < total / 2 and #view.bands >= 2 then
 			local band = table.remove(view.bands) :: Part
 			Rubble.shatter(band.CFrame, band.Size, band.Color, band.Material, point, direction, 3)
@@ -267,7 +279,7 @@ local function placeBoss(view: View)
 	if not rig then
 		return
 	end
-	local height = Config.Stages[view.index].bossH
+	local height = Formulas.stageDef(view.number).bossH
 	local x, y, standZ = Layout.bossFeet(view.index)
 	local hideZ = Layout.bossHideZ(view.index)
 	local t = math.clamp(view.emerge, 0, 1)
@@ -310,7 +322,7 @@ end
 -- 보스를 새로 세운다. walkOut이 true면 통로 안에서 걸어 나온다.
 local function spawnBoss(view: View, walkOut: boolean, golden: boolean)
 	dropBoss(view)
-	local model, _, rig = BossBuilder.build(view.index, golden)
+	local model, _, rig = BossBuilder.build(view.number, golden)
 	view.boss = model
 	view.rig = rig
 	view.golden = golden
@@ -324,6 +336,11 @@ end
 
 local function coins(point: Vector3, count: number, size: number)
 	DebrisPool.shower(point, count, size, Theme.Gold, Enum.Material.Foil, 24, Enum.PartType.Cylinder)
+end
+
+-- 체력이 이만큼일 때 남아 있어야 할 갑옷 판 수. 규칙의 조각 수가 그림의 판 수보다 많으면 남은 비율대로 센다.
+local function platesLeft(rig: BossBuilder.Rig, cells: number, hp: number, maxHp: number): number
+	return math.ceil(rig.plates * (cells - Formulas.cellsGone(cells, hp, maxHp)) / cells)
 end
 
 -- 맞은 자리에서 가까운 갑옷부터 count 조각을 뗀다.
@@ -367,7 +384,7 @@ local function shatterBoss(view: View): number
 	if not rig then
 		return 0
 	end
-	local height = Config.Stages[view.index].bossH
+	local height = Formulas.stageDef(view.number).bossH
 	local pieces: { Part } = {}
 	for _, item in rig.parts do
 		if item.part.Transparency < 1 then
@@ -401,7 +418,7 @@ local function shatterBoss(view: View): number
 	if view.golden then
 		coins(Vector3.new(x, height * 0.6, z), 26, 1.5)
 	end
-	ArrowFx.burst(Vector3.new(x, height * 0.5, z), Theme.Stages[view.index].eye, 30)
+	ArrowFx.burst(Vector3.new(x, height * 0.5, z), Theme.stageLook(view.number).eye, 30)
 	ArrowFx.dust(Vector3.new(x, 2, z + 2), 14, height * 0.25)
 	if clock - shookAt >= SHAKE_GAP then -- 한 방에 잡히는 낮은 성에서 화면이 쉬지 않고 흔들리지 않게
 		shookAt = clock
@@ -415,8 +432,18 @@ end
 
 -- 서버가 보내 준 상태와 화면을 맞춘다(접속 직후, 초기화, 순서가 어긋났을 때).
 local function reconcile(state: Types.PublicState)
+	local arrow = state.profile.equipped
+	if state.profile.rebirths ~= rebirths then
+		rebirths = state.profile.rebirths
+		lastRun = runArrow
+		runArrow = arrow
+	end
+	runArrow = math.max(runArrow, arrow)
 	for index, view in views do
-		local def = Config.Stages[index]
+		local def = Formulas.stageDef(view.number)
+		if index == rebirthSlot or view.rising > 0 then
+			continue -- 환생 연출이 끝나면 다시 세운다
+		end
 		if state.profile.gates[index] == true then
 			removeDoor(view)
 			local golden = ClientState.goldenStands(index)
@@ -427,11 +454,11 @@ local function reconcile(state: Types.PublicState)
 			if rig then
 				-- 떨어진 갑옷은 체력이 정한다. 체력이 가득인데 벗겨져 있으면(초기화) 새로 입힌다.
 				-- 달아난 황금 보스의 옛 체력이 남아 있을 수 있으므로, 보통 보스는 화면이 아는 체력을 쓴다.
-				local hp, maxHp = ClientState.target(index)
+				local hp, maxHp = ClientState.target(view.number)
 				if golden then
-					hp, maxHp = state.session.bossHp[index], Formulas.bossHp(index, true)
+					hp, maxHp = state.session.bossHp[index], Formulas.bossHp(view.number, true)
 				end
-				local keep = def.armorCells - Formulas.cellsGone(def.armorCells, hp, maxHp)
+				local keep = platesLeft(rig, def.armorCells, hp, maxHp)
 				if #rig.armor < keep then
 					spawnBoss(view, false, golden)
 				end
@@ -465,11 +492,11 @@ end
 
 -- 한 번 쏜 결과를 화면에 반영한다. point 는 화살이 닿은 자리.
 function StageView.onHit(result: Types.ShotResult, point: Vector3)
-	local view = views[result.stage]
-	if not view then
-		return
+	local view = views[Layout.slot(result.stage)]
+	if not view or view.number ~= result.stage or view.index == rebirthSlot or view.rising > 0 then
+		return -- 아직 안 선 성이거나, 이미 다음 번호의 성으로 바뀐 뒤에 온 옛 결과
 	end
-	local def = Config.Stages[view.index]
+	local def = Formulas.stageDef(view.number)
 	local direction = shotDirection(point)
 
 	if result.kind == Rules.KIND_GATE then
@@ -482,7 +509,7 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 			removeDoor(view)
 			ArrowFx.dust(Vector3.new(Layout.stageX(view.index), def.gateH * 0.3, Layout.WALL_Z + 2), 20, def.gateH * 0.3)
 			ArrowFx.shake(0.5)
-			StageView.broke:Fire("gate", view.index, point, math.max(1, left))
+			StageView.broke:Fire("gate", view.number, point, math.max(1, left))
 			spawnBoss(view, true, result.golden)
 		else
 			-- 떨어질 수는 서버가 알려 준 수와 체력에 맞춘 수 가운데 큰 쪽(어긋나도 저절로 맞는다).
@@ -490,7 +517,7 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 			local popped = popCells(view, point, direction, math.min(math.max(result.cells, left - keep), left - 1))
 			if popped > 0 then
 				ArrowFx.dust(point, 4, 2.6)
-				StageView.broke:Fire("gate", view.index, point, popped)
+				StageView.broke:Fire("gate", view.number, point, popped)
 			end
 			if #view.cells > 0 then
 				crackCell(view, view.cells[nearestCell(view, point)])
@@ -501,9 +528,16 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 			view.bossFlash = 1
 		end
 		view.recoil = 1
-		if result.flag then
+		if result.flag and clock - fellAt < Config.BATCH_SECONDS then
+			-- 한 발에 쓰러질 만큼 세졌다. 무너지는 그림은 모아서 보이고, 서 있는 보스만 새것으로 맞춘다.
+			local rig = view.rig
+			if view.golden ~= result.golden or (rig and #rig.armor < rig.plates) then
+				spawnBoss(view, false, result.golden)
+			end
+		elseif result.flag then
+			fellAt = clock
 			local pieces = shatterBoss(view)
-			StageView.broke:Fire("boss", view.index, point, math.max(1, pieces))
+			StageView.broke:Fire("boss", view.number, point, math.max(1, pieces))
 			spawnBoss(view, true, result.golden) -- 보스는 잡히는 즉시 다시 나온다
 		else
 			local late = result.golden and not ClientState.goldenStands(view.index) -- 이미 달아난 보스에게 맞은 늦은 결과
@@ -512,13 +546,22 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 			end
 			local rig = view.rig
 			if rig and not late then
-				local keep = def.armorCells - Formulas.cellsGone(def.armorCells, result.hp, result.maxHp)
-				local popped = popArmor(view, point, direction, math.max(result.cells, #rig.armor - keep))
+				local keep = platesLeft(rig, def.armorCells, result.hp, result.maxHp)
+				local popped = popArmor(
+					view,
+					point,
+					direction,
+					if rig.plates < def.armorCells then #rig.armor - keep else math.max(result.cells, #rig.armor - keep)
+				)
 				if popped > 0 then
-					StageView.broke:Fire("armor", view.index, point, popped)
+					StageView.broke:Fire("armor", view.number, point, popped)
 				end
 			end
 		end
+	end
+
+	if result.kind == Rules.KIND_GATE or result.kind == Rules.KIND_BOSS then
+		Aura.mark(point, result.stage, result.kind == Rules.KIND_BOSS)
 	end
 
 	if result.finale then
@@ -531,9 +574,105 @@ end
 
 -- 새 화살을 얻은 순간 성 전체가 무너진다. 그 성을 떠날 때까지 폐허로 남는다.
 function StageView.collapse(stage: number)
-	if views[stage] then
-		Rubble.collapse(stage)
+	local view = views[Layout.slot(stage)]
+	if view and view.number == stage then
+		Rubble.collapse(view.index)
 	end
+end
+
+-- 그 자리에 새 번호의 성을 세운다.
+local function raiseCastle(view: View)
+	view.rising = 0
+	Rubble.release(view.index)
+	SlotSkin.apply(view.index, view.number)
+	skyTimer = 0
+	local camera = Workspace.CurrentCamera
+	if camera and math.abs(camera.CFrame.Position.X - Layout.stageX(view.index)) < Rubble.NEAR then
+		-- 새 성은 바닥에서부터 쌓여 올라온다.
+		Rubble.raise(view.index)
+		ArrowFx.dust(Vector3.new(Layout.stageX(view.index), 2, Layout.WALL_Z + 5), 24, 9)
+	end
+end
+
+-- slot 자리에 stage 번 성을 세운다(내 화면에서만). 같은 번호면 아무 일도 하지 않는다.
+function StageView.setSlotStage(slot: number, stage: number)
+	local view = views[slot]
+	if not view then
+		early[slot] = stage -- 아직 시작하기 전이다. 시작할 때 세운다
+	end
+	if not view or view.number == stage then
+		return
+	end
+	view.number = stage
+	removeDoor(view)
+	dropBoss(view)
+	if Rubble.isRuined(slot) then
+		-- 방금 옛 성이 무너지기 시작했다. 다 무너지는 것을 보인 뒤에 새 성을 세운다.
+		view.rising = FALL_SECONDS
+	else
+		raiseCastle(view)
+	end
+end
+
+----------------------------------------------------------------------------------------------------
+-- 환생
+
+-- 환생 연출. 끝나거나 건너뛰면 onDone 을 꼭 한 번 부른다. arrow 는 하늘로 올라갈 가장 높은 화살(없으면 이번 판에 든 것).
+function StageView.rebirth(onDone: () -> (), arrow: number?)
+	StageView.skipRebirth()
+	local camera = Workspace.CurrentCamera
+	local cameraX = if camera then camera.CFrame.Position.X else 0
+	local slot, gap = 1, math.huge
+	for index in views do
+		local away = math.abs(cameraX - Layout.stageX(index))
+		if away < gap then
+			slot, gap = index, away
+		end
+	end
+	local view = views[slot]
+	local top = arrow or lastRun
+	rebirthSlot = slot
+	for _, item in views do
+		if item.rising > 0 then
+			raiseCastle(item)
+		end
+	end
+	skyStage = -1 -- 연출이 하늘을 쓰는 동안 여기서는 칠하지 않는다
+	Rebirth.play(top, {
+		snap = function()
+			-- 시위가 끊어지는 순간 눈앞의 성이 문짝째 무너진다.
+			for _, cell in view.cells do
+				Rubble.shatter(cell.home, cell.part.Size, cell.part.Color, cell.part.Material, cell.home.Position, Vector3.new(0, 0, -1), 1)
+			end
+			removeDoor(view)
+			if view.boss then
+				shatterBoss(view)
+			end
+			Rubble.collapse(slot)
+		end,
+		rebuild = function()
+			-- 새 시위가 감기는 동안 성이 다시 쌓여 올라온다.
+			Rubble.release(slot)
+			Rubble.raise(slot)
+		end,
+		done = function()
+			if Rubble.isRuined(slot) then
+				Rubble.release(slot)
+			end
+			rebirthSlot = 0
+			skyStage = -1
+			skyTimer = 0
+			local state = ClientState.get()
+			if state then
+				reconcile(state)
+			end
+			onDone()
+		end,
+	})
+end
+
+function StageView.skipRebirth()
+	Rebirth.skip()
 end
 
 -- 자동 조준이 겨눌 점. spread는 0~1로, 화살이 한 점에만 꽂히지 않게 흩는 정도.
@@ -555,7 +694,7 @@ end
 -- 성마다 다른 하늘빛. 내 화면의 조명만 바꾼다.
 
 local function paintSky(stage: number)
-	local sky: Theme.SkyLook = Theme.Sky[stage] or Theme.Day
+	local sky: Theme.SkyLook = Theme.skyLook(stage) or Theme.Day
 	local info = TweenInfo.new(SKY_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	TweenService:Create(Lighting, info, {
 		ClockTime = sky.clock or dayClock,
@@ -571,7 +710,7 @@ end
 
 local function stepSky(dt: number, cameraX: number)
 	skyTimer -= dt
-	if skyTimer > 0 then
+	if skyTimer > 0 or rebirthSlot > 0 then
 		return
 	end
 	skyTimer = SKY_CHECK
@@ -582,7 +721,8 @@ local function stepSky(dt: number, cameraX: number)
 			nearest, gap = index, away
 		end
 	end
-	if Theme.Sky[nearest] == nil then
+	nearest = views[nearest].number
+	if Theme.skyLook(nearest) == nil then
 		nearest = 0 -- 1~5번 성은 모두 맑은 낮
 	end
 	if nearest ~= skyStage then
@@ -593,10 +733,21 @@ end
 
 function StageView.step(dt: number)
 	clock += dt
+	SlotSkin.step(dt)
 	local camera = Workspace.CurrentCamera
 	local cameraX = if camera then camera.CFrame.Position.X else 0
 	local calm = ClientState.calm()
 	for _, view in views do
+		if view.rising > 0 then
+			view.rising -= dt
+			if view.rising <= 0 then
+				raiseCastle(view)
+				local state = ClientState.get()
+				if state then
+					reconcile(state)
+				end
+			end
+		end
 		local near = math.abs(cameraX - Layout.stageX(view.index)) < IDLE_RANGE
 		if view.boss then
 			if view.golden and near and not ClientState.goldenStands(view.index) then
@@ -649,6 +800,8 @@ function StageView.start()
 	for index = 1, Config.TIERS do
 		views[index] = {
 			index = index,
+			number = index,
+			rising = 0,
 			door = nil,
 			cells = {},
 			bands = {},
@@ -666,6 +819,10 @@ function StageView.start()
 			jolt = 0,
 		}
 	end
+	for slot, stage in early do
+		StageView.setSlotStage(slot, stage)
+	end
+	table.clear(early)
 	dayClock = Lighting.ClockTime
 
 	Rubble.broke:Connect(function(kind: string, stage: number, point: Vector3, pieces: number)
@@ -677,7 +834,7 @@ function StageView.start()
 		else
 			ArrowFx.dust(point + Vector3.new(0, 0, 4), 3, 3)
 		end
-		StageView.broke:Fire(kind, stage, point, pieces)
+		StageView.broke:Fire(kind, SlotSkin.stage(stage), point, pieces)
 	end)
 
 	ClientState.changed:Connect(reconcile)

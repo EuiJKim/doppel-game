@@ -210,7 +210,7 @@ test("큰 한 방이 떨어지는 동안에도 결과와 강화 단추가 멈추
 		t.eq(screenOrder, serverOrder, stage .. "번 성: 화면의 차례 = 서버의 차례")
 		local hp = client:require("ReplicatedStorage.Client.ClientState").target(stage)
 		t.eq(hp, entry.session.bossHp[stage], stage .. "번 성: 체력이 같다")
-		t.eq(client:state().profile, entry.profile, stage .. "번 성: 자료가 같다")
+		Bot.sameProfile(t, client, entry, stage .. "번 성: 자료가 같다")
 	end
 end, 4)
 

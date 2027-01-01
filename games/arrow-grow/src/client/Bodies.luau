@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
 local Bodies = {}
@@ -33,6 +34,7 @@ export type Shape = {
 	upright: boolean, -- true 면 날아가면서도 똑바로 서 있다(성, 화산, 달)
 	spin: number, -- 날아가며 도는 빠르기(라디안/초)
 	light: Color3?,
+	spark: Color3?, -- 날아가며 흩날리는 것(재질이 있는 몸통만)
 }
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -41,6 +43,7 @@ end
 
 local BLOCK, BALL, CYLINDER = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder
 local PLASTIC, NEON, WOOD, METAL = Enum.Material.SmoothPlastic, Enum.Material.Neon, Enum.Material.Wood, Enum.Material.Metal
+local GLASS = Enum.Material.Glass
 
 -- 원기둥은 X축으로 누워 있다. 앞뒤(Z)나 위아래(Y)로 돌려 놓는다.
 local ALONG_Z = CFrame.Angles(0, math.pi / 2, 0)
@@ -347,22 +350,195 @@ local MOON: Shape = {
 
 local BODY: { Shape } = { fullArrow(1), fullArrow(2), fullArrow(3), fullArrow(4), LOG, TRAIN, WHALE, CASTLE, VOLCANO, MOON }
 
-function Bodies.small(tier: number): { Piece }
-	return SMALL[tier] or SMALL[1]
+----------------------------------------------------------------------------------------------------
+-- 재질(11번 화살부터): 같은 모양에 얼음, 불, 수정, 황금, 무지개, 은하를 입힌다.
+
+-- 재질을 나타내는 덧조각(얼음 가시, 불꽃, 수정 기둥)의 자리. 파트 수가 늘지 않게 drop 의 조각과 바꾼다.
+--   spots: { x, y, z, 앞뒤 기울기, 좌우 기울기, 크기 }
+--   lift: 몸통 전체가 어두운 것(통나무, 화산)은 밝게 올려야 재질이 보인다.
+type Trim = { drop: { number }, spots: { { number } }, lift: number }
+local TRIMS: { [number]: Trim } = {
+	[5] = {
+		drop = { 4, 5 },
+		spots = { { 0.1, 0.5, -1.35, -0.3, -0.25, 0.8 }, { -0.3, 0.42, 0.5, 0.2, 0.6, 0.7 }, { 0.22, 0.46, 1.4, 0.4, -0.45, 1 } },
+		lift = 0.28,
+	},
+	[6] = { drop = { 8 }, spots = { { 0, 1.1, -0.5, 0.35, 0, 0.9 } }, lift = 0.06 },
+	[7] = { drop = { 2 }, spots = { { 0, 0.62, 0.05, 0.5, 0, 0.85 } }, lift = 0.02 },
+	[8] = { drop = { 8 }, spots = { { 0, 1.15, 0, 0, 0, 0.75 } }, lift = -0.06 },
+	[9] = { drop = { 7, 8 }, spots = { { -0.2, 0.68, 0, 0, 0.45, 0.8 }, { 0.2, 0.68, 0, 0, -0.45, 0.8 } }, lift = 0.3 },
+	[10] = {
+		drop = { 6, 7, 8 },
+		spots = { { 0.42, 0.42, 0, 0, -0.8, 0.6 }, { -0.5, 0.3, 0, 0, 1.05, 0.5 }, { -0.05, 0.58, -0.1, -0.2, 0.05, 0.7 } },
+		lift = -0.05,
+	},
+}
+
+local function shade(color: Color3): number
+	return color.R * 0.3 + color.G * 0.59 + color.B * 0.11
+end
+
+-- 본래 색의 밝기에 따라 재질의 어두운 색, 가운데 색, 밝은 색을 입힌다. 그래서 무엇인지 여전히 보인다.
+local function dip(color: Color3, finish: Theme.Finish, glowing: boolean, lift: number, index: number): (Color3, Enum.Material)
+	local t = math.clamp(shade(color) + lift, 0, 1)
+	local hue = Theme.Rainbow[(index - 1) % #Theme.Rainbow + 1]
+	if glowing then
+		if finish.id == "rainbow" then
+			return hue:Lerp(finish.glow, 0.25), NEON
+		end
+		return finish.glow:Lerp(finish.base, 0.3), NEON
+	end
+	if finish.id == "rainbow" then
+		return hue:Lerp(Color3.new(1, 1, 1), math.max(0, t - 0.6) * 0.8), finish.material
+	end
+	if t < 0.5 then
+		return finish.dark:Lerp(finish.base, t * 2), if t < 0.3 then finish.darkMaterial else finish.material
+	end
+	return finish.base:Lerp(finish.light, t * 2 - 1), if t > 0.72 then finish.lightMaterial else finish.material
+end
+
+local function redress(piece: Piece, finish: Theme.Finish, lift: number, index: number): Piece
+	local glowing = piece.material == NEON
+	local out = table.clone(piece)
+	out.color, out.material = dip(piece.color, finish, glowing, lift, index)
+	local colors = piece.colors
+	if colors then
+		local dipped = {}
+		for n, color in colors do
+			dipped[n] = dip(color, finish, glowing, lift, n)
+		end
+		out.colors = dipped
+	end
+	if not glowing and finish.clear > 0 then
+		out.clear = math.max(piece.clear or 0, finish.clear)
+	end
+	return out
+end
+
+local function trimPiece(finish: Theme.Finish, spot: { number }, index: number, body: number): Piece
+	if finish.id == "rainbow" and body == 5 then
+		-- 통나무는 한 덩어리라 한 색으로만 보인다. 무지개일 때는 가시 대신 굵은 띠를 두른다.
+		return {
+			shape = CYLINDER,
+			size = Vector3.new(0.62, 1.03, 1.03),
+			cf = at(0, 0, spot[3]) * ALONG_Z,
+			color = Theme.Rainbow[index * 2],
+			material = finish.material,
+		}
+	end
+	local size = spot[6]
+	local stand = at(spot[1], spot[2], spot[3]) * CFrame.Angles(spot[4], 0, spot[5])
+	if finish.id == "fire" then
+		-- 불꽃: 길쭉한 불길이 너울거린다.
+		return {
+			shape = BLOCK,
+			round = true,
+			size = Vector3.new(0.42, 1.25, 0.42) * size,
+			cf = stand,
+			color = if index % 2 == 0 then finish.light else rgb(255, 160, 40),
+			material = NEON,
+			clear = 0.15,
+			flap = Vector3.new(spot[1], spot[2] - size * 0.4, spot[3]),
+			flapAmount = 0.22,
+		}
+	elseif finish.id == "ice" then
+		return {
+			shape = BLOCK,
+			size = Vector3.new(0.2, 1.05, 0.2) * size,
+			cf = stand * CFrame.Angles(0, math.pi / 4, 0),
+			color = finish.light,
+			material = GLASS,
+			clear = 0.1,
+		}
+	end
+	return {
+		shape = BLOCK,
+		size = Vector3.new(0.34, 0.95, 0.34) * size,
+		cf = stand * CFrame.Angles(0, math.pi / 4, 0),
+		color = if finish.id == "rainbow" then Theme.Rainbow[index % 6 + 1] else finish.glow,
+		material = if finish.id == "crystal" then GLASS else finish.lightMaterial,
+	}
+end
+
+-- 번호 → 모양. 한 번 만든 것은 다시 쓴다(몸통 10 x 재질 7 이 전부다).
+local shapes: { [number]: Shape } = {}
+local littles: { [number]: { Piece } } = {}
+
+local function key(n: number): (number, number, Theme.Finish?)
+	local body, finish = Theme.lookOf(n)
+	local index = if finish then table.find(Theme.finishes, finish) or 0 else 0
+	return body * 10 + index, body, finish
+end
+
+-- n번 화살의 작은 것(파트 2개).
+function Bodies.small(n: number): { Piece }
+	if n <= #SMALL then
+		return SMALL[n] or SMALL[1]
+	end
+	local id, body, finish = key(n)
+	local ready = littles[id]
+	if ready then
+		return ready
+	end
+	local out: { Piece } = {}
+	local lift = if TRIMS[body] then TRIMS[body].lift else 0
+	for index, piece in SMALL[body] do
+		local worn = if finish then redress(piece, finish, lift, index) else piece
+		if finish and finish.id == "rainbow" then
+			worn.colors = Theme.Rainbow -- 쏟아지는 것은 하나하나 색이 다르다
+		end
+		out[index] = worn
+	end
+	littles[id] = out
+	return out
 end
 
 -- 작은 것을 그리는 배율. 큰 몸통이 있는 화살은 상대도 커서 조각도 키운다.
-function Bodies.smallScale(tier: number): number
-	return if tier >= 5 then 1.6 else 1
+function Bodies.smallScale(n: number): number
+	return if n >= 5 then 1.6 else 1
 end
 
-function Bodies.shape(tier: number): Shape
-	return BODY[tier] or BODY[1]
+-- n번 화살의 큰 몸통(파트 8개 안).
+function Bodies.shape(n: number): Shape
+	if n <= #BODY then
+		return BODY[n] or BODY[1]
+	end
+	local id, body, finish = key(n)
+	local ready = shapes[id]
+	if ready then
+		return ready
+	end
+	local from = BODY[body]
+	if not finish then
+		return from
+	end
+	local trim = TRIMS[body]
+	local pieces: { Piece } = {}
+	for index, piece in from.pieces do
+		if not (trim and table.find(trim.drop, index)) then
+			table.insert(pieces, redress(piece, finish, if trim then trim.lift else 0, index))
+		end
+	end
+	if trim then
+		for index, spot in trim.spots do
+			table.insert(pieces, trimPiece(finish, spot, index, body))
+		end
+	end
+	local made: Shape = {
+		pieces = pieces,
+		length = from.length,
+		upright = from.upright,
+		spin = from.spin,
+		light = if from.light or finish.id == "fire" then finish.glow else nil,
+		spark = finish.spark,
+	}
+	shapes[id] = made
+	return made
 end
 
 -- 평소 날아가는 큰 몸통의 지름(스터드).
-function Bodies.diameter(tier: number): number
-	local def = Config.Arrows[tier] or Config.Arrows[1]
+function Bodies.diameter(n: number): number
+	local def = Config.Arrows[(Formulas.look(n))]
 	return if def.body > 0 then def.body else def.thickness
 end
 

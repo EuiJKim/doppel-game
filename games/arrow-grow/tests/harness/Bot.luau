@@ -62,6 +62,16 @@ function Bot.faceStage(client, stage, z)
 	client:aimAt(Vector3.new(x, y, tz))
 end
 
+-- 화면이 아는 자료와 서버 자료를 견준다. 닳은 활시위는 양쪽이 따로 세므로 1초까지 봐준다.
+function Bot.sameProfile(t, client, entry, label)
+	local a, b = table.clone(client:state().profile), table.clone(entry.profile)
+	t.near(a.wear, b.wear, 1, label .. ": 활시위")
+	a.wear, b.wear = 0, 0
+	a.seconds, b.seconds = 0, 0 -- 논 시간은 저장할 때만 더한다
+	a.peak, b.peak = math.floor(a.peak + 0.5), math.floor(b.peak + 0.5)
+	t.eq(a, b, label)
+end
+
 function Bot.targetsFolder(client)
 	return client.world.dm:GetService("Workspace"):FindFirstChild("ArrowTargets")
 end
@@ -79,7 +89,8 @@ function Bot.countChildren(parent, name)
 end
 
 -- 살 수 있는 강화를 화면의 버튼으로 모두 누른다.
-function Bot.buyUpgrades(sim, client)
+-- noMagnet 이면 골드 자석은 사지 않는다(받은 골드의 합을 셀 때).
+function Bot.buyUpgrades(sim, client, noMagnet)
 	local panel = client:find(HUD .. "UpgradePanel")
 	if not panel.Visible then
 		client:keyPress(Enum.KeyCode.E)
@@ -87,15 +98,17 @@ function Bot.buyUpgrades(sim, client)
 	local bought = 0
 	for _ = 1, 60 do
 		local clicked = false
-		local tier = client:state().profile.equipped
-		for _, path in { "Arrow" .. tier .. ".Primary", "Speed.Primary", "Crit.Primary", "Storm.Primary" } do
-			if client:click(HUD .. "UpgradePanel.List." .. path) then
+		local tier = math.min(client:state().profile.equipped, 11) -- 10번을 넘긴 화살은 한 줄에 나온다
+		for _, path in
+			{ "Arrow" .. tier .. ".Primary", "Speed.Primary", "Crit.Primary", "Power.Primary", "Magnet.Primary", "Storm.Primary" }
+		do
+			if not (noMagnet and path == "Magnet.Primary") and client:click(HUD .. "UpgradePanel.List." .. path) then
 				clicked = true
 				bought += 1
 				sim:run(0.25)
 			end
 		end
-		if not clicked then
+		if not clicked or bought >= 60 then
 			break
 		end
 	end

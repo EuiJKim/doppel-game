@@ -1,6 +1,8 @@
 --!strict
 -- 색과 재질. 화살, 성, 보스, 스킨, 화면의 색을 한곳에서 정한다.
 
+local Formulas = require(script.Parent:WaitForChild("Formulas"))
+
 local Theme = {}
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -322,6 +324,279 @@ Theme.Skins = {
 
 function Theme.skin(id: string): SkinLook
 	return Theme.Skins[id] or Theme.Skins.default
+end
+
+----------------------------------------------------------------------------------------------------
+-- 끝없는 성(11번부터)의 재질. 몸통 모양은 그대로 두고 재질과 색을 갈아입힌다.
+
+export type Finish = {
+	id: string,
+	dark: Color3, -- 어두운 조각이 되는 색
+	base: Color3,
+	light: Color3, -- 밝은 조각이 되는 색
+	glow: Color3, -- 빛나는 조각, 부딪힐 때의 빛
+	material: Enum.Material,
+	darkMaterial: Enum.Material,
+	lightMaterial: Enum.Material,
+	clear: number, -- 비치는 정도
+	spark: Color3, -- 몸통에서 흩날리는 것
+	walls: { Color3 }, -- 성벽 색 여섯. 같은 재질이라도 번호마다 다르다
+	wallMaterial: Enum.Material,
+	sky: { SkyLook },
+}
+
+local GLASS, ICE, NEON, FOIL = Enum.Material.Glass, Enum.Material.Ice, Enum.Material.Neon, Enum.Material.Foil
+
+local function sky(clock: number?, ambient: Color3, outdoor: Color3, brightness: number, haze: Color3, density: number): SkyLook
+	return { clock = clock, ambient = ambient, outdoor = outdoor, brightness = brightness, haze = haze, density = density }
+end
+
+Theme.finishes = {
+	{ -- 얼음
+		id = "ice",
+		dark = rgb(54, 122, 190),
+		base = rgb(126, 200, 242),
+		light = rgb(236, 250, 255),
+		glow = rgb(170, 240, 255),
+		material = ICE,
+		darkMaterial = ICE,
+		lightMaterial = GLASS,
+		clear = 0.12,
+		spark = rgb(226, 248, 255),
+		walls = {
+			rgb(150, 206, 236),
+			rgb(104, 196, 204),
+			rgb(214, 232, 246),
+			rgb(126, 150, 222),
+			rgb(150, 226, 204),
+			rgb(78, 118, 190),
+		},
+		wallMaterial = ICE,
+		sky = {
+			sky(nil, rgb(112, 134, 160), rgb(166, 192, 220), 2.3, rgb(206, 232, 250), 0.38),
+			sky(0.5, rgb(72, 118, 140), rgb(84, 156, 172), 1.6, rgb(36, 92, 116), 0.3),
+		},
+	},
+	{ -- 불
+		id = "fire",
+		dark = rgb(66, 34, 32),
+		base = rgb(232, 74, 24),
+		light = rgb(255, 208, 74),
+		glow = rgb(255, 236, 140),
+		material = NEON,
+		darkMaterial = Enum.Material.Basalt,
+		lightMaterial = NEON,
+		clear = 0,
+		spark = rgb(255, 150, 40),
+		walls = {
+			rgb(126, 42, 32),
+			rgb(150, 76, 34),
+			rgb(92, 34, 56),
+			rgb(70, 62, 66),
+			rgb(168, 104, 44),
+			rgb(54, 30, 34),
+		},
+		wallMaterial = Enum.Material.Basalt,
+		sky = {
+			sky(nil, rgb(132, 84, 66), rgb(188, 112, 78), 1.9, rgb(240, 146, 84), 0.4),
+			sky(0.5, rgb(122, 62, 58), rgb(150, 72, 62), 1.5, rgb(112, 30, 30), 0.36),
+		},
+	},
+	{ -- 수정
+		id = "crystal",
+		dark = rgb(104, 50, 176),
+		base = rgb(190, 96, 240),
+		light = rgb(255, 196, 250),
+		glow = rgb(255, 156, 246),
+		material = GLASS,
+		darkMaterial = GLASS,
+		lightMaterial = GLASS,
+		clear = 0.08,
+		spark = rgb(255, 206, 255),
+		walls = {
+			rgb(156, 108, 214),
+			rgb(226, 128, 190),
+			rgb(70, 160, 128),
+			rgb(78, 104, 206),
+			rgb(214, 170, 96),
+			rgb(96, 58, 146),
+		},
+		wallMaterial = GLASS,
+		sky = {
+			sky(nil, rgb(132, 108, 156), rgb(190, 158, 214), 2.2, rgb(240, 206, 244), 0.34),
+			sky(0.5, rgb(112, 78, 156), rgb(134, 92, 184), 1.6, rgb(72, 34, 110), 0.3),
+		},
+	},
+	{ -- 황금
+		id = "gold",
+		dark = rgb(168, 104, 20),
+		base = rgb(250, 192, 44),
+		light = rgb(255, 242, 170),
+		glow = rgb(255, 250, 206),
+		material = FOIL,
+		darkMaterial = Enum.Material.Metal,
+		lightMaterial = FOIL,
+		clear = 0,
+		spark = rgb(255, 236, 140),
+		walls = {
+			rgb(226, 178, 74),
+			rgb(196, 132, 60),
+			rgb(244, 226, 170),
+			rgb(168, 126, 46),
+			rgb(214, 196, 132),
+			rgb(124, 84, 40),
+		},
+		wallMaterial = FOIL,
+		sky = { sky(nil, rgb(140, 120, 82), rgb(206, 180, 120), 2.5, rgb(255, 228, 160), 0.34) },
+	},
+	{ -- 무지개
+		id = "rainbow",
+		dark = rgb(84, 84, 200),
+		base = rgb(255, 120, 160),
+		light = rgb(255, 255, 255),
+		glow = rgb(255, 255, 255),
+		material = Enum.Material.SmoothPlastic,
+		darkMaterial = Enum.Material.SmoothPlastic,
+		lightMaterial = Enum.Material.SmoothPlastic,
+		clear = 0,
+		spark = rgb(255, 255, 255),
+		walls = {
+			rgb(246, 128, 128),
+			rgb(250, 184, 104),
+			rgb(244, 228, 120),
+			rgb(128, 214, 142),
+			rgb(120, 176, 246),
+			rgb(190, 140, 240),
+		},
+		wallMaterial = Enum.Material.SmoothPlastic,
+		sky = { sky(nil, rgb(132, 134, 150), rgb(196, 200, 220), 2.6, rgb(250, 232, 246), 0.28) },
+	},
+	{ -- 은하
+		id = "galaxy",
+		dark = rgb(26, 20, 64),
+		base = rgb(76, 54, 158),
+		light = rgb(176, 150, 255),
+		glow = rgb(214, 232, 255),
+		material = Enum.Material.SmoothPlastic,
+		darkMaterial = Enum.Material.SmoothPlastic,
+		lightMaterial = NEON,
+		clear = 0,
+		spark = rgb(206, 220, 255),
+		walls = {
+			rgb(44, 36, 96),
+			rgb(30, 58, 110),
+			rgb(84, 38, 104),
+			rgb(24, 24, 60),
+			rgb(54, 70, 140),
+			rgb(104, 62, 130),
+		},
+		wallMaterial = Enum.Material.Slate,
+		sky = { sky(0.5, rgb(96, 88, 170), rgb(104, 96, 186), 1.5, rgb(38, 22, 84), 0.22) },
+	},
+} :: { Finish }
+
+-- 무지개 재질은 조각마다 이 색을 차례로 입는다.
+Theme.Rainbow = {
+	rgb(255, 84, 84),
+	rgb(255, 164, 56),
+	rgb(250, 226, 74),
+	rgb(86, 212, 116),
+	rgb(74, 160, 255),
+	rgb(176, 104, 246),
+} :: { Color3 }
+
+local function mix(a: Color3, b: Color3, t: number): Color3
+	return a:Lerp(b, t)
+end
+
+-- n번 성이 어떤 몸통(1~10)과 어떤 재질(없으면 nil)인지, 같은 재질 안에서 몇 번째(1~6)인지.
+function Theme.lookOf(n: number): (number, Finish?, number)
+	local body, finish = Formulas.look(n)
+	return body, Theme.finishes[finish], math.clamp(body - 4, 1, 6)
+end
+
+local stageLooks: { [number]: StageLook } = {}
+
+-- n번 성과 보스의 색. 11번부터는 재질과 몸통 번호로 만들어 낸다.
+function Theme.stageLook(n: number): StageLook
+	if Theme.Stages[n] then
+		return Theme.Stages[n]
+	end
+	local ready = stageLooks[n]
+	if ready then
+		return ready
+	end
+	local _, finish, turn = Theme.lookOf(n)
+	local f = finish or Theme.finishes[1]
+	local wall = f.walls[turn]
+	-- 마흔여섯 번을 넘으면 같은 재질이 되풀이된다. 바퀴마다 다른 색을 섞어 똑같아 보이지 않게 한다.
+	local lap = (n - 11) // 36
+	if lap > 0 then
+		wall = mix(wall, Theme.Rainbow[(lap - 1 + turn) % 6 + 1], 0.3)
+	end
+	local white, black = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+	local other = f.walls[(turn + 2) % 6 + 1]
+	local look: StageLook = {
+		wall = wall,
+		wallMaterial = f.wallMaterial,
+		dark = mix(wall, black, 0.8),
+		trim = mix(f.light, wall, 0.25),
+		roof = mix(other, black, 0.15),
+		flag = f.glow,
+		plaza = mix(wall, rgb(150, 150, 156), 0.35),
+		door = mix(f.base, black, 0.25),
+		doorMaterial = if f.material == NEON then Enum.Material.CrackedLava else f.material,
+		band = mix(f.light, black, 0.2),
+		body = mix(f.base, mix(other, black, 0.2), 0.5),
+		bodyMaterial = if f.material == NEON then Enum.Material.Basalt else f.material,
+		accent = f.glow,
+		eye = mix(f.glow, white, 0.5),
+		bodyTransparency = 0,
+	}
+	stageLooks[n] = look
+	return look
+end
+
+-- n번 성의 하늘. 1~5번은 없다(맑은 낮).
+function Theme.skyLook(n: number): SkyLook?
+	if n <= 10 then
+		return Theme.Sky[n]
+	end
+	local _, finish, turn = Theme.lookOf(n)
+	local skies = (finish or Theme.finishes[1]).sky
+	return skies[(turn - 1) % #skies + 1]
+end
+
+----------------------------------------------------------------------------------------------------
+-- 빛의 단계. 한 단계에 굵은 것 하나만 바뀐다. 옛 그림은 빼고 바꾼다(docs/v3/numbers.md 4-6).
+
+export type LightLook = {
+	color: Color3, -- 단계가 오를 때의 빛
+	trail: ColorSequence?, -- 꼬리 띠
+	wide: number, -- 꼬리 폭(화살 굵기의 몇 배)
+	mark: string?, -- 맞은 자국: "scorch" 그을음, "bolt" 번개, "frost" 얼음 가시
+	feet: string?, -- 발밑: "petals" 도는 꽃잎
+	spark: Color3?, -- 꼬리와 자국에서 흩날리는 것
+}
+
+local EMBER = ColorSequence.new(rgb(255, 214, 110), rgb(255, 84, 20))
+local BLAZE = ColorSequence.new(rgb(255, 150, 50), rgb(226, 30, 16))
+local SPARK = ColorSequence.new(rgb(255, 255, 220), rgb(255, 232, 40))
+local BLOOM = ColorSequence.new(rgb(255, 226, 240), rgb(255, 104, 170))
+local FROST = ColorSequence.new(rgb(232, 252, 255), rgb(70, 176, 255))
+
+Theme.Light = {
+	{ color = rgb(255, 255, 255), wide = 0 },
+	{ color = rgb(255, 160, 40), trail = EMBER, wide = 1.8, spark = rgb(255, 170, 70) },
+	{ color = rgb(255, 84, 24), trail = BLAZE, wide = 3, mark = "scorch", spark = rgb(255, 130, 40) },
+	{ color = rgb(255, 240, 90), trail = SPARK, wide = 2, mark = "bolt", spark = rgb(255, 250, 170) },
+	{ color = rgb(130, 220, 255), trail = FROST, wide = 2.8, mark = "frost", spark = rgb(226, 250, 255) },
+	{ color = rgb(255, 140, 190), trail = BLOOM, wide = 2.8, feet = "petals", spark = rgb(255, 176, 210) },
+	{ color = rgb(255, 255, 255), trail = Theme.Skins.rainbow.trail, wide = 3, feet = "petals", spark = rgb(255, 255, 255) },
+} :: { LightLook }
+
+function Theme.light(level: number): LightLook
+	return Theme.Light[math.clamp(level, 1, #Theme.Light)]
 end
 
 -- 화면(UI) 색

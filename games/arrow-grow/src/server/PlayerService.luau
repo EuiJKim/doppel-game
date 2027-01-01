@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
+local Korean = require(Shared:WaitForChild("Korean"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
@@ -39,8 +40,11 @@ export type Entry = {
 	lastShotAt: number,
 	lastAimAt: number,
 	clockAt: number, -- 플레이 시간을 마지막으로 더한 때
-	killStat: IntValue?,
-	arrowStat: StringValue?,
+	goAt: number, -- 성을 마지막으로 옮긴 때
+	syncAt: number, -- 상태 전체를 마지막으로 보낸 때
+	syncDue: boolean, -- 잠깐 모아 두었다가 보낼 상태가 있는가
+	arrowStat: IntValue?,
+	rebirthStat: IntValue?,
 }
 
 local PlayerService = {}
@@ -55,6 +59,7 @@ local ENTER_WAIT = 15 -- 캐릭터가 세계에 들어오기를 기다리는 한
 local START_SIDE = 5 -- 성 앞에 세울 때 가운데에서 비켜서는 거리(스터드)
 local START_SPREAD = 3 -- 거기서 더 흩어지는 폭
 local WALKED_AWAY = 20 -- 시작점에서 이보다 멀면 스스로 걸어간 것으로 본다
+local RECORD_FROM = 30 -- 이 번호부터 열 번째마다, 기록을 세우면 서버 모두에게 알린다
 local READY_COOLDOWN = 2 -- "상태를 달라"는 요청을 다시 받아 주기까지의 시간(초)
 
 -- 다른 모듈이 "자료를 불러온 뒤 할 일"을 걸어 둘 수 있다(게임패스 확인 등).
@@ -76,19 +81,22 @@ end
 function PlayerService.refreshStorm(entry: Entry)
 	entry.storming = Rules.inStorm(entry.session, Workspace:GetServerTimeNow())
 	entry.player:SetAttribute("ArrowStorm", entry.storming)
-	entry.player:SetAttribute("ArrowForks", Formulas.forks(entry.profile.equipped, entry.storming))
+	entry.player:SetAttribute("ArrowForks", Formulas.forks(entry.profile.equipped, entry.storming, entry.profile.rebirths))
 end
 
 -- 순위표와 다른 사람에게 보이는 값(화살 종류, 스킨, 발사 빠르기, 갈래 수)을 맞춘다.
 function PlayerService.refresh(entry: Entry)
 	local profile = entry.profile
 	local player = entry.player
-	if entry.killStat then
-		entry.killStat.Value = Profile.totalKills(profile)
-	end
 	if entry.arrowStat then
-		entry.arrowStat.Value = Config.Arrows[profile.equipped].short
+		entry.arrowStat.Value = profile.best
 	end
+	if entry.rebirthStat then
+		entry.rebirthStat.Value = profile.rebirths
+	end
+	player:SetAttribute("LightLevel", Rules.touchPeak(profile))
+	player:SetAttribute("Rebirths", profile.rebirths)
+	player:SetAttribute("BestArrow", profile.best)
 	player:SetAttribute("ArrowTier", profile.equipped)
 	player:SetAttribute("ArrowSkin", profile.skin)
 	player:SetAttribute("ArrowRate", Formulas.attackSpeed(profile.speedLv))
@@ -106,6 +114,8 @@ function PlayerService.sync(entry: Entry)
 		saveOk = entry.saveOk,
 		studio = RunService:IsStudio(),
 	}
+	entry.syncAt = os.clock()
+	entry.syncDue = false
 	Net.Sync:FireClient(entry.player, state)
 end
 
@@ -114,6 +124,42 @@ function PlayerService.changed(entry: Entry)
 	entry.dirty = true
 	PlayerService.refresh(entry)
 	PlayerService.sync(entry)
+end
+
+-- 보스가 쓰러질 때마다 부른다. 1초에 여러 마리가 쓰러져도 상태 전체는 정한 간격으로 모아 보낸다.
+-- 맞을 때마다의 골드와 체력은 Hit 에 실려 가므로 화면은 늦지 않는다.
+function PlayerService.changedOften(entry: Entry)
+	if os.clock() - entry.syncAt >= Config.BATCH_SECONDS then
+		PlayerService.changed(entry)
+		return
+	end
+	entry.dirty = true
+	entry.syncDue = true
+	PlayerService.refresh(entry)
+end
+
+-- 모아 둔 상태를 때가 되면 보낸다(CombatService 가 매 프레임 부른다).
+function PlayerService.flush(entry: Entry)
+	if entry.syncDue and os.clock() - entry.syncAt >= Config.BATCH_SECONDS then
+		PlayerService.sync(entry)
+	end
+end
+
+-- 큰 기록(30번, 40번 … 화살)은 모두에게 알린다. 그보다 작은 일은 시끄러우므로 알리지 않는다.
+function PlayerService.tellRecord(entry: Entry, before: number)
+	local best = entry.profile.best
+	if best <= before or best < RECORD_FROM or best % 10 ~= 0 then
+		return
+	end
+	local text = string.format(
+		"%s님이 %d번 화살 %s 얻었습니다!",
+		entry.player.DisplayName,
+		best,
+		Korean.object(Formulas.arrowDef(best).name)
+	)
+	for player in entries do
+		PlayerService.notice(player, text)
+	end
 end
 
 function PlayerService.notice(player: Player, text: string)
@@ -141,7 +187,7 @@ function PlayerService.save(entry: Entry): boolean
 	entry.saving = true
 	addPlayTime(entry)
 	entry.dirty = false
-	local ok = DataService.save(entry.player.UserId, Profile.copy(entry.profile))
+	local ok = DataService.save(entry.player.UserId, Profile.pack(entry.profile))
 	if not ok then
 		entry.dirty = true
 	end
@@ -153,22 +199,22 @@ local function makeLeaderstats(entry: Entry)
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 
-	local kills = Instance.new("IntValue")
-	kills.Name = "보스"
-	kills.Parent = folder
-
-	local arrow = Instance.new("StringValue")
-	arrow.Name = "화살"
+	local arrow = Instance.new("IntValue")
+	arrow.Name = "화살" -- 이제까지 얻은 가장 높은 화살 번호
 	arrow.Parent = folder
 
-	entry.killStat = kills
+	local rebirths = Instance.new("IntValue")
+	rebirths.Name = "환생"
+	rebirths.Parent = folder
+
 	entry.arrowStat = arrow
+	entry.rebirthStat = rebirths
 	folder.Parent = entry.player
 end
 
--- 가진 가장 좋은 화살로 부술 성 앞에 세운다(시작점에서 먼 성까지 매번 걷지 않게).
+-- 성 앞에 세운다. stage 가 없으면 가진 가장 좋은 화살로 부술 성이다(시작점에서 먼 성까지 매번 걷지 않게).
 -- late 면 자료를 불러온 뒤다: 그사이 시작점을 떠나 걷고 있던 사람은 끌어오지 않는다.
-local function placeAtFront(entry: Entry, character: Model, late: boolean)
+local function placeAtFront(entry: Entry, character: Model, late: boolean, stage: number?)
 	local deadline = os.clock() + ENTER_WAIT
 	while not character:IsDescendantOf(Workspace) do
 		if os.clock() > deadline then
@@ -189,13 +235,26 @@ local function placeAtFront(entry: Entry, character: Model, late: boolean)
 	if late and away.Magnitude > WALKED_AWAY then
 		return
 	end
-	local x, z = Layout.startPoint(Profile.bestOwned(entry.profile))
+	local x, z = Layout.startPoint(stage or Profile.bestOwned(entry.profile))
 	local y = math.max(3, humanoid.HipHeight + root.Size.Y / 2) + 0.5
 	-- 정면에서 조금 비켜선다: 내 등이 보스를 가리지 않고, 여러 사람이 한 점에 겹쳐 서지 않는다.
 	x += (START_SIDE + math.random() * START_SPREAD) * (if math.random() < 0.5 then -1 else 1)
 	character:PivotTo(CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x, y, Layout.WALL_Z)))
 	entry.starts += 1
 	entry.player:SetAttribute("ArrowStart", entry.starts)
+end
+
+-- 그 성 앞으로 옮긴다. 이미 그 자리 앞에 서 있으면(10번을 넘는 성끼리) 걷던 자리를 그대로 둔다.
+function PlayerService.bring(entry: Entry, stage: number, always: boolean)
+	local character = entry.player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not character or not root or not root:IsA("BasePart") then
+		return -- 다시 태어날 때 가장 좋은 화살의 성 앞에 선다
+	end
+	if not always and Layout.zoneOf(root.Position.X, root.Position.Z) == Layout.slot(stage) then
+		return
+	end
+	task.spawn(placeAtFront, entry, character, false, stage)
 end
 
 local function onPlayerAdded(player: Player)
@@ -226,8 +285,11 @@ local function onPlayerAdded(player: Player)
 		lastShotAt = 0,
 		lastAimAt = 0,
 		clockAt = now,
-		killStat = nil,
+		goAt = -100,
+		syncAt = -100,
+		syncDue = false,
 		arrowStat = nil,
+		rebirthStat = nil,
 	}
 	entries[player] = entry
 	makeLeaderstats(entry)

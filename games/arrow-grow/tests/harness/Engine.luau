@@ -814,6 +814,16 @@ function Engine:installOverrides()
 		return engine:worldOf(real).menuOpen == true
 	end)
 
+	-- 걷는 방향. 시험에서는 자리를 바로 옮기므로 늘 가만히 서 있다.
+	self:getter("Humanoid", "MoveDirection", function()
+		return R.Vector3.zero
+	end)
+
+	-- 기기의 움직임 줄이기. 시험에서 world.reducedMotion 으로 바꿀 수 있다.
+	self:getter("GuiService", "ReducedMotionEnabled", function(_proxy, real)
+		return engine:worldOf(real).reducedMotion == true
+	end)
+
 	-- 게임패드 버튼이 눌려 있는지(누름 신호와 따로, 물어보면 답해 준다).
 	self:method("UserInputService", "IsGamepadButtonDown", function(proxy, gamepad, keyCode)
 		assert(typeof(gamepad) == "EnumItem" and gamepad.EnumType == R.Enum.UserInputType, "IsGamepadButtonDown(게임패드, 버튼)")

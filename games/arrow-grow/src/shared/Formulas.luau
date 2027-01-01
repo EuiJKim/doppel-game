@@ -6,13 +6,129 @@ local Types = require(script.Parent:WaitForChild("Types"))
 
 local Formulas = {}
 
--- 화살 한 발의 기본 피해(치명타 전).
+local LEVEL_MAX = 1000 -- 끝이 없는 강화도 수가 유한하게 남도록 여기서 멈춘다(실제로는 닿지 않는다)
+
+-- n번 화살의 몸통(1~10)과 재질(0은 본래 재질, 1~6은 Config.Deep.finishes).
+-- 11번부터 몸통 여섯이 차례로 돌고, 여섯 개마다 재질이 바뀐다.
+function Formulas.look(n: number): (number, number)
+	if n <= Config.TIERS then
+		return math.max(1, n), 0
+	end
+	local bodies = Config.TIERS - Config.Deep.firstBody + 1
+	local index = n - Config.TIERS - 1
+	return Config.Deep.firstBody + index % bodies, index // bodies % #Config.Deep.finishes + 1
+end
+
+-- 재질을 다 쓰고 한 바퀴 돌 때마다 이름 뒤에 번호를 붙인다: "얼음 기차", "얼음 기차 2".
+local function roundMark(n: number): string
+	local per = (Config.TIERS - Config.Deep.firstBody + 1) * #Config.Deep.finishes
+	local round = (n - Config.TIERS - 1) // per
+	return if round > 0 then " " .. (round + 1) else ""
+end
+
+local arrowCache: { [number]: Types.ArrowDef } = {}
+local stageCache: { [number]: Types.StageDef } = {}
+
+-- n번 화살(1~120)의 이름과 수치. 없는 번호면 nil. 돌려준 표는 함께 쓰므로 고치지 않는다.
+function Formulas.findArrow(n: number): Types.ArrowDef?
+	if n <= Config.TIERS then
+		return Config.Arrows[n]
+	elseif n > Config.MAX_STAGE or n % 1 ~= 0 then
+		return nil
+	end
+	local cached = arrowCache[n]
+	if cached then
+		return cached
+	end
+	local body, finish = Formulas.look(n)
+	local found: Types.ArrowDef = table.clone(Config.Arrows[body])
+	local name = Config.Deep.finishes[finish] .. " " .. found.short .. roundMark(n)
+	found.name = name
+	found.short = name
+	found.matName = name .. " 조각"
+	found.damage = Config.Arrows[Config.TIERS].damage * Config.Deep.damageGrowth ^ (n - Config.TIERS)
+	found.forks = Config.Arrows[Config.TIERS].forks
+	arrowCache[n] = found
+	return found
+end
+
+function Formulas.arrowDef(n: number): Types.ArrowDef
+	return Formulas.findArrow(n) or Config.Arrows[1]
+end
+
+-- n번 성(1~120)의 이름과 수치. 이름과 보스의 모습은 몸통 번호의 성을 따르고, 크기는 10번 성과 같다. 없는 번호면 nil.
+function Formulas.findStage(n: number): Types.StageDef?
+	if n <= Config.TIERS then
+		return Config.Stages[n]
+	elseif n > Config.MAX_STAGE or n % 1 ~= 0 then
+		return nil
+	end
+	local cached = stageCache[n]
+	if cached then
+		return cached
+	end
+	local last = Config.Stages[Config.TIERS]
+	local body, finish = Formulas.look(n)
+	local over = n - Config.TIERS
+	local found: Types.StageDef = table.clone(last)
+	found.gateName = Config.Deep.finishes[finish] .. " " .. Config.Stages[body].gateName .. roundMark(n)
+	found.bossName = Config.Deep.finishes[finish] .. " " .. Config.Stages[body].bossName .. roundMark(n)
+	found.gateHp = last.gateHp * Config.Deep.hpGrowth ^ over
+	found.bossHp = last.bossHp * Config.Deep.hpGrowth ^ over
+	found.gold = last.gold * Config.Deep.goldGrowth ^ over
+	found.dropChance = Config.Deep.dropChance
+	found.pity = Config.Deep.pity
+	found.armorCells = Config.Deep.armorCells
+	stageCache[n] = found
+	return found
+end
+
+function Formulas.stageDef(n: number): Types.StageDef
+	return Formulas.findStage(n) or Config.Stages[1]
+end
+
+-- n번 화살의 강화 단계와 가진 재료. 10번을 넘으면 지금 번호의 것만 있다.
+function Formulas.enhOf(profile: Types.Profile, n: number): number
+	if n <= Config.TIERS then
+		return profile.enh[n] or 0
+	end
+	return if n == profile.tier then profile.tierEnh else 0
+end
+
+function Formulas.matsOf(profile: Types.Profile, n: number): number
+	if n <= Config.TIERS then
+		return profile.mats[n] or 0
+	end
+	return if n == profile.tier then profile.tierMats else 0
+end
+
+-- 화살 한 발의 기본 피해(치명타, 화살 힘, 별 빼고).
 function Formulas.arrowDamage(tier: number, enhLevel: number): number
-	local def = Config.Arrows[tier]
+	local def = Formulas.findArrow(tier)
 	if not def then
 		return 0
 	end
 	return math.floor(def.damage * (1 + Config.Enhance.damagePerLevel * enhLevel) + 0.5)
+end
+
+function Formulas.starLevel(profile: Types.Profile, id: string): number
+	return profile.starLv[id] or 0
+end
+
+-- 모든 화살에 곱하는 힘: 화살 힘 강화와 별의 힘.
+function Formulas.powerScale(profile: Types.Profile): number
+	return Config.Power.perLevel ^ profile.powerLv * Config.Stars[1].perLevel ^ Formulas.starLevel(profile, "power")
+end
+
+-- 모든 골드에 곱하는 배수: 골드 자석과 황금 별.
+function Formulas.goldScale(profile: Types.Profile): number
+	return (1 + Config.Magnet.perLevel * profile.magnetLv) * (1 + Config.Stars[2].perLevel * Formulas.starLevel(profile, "gold"))
+end
+
+-- 지금 든 화살 한 발의 피해(치명타 전).
+function Formulas.shotDamage(profile: Types.Profile): number
+	local base = Formulas.arrowDamage(profile.equipped, Formulas.enhOf(profile, profile.equipped))
+	return math.floor(base * Formulas.powerScale(profile) + 0.5)
 end
 
 -- 1초에 나가는 화살 수.
@@ -52,15 +168,25 @@ function Formulas.critCost(level: number): number?
 	return growthCost(Config.Crit.costBase, Config.Crit.costGrowth, level)
 end
 
+function Formulas.powerCost(level: number): number?
+	return if level >= LEVEL_MAX then nil else growthCost(Config.Power.costBase, Config.Power.costGrowth, level)
+end
+
+function Formulas.magnetCost(level: number): number?
+	return if level >= LEVEL_MAX then nil else growthCost(Config.Magnet.costBase, Config.Magnet.costGrowth, level)
+end
+
 -- n번 성은 n번 화살 이상으로만 피해를 줄 수 있다.
 function Formulas.canDamageStage(arrowTier: number, stage: number): boolean
 	return arrowTier >= stage
 end
 
--- 한 번에 나가는 화살 수. 폭풍 동안에는 늘어난다.
-function Formulas.forks(tier: number, storm: boolean?): number
-	local def = Config.Arrows[tier]
-	local forks = if def then def.forks else 1
+-- 한 번에 나가는 화살 수. 폭풍 동안에는 늘어난다. 환생한 사람은 약한 화살도 여러 갈래다.
+function Formulas.forks(tier: number, storm: boolean?, rebirths: number?): number
+	local forks = Formulas.arrowDef(tier).forks
+	if rebirths and rebirths > 0 then
+		forks = math.max(forks, math.min(Config.Rebirth.forksMax, Config.Rebirth.forksBase + rebirths))
+	end
 	return if storm then forks * Config.Storm.multiplier else forks
 end
 
@@ -83,8 +209,10 @@ function Formulas.stormCost(level: number): number?
 end
 
 -- 폭풍 끝의 큰 한 방 피해: 정한 시간만큼 쏜 것과 같다.
-function Formulas.finaleDamage(tier: number, enhLevel: number, speedLv: number): number
-	local perSecond = Formulas.arrowDamage(tier, enhLevel) * Formulas.forks(tier) * Formulas.attackSpeed(speedLv)
+function Formulas.finaleDamage(profile: Types.Profile): number
+	local perSecond = Formulas.shotDamage(profile)
+		* Formulas.forks(profile.equipped, false, profile.rebirths)
+		* Formulas.attackSpeed(profile.speedLv)
 	return math.floor(perSecond * Config.Storm.finaleSeconds + 0.5)
 end
 
@@ -103,20 +231,76 @@ end
 
 -- 보스 한 마리의 체력과 골드(황금 보스면 달라진다).
 function Formulas.bossHp(stage: number, golden: boolean): number
-	local hp = Config.Stages[stage].bossHp
+	local hp = Formulas.stageDef(stage).bossHp
 	return if golden then math.ceil(hp * Config.Golden.hpScale) else hp
 end
 
-function Formulas.bossGold(stage: number, golden: boolean): number
-	local gold = Config.Stages[stage].gold
-	return if golden then gold * Config.Golden.goldScale else gold
+-- scale 은 그 사람의 골드 배수(Formulas.goldScale).
+function Formulas.bossGold(stage: number, golden: boolean, scale: number?): number
+	local gold = Formulas.stageDef(stage).gold
+	return math.floor((if golden then gold * Config.Golden.goldScale else gold) * (scale or 1) + 1e-6)
+end
+
+function Formulas.gateGold(stage: number, scale: number?): number
+	return math.floor(Formulas.stageDef(stage).gold * (scale or 1) + 1e-6)
 end
 
 -- 1초 동안 기대되는 피해(치명타 평균 포함, 폭풍은 빼고).
 function Formulas.dps(profile: Types.Profile): number
-	local damage = Formulas.arrowDamage(profile.equipped, profile.enh[profile.equipped] or 0)
 	local crit = Formulas.critChance(profile.critLv)
-	return damage * Formulas.forks(profile.equipped) * Formulas.attackSpeed(profile.speedLv) * (1 + crit * (Config.Crit.multiplier - 1))
+	return Formulas.shotDamage(profile)
+		* Formulas.forks(profile.equipped, false, profile.rebirths)
+		* Formulas.attackSpeed(profile.speedLv)
+		* (1 + crit * (Config.Crit.multiplier - 1))
+end
+
+-- 빛의 단계(1부터). 이제까지 가장 높았던 1초 피해로 정한다.
+function Formulas.lightLevel(peak: number): number
+	local level = 1
+	for i = 2, Config.LIGHT_MAX do
+		if peak >= Config.Light[i].need then
+			level = i
+		end
+	end
+	return level
+end
+
+-- 활시위가 다 닳기까지 쏘아야 하는 시간(초).
+function Formulas.wearNeed(rebirths: number): number
+	return math.min(Config.Rebirth.wearMax, Config.Rebirth.wearBase + Config.Rebirth.wearStep * rebirths)
+end
+
+-- 지금 환생하면 받는 별: 닿은 화살 번호 + 지난 기록을 넘은 화살마다 더 + 별 조각.
+function Formulas.rebirthStars(reached: number, record: number, frag: number): number
+	return reached + Config.Rebirth.recordStars * math.max(0, reached - record) + frag
+end
+
+-- 별 강화 하나의 정의.
+function Formulas.starDef(id: string): Types.StarDef?
+	for _, def in Config.Stars do
+		if def.id == id then
+			return def
+		end
+	end
+	return nil
+end
+
+-- 다음 별 강화에 드는 별. 시작 화살은 최고 기록보다 정한 만큼 아래에서 멈춘다.
+function Formulas.starCost(profile: Types.Profile, id: string): number?
+	local def = Formulas.starDef(id)
+	local level = Formulas.starLevel(profile, id)
+	if not def or level >= LEVEL_MAX then
+		return nil
+	end
+	if id == "start" and 1 + level >= profile.best - Config.Rebirth.startBack then
+		return nil
+	end
+	return def.base + def.step * level
+end
+
+-- 환생하면 들고 시작하는 화살 번호.
+function Formulas.startArrow(profile: Types.Profile): number
+	return math.clamp(1 + Formulas.starLevel(profile, "start"), 1, math.max(1, profile.best - Config.Rebirth.startBack))
 end
 
 -- 천장이 있을 때, 드롭 하나를 얻기까지 잡아야 하는 평균 마릿수.
@@ -135,20 +319,42 @@ local function trimZero(text: string): string
 	return trimmed
 end
 
--- 큰 수를 읽기 쉽게: 1,234 / 1.2만 / 3.4억 / 5.6조
+-- 네 자리마다 바뀌는 이름. 억(10^8)부터 무량대수(10^68)까지.
+local UNITS = {
+	"만",
+	"억",
+	"조",
+	"경",
+	"해",
+	"자",
+	"양",
+	"구",
+	"간",
+	"정",
+	"재",
+	"극",
+	"항하사",
+	"아승기",
+	"나유타",
+	"불가사의",
+	"무량대수",
+}
+
+-- 큰 수를 읽기 쉽게: 1,234 / 1.2만 / 3.4억 / 5.6조 / 7.8경 … 이름이 끝나면 "10의 72제곱"
 function Formulas.formatNumber(value: number): string
 	local n = math.floor(value + 0.5)
 	if n < 0 then
 		return "-" .. Formulas.formatNumber(-n)
 	end
-	if n >= 1000000000000 then
-		return trimZero(string.format("%.1f", math.floor(n / 100000000000) / 10)) .. "조"
-	end
-	if n >= 100000000 then
-		return trimZero(string.format("%.1f", math.floor(n / 10000000) / 10)) .. "억"
-	end
 	if n >= 10000 then
-		return trimZero(string.format("%.1f", math.floor(n / 1000) / 10)) .. "만"
+		local unit = 1
+		while unit <= #UNITS and n >= 10 ^ (unit * 4 + 4) do
+			unit += 1
+		end
+		if unit > #UNITS then
+			return string.format("10의 %d제곱", math.floor(math.log10(n) + 1e-9))
+		end
+		return trimZero(string.format("%.1f", math.floor(n / 10 ^ (unit * 4 - 1) * (1 + 1e-14)) / 10)) .. UNITS[unit]
 	end
 	local text = tostring(n)
 	if n >= 1000 then

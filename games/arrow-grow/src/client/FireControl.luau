@@ -2,6 +2,7 @@
 -- 발사 조작. 누르고 있는 동안 공격 속도에 맞춰 화살이 계속 나간다.
 --   마우스: 왼쪽 버튼을 누르고 있으면 마우스가 가리키는 곳으로 쏜다.
 --   터치: 화면의 발사 버튼을 누르고 있으면 지금 서 있는 성의 목표를 자동으로 겨눈다.
+--   계속 쏘기: 켜 두면 누르지 않아도 터치와 같이 쏜다. 한동안 아무 조작이 없으면 멈춘다.
 --   게임패드: 오른쪽 트리거(R2)를 누르고 있으면 터치와 같이 자동으로 겨눈다.
 
 local GuiService = game:GetService("GuiService")
@@ -16,6 +17,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
+local Signal = require(Shared:WaitForChild("Signal"))
 
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
@@ -36,6 +38,13 @@ local holdingPad = false -- 게임패드 트리거(누름 신호로 알았거나
 local padEvent = false -- 누름 신호로 안 트리거 상태
 local holdingTouch = false
 local activeTouch: InputObject? = nil
+
+local auto = false -- 계속 쏘기
+local paused = false -- 환생 연출처럼 쏘면 안 되는 동안
+local lastInput = 0 -- 마지막으로 조작한 때
+
+-- 계속 쏘기가 켜지거나 꺼질 때 알린다. 값: 켜졌는지, 조작이 없어 저절로 꺼졌는지.
+FireControl.autoChanged = Signal.new() :: Signal.Signal<boolean, boolean>
 
 local cachedParams: RaycastParams? = nil
 local cachedFor: Model? = nil
@@ -158,11 +167,11 @@ local function bowPosition(character: Model, root: BasePart): Vector3
 	return root.Position + Vector3.new(0, EYE_HEIGHT, 0)
 end
 
--- 겨눈 곳이 어느 성의 목표인지(서버와 같은 계산). 빗나갔으면 서 있는 성(쏜 자리의 성벽이 부서진다).
+-- 겨눈 곳이 어느 성(번호)의 목표인지(서버와 같은 계산). 빗나갔으면 서 있는 성(쏜 자리의 성벽이 부서진다).
 -- 피해를 줄 수 없는 성이면 nil. 그림에만 쓴다.
 local function targetStage(root: BasePart, aim: Vector3, gates: { boolean }, tier: number): number?
 	local from = root.Position
-	local stage = Layout.pickStage(
+	local slot = Layout.pickStage(
 		from.X,
 		from.Y + EYE_HEIGHT,
 		from.Z,
@@ -173,6 +182,7 @@ local function targetStage(root: BasePart, aim: Vector3, gates: { boolean }, tie
 		Config.Combat.range,
 		Config.Combat.hitPadding
 	) or Layout.zoneOf(from.X, from.Z)
+	local stage = if slot then ClientState.stageAt(slot) else nil
 	if stage and Formulas.canDamageStage(tier, stage) then
 		return stage
 	end
@@ -197,8 +207,18 @@ local function step()
 	if activeTouch and touchOver(activeTouch) then
 		releaseTouch() -- 뗐다는 신호를 놓친 경우(계속 쏘거나, 버튼이 먹통이 되지 않게)
 	end
-	local holding = holdingMouse or holdingPad or holdingTouch
-	if not state or not holding then
+	local pressing = holdingMouse or holdingPad or holdingTouch
+	if auto then
+		local _, _, body = aliveCharacter()
+		if pressing or (body and body.MoveDirection.Magnitude > 0) then
+			lastInput = os.clock()
+		elseif os.clock() - lastInput >= Config.AUTO_IDLE_SECONDS then
+			FireControl.setAuto(false, true)
+		end
+	end
+	-- 성 앞이 아닌 곳(걸어가는 길)에서는 저절로 쏘지 않는다.
+	local holding = pressing or (auto and FireControl.zone() ~= nil)
+	if not state or paused or not holding then
 		restoreAutoRotate()
 		return
 	end
@@ -233,6 +253,7 @@ local function step()
 	nextShotAt = if nextShotAt < now - interval then now + interval else nextShotAt + interval
 
 	shotId += 1
+	ClientState.addWear(interval)
 	Net.Shoot:FireServer(shotId, aim)
 
 	local origin = bowPosition(character, root)
@@ -245,7 +266,7 @@ local function step()
 		land,
 		tier,
 		state.profile.skin,
-		Formulas.forks(tier, storm),
+		Formulas.forks(tier, storm, state.profile.rebirths),
 		storm,
 		targetStage(root, aim, state.profile.gates, tier),
 		lastLand - now -- 먼저 쏜 화살을 앞지르지 않는다
@@ -270,8 +291,31 @@ function FireControl.muzzle(): Vector3?
 	return bowPosition(character, root)
 end
 
+-- 지금 서 있는 성의 자리(1~10). 성 앞이 아니면 nil.
+function FireControl.zone(): number?
+	local _, root = aliveCharacter()
+	return if root then Layout.zoneOf(root.Position.X, root.Position.Z) else nil
+end
+
 function FireControl.isFiring(): boolean
-	return holdingMouse or holdingPad or holdingTouch
+	return not paused and (holdingMouse or holdingPad or holdingTouch or auto)
+end
+
+function FireControl.auto(): boolean
+	return auto
+end
+
+-- 계속 쏘기를 켜고 끈다. idle 은 조작이 없어 저절로 꺼진 것인지.
+function FireControl.setAuto(on: boolean, idle: boolean?)
+	lastInput = os.clock()
+	if on ~= auto then
+		auto = on
+		FireControl.autoChanged:Fire(on, idle == true)
+	end
+end
+
+function FireControl.setPaused(value: boolean)
+	paused = value
 end
 
 -- 화면의 발사 버튼(터치용)을 연결한다.
@@ -304,6 +348,15 @@ function FireControl.start()
 			padEvent = true
 		end
 	end)
+
+	-- 누르기, 마우스나 손가락을 움직이기, 스틱을 미는 것이 모두 조작이다.
+	local function touched(input: InputObject)
+		if input.UserInputType ~= Enum.UserInputType.Gyro and input.UserInputType ~= Enum.UserInputType.Accelerometer then
+			lastInput = os.clock()
+		end
+	end
+	UserInputService.InputBegan:Connect(touched)
+	UserInputService.InputChanged:Connect(touched)
 
 	UserInputService.InputEnded:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then

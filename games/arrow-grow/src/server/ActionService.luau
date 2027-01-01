@@ -6,6 +6,8 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
+local Korean = require(Shared:WaitForChild("Korean"))
 local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
 local Rules = require(Shared:WaitForChild("Rules"))
@@ -15,22 +17,21 @@ local ShopService = require(script.Parent:WaitForChild("ShopService"))
 
 local ActionService = {}
 
+local GO_COOLDOWN = 0.5 -- 성을 옮기는 요청 사이의 시간(초)
+
 -- 스튜디오에서 시험할 때만 쓰는 요청. 실제 서버에서는 무시한다.
 local function debugAction(entry: PlayerService.Entry, name: string): boolean
 	local profile = entry.profile
 	if name == "DebugGold" then
-		profile.gold += 100000
+		profile.gold = math.min(Profile.MAX_NUMBER, math.max(100000, profile.gold * 10))
 		for i = 1, Config.TIERS do
 			profile.mats[i] += 100
 		end
+		profile.tierMats += 100
+		profile.wear = Formulas.wearNeed(profile.rebirths)
 		return true
 	elseif name == "DebugArrow" then
-		local nextArrow = Profile.bestOwned(profile) + 1
-		if nextArrow <= Config.TIERS then
-			profile.owned[nextArrow] = true
-			profile.equipped = nextArrow
-		end
-		return true
+		return Rules.giveNext(profile, entry.session)
 	elseif name == "DebugStorm" then
 		-- 다음에 맞히면 폭풍이 시작하고, 다음에 나오는 보스는 황금 보스다.
 		entry.session.charge = 1
@@ -41,6 +42,7 @@ local function debugAction(entry: PlayerService.Entry, name: string): boolean
 		entry.profile = Profile.new()
 		entry.profile.calm = calm -- 눈을 위한 설정은 진행이 아니다
 		entry.session = Rules.newSession(entry.profile)
+		PlayerService.bring(entry, 1, true)
 		return true
 	end
 	return false
@@ -75,6 +77,52 @@ local function onAction(player: Player, name: any, arg: any)
 		ok, message = Rules.upgradeCrit(profile)
 	elseif name == "Storm" then
 		ok, message = Rules.upgradeStorm(profile)
+	elseif name == "Power" then
+		ok, message = Rules.upgradePower(profile)
+	elseif name == "Magnet" then
+		ok, message = Rules.upgradeMagnet(profile)
+	elseif name == "BuyAll" then
+		local count = Rules.buyAll(profile)
+		ok = count > 0
+		message = if ok then "" else "지금 살 수 있는 것이 없습니다"
+	elseif name == "Go" then
+		-- 다음 성으로, 또는 낮은 성으로. 걷지 않고 바로 옮긴다.
+		if now - entry.goAt < GO_COOLDOWN then
+			return
+		end
+		ok, message = Rules.goStage(profile, entry.session, arg)
+		if ok then
+			entry.goAt = now
+			PlayerService.bring(entry, arg, false)
+		end
+	elseif name == "Rebirth" then
+		-- 지우기와 별 주기는 Rules 안에서 한 번에 끝난다(중간에 기다리는 곳이 없다).
+		-- 두 번 눌러도 두 번째는 활시위가 새것이라 거절된다.
+		local stars
+		ok, message, stars = Rules.rebirth(profile, entry.session)
+		if ok then
+			PlayerService.bring(entry, Profile.bestOwned(profile), true)
+			PlayerService.notice(player, string.format("별 %d개를 받았습니다", stars))
+		end
+	elseif name == "Star" or name == "StarAll" then
+		local before = Profile.bestOwned(profile)
+		if name == "Star" then
+			ok, message = Rules.upgradeStar(profile, entry.session, arg)
+		else
+			ok = Rules.spendStars(profile, entry.session) > 0
+			message = if ok then "" else "별이 부족합니다"
+		end
+		local after = Profile.bestOwned(profile)
+		if after > before then
+			PlayerService.bring(entry, after, false)
+			PlayerService.notice(player, Korean.by(Formulas.arrowDef(after).name) .. " 시작합니다")
+		end
+	elseif name == "Auto" then
+		if type(arg) == "boolean" and profile.autoFire ~= arg then
+			profile.autoFire = arg
+			entry.dirty = true
+		end
+		return
 	elseif name == "Equip" then
 		ok, message = Rules.equipArrow(profile, arg)
 	elseif name == "Skin" then

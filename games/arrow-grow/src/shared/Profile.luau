@@ -2,13 +2,17 @@
 -- 저장되는 진행 자료를 만들고, 불러온 자료가 망가져 있어도 안전한 모양으로 고친다.
 
 local Config = require(script.Parent:WaitForChild("Config"))
+local Formulas = require(script.Parent:WaitForChild("Formulas"))
 local Types = require(script.Parent:WaitForChild("Types"))
 
 type Profile = Types.Profile
 
 local Profile = {}
 
-local MAX_NUMBER = 1e15 -- 이보다 큰 값은 잘못된 자료로 보고 자른다
+Profile.MAX_NUMBER = 1e200 -- 골드와 힘의 끝. 무한대가 되지 않게 여기서 멈춘다
+local MAX_COUNT = 9007199254740991 -- 횟수의 끝(2^53 - 1). 이 안에서는 1씩 정확히 센다
+local MAX_LEVEL = 1000 -- 끝이 없는 강화의 끝
+local WAGON_LOAD, ROCK_LOAD = 30, 2 -- 3-2에서 쓸 짐. 처음에는 가득 차 있다
 
 local function numberArray(value: number): { number }
 	local list = table.create(Config.TIERS, value)
@@ -23,7 +27,7 @@ end
 function Profile.new(): Profile
 	local owned = boolArray(false)
 	owned[1] = true
-	return {
+	local profile: Profile = {
 		v = Config.SAVE_VERSION,
 		gold = 0,
 		mats = numberArray(0),
@@ -41,7 +45,42 @@ function Profile.new(): Profile
 		seconds = 0,
 		calm = false,
 		goldenSeen = false,
+		tier = 0,
+		tierEnh = 0,
+		tierMats = 0,
+		tierPity = 0,
+		tierGate = 0,
+		deepKills = 0,
+		tailPity = 0,
+		powerLv = 0,
+		magnetLv = 0,
+		rebirths = 0,
+		record = Config.Rebirth.startRecord,
+		best = 1,
+		stars = 0,
+		starLv = {},
+		wear = 0,
+		peak = 0,
+		autoFire = false,
+		frag = 0,
+		crystals = 0,
+		blastLv = 0,
+		eyeLv = 0,
+		finaleLv = 0,
+		load = { wagon = WAGON_LOAD, rock = ROCK_LOAD },
+		loadAt = 0,
 	}
+	profile.peak = Formulas.dps(profile)
+	return profile
+end
+
+-- 아주 커질 수 있는 수(골드, 힘). 저장할 때는 글자로 적으므로 글자도 읽는다. 무한대와 숫자가 아닌 것은 거른다.
+local function cleanBig(value: any): number
+	local n = if type(value) == "string" then tonumber(value) else value
+	if type(n) ~= "number" or n ~= n or n == math.huge or n < 0 then
+		return 0
+	end
+	return math.min(n, Profile.MAX_NUMBER)
 end
 
 local function cleanInt(value: any, min: number, max: number, fallback: number): number
@@ -80,8 +119,11 @@ function Profile.skinDef(id: string): Types.SkinDef?
 	return nil
 end
 
--- 가장 높은 등급의 가진 화살 번호.
+-- 이번 판에 가진 가장 높은 화살 번호.
 function Profile.bestOwned(profile: Profile): number
+	if profile.tier > Config.TIERS then
+		return profile.tier
+	end
 	local best = 1
 	for i = 1, Config.TIERS do
 		if profile.owned[i] then
@@ -89,6 +131,14 @@ function Profile.bestOwned(profile: Profile): number
 		end
 	end
 	return best
+end
+
+-- n번 화살을 들 수 있는가. 10번을 넘으면 지금 번호만 남아 있다.
+function Profile.owns(profile: Profile, n: number): boolean
+	if n <= Config.TIERS then
+		return profile.owned[n] == true
+	end
+	return n == profile.tier
 end
 
 function Profile.hasEarnedSkin(profile: Profile, id: string): boolean
@@ -100,6 +150,7 @@ function Profile.isNewer(raw: any): boolean
 	return type(raw) == "table" and type(raw.v) == "number" and raw.v > Config.SAVE_VERSION
 end
 
+-- 2판(v = 2)까지의 저장에는 환생이 없다. 가진 것은 그대로 두고, 기차 이상을 가진 사람은 바로 환생할 수 있게 한다.
 -- 1판(v = 1) 저장도 그대로 읽힌다: 화살과 성이 늘어난 칸은 비어 있고, 없던 강화는 0이다.
 -- 저장소에서 읽은 값을 받아 올바른 자료로 돌려준다. nil이거나 모양이 이상하면 새 자료를 준다.
 function Profile.sanitize(raw: any): Profile
@@ -108,8 +159,8 @@ function Profile.sanitize(raw: any): Profile
 		return profile
 	end
 
-	profile.gold = cleanInt(raw.gold, 0, MAX_NUMBER, 0)
-	profile.mats = cleanIntArray(raw.mats, 0, MAX_NUMBER)
+	profile.gold = math.floor(cleanBig(raw.gold))
+	profile.mats = cleanIntArray(raw.mats, 0, MAX_COUNT)
 	profile.owned = cleanBoolArray(raw.owned)
 	profile.owned[1] = true
 	profile.enh = cleanIntArray(raw.enh, 0, Config.Enhance.maxLevel)
@@ -117,14 +168,58 @@ function Profile.sanitize(raw: any): Profile
 	profile.critLv = cleanInt(raw.critLv, 0, Config.Crit.maxLevel, 0)
 	profile.stormLv = cleanInt(raw.stormLv, 0, Config.Storm.maxLevel, 0)
 	profile.gates = cleanBoolArray(raw.gates)
-	profile.kills = cleanIntArray(raw.kills, 0, MAX_NUMBER)
-	profile.pity = cleanIntArray(raw.pity, 0, MAX_NUMBER)
-	profile.seconds = cleanInt(raw.seconds, 0, MAX_NUMBER, 0)
+	profile.kills = cleanIntArray(raw.kills, 0, MAX_COUNT)
+	profile.pity = cleanIntArray(raw.pity, 0, MAX_COUNT)
+	profile.seconds = cleanInt(raw.seconds, 0, MAX_COUNT, 0)
 	profile.calm = raw.calm == true
 	profile.goldenSeen = raw.goldenSeen == true
 
-	local equipped = cleanInt(raw.equipped, 1, Config.TIERS, 1)
-	if not profile.owned[equipped] then
+	local tier = cleanInt(raw.tier, 0, Config.MAX_STAGE, 0)
+	profile.tier = if tier > Config.TIERS then tier else 0
+	if profile.tier > 0 then
+		profile.tierEnh = cleanInt(raw.tierEnh, 0, Config.Enhance.maxLevel, 0)
+		profile.tierMats = cleanInt(raw.tierMats, 0, MAX_COUNT, 0)
+		profile.tierPity = cleanInt(raw.tierPity, 0, MAX_COUNT, 0)
+	end
+	local top = math.max(Config.TIERS, profile.tier)
+	profile.tierGate = cleanInt(raw.tierGate, 0, top, 0)
+	profile.deepKills = cleanInt(raw.deepKills, 0, MAX_COUNT, 0)
+	profile.tailPity = cleanInt(raw.tailPity, 0, MAX_COUNT, 0)
+	profile.powerLv = cleanInt(raw.powerLv, 0, MAX_LEVEL, 0)
+	profile.magnetLv = cleanInt(raw.magnetLv, 0, MAX_LEVEL, 0)
+	profile.rebirths = cleanInt(raw.rebirths, 0, MAX_COUNT, 0)
+	profile.record = cleanInt(raw.record, Config.Rebirth.startRecord, Config.MAX_STAGE, Config.Rebirth.startRecord)
+	profile.best = math.max(cleanInt(raw.best, 1, Config.MAX_STAGE, 1), Profile.bestOwned(profile))
+	profile.stars = cleanInt(raw.stars, 0, MAX_COUNT, 0)
+	if type(raw.starLv) == "table" then
+		for _, def in Config.Stars do
+			local level = cleanInt(raw.starLv[def.id], 0, MAX_LEVEL, 0)
+			if level > 0 then
+				profile.starLv[def.id] = level
+			end
+		end
+	end
+	profile.autoFire = raw.autoFire == true
+	profile.frag = cleanInt(raw.frag, 0, MAX_COUNT, 0)
+	profile.crystals = cleanInt(raw.crystals, 0, MAX_COUNT, 0)
+	profile.blastLv = cleanInt(raw.blastLv, 0, MAX_LEVEL, 0)
+	profile.eyeLv = cleanInt(raw.eyeLv, 0, MAX_LEVEL, 0)
+	profile.finaleLv = cleanInt(raw.finaleLv, 0, MAX_LEVEL, 0)
+	if type(raw.load) == "table" then
+		profile.load.wagon = cleanInt(raw.load.wagon, 0, MAX_COUNT, WAGON_LOAD)
+		profile.load.rock = cleanInt(raw.load.rock, 0, MAX_COUNT, ROCK_LOAD)
+	end
+	profile.loadAt = cleanInt(raw.loadAt, 0, MAX_COUNT, 0)
+
+	local old = type(raw.v) ~= "number" or raw.v < 3
+	local need = Formulas.wearNeed(profile.rebirths)
+	profile.wear = cleanInt(raw.wear, 0, need, 0)
+	if old and Profile.bestOwned(profile) >= Config.Rebirth.tier then
+		profile.wear = need
+	end
+
+	local equipped = cleanInt(raw.equipped, 1, Config.MAX_STAGE, 1)
+	if not Profile.owns(profile, equipped) then
 		equipped = Profile.bestOwned(profile)
 	end
 	profile.equipped = equipped
@@ -147,6 +242,8 @@ function Profile.sanitize(raw: any): Profile
 	if type(skin) == "string" and Profile.skinDef(skin) then
 		profile.skin = skin
 	end
+	-- 지금 힘보다 낮게 적혀 있으면(옛 판에는 없다) 지금 힘으로 맞춘다.
+	profile.peak = math.max(cleanBig(raw.peak), Formulas.dps(profile))
 
 	return profile
 end
@@ -171,11 +268,44 @@ function Profile.copy(profile: Profile): Profile
 		seconds = profile.seconds,
 		calm = profile.calm,
 		goldenSeen = profile.goldenSeen,
+		tier = profile.tier,
+		tierEnh = profile.tierEnh,
+		tierMats = profile.tierMats,
+		tierPity = profile.tierPity,
+		tierGate = profile.tierGate,
+		deepKills = profile.deepKills,
+		tailPity = profile.tailPity,
+		powerLv = profile.powerLv,
+		magnetLv = profile.magnetLv,
+		rebirths = profile.rebirths,
+		record = profile.record,
+		best = profile.best,
+		stars = profile.stars,
+		starLv = table.clone(profile.starLv),
+		wear = profile.wear,
+		peak = profile.peak,
+		autoFire = profile.autoFire,
+		frag = profile.frag,
+		crystals = profile.crystals,
+		blastLv = profile.blastLv,
+		eyeLv = profile.eyeLv,
+		finaleLv = profile.finaleLv,
+		load = table.clone(profile.load),
+		loadAt = profile.loadAt,
 	}
 end
 
+-- 저장소에 적을 모양. 아주 큰 소수가 저장소를 그대로 오가는지 확인하지 못해서, 커지는 둘은 글자로 적는다.
+function Profile.pack(profile: Profile): { [string]: any }
+	local packed = Profile.copy(profile) :: any
+	packed.gold = string.format("%.17g", profile.gold)
+	packed.peak = string.format("%.17g", profile.peak)
+	packed.wear = math.floor(profile.wear)
+	return packed
+end
+
 function Profile.totalKills(profile: Profile): number
-	local total = 0
+	local total = profile.deepKills
 	for i = 1, Config.TIERS do
 		total += profile.kills[i]
 	end

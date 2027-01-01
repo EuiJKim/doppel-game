@@ -49,12 +49,17 @@ local function deliver(player: Player, entry: PlayerService.Entry, result: Types
 	if result.gold > 0 then
 		entry.dirty = true
 	end
-	if result.flag then
-		if loot then
-			Net.Loot:FireClient(player, loot)
-		end
-		PlayerService.changed(entry)
+	if not result.flag then
+		return
 	end
+	if loot then
+		Net.Loot:FireClient(player, loot)
+		if loot.arrow == 0 and loot.skin == "" then
+			PlayerService.changedOften(entry)
+			return
+		end
+	end
+	PlayerService.changed(entry) -- 성문, 새 화살, 꼬리는 바로 알린다
 end
 
 local function onShoot(player: Player, shotId: any, aim: any)
@@ -87,6 +92,14 @@ local function onShoot(player: Player, shotId: any, aim: any)
 	end
 	entry.tokens -= 1
 
+	-- 맞든 빗나가든 쏜 만큼 활시위가 닳는다. 다 닳은 순간에는 환생 단추가 켜지도록 알린다.
+	local could = Rules.canRebirth(profile)
+	Rules.wear(profile, 1 / Formulas.attackSpeed(profile.speedLv))
+	entry.dirty = true
+	if not could and Rules.canRebirth(profile) then
+		PlayerService.sync(entry)
+	end
+
 	-- 다른 사람 화면에 내 화살이 보이도록 표시해 둔다.
 	entry.lastShotAt = now
 	if not entry.firing then
@@ -114,6 +127,7 @@ local function onShoot(player: Player, shotId: any, aim: any)
 		return
 	end
 
+	local best = profile.best
 	local result, loot = Rules.resolveShot(profile, entry.session, stage, roll, Workspace:GetServerTimeNow())
 	result.shotId = shotId
 	local finale = entry.session.finale
@@ -121,6 +135,7 @@ local function onShoot(player: Player, shotId: any, aim: any)
 		finale.shotId = shotId
 	end
 	deliver(player, entry, result, loot)
+	PlayerService.tellRecord(entry, best)
 	if Rules.inStorm(entry.session, Workspace:GetServerTimeNow()) ~= entry.storming then
 		PlayerService.refreshStorm(entry)
 	end
@@ -140,11 +155,14 @@ function CombatService.start()
 				player:SetAttribute("ArrowFiring", false)
 			end
 			if entry.session.finale then
+				local best = entry.profile.best
 				local result, loot = Rules.landFinale(entry.profile, entry.session, roll, serverNow)
 				if result then
 					deliver(player, entry, result, loot)
+					PlayerService.tellRecord(entry, best)
 				end
 			end
+			PlayerService.flush(entry)
 			if entry.storming and not Rules.inStorm(entry.session, serverNow) then
 				PlayerService.refreshStorm(entry)
 			end

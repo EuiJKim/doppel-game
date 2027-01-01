@@ -46,8 +46,17 @@ Layout.ISLAND_MAX_X = stageX[#stageX] + last.castleW / 2 + 50
 Layout.ISLAND_MIN_Z = -122
 Layout.ISLAND_MAX_Z = 80
 
+-- n번 성이 서는 자리(1~10). 11번부터는 모두 10번 자리에 선다.
+function Layout.slot(stage: number): number
+	return math.clamp(stage, 1, #Config.Stages)
+end
+
+local function defAt(stage: number)
+	return Config.Stages[Layout.slot(stage)]
+end
+
 function Layout.stageX(stage: number): number
-	return stageX[stage]
+	return stageX[Layout.slot(stage)]
 end
 
 -- 로블록스 기본 카메라: 시야각(세로), 캐릭터에서 떨어진 거리, 카메라가 도는 중심의 높이.
@@ -61,8 +70,8 @@ local BOSS_SHARE = 0.38 -- 시작 자리에서 보스가 화면 높이에서 차
 -- 보스가 화면 높이의 38%쯤 되게 성 크기에 맞춰 선다. 큰 성은 길 위가 한도다.
 function Layout.startPoint(stage: number): (number, number)
 	local _, _, bossZ = Layout.bossFeet(stage)
-	local away = Config.Stages[stage].bossH / (2 * HALF_VIEW * BOSS_SHARE)
-	return stageX[stage], math.min(Layout.ROAD_Z, bossZ + away - Layout.CAMERA_ZOOM)
+	local away = defAt(stage).bossH / (2 * HALF_VIEW * BOSS_SHARE)
+	return Layout.stageX(stage), math.min(Layout.ROAD_Z, bossZ + away - Layout.CAMERA_ZOOM)
 end
 
 -- 시작 자리에서 위를 보는 각(라디안). 성벽 윗부분이 화면 위로 잘리지 않을 만큼만 든다.
@@ -71,7 +80,7 @@ function Layout.startPitch(stage: number): number
 	local pitch = math.rad(-8)
 	for _ = 1, 6 do
 		local y, distance = Layout.startCamera(z, pitch)
-		local top = math.atan((Config.Stages[stage].wallH + 3 - y) / (distance - Layout.WALL_Z))
+		local top = math.atan((defAt(stage).wallH + 3 - y) / (distance - Layout.WALL_Z))
 		pitch = math.max(math.rad(-8), top - math.rad(Layout.CAMERA_FOV / 2 - 3))
 	end
 	return pitch
@@ -92,8 +101,8 @@ end
 
 -- 성문(문짝)이 차지하는 상자.
 function Layout.gateBox(stage: number): Box
-	local def = Config.Stages[stage]
-	local x = stageX[stage]
+	local def = defAt(stage)
+	local x = Layout.stageX(stage)
 	return {
 		minX = x - def.gateW / 2,
 		maxX = x + def.gateW / 2,
@@ -106,14 +115,14 @@ end
 
 -- 보스의 폭, 키, 두께.
 function Layout.bossSize(stage: number): (number, number, number)
-	local h = Config.Stages[stage].bossH
+	local h = defAt(stage).bossH
 	return h * 0.62, h, h * 0.36
 end
 
 -- 보스가 서 있는 자리(발 가운데).
 function Layout.bossFeet(stage: number): (number, number, number)
 	local _, _, depth = Layout.bossSize(stage)
-	return stageX[stage], 0, Layout.WALL_Z + 5 + depth / 2
+	return Layout.stageX(stage), 0, Layout.WALL_Z + 5 + depth / 2
 end
 
 -- 보스가 나오기 전에 숨어 있는 자리의 z.
@@ -150,7 +159,7 @@ function Layout.targetCenter(stage: number, gateBroken: boolean): (number, numbe
 	return (box.minX + box.maxX) / 2, y, (box.minZ + box.maxZ) / 2
 end
 
--- 플레이어가 서 있는 성 구역 번호. 어느 성 앞도 아니면 nil.
+-- 플레이어가 서 있는 성의 자리(1~10). 어느 성 앞도 아니면 nil.
 function Layout.zoneOf(x: number, z: number): number?
 	if z < Layout.WALL_Z - Layout.ALCOVE_DEPTH or z > Layout.WALL_Z + Layout.ZONE_DEPTH then
 		return nil
@@ -200,7 +209,7 @@ function Layout.rayBox(ox: number, oy: number, oz: number, dx: number, dy: numbe
 end
 
 -- 시작점에서 겨눈 점 쪽으로 쏜 화살이 어느 성의 목표에 맞는지 고른다.
--- gates[n]은 그 플레이어가 n번 성문을 부쉈는지. 맞으면 성 번호와 거리, 아니면 nil.
+-- gates[n]은 그 플레이어가 n번 자리에 지금 선 성의 문을 부쉈는지. 맞으면 그 자리(1~10)와 거리, 아니면 nil.
 function Layout.pickStage(
 	ox: number,
 	oy: number,

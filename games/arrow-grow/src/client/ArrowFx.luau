@@ -15,6 +15,7 @@ local Formulas = require(Shared:WaitForChild("Formulas"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
+local Aura = require(script.Parent:WaitForChild("Aura"))
 local Bodies = require(script.Parent:WaitForChild("Bodies"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
@@ -31,6 +32,8 @@ local BURST_POOL = 10 -- 미리 만들어 두는 "빛 조각 내뿜는 자리" �
 local DUST_POOL = 6
 local NUMBER_POOL = 10
 local SPARKS_PER_SECOND = 14
+
+local TAILS, TAILS_TOUCH = 30, 12 -- 꼬리 띠를 다는 작은 화살 수(내 것과 남의 것을 합쳐서)
 
 local FINALE_FALL = 0.5 -- 큰 한 방이 떨어지는 시간. 그 앞은 발밑의 예고다
 local MIN_FLIGHT = 0.18 -- 아무리 가까워도 화살이 보이게 이만큼은 난다
@@ -56,6 +59,8 @@ type Path = {
 type Small = {
 	tier: number,
 	parts: { Part },
+	tail: Trail?, -- 빛의 단계나 산 꼬리. 몇 개에만 단다
+	own: boolean,
 	busy: boolean,
 	landed: boolean,
 	age: number, -- 음수면 아직 나가지 않았다(한꺼번에 나가지 않게 조금씩 늦춘다)
@@ -74,6 +79,9 @@ type Body = {
 	parts: { Part },
 	trail: Trail,
 	light: PointLight?,
+	spark: ParticleEmitter?, -- 재질이 있는 몸통에서 흩날리는 것
+	tailed: boolean,
+	shown: boolean, -- 꼬리와 빛을 켰는가
 	busy: boolean,
 	own: boolean,
 	finale: number, -- 큰 한 방이면 성 번호, 아니면 0
@@ -102,6 +110,8 @@ local dustAnchors: { Part } = {}
 local dustEmitters: { ParticleEmitter } = {}
 local dustIndex = 0
 local numberIndex = 0
+type Tail = { trail: Trail, owner: Small?, freeAt: number }
+local tails: { Tail } = {} -- 작은 화살들이 돌려 쓰는 꼬리 띠
 local otherTimers: { [Player]: number } = {}
 
 local clock = 0
@@ -169,6 +179,7 @@ local function pool(): Folder
 	table.clear(smalls)
 	table.clear(bodies)
 	table.clear(numbers)
+	table.clear(tails)
 	return folder
 end
 
@@ -326,6 +337,88 @@ local function stepShake(dt: number)
 end
 
 ----------------------------------------------------------------------------------------------------
+-- 꼬리 띠
+
+local function newTrail(carrier: Part): Trail
+	local a0 = Instance.new("Attachment")
+	a0.Parent = carrier
+	local a1 = Instance.new("Attachment")
+	a1.Parent = carrier
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.24
+	trail.LightEmission = 0.7
+	trail.Transparency = NumberSequence.new(0.4, 1)
+	trail.WidthScale = NumberSequence.new(1, 0.2)
+	trail.FaceCamera = true -- 납작한 띠라서, 쏜 사람 뒤에서도 보이도록 늘 카메라를 보게 한다
+	trail.Enabled = false
+	trail.Parent = carrier
+	return trail
+end
+
+local function spreadTrail(trail: Trail, half: number)
+	local first, second = trail.Attachment0, trail.Attachment1
+	if first and second then
+		first.Position = Vector3.new(0, half, 0)
+		second.Position = Vector3.new(0, -half, 0)
+	end
+end
+
+-- 꼬리를 끄고 돌려준다. 그려진 띠가 다 사라질 때까지는 옮기지 않는다.
+local function dropTail(small: Small)
+	local trail = small.tail
+	if not trail then
+		return
+	end
+	trail.Enabled = false
+	small.tail = nil
+	for _, tail in tails do
+		if tail.trail == trail then
+			tail.owner = nil
+			tail.freeAt = clock + trail.Lifetime
+		end
+	end
+end
+
+-- 작은 화살에 꼬리를 단다. 정해 둔 수까지만 만들고 돌려 쓴다. 남은 것이 없으면 꼬리 없이 난다.
+local function wearTail(small: Small, color: ColorSequence?, wide: number)
+	dropTail(small)
+	if not color then
+		return
+	end
+	local carrier = small.parts[1]
+	local chosen: Tail? = nil
+	for _, tail in tails do
+		if not tail.owner and tail.freeAt <= clock then
+			chosen = tail
+			break
+		end
+	end
+	if not chosen then
+		if #tails >= (if DebrisPool.limits().debris >= 100 then TAILS else TAILS_TOUCH) then
+			return
+		end
+		local made: Tail = { trail = newTrail(carrier), owner = nil, freeAt = 0 }
+		table.insert(tails, made)
+		chosen = made
+	end
+	local tail = chosen :: Tail
+	local trail = tail.trail
+	local first, second = trail.Attachment0, trail.Attachment1
+	if trail.Parent ~= carrier and first and second then
+		first.Parent = carrier
+		second.Parent = carrier
+		trail.Parent = carrier
+	end
+	tail.owner = small
+	small.tail = trail
+	trail.Color = color
+	local size = carrier.Size
+	spreadTrail(trail, math.clamp(math.min(size.X, size.Y, size.Z) * 0.5 * wide, 0.22, 0.6))
+end
+
+----------------------------------------------------------------------------------------------------
 -- 작은 화살
 
 local function paintSmall(small: Small, tier: number, turn: number)
@@ -362,6 +455,8 @@ local function freeSmall(tier: number): Small?
 		local made: Small = {
 			tier = 0,
 			parts = parts,
+			tail = nil,
+			own = true,
 			busy = false,
 			landed = false,
 			age = 0,
@@ -384,7 +479,17 @@ local function freeSmall(tier: number): Small?
 	return found
 end
 
-local function launchSmall(tier: number, path: Path, duration: number, delay: number, color: Color3, wall: number)
+local function launchSmall(
+	tier: number,
+	path: Path,
+	duration: number,
+	delay: number,
+	color: Color3,
+	wall: number,
+	own: boolean,
+	tail: ColorSequence?,
+	wide: number
+)
 	local small = freeSmall(tier)
 	if not small then
 		return
@@ -397,6 +502,8 @@ local function launchSmall(tier: number, path: Path, duration: number, delay: nu
 	small.path = path
 	small.color = color
 	small.wall = wall
+	small.own = own
+	wearTail(small, tail, wide)
 end
 
 local function placeSmall(small: Small, base: CFrame)
@@ -417,9 +524,18 @@ local function stepSmalls(dt: number)
 		end
 		local after = small.age - small.duration
 		if after < 0 then
-			placeSmall(small, frameOn(small.path, small.age / small.duration))
+			local frame = frameOn(small.path, small.age / small.duration)
+			placeSmall(small, frame)
+			-- 옮겨 온 자리까지 줄이 그어지지 않게, 꼬리는 한 프레임 뒤에 켠다.
+			if small.tail and small.age > dt and not Aura.hushed() then
+				small.tail.Enabled = true
+			end
+			if small.own then
+				Aura.spark(frame.Position)
+			end
 		elseif not small.landed then
 			small.landed = true
+			dropTail(small)
 			local path = small.path
 			small.frame = frameOn(path, 1)
 			small.bounce = Vector3.new(math.random(-12, 12), math.random(6, 20), math.random(8, 20))
@@ -453,11 +569,7 @@ local function resizeBody(body: Body, diameter: number)
 		body.parts[index].Size = piece.size * diameter
 	end
 	local half = math.max(0.25, diameter * 0.4)
-	local first, second = body.trail.Attachment0, body.trail.Attachment1
-	if first and second then
-		first.Position = Vector3.new(0, half, 0)
-		second.Position = Vector3.new(0, -half, 0)
-	end
+	spreadTrail(body.trail, math.min(half * 0.4, 1.1)) -- 넓으면 따라가는 눈에 보스가 가린다
 end
 
 local function freeBody(tier: number): Body?
@@ -493,20 +605,7 @@ local function freeBody(tier: number): Body?
 
 	-- 꼬리 빛(스킨). 몸통마다 하나뿐이라 한 번에 하나만 빛난다.
 	local carrier = parts[1]
-	local a0 = Instance.new("Attachment")
-	a0.Parent = carrier
-	local a1 = Instance.new("Attachment")
-	a1.Parent = carrier
-	local trail = Instance.new("Trail")
-	trail.Attachment0 = a0
-	trail.Attachment1 = a1
-	trail.Lifetime = 0.22
-	trail.LightEmission = 0.7
-	trail.Transparency = NumberSequence.new(0.35, 1)
-	trail.WidthScale = NumberSequence.new(1, 0.2)
-	trail.FaceCamera = true -- 납작한 띠라서, 쏜 사람 뒤에서도 보이도록 늘 카메라를 보게 한다
-	trail.Enabled = false
-	trail.Parent = carrier
+	local trail = newTrail(carrier)
 
 	local light: PointLight? = nil
 	if shape.light then
@@ -519,12 +618,29 @@ local function freeBody(tier: number): Body?
 		light = made
 	end
 
+	local spark: ParticleEmitter? = nil
+	if shape.spark then
+		local made = Instance.new("ParticleEmitter")
+		made.Enabled = false
+		made.Rate = 16
+		made.Color = ColorSequence.new(shape.spark)
+		made.Lifetime = NumberRange.new(0.25, 0.5)
+		made.Speed = NumberRange.new(2, 8)
+		made.SpreadAngle = Vector2.new(180, 180)
+		made.LightEmission = 0.8
+		made.Parent = carrier
+		spark = made
+	end
+
 	local body: Body = {
 		tier = tier,
 		shape = shape,
 		parts = parts,
 		trail = trail,
 		light = light,
+		spark = spark,
+		tailed = true,
+		shown = false,
 		busy = false,
 		own = true,
 		finale = 0,
@@ -586,7 +702,8 @@ local function launchBody(
 	skinId: string,
 	hit: Vector3,
 	finale: number,
-	wall: number
+	wall: number,
+	tail: ColorSequence?
 ): boolean
 	local body = freeBody(tier)
 	if not body then
@@ -605,7 +722,13 @@ local function launchBody(
 	body.hit = hit
 	body.wall = wall
 	resizeBody(body, startSize)
-	body.trail.Color = skin.trail
+	body.tailed = tail ~= nil
+	if tail then
+		body.trail.Color = tail
+	end
+	if body.spark then
+		body.spark.Size = NumberSequence.new(math.clamp(size * 0.16, 0.5, 3), 0)
+	end
 	return true
 end
 
@@ -623,9 +746,22 @@ local IMPACT = {
 	Color3.fromRGB(255, 240, 190),
 }
 
+-- 끝없는 화살(11번부터)은 재질의 빛으로 깨진다.
+local function impactLook(tier: number): (Color3, Enum.Material)
+	local _, finish = Theme.lookOf(tier)
+	if finish then
+		return finish.base:Lerp(finish.glow, 0.35), finish.material
+	end
+	return IMPACT[tier] or Color3.new(1, 1, 1), Enum.Material.SmoothPlastic
+end
+
 local function finish(body: Body)
 	body.busy = false
+	body.shown = false
 	body.trail.Enabled = false
+	if body.spark then
+		body.spark.Enabled = false
+	end
 	if body.light then
 		body.light.Enabled = false
 	end
@@ -635,8 +771,8 @@ local function finish(body: Body)
 end
 
 local function impactFinale(body: Body, point: Vector3)
-	local height = Config.Stages[body.finale].bossH
-	local color = IMPACT[body.tier]
+	local height = Formulas.stageDef(body.finale).bossH
+	local color, material = impactLook(body.tier)
 	local _, _, footZ = Layout.bossFeet(body.finale)
 	waveAge = 0
 	waveSize = height * 3.4
@@ -659,8 +795,8 @@ local function impactFinale(body: Body, point: Vector3)
 		DebrisPool.spawn(
 			CFrame.new(point.X + math.cos(angle) * 3, math.max(2, point.Y * 0.4), footZ + 3 + math.sin(angle) * 3),
 			Vector3.new(size, size * 0.8, size * 1.2),
-			if index % 2 == 0 then color else Theme.Stages[body.finale].plaza,
-			Enum.Material.Slate,
+			if index % 2 == 0 then color else Theme.stageLook(body.finale).plaza,
+			if index % 2 == 0 then material else Enum.Material.Slate,
 			Vector3.new(math.cos(angle) * speed, 16 + math.random() * height * 0.7, math.sin(angle) * speed * 0.8 + 6)
 		)
 	end
@@ -679,10 +815,14 @@ local function stepBodies(dt: number)
 		if body.age < body.duration then
 			placeBody(body, body.age / body.duration)
 			-- 옮겨 온 자리까지 줄이 그어지지 않게, 꼬리 빛은 한 프레임 뒤에 켠다.
-			if body.age > dt and not body.trail.Enabled then
-				body.trail.Enabled = true
+			if body.age > dt and not body.shown then
+				body.shown = true
+				body.trail.Enabled = body.tailed
 				if body.light then
 					body.light.Enabled = true
+				end
+				if body.spark then
+					body.spark.Enabled = not ClientState.reduced()
 				end
 			end
 			continue
@@ -696,10 +836,10 @@ local function stepBodies(dt: number)
 			impactFinale(body, point)
 		elseif body.tier >= 5 then
 			-- 닿으면 바로 부서진다. 몸통이 보스를 가리고 서 있지 않는다.
-			local color = IMPACT[body.tier]
+			local color, material = impactLook(body.tier)
 			ArrowFx.burst(point, color, 16)
 			ArrowFx.dust(point, 5, body.size * 0.5)
-			DebrisPool.shower(point, if body.own then 5 else 2, body.size * 0.2, color, Enum.Material.SmoothPlastic, 22)
+			DebrisPool.shower(point, if body.own then 5 else 2, body.size * 0.2, color, material, 22)
 		end
 		finish(body)
 	end
@@ -782,7 +922,7 @@ function ArrowFx.showHit(position: Vector3, damage: number, crit: boolean, block
 	pendingCrit = pendingCrit or crit
 	pendingAt = position
 	showPending()
-	ArrowFx.burst(position, Theme.skin(skinId).burst, if crit then 14 else 7)
+	ArrowFx.burst(position, Aura.burstColor(skinId), if crit then 14 else 7)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -798,28 +938,34 @@ local function draw(
 	storm: boolean,
 	stage: number?,
 	own: boolean,
+	light: number,
 	least: number?
 ): number
 	local distance = (to - from).Magnitude
 	if distance < 0.5 then
 		return 0
 	end
-	local def = Config.Arrows[tier] or Config.Arrows[1]
+	local def = Formulas.arrowDef(tier)
 	local heavy = def.body > 0
 	-- 이번에 나간 것은 모두 이 시간에 닿는다. 결과(숫자, 부서짐)도 이때 보인다.
 	local slowest = if heavy then HEAVY_FLIGHT elseif storm then STORM_FLIGHT else MIN_FLIGHT
 	local duration = math.max(math.clamp(distance / Config.Combat.arrowSpeed, slowest, 0.7), least or 0)
 	local meter = if own then ownMeter else otherMeter
-	local color = Theme.skin(skinId).burst
+	local color = if own then Aura.burstColor(skinId) else Theme.skin(skinId).burst
+	local tail, wide = Aura.tail(light, skinId)
+	if not own then
+		wide *= 0.5
+	end
 	local right, up = sideways(from, to)
 	local spread = math.clamp(distance * 0.13, 1, 11)
 
 	-- 목표를 빗나가 성벽에 꽂히는 화살이면, 갈래 모두가 쏜 자리의 성벽을 부순다.
 	local missed = 0
-	if stage then
+	local slot = if stage then Layout.slot(stage) else nil -- 성벽은 자리 번호로 센다
+	if slot then
 		local state = ClientState.get()
-		if Rubble.onWall(stage, to, state ~= nil and state.profile.gates[stage] == true) then
-			missed = stage
+		if Rubble.onWall(slot, to, state ~= nil and state.profile.gates[slot] == true) then
+			missed = slot
 		end
 	end
 
@@ -835,7 +981,8 @@ local function draw(
 		-- 가운데가 아니라 앞머리가 맞은 자리에 닿도록 조금 덜 간다.
 		local reach = math.min(size * Bodies.shape(tier).length * 0.45, distance * 0.5)
 		local stop = to - (to - from).Unit * reach
-		lead = launchBody(tier, makePath(from, stop, offset), duration, 0, if heavy then 0.5 else size, size, own, skinId, to, 0, missed)
+		lead =
+			launchBody(tier, makePath(from, stop, offset), duration, 0, if heavy then 0.5 else size, size, own, skinId, to, 0, missed, tail)
 	end
 
 	local count = if lead and not heavy then forks - 1 else forks
@@ -849,11 +996,11 @@ local function draw(
 		local start = from
 		local land = to
 		local wall = missed
-		if stage and missed == 0 and forks > 1 and index > 1 and math.random() < Config.Wall.strayShare then
-			local spot = Rubble.strayPoint(stage, to)
+		if slot and missed == 0 and forks > 1 and index > 1 and math.random() < Config.Wall.strayShare then
+			local spot = Rubble.strayPoint(slot, to)
 			if spot then
 				land = spot
-				wall = stage
+				wall = slot
 			end
 		elseif index > 1 or lead then
 			local loose = math.min(3.2, 0.5 + forks * 0.3)
@@ -867,7 +1014,17 @@ local function draw(
 			offset = Vector3.zero
 			delay = math.random() * landing * 0.25
 		end
-		launchSmall(tier, makePath(start, land, offset), landing - delay, delay, color, wall)
+		launchSmall(
+			tier,
+			makePath(start, land, offset),
+			landing - delay,
+			delay,
+			color,
+			wall,
+			own,
+			if tail then (Aura.tail(light, skinId, index)) else nil,
+			wide
+		)
 	end
 	return duration
 end
@@ -884,13 +1041,13 @@ function ArrowFx.volley(
 	stage: number?,
 	least: number?
 ): number
-	return draw(from, to, tier, skinId, forks, storm, stage, true, least)
+	return draw(from, to, tier, skinId, forks, storm, stage, true, Aura.level(), least)
 end
 
 -- 폭풍 끝의 큰 한 방: 발밑의 예고 -> 하늘에서 떨어짐 -> 충격파. seconds 초 뒤에 닿는다. 그 초를 돌려준다.
 function ArrowFx.finale(from: Vector3, to: Vector3, tier: number, skinId: string, stage: number?, seconds: number?): number
-	local at = math.clamp(stage or tier, 1, #Config.Stages)
-	local height = Config.Stages[at].bossH
+	local at = stage or tier
+	local height = Formulas.stageDef(at).bossH
 	local size = Bodies.finaleDiameter(tier, height)
 	local side = if from.X < to.X then -1 else 1
 	-- 옆 하늘에서 비스듬히 들어와야 무엇이 떨어지는지 옆모습으로 보인다.
@@ -903,10 +1060,23 @@ function ArrowFx.finale(from: Vector3, to: Vector3, tier: number, skinId: string
 	markSize = size * 1.15
 	if mark then
 		local _, _, footZ = Layout.bossFeet(at)
-		mark.Color = IMPACT[tier] or Color3.new(1, 1, 1)
+		mark.Color = impactLook(tier)
 		mark.Position = Vector3.new(to.X, 0.45, footZ + 2)
 	end
-	launchBody(tier, makePath(sky, stop, Vector3.zero), FINALE_FALL, total - FINALE_FALL, size * 0.55, size, true, skinId, to, at, 0)
+	launchBody(
+		tier,
+		makePath(sky, stop, Vector3.zero),
+		FINALE_FALL,
+		total - FINALE_FALL,
+		size * 0.55,
+		size,
+		true,
+		skinId,
+		to,
+		at,
+		0,
+		(Aura.tail(Aura.level(), skinId))
+	)
 	return total
 end
 
@@ -986,12 +1156,13 @@ local function stepOthers(dt: number)
 				draw(
 					from,
 					aim,
-					if type(tier) == "number" then math.clamp(tier, 1, Config.TIERS) else 1,
+					if type(tier) == "number" then math.clamp(tier, 1, Config.MAX_STAGE) else 1,
 					if type(skin) == "string" then skin else "default",
 					if type(forks) == "number" then math.clamp(forks, 1, 12) else 1,
 					player:GetAttribute("ArrowStorm") == true,
 					nil,
-					false
+					false,
+					Aura.levelOf(player)
 				)
 			end
 		end
@@ -1024,7 +1195,7 @@ function ArrowFx.step(dt: number)
 	clock += dt
 	local limits = DebrisPool.limits()
 	local state = ClientState.get()
-	local def = Config.Arrows[if state then state.profile.equipped else 1] or Config.Arrows[1]
+	local def = Formulas.arrowDef(if state then state.profile.equipped else 1)
 	fill(ownMeter, limits.own, 12, dt)
 	fill(otherMeter, limits.others, 6, dt)
 	fill(bodyMeter, if def.body > 0 then Config.Draw.bodiesPerSecond else FULL_ARROWS_PER_SECOND, 1, dt)

@@ -23,7 +23,7 @@ local SOUNDS: { [string]: SoundDef } = {
 	crit = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.6, pitch = 0.9, group = "hit" },
 	blocked = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.3, pitch = 2.2, group = "hit" },
 	gateBreak = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.6, pitch = 0.9 },
-	bossDown = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.45, pitch = 1.25 },
+	bossDown = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.45, pitch = 1.25, group = "down" },
 	-- 조각이 떨어지는 소리. 같은 소리가 되풀이되지 않게 높낮이가 다른 셋을 돌려 쓴다.
 	break1 = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.22, pitch = 2.1, group = "break" },
 	break2 = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.22, pitch = 2.5, group = "break" },
@@ -34,7 +34,7 @@ local SOUNDS: { [string]: SoundDef } = {
 	golden = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.7, pitch = 1.9 },
 	goldenFled = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.5, pitch = 0.7 },
 	click = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.5, pitch = 1 },
-	loot = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.45, pitch = 1.4 },
+	loot = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.45, pitch = 1.4, group = "loot" },
 }
 
 local templates: { [string]: Sound } = {}
@@ -45,7 +45,12 @@ local BREAKS_PER_SECOND = 6
 
 local function groupLimit(group: string): number
 	local draw = if InputMode.get() == "touch" then Config.Draw.touch else Config.Draw.desktop
-	return if group == "break" then BREAKS_PER_SECOND else draw.hitSounds
+	if group == "break" then
+		return BREAKS_PER_SECOND
+	elseif group == "down" or group == "loot" then
+		return 1 / Config.BATCH_SECONDS -- 한 발에 한 마리씩 쓰러져도 모아서 낸다
+	end
+	return draw.hitSounds
 end
 
 -- 이 무리의 소리를 지금 내도 되는가. 된다면 냈다고 적어 둔다.

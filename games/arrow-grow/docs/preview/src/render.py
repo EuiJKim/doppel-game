@@ -1,6 +1,6 @@
 # dump.luau 가 뽑은 파트를 그린다(근사 미리보기). 실제 로블록스 화면이 아니다.
 #   asset-studio/.venv/bin/python docs/preview/src/render.py <장면.json> <결과.jpg> [폭] [샘플 수] [제목]
-# 빛 조각(파티클), 꼬리 빛, 재질 무늬는 그리지 않는다.
+# 빛 조각(파티클), 재질 무늬는 그리지 않는다.
 import json, math, os, sys, tempfile
 import bpy
 from mathutils import Matrix, Vector
@@ -177,7 +177,11 @@ def text(x, y, words, size, center=False):
     draw.text((x, y), words, font=font, fill=(255, 255, 255), stroke_width=max(1, size // 12), stroke_fill=(20, 24, 34))
 
 
-if board:
+if data.get("labels"):
+    unit = height / (2 * math.tan(math.radians(data["fov"] / 2)) * data["eye"][2])
+    for item in data["labels"]:
+        text(width / 2 + item["x"] * unit, height / 2 - (item["y"] - data["look"][1]) * unit, item["text"], width // 62, True)
+elif board:
     for n, name in enumerate(("나무", "강철", "금", "다이아몬드", "거대 통나무", "기차", "고래", "성", "화산", "달")):
         column, row = n % 5, n // 5
         text(width / 2 + (column - 2) * 11 * height / 33.6, height * (0.455 + row * 0.355) + row * 6, f"{n + 1}. {name}", width // 52, True)

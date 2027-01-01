@@ -34,6 +34,9 @@ export type StageDef = {
 	towerW: number,
 }
 
+-- 별 강화 하나. 다음 단계의 값은 base + step * 지금 단계.
+export type StarDef = { id: string, name: string, base: number, step: number, perLevel: number }
+
 export type SkinDef = {
 	id: string,
 	name: string,
@@ -50,8 +53,8 @@ export type Profile = {
 	mats: { number },
 	owned: { boolean },
 	enh: { number },
-	equipped: number,
-	speedLv: number,
+	equipped: number, -- 들고 있는 화살. 10번까지는 가진 것 아무거나, 그 위는 지금 번호(tier)만
+	speedLv: number, -- 공격 속도. 환생해도 남는다
 	critLv: number,
 	stormLv: number, -- 폭풍 길이 강화
 	gates: { boolean },
@@ -62,21 +65,52 @@ export type Profile = {
 	seconds: number,
 	calm: boolean, -- 번쩍임과 화면 흔들림을 껐는가
 	goldenSeen: boolean, -- 황금 보스를 한 번이라도 만났는가(첫 번째는 일찍 나온다)
+
+	-- 10번을 넘는 화살은 지금 번호 하나만 적는다. 위의 배열들은 1~10번뿐이다.
+	-- gates[10]은 "10번 자리에 지금 선 성"의 문이다(11번 성을 치고 있으면 11번 성의 문).
+	tier: number, -- 10번을 넘긴 사람이 가진 가장 높은 화살. 아직이면 0
+	tierEnh: number,
+	tierMats: number,
+	tierPity: number,
+	tierGate: number, -- 10번 자리에서 이번 판에 문을 부순 가장 높은 성 번호. 없으면 0
+	deepKills: number, -- 11번 이상 성에서 잡은 보스 수
+	tailPity: number, -- 화살과 따로 굴리는 꼬리를 못 얻은 횟수. 꼬리처럼 환생해도 남는다
+
+	powerLv: number, -- 화살 힘
+	magnetLv: number, -- 골드 자석
+	rebirths: number,
+	record: number, -- 지난 환생들에서 닿은 가장 높은 화살
+	best: number, -- 이제까지 얻은 가장 높은 화살
+	stars: number,
+	starLv: { [string]: number },
+	wear: number, -- 이번 판에 활시위가 닳은 시간(쏘고 있던 초)
+	peak: number, -- 이제까지 가장 높았던 1초 피해. 빛의 단계를 정한다
+	autoFire: boolean, -- 계속 쏘기를 켜 두었는가
+
+	-- 아래는 3-2(마차 길, 채석장)에서 쓴다. 자리만 만들어 두어 저장을 다시 옮기지 않게 한다.
+	frag: number,
+	crystals: number,
+	blastLv: number,
+	eyeLv: number,
+	finaleLv: number,
+	load: { wagon: number, rock: number },
+	loadAt: number,
 }
 
--- 저장하지 않는, 접속해 있는 동안만 쓰는 자료.
+-- 저장하지 않는, 접속해 있는 동안만 쓰는 자료. 배열은 성의 자리(1~10) 순서다.
 export type Session = {
+	deep: number, -- 10번 자리에 지금 선 성의 번호(10 이상)
 	gateHp: { number },
 	bossHp: { number },
 	charge: number, -- 폭풍 게이지 0~1
 	stormEnd: number, -- 폭풍이 끝나는 서버 시각. 0이면 폭풍이 아니다. 시각이 지났는데 0이 아니면 큰 한 방이 남아 있다
-	goldenEnd: { number }, -- 성마다: 황금 보스가 달아나는 서버 시각. 0이면 보통 보스
+	goldenEnd: { number }, -- 자리마다: 황금 보스가 달아나는 서버 시각. 0이면 보통 보스
 	goldenStreak: number, -- 황금 보스 없이 연달아 잡은 보스 수
 	finale: Finale?, -- 날아가고 있는 큰 한 방
 }
 
--- 떨어지고 있는 큰 한 방. 서버가 이 시각이 되면 그 성의 목표에 피해를 준다.
-export type Finale = { at: number, stage: number, damage: number, shotId: number }
+-- 떨어지고 있는 큰 한 방. 서버가 이 시각이 되면 그 자리의 목표에 피해를 준다.
+export type Finale = { at: number, slot: number, damage: number, shotId: number }
 
 -- 한 번 쏜 것(갈래 모두)의 결과. 서버가 Hit으로 그대로 보낸다. kind: 0 빗나감, 1 성문, 2 보스, 3 튕김(화살 등급 부족)
 export type ShotResult = {
@@ -92,7 +126,7 @@ export type ShotResult = {
 	golden: boolean, -- 지금 서 있는(쓰러졌다면 새로 나온) 보스가 황금 보스면 true
 	goldenEnd: number, -- 황금 보스가 달아나는 서버 시각. 아니면 0
 	kind: number,
-	stage: number,
+	stage: number, -- 성 번호(1~120). 자리는 Layout.slot 으로 구한다
 	damage: number,
 	crit: boolean,
 	hp: number,
@@ -108,6 +142,7 @@ export type Loot = {
 	matTier: number,
 	arrow: number, -- 새로 얻은 화살 번호. 없으면 0
 	skin: string, -- 새로 얻은 스킨. 없으면 ""
+	nextStage: number, -- 이 보상으로 10번 자리에 새로 선 성의 번호. 그대로면 0
 	pity: number, -- 지금까지 연속으로 못 얻은 횟수
 	pityMax: number,
 	kills: number,

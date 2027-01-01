@@ -89,8 +89,9 @@ test("설정값이 서로 맞는다", function(t)
 			t.ok(arrow.forks >= prevArrow.forks, "갈래는 줄지 않는다 " .. i)
 			t.ok(stage.gateHp > prevStage.gateHp and stage.bossHp > prevStage.bossHp, "성은 뒤로 갈수록 단단하다 " .. i)
 			t.ok(stage.gold > prevStage.gold, "골드는 뒤로 갈수록 많다 " .. i)
-			-- 마지막 성은 화살이 아니라 꼬리를 주므로 따로 정한다.
-			t.ok(i == Config.TIERS or stage.dropChance <= prevStage.dropChance, "뒤로 갈수록 드롭이 귀하다 " .. i)
+			-- 5번까지는 뒤로 갈수록 귀하다. 6번부터는 체력이 열 배씩 뛰므로 확률을 더 낮추지 않는다(3판).
+			t.ok(i > 5 or stage.dropChance <= prevStage.dropChance, "뒤로 갈수록 드롭이 귀하다 " .. i)
+			t.ok(i < 6 or stage.dropChance == 0.05, "6번부터는 5% " .. i)
 			-- 새 화살(강화 0)이 이전 화살(최고 강화)보다 세야 "바로 바꿔 드는" 규칙이 옳다.
 			t.ok(
 				m.Formulas.arrowDamage(i, 0) > m.Formulas.arrowDamage(i - 1, Config.Enhance.maxLevel),
@@ -128,7 +129,8 @@ test("피해·비용·속도 계산", function(t)
 	t.eq(F.arrowDamage(1, 10), 30, "나무 화살 10강(3배)")
 	t.eq(F.arrowDamage(5, 10), 7680, "통나무 10강")
 	t.eq(F.arrowDamage(10, 10), 7864320, "달 10강")
-	t.eq(F.arrowDamage(11, 0), 0, "없는 화살")
+	t.eq(F.arrowDamage(11, 0), 10485760, "11번 화살은 달의 4배")
+	t.eq(F.arrowDamage(121, 0), 0, "없는 화살")
 	t.eq(F.attackSpeed(0), 2, "기본 공격 속도")
 	t.eq(F.attackSpeed(Config.Speed.maxLevel), 8, "최고 공격 속도")
 	t.near(F.critChance(0), 0.05, 1e-9, "기본 치명타")
@@ -158,7 +160,13 @@ test("피해·비용·속도 계산", function(t)
 	-- 갈래와 폭풍
 	t.eq({ F.forks(1), F.forks(2), F.forks(4), F.forks(10) }, { 1, 2, 3, 6 }, "화살마다 갈래 수")
 	t.eq(F.forks(10, true), 12, "폭풍이면 2배")
-	t.eq(F.forks(99), 1, "없는 화살은 한 발")
+	t.eq(F.forks(99), 6, "10번 너머도 여섯 갈래")
+	t.eq(F.forks(121), 1, "없는 화살은 한 발")
+	t.eq(
+		{ F.forks(1, false, 1), F.forks(1, false, 2), F.forks(1, false, 9), F.forks(10, true, 9) },
+		{ 3, 4, 6, 12 },
+		"환생하면 약한 화살도 여러 갈래"
+	)
 	t.eq(F.stormSeconds(0), 5, "처음 폭풍 길이")
 	t.eq(F.stormSeconds(Config.Storm.maxLevel), 10, "최고 폭풍 길이")
 	t.eq(F.stormCost(0), 2000, "폭풍 첫 비용")
@@ -167,7 +175,9 @@ test("피해·비용·속도 계산", function(t)
 	for _, level in { 0, 7, 24 } do
 		t.near(F.stormCharge(level) * F.attackSpeed(level) * 20, 1, 1e-9, "공격 속도가 어떻든 20초 맞히면 찬다 " .. level)
 	end
-	t.eq(F.finaleDamage(2, 0, 0), 40 * 2 * 2 * 3, "큰 한 방 = 3초 쏜 피해")
+	local second = m.Profile.new()
+	second.equipped = 2
+	t.eq(F.finaleDamage(second), 40 * 2 * 2 * 3, "큰 한 방 = 3초 쏜 피해")
 	t.near(F.expectedKills(0.25, 0), 4, 1e-9, "천장 없는 평균")
 	t.near(F.expectedKills(0.25, 8), (1 - 0.75 ^ 8) / 0.25, 1e-9, "천장 있는 평균")
 	t.ok(F.expectedKills(0.25, 8) < 4, "천장이 있으면 평균이 줄어든다")
@@ -191,6 +201,15 @@ test("숫자와 확률을 글자로", function(t)
 	t.eq(F.formatNumber(1000000000000), "1조")
 	t.eq(F.formatNumber(5600000000000), "5.6조")
 	t.eq(F.formatNumber(1e15), "1000조")
+	t.eq(F.formatNumber(9999999999999999), "1경")
+	t.eq(F.formatNumber(1e16), "1경")
+	t.eq(F.formatNumber(3.4e20), "3.4해")
+	t.eq(F.formatNumber(1e24), "1자")
+	t.eq(F.formatNumber(2.5e29), "25양")
+	t.eq(F.formatNumber(1e68), "1무량대수")
+	t.eq(F.formatNumber(9.99e71), "9990무량대수")
+	t.eq(F.formatNumber(1e72), "10의 72제곱")
+	t.eq(F.formatNumber(1e200), "10의 200제곱")
 	t.eq(F.formatNumber(-1500), "-1,500")
 	t.eq(F.formatNumber(12.6), "13")
 	t.eq(F.formatPercent(0.25), "25%")
@@ -244,7 +263,7 @@ test("저장 자료 고치기", function(t)
 		seconds = 12.9,
 	})
 	t.eq(broken.gold, 0, "골드는 0 아래로 못 간다")
-	t.eq(broken.mats, fill({ 3, 0, 0, 2, 1e15 }, 0), "재료: 이상한 값은 0, 소수는 버림, 너무 큰 값은 자름")
+	t.eq(broken.mats, fill({ 3, 0, 0, 2, 9007199254740991 }, 0), "재료: 이상한 값은 0, 소수는 버림, 너무 큰 값은 자름")
 	t.eq(broken.owned, fill({ true, true, false, true }, false), "첫 화살은 늘 가진다, true 만 인정")
 	t.eq(broken.enh, fill({ Config.Enhance.maxLevel, 0, 4 }, 0), "강화는 0~최고 사이")
 	t.eq(broken.equipped, 4, "가진 화살이면 그대로 든다")
@@ -267,7 +286,7 @@ test("저장 자료 고치기", function(t)
 	copy.skins[1] = "x"
 	t.eq(broken.mats[1], 3, "깊은 복사(재료)")
 	t.eq(broken.skins[1], "default", "깊은 복사(스킨)")
-	t.eq(Profile.totalKills({ kills = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 } }), 55, "잡은 수 합")
+	t.eq(Profile.totalKills({ kills = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, deepKills = 0 }), 55, "잡은 수 합")
 	t.eq(Profile.bestOwned(broken), 4, "가장 좋은 화살")
 end)
 
@@ -276,7 +295,7 @@ test("화살 한 발: 튕김, 성문, 보스", function(t)
 	local Rules, Profile, Config = m.Rules, m.Profile, m.Config
 	local profile = Profile.new()
 	local session = Rules.newSession(profile)
-	t.eq(session.gateHp, { 300, 6500, 40000, 360000, 1.8e6, 1.2e7, 6e7, 3.5e8, 1.6e9, 8e9 }, "처음 성문 체력")
+	t.eq(session.gateHp, { 300, 6500, 40000, 360000, 1.8e6, 1.2e7, 1.2e8, 1.2e9, 1.2e10, 1.2e11 }, "처음 성문 체력")
 	t.eq(session.bossHp[1], 360, "처음 보스 체력")
 	t.eq(session.charge, 0.5, "폭풍 게이지는 절반 찬 채로 시작")
 	t.eq(session.stormEnd, 0, "폭풍은 아직")
@@ -482,8 +501,8 @@ test("폭풍: 맞혀야 차고, 저절로 시작하고, 2배이고, 끝나면 �
 	local after = shoot()
 	t.eq({ after.incoming, after.damage }, { false, base }, "떨어지는 동안에도 보통 화살은 맞고, 큰 한 방은 한 번뿐")
 	local finale = land(calledAt + 0.71)
-	t.eq({ finale.finale, finale.damage }, { true, F.finaleDamage(5, 0, 0) }, "0.7초 뒤 3초 쏜 피해")
-	t.eq(finale.hp, m.Config.Stages[5].bossHp - F.finaleDamage(5, 0, 0), "체력이 그만큼 준다")
+	t.eq({ finale.finale, finale.damage }, { true, F.finaleDamage(profile) }, "0.7초 뒤 3초 쏜 피해")
+	t.eq(finale.hp, m.Config.Stages[5].bossHp - F.finaleDamage(profile), "체력이 그만큼 준다")
 	t.eq(land(calledAt + 9), nil, "한 번만 닿는다")
 	t.near(after.charge, 1 / 40, 1e-9, "다시 찬다")
 
@@ -615,12 +634,11 @@ test("드롭: 확률, 천장, 이미 가진 뒤", function(t)
 	t.eq(eighth.guaranteed, true, "천장으로 얻음")
 	t.eq(unlucky.pity[1], 0, "천장 초기화")
 
-	-- 낮은 화살을 들고 있어도 더 높은 화살을 들고 있을 때는 바꾸지 않는다
+	-- 이미 더 높은 화살이 있으면 낮은 번호는 나오지 않는다(시작 화살로 건너뛴 번호)
 	local high = Profile.new()
 	high.owned = fill({ true, false, true }, false)
 	high.equipped = 3
-	Rules.rollLoot(high, 1, dice({ 0, 0 }))
-	t.eq(high.owned[2], true, "강철 화살 획득")
+	t.eq(Rules.rollLoot(high, 1, dice({ 0 })).arrow, 0, "강철 화살은 나오지 않는다")
 	t.eq(high.equipped, 3, "더 좋은 화살을 들고 있으면 그대로")
 
 	-- 5번 보스는 기차가 먼저이고, 기차를 가진 뒤에야 불씨 꼬리를 굴린다
@@ -639,21 +657,36 @@ test("드롭: 확률, 천장, 이미 가진 뒤", function(t)
 	t.eq(Rules.specialDrop(king, 5), nil, "다 얻었다")
 	t.eq(Rules.rollLoot(king, 5, dice({ 0.5 })).skin, "", "꼬리는 한 번만")
 
-	-- 마지막 보스는 화살이 없으므로 바로 별똥별 꼬리
+	-- 10번 보스의 별똥별 꼬리는 다음 화살과 따로 굴린다(재료, 꼬리, 화살)
 	local last = Profile.new()
-	local skinLoot = Rules.rollLoot(last, Config.TIERS, dice({ 0.5, 0.0 }))
+	last.owned = fill({}, true)
+	last.equipped = 10
+	local skinLoot = Rules.rollLoot(last, Config.TIERS, dice({ 0.5, 0.0, 0.99 }))
 	t.eq(skinLoot.skin, "meteor", "스킨 획득")
+	t.eq(Rules.pityOf(last, 10), 1, "화살의 천장은 따로 쌓인다")
 	t.eq(skinLoot.arrow, 0, "화살은 아님")
 	t.ok(Profile.hasEarnedSkin(last, "meteor"), "스킨 기록")
 	t.eq(last.skin, "default", "스킨은 자동으로 바꾸지 않는다")
-	local skinAgain = Rules.rollLoot(last, Config.TIERS, dice({ 0.5 }))
+	local skinAgain = Rules.rollLoot(last, Config.TIERS, dice({ 0.5, 0.99 }))
 	t.eq(skinAgain.skin, "", "스킨은 한 번만")
 	t.eq(#last.skins, 2, "스킨 중복 없음")
+	local unseen = Profile.new()
+	unseen.owned = fill({}, true)
+	for n = 1, 199 do
+		local l = Rules.rollLoot(unseen, 10, dice(if unseen.tier > 0 then { 0.5, 0.5 } else { 0.5, 0.5, 0.99 }))
+		t.eq(l.skin, "", "꼬리 확률은 1% " .. n)
+	end
+	t.eq(unseen.tier, 11, "그사이 11번 화살은 천장으로 얻었다")
+	t.eq(Rules.rollLoot(unseen, 10, dice({ 0.5 })).skin, "meteor", "꼬리의 천장 200")
 
 	-- 다른 보스는 꼬리를 주지 않는다
-	for _, stage in { 1, 4, 6, 9 } do
+	for _, stage in { 1, 4, 6, 9, 11, 30 } do
 		local p = Profile.new()
-		p.owned[stage + 1] = true
+		if stage < 10 then
+			p.owned[stage + 1] = true
+		else
+			p.tier = stage + 1
+		end
 		t.eq(Rules.specialDrop(p, stage), nil, "줄 것이 없다 " .. stage)
 	end
 
@@ -845,48 +878,3 @@ test("신호 도구", function(t)
 	end)
 	t.eq(got, { "a1", "b1", "b2" }, "연결, 울림, 끊기")
 end)
-
-Check.group("밸런스")
-
--- 1판에서 잰 초당 화살(docs/v2/metrics.md). 2판은 성마다 이보다 적으면 안 된다.
-local V1_ARROWS = { 2.0, 2.5, 3.3, 4.3, 5.2 }
-
-test("기본 수치로 끝까지 갈 수 있고, 걸리는 시간이 정해 둔 범위 안이다", function(t)
-	local m = modules(t)
-	local Balance = require("../harness/Balance")
-	local s = Balance.summary(m, 200, { efficiency = 0.85 })
-	local minutes = function(seconds)
-		return seconds / 60
-	end
-	-- 수치(Config.luau)를 바꿔서 이 시험이 실패하면, tools/balance.sh 로 표를 보고 아래 범위를 뜻에 맞게 고치면 된다.
-	t.between(minutes(s.stages[1].time.p50), 0.5, 2.5, "첫 화살(강철)은 금방 나온다(분)")
-	t.between(minutes(s.stages[5].start.p50), 9, 15, "거대 통나무까지(분, 설계 11:55)")
-	t.between(minutes(s.allArrows.p50), 65, 95, "달까지(분, 설계 1:19:15)")
-	t.between(minutes(s.total.p50), 80, 130, "별똥별 꼬리까지(분, 보통)")
-	t.ok(minutes(s.total.max) < 300, "운이 아주 나빠도 끝이 있다(천장)")
-	for i, stage in s.stages do
-		t.between(stage.gate.p50, 10, 90, "성문 하나를 부수는 시간(초) " .. i)
-		t.between(stage.time.p50 / math.max(stage.kills.p50, 1), 8, 45, "보스 한 마리쯤에 드는 시간(초) " .. i)
-		local pity = if i < m.Config.TIERS then m.Config.Stages[i].pity else m.Config.BossSkins[2].pity
-		t.ok(stage.kills.max <= pity, "천장을 넘지 않는다 " .. i)
-		if i > 1 and i < m.Config.TIERS then
-			t.ok(stage.time.p50 > s.stages[i - 1].time.p50, "뒤로 갈수록 오래 걸린다 " .. i)
-		end
-	end
-
-	-- 설계의 통과 기준(docs/design-v2.md)
-	t.ok(s.stages[5].arrows.p50 >= 15, "5번 성에서 초당 15발 이상")
-	for i, stage in s.stages do
-		t.ok(stage.arrows.p50 >= (V1_ARROWS[i] or 0), "초당 화살이 1판의 같은 성 이상 " .. i)
-		t.ok(stage.breaks.p50 >= 50, string.format("분당 부서짐 50 이상 %d번 성(%.1f)", i, stage.breaks.p50))
-		t.ok(stage.breakGap.p50 <= 4, string.format("부서짐 사이 빈틈 4초 안 %d번 성(%.1f)", i, stage.breakGap.p50))
-		t.ok(stage.rewardEvery.p50 <= 2, string.format("보상 간격 2초 안 %d번 성(%.2f)", i, stage.rewardEvery.p50))
-		t.ok(stage.rewardGap.p50 <= 6, string.format("보상 빈틈 6초 안 %d번 성(%.1f)", i, stage.rewardGap.p50))
-	end
-	t.ok(s.fledShare <= 0.1, string.format("황금 보스를 놓치는 비율 10%% 안(%.1f%%)", s.fledShare * 100))
-
-	-- 강화를 전혀 사지 않아도 끝낼 수는 있다
-	local bare = Balance.summary(m, 5, { efficiency = 0.85, upgrades = false })
-	t.ok(bare.allArrows.p50 > s.allArrows.p50 * 1.5, "강화를 사면 눈에 띄게 빨라진다")
-	t.ok(minutes(bare.total.max) < 2400, "강화 없이도 끝은 있다")
-end, 20)

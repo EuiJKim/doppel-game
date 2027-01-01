@@ -11,17 +11,17 @@ local test = Check.test
 
 Check.group("그림: 쏟아지고 부서지는 맛")
 
-local function setup(t, stage, gatesBroken, tier)
+local function setup(t, stage, gatesBroken, tier, touch)
 	local sim = t.sim()
 	local server = sim.engine:createWorld("server", sim.placeBytes)
 	sim.server = server
 	sim.engine:requirePath(server, "ServerScriptService.Server.WorldBuilder").build()
-	local client = sim:addClient({ scripts = false, position = Vector3.new(0, 3, 0) })
+	local client = sim:addClient({ scripts = false, position = Vector3.new(0, 3, 0), touch = touch })
 	local s = { sim = sim, client = client, stage = stage, server = server }
-	for _, name in { "ArrowFx", "StageView", "ClientState", "Rubble", "DebrisPool", "Bodies", "BossBuilder" } do
+	for _, name in { "ArrowFx", "StageView", "ClientState", "Rubble", "DebrisPool", "Bodies", "BossBuilder", "Aura", "Rebirth", "SlotSkin" } do
 		s[name] = client:require("ReplicatedStorage.Client." .. name)
 	end
-	for _, name in { "Config", "Layout", "Formulas", "Rules" } do
+	for _, name in { "Config", "Layout", "Formulas", "Rules", "Theme" } do
 		s[name] = client:require("ReplicatedStorage.Shared." .. name)
 	end
 	s.workspace = client.world.dm:GetService("Workspace")
@@ -38,12 +38,13 @@ local function setup(t, stage, gatesBroken, tier)
 		gateHp[i], bossHp[i], golden[i] = def.gateHp, def.bossHp, 0
 	end
 	s.state = {
-		profile = { equipped = tier or stage, gates = gates, skin = "default" },
-		session = { gateHp = gateHp, bossHp = bossHp, goldenEnd = golden, charge = 0, stormEnd = 0 },
+		profile = { equipped = tier or stage, gates = gates, skin = "default", rebirths = 0 },
+		session = { gateHp = gateHp, bossHp = bossHp, goldenEnd = golden, charge = 0, stormEnd = 0, deep = 10 },
 	}
 	s.ClientState.set(s.state)
 	s.StageView.start()
 	s.ArrowFx.start()
+	s.Aura.start()
 	client.world.running = true
 	s.broke = {}
 	s.StageView.broke:Connect(function(kind, at, _point, pieces)
@@ -64,8 +65,18 @@ local function named(parent, name)
 	return found
 end
 
+-- 10번 자리에 n번 성을 세운다. 실제 게임처럼 자리를 먼저 바꾸고 상태를 넣는다.
+local function deepen(s, n)
+	s.stage = n
+	s.state.session.deep = n
+	s.state.session.gateHp[10] = s.Formulas.stageDef(n).gateHp
+	s.state.session.bossHp[10] = s.Formulas.bossHp(n, false)
+	s.StageView.setSlotStage(10, n)
+	s.ClientState.set(s.state)
+end
+
 local function result(s, extra)
-	local def = s.Config.Stages[s.stage]
+	local def = s.Formulas.stageDef(s.stage)
 	local out = {
 		kind = s.Rules.KIND_GATE,
 		stage = s.stage,
@@ -329,4 +340,261 @@ test("화면 밖 성은 일을 하지 않고, 가장 바쁠 때도 한 프레임
 		)
 	)
 	t.ok(spent / frames < 16, "흉내 엔진에서도 평균 16ms 미만")
+end)
+
+----------------------------------------------------------------------------------------------------
+-- 3판: 빛의 단계, 끝없는 성, 환생
+
+Check.group("그림: 빛의 단계와 끝없는 성과 환생")
+
+-- seconds 동안 쉬지 않고 쏘고 맞힌다.
+local function fire(s, seconds)
+	for _ = 1, math.floor(seconds * 10) do
+		local aim = s.StageView.aimPoint(s.stage, 1)
+		s.ArrowFx.volley(s.bow, aim, s.stage, "default", 12, true, s.stage)
+		local hp = s.Formulas.stageDef(s.stage).bossHp
+		s.StageView.onHit(result(s, { kind = s.Rules.KIND_BOSS, hp = hp, maxHp = hp }), aim)
+		s.sim:run(0.1)
+	end
+end
+
+local function shown(parent, names)
+	local n = 0
+	for _, part in parent:GetDescendants() do
+		if part:IsA("BasePart") and names[part.Name] and part.Transparency < 1 and part.Position.Y > -30 then
+			n += 1
+		end
+	end
+	return n
+end
+
+test("빛의 단계: 더하는 파트와 입자가 표의 상한 안이고, 단계를 오가도 늘지 않는다", function(t)
+	for _, touch in { false, true } do
+		local s = setup(t, 7, true, nil, touch)
+		local kind = if touch then "touch" else "desktop"
+		t.eq(#s.Theme.Light, s.Config.LIGHT_MAX, "그림이 있는 단계 수가 규칙과 같다")
+		local seen = {}
+		for level = 1, s.Config.LIGHT_MAX do
+			local def = s.Config.Light[level]
+			s.Aura.set(level)
+			s.sim:run(1)
+			local from = s.Aura.stats().sparked
+			local most = 0
+			for _ = 1, 4 do
+				for _ = 1, 5 do
+					fire(s, 0.1)
+					most = math.max(most, shown(s.Aura.folder(), { Mark = true, Petal = true }))
+				end
+			end
+			local stats = s.Aura.stats()
+			t.ok(stats.parts <= def.parts[kind], string.format("%s %d단계 파트 %d", kind, level, stats.parts))
+			t.ok(most <= def.parts[kind], "보이는 것도 상한 안")
+			t.ok(def.parts[kind] == 0 or most > 0, kind .. " " .. level .. "단계는 더하는 그림이 보인다")
+			t.ok((stats.sparked - from) / 2 <= def.rate[kind] + 1, string.format("초당 입자 %.1f", (stats.sparked - from) / 2))
+			local look = s.Theme.light(level)
+			local key = string.format("%s/%s/%s/%s", tostring(look.trail), tostring(look.mark), tostring(look.feet), tostring(look.color))
+			t.ok(not seen[key], "앞 단계와 다른 그림")
+			seen[key] = true
+		end
+		local parts = #s.Aura.folder():GetDescendants()
+		for round = 1, 30 do
+			s.Aura.set(round % 7 + 1)
+			s.sim:run(0.05)
+		end
+		s.Aura.set(7)
+		s.sim:run(0.2)
+		t.ok(#s.Aura.folder():GetDescendants() <= parts, "단계를 서른 번 바꿔도 물건이 늘지 않는다")
+	end
+end)
+
+test("단계가 오르는 연출: 먼저 비우고, 1.5초 뒤 새 그림만 남고, 화살은 멈추지 않는다", function(t)
+	local s = setup(t, 5, true)
+	s.Aura.set(5)
+	fire(s, 1)
+	s.Aura.levelUp(6)
+	s.sim:run(0.1)
+	t.ok(s.Aura.hushed(), "앞 0.3초는 비운다")
+	t.eq(shown(s.Aura.folder(), { Mark = true, Petal = true }), 0, "비우는 동안 자국도 꽃잎도 없다")
+	s.ArrowFx.volley(s.bow, s.StageView.aimPoint(5, 0), 5, "default", 3, false, 5)
+	s.sim:run(0.05)
+	t.ok(s.ArrowFx.stats().arrows + s.ArrowFx.stats().bodies > 0, "화살은 그대로 날아간다")
+	s.sim:run(0.6)
+	t.ok(s.Aura.stats().rising > 0, "빛기둥이 솟는다")
+	s.Aura.set(6)
+	s.sim:run(1)
+	t.eq(s.Aura.stats().rising, 0, "연출이 끝나면 치운다")
+	t.eq(s.Aura.level(), 6, "새 단계가 됐다")
+	t.ok(shown(s.Aura.folder(), { Petal = true }) > 0, "꽃잎이 돈다")
+end)
+
+test("맞은 자국은 보스의 얼굴 높이로 올라가지 않는다", function(t)
+	for _, level in { 3, 4, 5 } do
+		local s = setup(t, 9, true)
+		s.Aura.set(level)
+		local height = s.Config.Stages[9].bossH
+		local face = height * 0.78
+		for n = 1, 20 do
+			local point = s.StageView.aimPoint(9, 0)
+			s.Aura.mark(Vector3.new(point.X + n % 5 - 2, height * 0.95, point.Z), 9, true)
+			for _ = 1, 6 do
+				s.sim:run(0.08)
+				for _, part in named(s.Aura.folder(), "Mark") do
+					local p = part.Position
+					if math.abs(p.X - s.x) < height * 0.16 and p.Y > face then
+						t.ok(false, level .. "단계 자국이 얼굴에 걸렸다: " .. p.Y / height)
+						return
+					end
+				end
+			end
+		end
+		t.ok(true, level .. "단계")
+	end
+end)
+
+test("남의 빛은 가까운 네 사람까지, 꼬리와 절반 크기 발밑만", function(t)
+	local s = setup(t, 5, true)
+	for n = 1, 6 do
+		local other = s.sim:addClient({ scripts = false, position = Vector3.new(s.x + n * 6, 3, 10) })
+		other.serverPlayer:SetAttribute("LightLevel", 7)
+	end
+	s.sim:run(1)
+	local stats = s.Aura.stats()
+	t.ok(stats.others > 0, "남의 발밑 빛이 보인다")
+	t.ok(stats.others <= s.Aura.OTHERS * 4, "네 사람 몫까지: " .. stats.others)
+	t.eq(stats.parts, 0, "내 것은 그대로 1단계")
+end)
+
+test("1~120번 화살과 성과 보스가 모두 안 깨지고, 번호마다 다르게 보인다", function(t)
+	local s = setup(t, 10, true)
+	local castle = s.workspace.ArrowWorld.Castle10
+	local function colors()
+		local out = {}
+		for _, part in castle:GetDescendants() do
+			if part:IsA("BasePart") then
+				table.insert(out, string.format("%d%d%d%s", part.Color.R * 99, part.Color.G * 99, part.Color.B * 99, part.Material.Name))
+			end
+		end
+		return table.concat(out, ",")
+	end
+	local first = colors()
+	local last = first
+	local count = #castle:GetDescendants()
+	for n = 1, s.Config.MAX_STAGE do
+		t.ok(#s.Bodies.shape(n).pieces <= 8 and #s.Bodies.small(n) <= 2, n .. "번 화살의 파트 수")
+		t.ok(s.Theme.stageLook(n) ~= nil and s.Bodies.diameter(n) > 0, n .. "번 모습")
+		if n > 10 then
+			deepen(s, n)
+			s.state.profile.equipped = n
+			local now = colors()
+			t.ok(now ~= last, n .. "번 성은 앞 번호와 다르다")
+			last = now
+			if n % 5 == 0 or n < 20 then
+				fire(s, 0.2)
+				s.ArrowFx.finale(s.bow, s.StageView.aimPoint(n, 0), n, "default", n)
+				s.sim:run(0.3)
+			end
+		end
+	end
+	t.eq(#castle:GetDescendants(), count, "성의 조각 수는 그대로다")
+	t.eq(#s.StageView.folder():GetChildren(), 10, "보스는 자리마다 하나")
+	deepen(s, 10)
+	s.sim:run(2)
+	t.eq(colors(), first, "10번으로 돌아오면 처음 모습 그대로다")
+end)
+
+test("다음 번호의 성: 옛 성이 무너지는 것을 보인 뒤에 새 성이 올라온다", function(t)
+	local s = setup(t, 10, true)
+	local wall = s.workspace.ArrowWorld.Castle10
+	local function paint()
+		for _, part in wall:GetDescendants() do
+			if part:IsA("BasePart") and part.Color == s.Theme.stageLook(11).wall then
+				return true
+			end
+		end
+		return false
+	end
+	s.StageView.collapse(10)
+	deepen(s, 11)
+	s.sim:run(0.5)
+	t.ok(s.Rubble.isRuined(10), "아직 무너지는 중이다")
+	t.ok(not paint(), "새 색을 아직 입지 않았다")
+	s.StageView.onHit(result(s, { kind = s.Rules.KIND_BOSS, hp = 1, maxHp = 2 }), s.StageView.aimPoint(11, 0))
+	s.sim:run(3)
+	t.ok(not s.Rubble.isRuined(10) and paint(), "새 성이 섰다")
+	t.ok(s.StageView.folder():FindFirstChild("Boss10"), "새 보스가 있다")
+end)
+
+test("보스가 한 발에 연달아 쓰러져도 무너지는 그림은 모아서 보인다", function(t)
+	local s = setup(t, 10, true)
+	deepen(s, 12)
+	s.sim:run(3)
+	local point = s.StageView.aimPoint(12, 0)
+	for _ = 1, 16 do
+		s.StageView.onHit(result(s, { kind = s.Rules.KIND_BOSS, hp = 0, maxHp = 1, flag = true }), point)
+		s.sim:run(0.125)
+	end
+	t.ok(countBroke(s, "boss") <= 2 / s.Config.BATCH_SECONDS + 1, "2초에 " .. countBroke(s, "boss") .. "번")
+	t.ok(countBroke(s, "boss") >= 5, "그래도 계속 무너진다")
+	t.ok(s.StageView.folder():FindFirstChild("Boss10"), "보스가 서 있다")
+end)
+
+-- 연출 앞뒤의 화면: 물건 수, 카메라, 하늘
+local function scene(s)
+	local light = s.client.world.dm:GetService("Lighting")
+	local camera = s.workspace.CurrentCamera
+	return {
+		left = s.workspace:FindFirstChild("ArrowRebirth"),
+		camera = camera.CameraType,
+		at = camera.CFrame.Position,
+		clock = light.ClockTime,
+		ambient = light.Ambient,
+		brightness = light.Brightness,
+	}
+end
+
+test("환생: 15초 안에 끝나고 남는 것이 없고, 끝났다는 신호는 꼭 한 번이다", function(t)
+	for _, way in { "끝까지", "건너뛰기", "잔잔하게", "두 번 겹쳐" } do
+		local s = setup(t, 1, false)
+		s.sim:run(1)
+		local before = scene(s)
+		if way == "잔잔하게" then
+			s.ClientState.setCalm(true)
+		end
+		local done = 0
+		local function onDone()
+			done += 1
+		end
+		s.StageView.rebirth(onDone, 28)
+		t.ok(s.workspace:FindFirstChild("ArrowRebirth"), way .. ": 시작했다")
+		local most, seconds = 0, 0
+		local moved = false
+		while done == 0 and seconds < 20 do
+			s.sim:run(0.1)
+			seconds += 0.1
+			local folder = s.workspace:FindFirstChild("ArrowRebirth")
+			most = math.max(most, if folder then #folder:GetChildren() else 0)
+			moved = moved or (s.workspace.CurrentCamera.CFrame.Position - before.at).Magnitude > 1
+			if way == "건너뛰기" and seconds > 4 then
+				s.StageView.skipRebirth()
+			elseif way == "두 번 겹쳐" and seconds > 2 then
+				s.StageView.rebirth(onDone, 5)
+				s.StageView.skipRebirth()
+			end
+		end
+		t.ok(seconds <= 15, string.format("%s: %.1f초", way, seconds))
+		t.ok(most <= 190, way .. ": 파트 " .. most)
+		t.eq(moved, way ~= "잔잔하게", way .. ": 카메라")
+		t.eq(done, if way == "두 번 겹쳐" then 2 else 1, way .. ": 끝났다는 신호 수")
+		s.StageView.skipRebirth()
+		s.sim:run(6)
+		t.eq(done, if way == "두 번 겹쳐" then 2 else 1, way .. ": 끝난 뒤 건너뛰어도 다시 부르지 않는다")
+		local after = scene(s)
+		t.eq(after.left, nil, way .. ": 연출 물건이 남지 않는다")
+		t.eq(after.camera, before.camera, way .. ": 카메라를 돌려준다")
+		t.ok(math.abs(after.clock - before.clock) < 0.5, way .. ": 하늘이 돌아온다 " .. before.clock .. " → " .. after.clock)
+		t.eq(after.ambient, before.ambient, way .. ": 둘레의 빛")
+		t.eq(after.brightness, before.brightness, way .. ": 해의 밝기")
+		t.ok(not s.Rubble.isRuined(1), way .. ": 성이 다시 서 있다")
+		t.ok(s.StageView.folder():FindFirstChild("Door1"), way .. ": 성문도 다시 섰다")
+	end
 end)

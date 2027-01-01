@@ -1,5 +1,5 @@
--- 1판과 2판을 같은 사람 모형으로 재서 견준다: lune run tests/metrics.luau <1판 장소 파일> [판 수]
--- (tools/metrics.sh 가 1판을 깃에서 꺼내 빌드하고 이 파일을 돌린다.)
+-- 1판과 2판을 같은 사람 모형으로 재서 견준다: lune run tests/metrics.luau <1판 장소 파일> <2판 장소 파일> [판 수]
+-- (tools/metrics.sh 가 두 판을 깃에서 꺼내 빌드하고 이 파일을 돌린다.)
 
 local process = require("@lune/process")
 
@@ -24,9 +24,9 @@ local function clock(seconds)
 	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
-local runs = tonumber(process.args[2]) or 2000
+local runs = tonumber(process.args[3]) or 2000
 local one = load(assert(process.args[1], "1판 장소 파일"))
-local two = load("build/ArrowGrow.rbxl")
+local two = load(assert(process.args[2], "2판 장소 파일"))
 local a = Balance.summary(one, runs, { efficiency = 0.85 })
 local b = Balance.summary(two, runs, { efficiency = 0.85 })
 

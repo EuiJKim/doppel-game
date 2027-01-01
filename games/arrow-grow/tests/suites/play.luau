@@ -61,8 +61,8 @@ test("접속하면 맵, 활, 화면이 준비된다", function(t)
 	-- 순위표, 다른 사람에게 보이는 표시, 활
 	local stats = client.serverPlayer:FindFirstChild("leaderstats")
 	t.ok(stats, "순위표")
-	t.eq(stats and stats["보스"].Value, 0, "잡은 보스 수")
-	t.eq(stats and stats["화살"].Value, "나무", "든 화살")
+	t.eq(stats and stats["화살"].Value, 1, "가장 높은 화살 번호")
+	t.eq(stats and stats["환생"].Value, 0, "환생 횟수")
 	t.eq(client.serverPlayer:GetAttribute("ArrowTier"), 1, "화살 등급 표시")
 	t.eq(client.serverPlayer:GetAttribute("ArrowSkin"), "default", "스킨 표시")
 	t.eq(client.serverPlayer:GetAttribute("ArrowRate"), 2, "발사 빠르기 표시")
@@ -73,7 +73,7 @@ test("접속하면 맵, 활, 화면이 준비된다", function(t)
 
 	-- 클라이언트 화면
 	t.eq(client:text(HUD .. "Resources.Gold"), "0", "골드")
-	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "나무 화살", "든 화살 이름")
+	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "1. 나무 화살", "든 화살 이름")
 	t.ok(string.find(client:text(HUD .. "ArrowCard.ArrowStats"), "피해 10", 1, true), "피해 표시")
 	t.eq(client:text(HUD .. "Hint"), "1번 성문을 겨누고 마우스 왼쪽 버튼을 누르고 있으세요", "첫 안내")
 	t.eq(client:find(HUD .. "Target").Visible, true, "1번 성 앞에서 시작하므로 목표 체력이 바로 보인다")
@@ -180,7 +180,7 @@ test("성문을 부수면 보스가 나오고, 보스는 잡히면 바로 다시
 	-- 보스를 겨눠 잡는다
 	faceStage(client, 1)
 	sim:run(0.2)
-	t.eq(client:text(HUD .. "Target.Title"), "통나무 대장", "목표 이름이 보스로")
+	t.eq(client:text(HUD .. "Target.Title"), "1. 통나무 대장", "목표 이름이 보스로")
 	t.ok(string.find(client:text(HUD .. "Target.Sub"), "강철 화살 확률 25%", 1, true), "드롭 확률 안내")
 	t.ok(string.find(client:text(HUD .. "Target.Sub"), "앞으로 8마리 안에는 반드시", 1, true), "천장 안내")
 	local firstBoss = targets:FindFirstChild("Boss1")
@@ -203,7 +203,6 @@ test("성문을 부수면 보스가 나오고, 보스는 잡히면 바로 다시
 	t.eq(countChildren(targets, "Boss1"), 1, "보스 모형은 하나만")
 	t.ok(client:find(HUD .. "Gain").Visible, "얻은 것을 보여 준다")
 	t.ok(string.find(client:text(HUD .. "Gain"), "나무 조각 +", 1, true), "얻은 재료 글자")
-	t.eq(client.serverPlayer.leaderstats["보스"].Value, entry.profile.kills[1], "순위표의 보스 수")
 
 	-- 계속 잡으면 늦어도 천장(8마리)에서 강철 화살이 나온다
 	t.ok(
@@ -215,10 +214,10 @@ test("성문을 부수면 보스가 나오고, 보스는 잡히면 바로 다시
 	profile = client:state().profile
 	t.ok(profile.kills[1] <= Config.Stages[1].pity, "천장 안에 얻는다")
 	t.eq(profile.equipped, 2, "새 화살을 바로 든다")
-	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "강철 화살", "화면의 화살 이름")
-	t.ok(client:sees("강철 화살 획득!"), "획득 알림")
+	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "2. 강철 화살", "화면의 화살 이름")
+	t.ok(client:sees("2. 강철 화살!"), "획득 알림")
 	t.eq(client.serverPlayer:GetAttribute("ArrowTier"), 2, "다른 사람에게 보이는 화살 등급")
-	t.eq(client.serverPlayer.leaderstats["화살"].Value, "강철", "순위표의 화살")
+	t.eq(client.serverPlayer.leaderstats["화살"].Value, 2, "순위표의 화살")
 	client:mouseUp()
 	entry.profile.gold, entry.profile.mats[1], entry.profile.mats[2] = 0, 0, 0 -- 살 것이 없을 때의 안내를 본다
 	client:require("ReplicatedStorage.Shared.Net").Ready:FireServer()
@@ -227,11 +226,7 @@ test("성문을 부수면 보스가 나오고, 보스는 잡히면 바로 다시
 
 	-- 클라이언트가 아는 자료와 서버 자료가 같다
 	sim:run(0.5)
-	t.eq(
-		client:state().profile,
-		serverModule(sim, "PlayerService").get(sim.engine:wrap(client.serverPlayer)).profile,
-		"양쪽 자료 일치"
-	)
+	Bot.sameProfile(t, client, entry, "양쪽 자료 일치")
 end, 20)
 
 test("화살 등급이 낮으면 튕기고, 빗나가면 아무 일도 없다", function(t)
@@ -274,7 +269,8 @@ test("화살 등급이 낮으면 튕기고, 빗나가면 아무 일도 없다", 
 	sim:run(0.3)
 	t.eq(client.world.stats.received.Hit, received, "빗나간 화살에는 결과가 없다")
 	t.eq(entry.session.gateHp[1], 300, "성문은 멀쩡하다")
-	t.eq(entry.dirty, false, "저장할 것도 없다")
+	t.eq(entry.profile.gold, 0, "받은 것도 없다")
+	t.near(entry.profile.wear, 5, 1, "빗나가도 쏜 만큼 활시위는 닳는다")
 end)
 
 test("서버는 너무 빠른 화살과 잘못된 요청을 버린다", function(t)
@@ -405,13 +401,14 @@ test("강화 창과 스킨 창", function(t)
 	table.sort(rows, function(a, b)
 		return a.LayoutOrder < b.LayoutOrder
 	end)
-	t.eq(#rows, 13, "화살 열과 골드 강화 셋")
+	t.eq(#rows, 16, "화살 열, 10번 너머 하나, 골드 강화 다섯")
+	t.eq(client:find(list .. "Arrow11").Visible, false, "10번 너머의 줄은 얻은 뒤에 보인다")
 	t.eq(
 		{ rows[1].Name, rows[2].Name, rows[3].Name, rows[4].Name, rows[5].Name },
-		{ "Arrow1", "Speed", "Crit", "Storm", "Arrow2" },
+		{ "Arrow1", "Speed", "Crit", "Power", "Magnet" },
 		"지금 쓰는 것이 위에"
 	)
-	t.eq(client:find(panel .. "List").CanvasSize.Y.Offset, 13 * 62, "굴리면 끝까지 볼 수 있다")
+	t.eq(client:find(panel .. "List").CanvasSize.Y.Offset, 16 * 62, "굴리면 끝까지 볼 수 있다")
 	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화 (E)", "살 것이 없을 때의 버튼 글자")
 
 	-- 스튜디오 시험 도구로 골드와 재료를 받는다
@@ -430,7 +427,7 @@ test("강화 창과 스킨 창", function(t)
 	t.eq(entry.profile.mats[1], 98, "재료가 줄었다")
 	t.eq(client:text(list .. "Arrow1.Title"), "나무 화살 +1", "강화 표시")
 	t.eq(client:text(list .. "Arrow1.Info"), "피해 12 → 14 (×1갈래)", "다음 강화 효과")
-	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "나무 화살 +1", "아래 카드에도 반영")
+	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "1. 나무 화살 +1", "아래 카드에도 반영")
 	t.ok(string.find(client:text(HUD .. "ArrowCard.ArrowStats"), "피해 12", 1, true), "피해 표시 갱신")
 
 	t.eq(client:click(list .. "Speed.Primary"), true, "공격 속도 버튼")
@@ -463,7 +460,7 @@ test("강화 창과 스킨 창", function(t)
 	t.eq(client:click(list .. "Arrow1.Secondary"), true, "예전 화살로 바꾼다")
 	sim:run(0.3)
 	t.eq(entry.profile.equipped, 1, "서버에서 바뀜")
-	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "나무 화살 +10", "화면 반영")
+	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "1. 나무 화살 +10", "화면 반영")
 
 	-- 닫기, 스킨 창
 	t.eq(client:click(panel .. "Close"), true, "닫기 버튼")
@@ -500,11 +497,17 @@ test("강화 창과 스킨 창", function(t)
 	client:click(HUD .. "StudioTools.DebugReset")
 	sim:run(0.3)
 	t.eq(entry.profile.gold, 0, "초기화")
-	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "나무 화살", "화면도 초기화")
+	t.eq(client:text(HUD .. "ArrowCard.ArrowName"), "1. 나무 화살", "화면도 초기화")
 end)
 
 test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까지 얻는다(체력을 줄인 설정)", function(t)
-	local sim, client = start(t, { patch = shrink(40) })
+	local less = shrink(40)
+	local sim, client = start(t, {
+		patch = function(config)
+			less(config)
+			config.Stages[10].dropChance, config.Stages[10].pity = 0, 0 -- 10번에서 멈춘다(그 너머는 환생 시험에서 본다)
+		end,
+	})
 	local _, Config = layoutOf(client)
 	local Profile = client:require("ReplicatedStorage.Shared.Profile")
 	local entry = entryOf(sim, client)
@@ -601,7 +604,7 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 			faceStage(client, stage)
 			sim:runUntil(done, 2)
 			if guard % 3 == 0 and not done() then
-				upgrades += buyUpgrades(sim, client)
+				upgrades += buyUpgrades(sim, client, true)
 			end
 		end
 		t.ok(done(), string.format("%d번 성의 보상을 얻는다(%.0f초)", stage, sim.sched.now - started))
@@ -614,12 +617,16 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 			if stage ~= lastStage then
 				t.ok(loot.kills <= goal.pity, "천장 안에서 얻는다 " .. index)
 			end
-			t.eq(loot.pityMax, goal.pity, "천장 한도 " .. index)
-			t.eq(loot.pity, 0, "얻으면 천장 기록이 0으로 " .. index)
+			if goal.skin ~= "meteor" then -- 별똥별 꼬리는 화살과 따로 굴리고, 소식에는 화살의 천장이 실린다
+				t.eq(loot.pityMax, goal.pity, "천장 한도 " .. index)
+			else
+				t.eq(profile.tailPity, 0, "꼬리의 천장")
+			end
+			t.eq(if goal.skin == "meteor" then 0 else loot.pity, 0, "얻으면 천장 기록이 0으로 " .. index)
 		end
 		if goal.arrow > 0 then
 			t.eq(profile.equipped, goal.arrow, "새 화살을 든다 " .. stage)
-			t.ok(bannerSeen[Config.Arrows[goal.arrow].name .. " 획득!"], "획득 알림 " .. stage)
+			t.ok(bannerSeen[string.format("%d. %s!", goal.arrow, Config.Arrows[goal.arrow].name)], "획득 알림 " .. stage)
 			-- 얻은 뒤의 목표 안내
 			client:mouseUp()
 			sim:run(1)
@@ -644,13 +651,13 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 	local profile = entry.profile
 	t.eq(#special, #goals, "특별 전리품은 한 번씩만")
 	t.eq(lootCount, Profile.totalKills(profile), "보스를 잡을 때마다 전리품 소식이 온다")
+	t.eq(profile.magnetLv, 0, "골드 자석은 사지 않았다(합을 세기 쉽게)")
 	t.ok(upgrades >= 5, "중간중간 강화를 샀다(" .. upgrades .. "번)")
 	t.eq(table.find(profile.owned, false), nil, "화살을 모두 모았다")
 	t.eq(table.find(profile.gates, false), nil, "성문을 모두 부쉈다")
 	t.eq(profile.equipped, 10, "달 화살을 들고 있다")
 	t.eq(profile.skins, { "default", "ember", "meteor" }, "꼬리 스킨 둘을 얻었다")
-	t.eq(client:state().profile, profile, "화면이 아는 자료 = 서버 자료")
-	t.eq(client:text(HUD .. "Hint"), "모든 화살을 모았습니다!", "마지막 안내")
+	Bot.sameProfile(t, client, entry, "화면이 아는 자료 = 서버 자료")
 	t.ok(string.find(client:text(HUD .. "ArrowCard.ArrowName"), Config.Arrows[10].name, 1, true), "화면의 화살")
 	t.ok(bannerSeen["별똥별 꼬리 스킨 획득!"], "스킨 획득 알림")
 	-- 골드: 성문 열 개 몫 + 보스 몫(황금은 10배)이 정확히 들어왔고, 그 가운데 쓴 만큼만 줄었다
@@ -667,6 +674,9 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 	end
 	for level = 0, profile.stormLv - 1 do
 		spent += Formulas.stormCost(level)
+	end
+	for level = 0, profile.powerLv - 1 do
+		spent += Formulas.powerCost(level)
 	end
 	should += fledGold
 	for _, part in standing do
@@ -1181,7 +1191,7 @@ test("신호를 미뤄 부르는 방식(Deferred)에서도 똑같이 동작한�
 	)
 	client:mouseUp()
 	sim:run(0.5)
-	t.eq(client:state().profile, entry.profile, "양쪽 자료 일치")
+	Bot.sameProfile(t, client, entry, "양쪽 자료 일치")
 	t.ok(targetsFolder(client):FindFirstChild("Boss1"), "보스 모형")
 	client:keyPress(Enum.KeyCode.E)
 	t.eq(client:find(HUD .. "UpgradePanel").Visible, true, "강화 창")
@@ -1345,7 +1355,7 @@ test("황금 보스: 나타나면 알리고, 남은 초가 보이고, 놓치면 
 	-- 쏘지 않고 기다리면 달아난다
 	sim:run(21)
 	t.eq((ClientState.golden(1)), false, "20초가 지나면 없다")
-	t.eq(client:text(HUD .. "Target.Title"), "통나무 대장", "보통 보스 이름")
+	t.eq(client:text(HUD .. "Target.Title"), "1. 통나무 대장", "보통 보스 이름")
 	t.eq(client:text(HUD .. "Target.Hp"), "360 / 360", "보통 보스가 가득 찬 체력으로")
 	entry.profile.equipped, entry.profile.enh[1] = 1, 0
 	entry.session.charge, entry.session.stormEnd = 0, 0
@@ -1413,7 +1423,7 @@ test("결과는 화살이 닿을 때 차례대로 보이고, 전체 상태가 �
 	t.ok(#serverOrder > 60, "많이 쐈다(" .. #serverOrder .. ")")
 	t.eq(screenOrder, serverOrder, "같은 차례, 빠진 것 없이")
 	t.ok(entry.profile.kills[1] >= 2, "그동안 보스도 잡았다")
-	t.eq(client:state().profile, entry.profile, "끝나면 양쪽 자료가 같다")
+	Bot.sameProfile(t, client, entry, "끝나면 양쪽 자료가 같다")
 	t.eq((ClientState.target(1)), entry.session.bossHp[1], "체력도 같다")
 end, 4)
 
@@ -1465,12 +1475,20 @@ test("화면 요소가 서로, 그리고 로블록스 기본 화면과 겹치지
 	do
 		local sim, client = start(t, { studio = false, client = { touch = case.touch, viewport = case.size } })
 		sim:run(7)
-		faceStage(client, 1)
+		-- 단추가 가장 많이 보이는 때로 만든다: 앞뒤로 갈 성이 있고, 살 것이 있다
+		local strong = makeStrong(sim, client, 6)
+		strong.profile.gold, strong.profile.best = 1e6, 6
+		resync(sim, strong)
+		faceStage(client, 3)
 		sim:run(0.5)
 		local scale = client:find("ArrowHud.Root"):FindFirstChildOfClass("UIScale").Scale
 		local width, height = case.size.X / scale, (case.size.Y - Sim.Engine.TOPBAR_INSET) / scale
 		local rects = {}
-		for _, name in { "Target", "Storm", "ArrowCard", "Resources", "Hint" } do
+		local shown = { "Target", "Storm", "ArrowCard", "Resources", "Hint" }
+		for _, name in { "AutoButton", "BuyAllButton", "NextButton", "BackButton", "RebirthButton" } do
+			table.insert(shown, name)
+		end
+		for _, name in shown do
 			local item = client:find(HUD .. name)
 			t.eq(item.Visible, true, case.name .. ": 보인다 " .. name)
 			rects[name] = rectOf(item, width, height)
@@ -1518,6 +1536,12 @@ test("화면 요소가 서로, 그리고 로블록스 기본 화면과 겹치지
 			end
 		end
 		t.ok(used > 0, "재료 칸의 너비를 안다")
+		client:keyPress(Enum.KeyCode.R)
+		local window = rectOf(client:find(HUD .. "RebirthPanel"), width, height)
+		t.ok(
+			window[1] >= 0 and window[2] >= 0 and window[3] <= width and window[4] <= height,
+			case.name .. ": 환생 창이 화면 안에 다 들어간다"
+		)
 	end
 end)
 
@@ -1601,7 +1625,7 @@ test("가장 센 사람이 폭풍으로 오래 쏴도 화면의 물건이 늘지
 	t.ok((client.world.stats.received.Hit or 0) > 500, "그동안 쏜 화살")
 	t.ok((client.world.stats.received.Sync or 0) < 120, "전체 상태는 보스를 잡을 때만 온다")
 	sim:run(5)
-	t.eq(client:state().profile, entry.profile, "양쪽 자료 일치")
+	Bot.sameProfile(t, client, entry, "양쪽 자료 일치")
 end, 28)
 
 test("빗나가서 성벽에 꽂힌 화살도 그 자리를 부수고, 골드는 주지 않는다", function(t)

@@ -39,6 +39,7 @@ end
 --   options.efficiency: 맞히는 비율
 --   options.travel: 성과 성 사이를 걸어가는 시간(초)
 --   options.upgrades: false 면 강화를 전혀 사지 않는다
+--   options.last: 이 성까지만 한다(3판에서는 그 뒤를 환생하며 지난다. 환생은 Journey 가 잰다)
 function Balance.playthrough(m, seed, options)
 	options = options or {}
 	local Config, Formulas, Rules, Profile = m.Config, m.Formulas, m.Rules, m.Profile
@@ -73,6 +74,15 @@ function Balance.playthrough(m, seed, options)
 			if crit and crit < best then
 				best, buyIt = crit, Rules.upgradeCrit
 			end
+			if Formulas.powerCost then -- 3판에서 더한 강화
+				local power, magnet = Formulas.powerCost(profile.powerLv), Formulas.magnetCost(profile.magnetLv)
+				if power < best then
+					best, buyIt = power, Rules.upgradePower
+				end
+				if magnet < best then
+					best, buyIt = magnet, Rules.upgradeMagnet
+				end
+			end
 			if v2 and Rules.stormUnlocked(profile) then
 				local storm = Formulas.stormCost(profile.stormLv)
 				if storm and storm < best then
@@ -85,7 +95,8 @@ function Balance.playthrough(m, seed, options)
 		until not again
 	end
 
-	for stage = 1, Config.TIERS do
+	local last = options.last or Config.TIERS
+	for stage = 1, last do
 		local def = Config.Stages[stage]
 		local record = { stage = stage, start = time, kills = 0, shots = 0, golden = 0, fled = 0, storms = 0 }
 		time += travel
@@ -203,7 +214,7 @@ function Balance.playthrough(m, seed, options)
 	return {
 		stages = stages,
 		firstBreak = firstBreak,
-		allArrows = stages[Config.TIERS].start, -- 마지막 화살을 얻은 때
+		allArrows = stages[last].start, -- 마지막 화살을 얻은 때
 		total = time, -- 마지막 스킨까지
 		profile = profile,
 	}
@@ -234,8 +245,9 @@ local KEYS = {
 -- 여러 판을 돌려 중앙값과 빠른/느린 10%를 낸다. 황금 보스는 모든 판을 합쳐 센다.
 function Balance.summary(m, runs, options)
 	local perStage = {}
+	local last = options and options.last or m.Config.TIERS
 	local allArrows, total, firstBreak = {}, {}, {}
-	for i = 1, m.Config.TIERS do
+	for i = 1, last do
 		perStage[i] = { golden = 0, fled = 0, storms = 0 }
 		for _, key in KEYS do
 			perStage[i][key] = {}
@@ -260,7 +272,7 @@ function Balance.summary(m, runs, options)
 		return { p10 = percentile(list, 0.1), p50 = percentile(list, 0.5), p90 = percentile(list, 0.9), max = list[#list] }
 	end
 	local out = { stages = {}, allArrows = stats(allArrows), total = stats(total), firstBreak = stats(firstBreak), golden = 0, fled = 0 }
-	for i = 1, m.Config.TIERS do
+	for i = 1, last do
 		local entry = {}
 		for _, key in KEYS do
 			entry[key] = stats(perStage[i][key])

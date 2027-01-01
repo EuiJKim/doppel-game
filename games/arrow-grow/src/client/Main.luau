@@ -9,27 +9,33 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
+local Profile = require(Shared:WaitForChild("Profile"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
+local Aura = require(script.Parent:WaitForChild("Aura"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local FireControl = require(script.Parent:WaitForChild("FireControl"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local LootFx = require(script.Parent:WaitForChild("LootFx"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
+local RebirthPanel = require(script.Parent:WaitForChild("RebirthPanel"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
 
 local Main = {}
 
 local BLOCKED_TOAST_SECONDS = 4 -- "튕김" 안내를 다시 띄우기까지의 간격
+local GOLDEN_TOAST_SECONDS = 4 -- 황금 보스 소식을 다시 띄우기까지의 간격
 local MAX_WAIT = 1.5 -- 화살이 닿기를 기다리는 한도(초)
 local lastBlockedToast = -100
+local lastGoldenToast = -100
 
 -- 서버의 소식은 내 화살이 닿기 전에 올 수 있다. 온 차례대로 줄을 세우고, 화살이 닿을 때 하나씩 푼다.
 -- 전체 상태(Sync)와 전리품도 같은 줄에 선다. 그래야 부서지는 모습보다 먼저 결과가 보이는 일이 없다.
@@ -52,7 +58,7 @@ end
 -- 결과 하나를 화면에 보여 준다.
 local function showHit(result: Types.ShotResult, point: Vector3)
 	local stage = result.stage
-	local def = Config.Stages[stage]
+	local def = Formulas.stageDef(stage)
 	local news = ClientState.applyHit(result)
 	StageView.onHit(result, point)
 
@@ -65,7 +71,10 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 		local now = os.clock()
 		if now - lastBlockedToast > BLOCKED_TOAST_SECONDS then
 			lastBlockedToast = now
-			Hud.toast(string.format("화살이 튕겨 나갑니다. %s 이상이 필요합니다", Config.Arrows[stage].name), Theme.Ui.bad)
+			Hud.toast(
+				string.format("화살이 튕겨 나갑니다. %s 이상이 필요합니다", Formulas.arrowDef(stage).name),
+				Theme.Ui.bad
+			)
 		end
 		return
 	end
@@ -77,7 +86,7 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 		Sfx.play(if result.crit then "crit" else "hit")
 	end
 	if result.gold > 0 then
-		Hud.gain(result.gold, Config.Arrows[stage].matName, 0)
+		Hud.gain(result.gold, Formulas.arrowDef(stage).matName, 0)
 	end
 	if result.flag then
 		if result.kind == Rules.KIND_GATE then
@@ -90,17 +99,23 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 	if news.stormBegan then
 		Sfx.play("stormStart")
 	end
+	local now = os.clock()
+	if (news.goldenCame or news.goldenFled) and now - lastGoldenToast < GOLDEN_TOAST_SECONDS then
+		return -- 한 발에 한 마리씩 쓰러질 때는 소식도 모은다
+	end
 	if news.goldenCame then
+		lastGoldenToast = now
 		Sfx.play("golden")
 		Hud.toast(string.format("황금 보스가 나왔습니다! %d초 안에 잡으세요", Config.Golden.seconds), Theme.Gold)
 	elseif news.goldenFled then
+		lastGoldenToast = now
 		Sfx.play("goldenFled")
 		Hud.toast("황금 보스가 달아났습니다", Theme.Ui.textDim)
 	end
 end
 
 local function onHit(result: Types.ShotResult)
-	if not Config.Stages[result.stage] then
+	if not Formulas.findStage(result.stage) then
 		return
 	end
 	local now = os.clock()
@@ -123,6 +138,42 @@ local function onHit(result: Types.ShotResult)
 	enqueue(at, function()
 		showHit(result, point)
 	end)
+end
+
+-- 환생 연출: 쏘기와 글자를 치우고 StageView 에 맡긴다. 끝나거나 건너뛰면 별을 쓰는 창을 연다.
+local function playRebirth(state: Types.PublicState, top: number, stars: number)
+	FireControl.setPaused(true)
+	Hud.setHidden(true)
+	RebirthPanel.showTitle(state.profile.rebirths, stars)
+	StageView.rebirth(function()
+		RebirthPanel.hideTitle()
+		Hud.setHidden(false)
+		FireControl.setPaused(false)
+		if state.profile.stars > 0 then
+			RebirthPanel.open()
+		end
+	end, top)
+end
+
+-- 서버가 보낸 상태 전체를 받아들인다.
+local function onSync(state: Types.PublicState)
+	local before = ClientState.get()
+	StageView.setSlotStage(Config.TIERS, state.session.deep)
+	ClientState.set(state)
+	if not before then
+		FireControl.setAuto(state.profile.autoFire) -- 저장해 둔 설정은 처음 한 번만 읽는다
+	end
+
+	local level = Formulas.lightLevel(state.profile.peak)
+	if before and level > Formulas.lightLevel(before.profile.peak) then
+		Aura.levelUp(level)
+		Hud.banner(Config.Light[level].name, string.format("빛의 단계 %d", level), Theme.Ui.accent)
+	else
+		Aura.set(level)
+	end
+	if before and state.profile.rebirths > before.profile.rebirths then
+		playRebirth(state, Profile.bestOwned(before.profile), state.profile.stars - before.profile.stars)
+	end
 end
 
 -- 서버가 나를 성 앞에 세워 주면 시점도 성 쪽으로 돌린다(카메라는 이 방향을 이어받는다).
@@ -148,24 +199,27 @@ end
 
 function Main.start()
 	InputMode.start()
+	ClientState.start()
 	Hud.start()
 	Panels.start(Hud.root())
-	Hud.setHandlers(Panels.toggleUpgrade, Panels.toggleSkins)
+	RebirthPanel.start(Hud.gui(), StageView.skipRebirth)
+	Hud.setHandlers(Panels.toggleUpgrade, Panels.toggleSkins, RebirthPanel.toggle)
 	Panels.changed:Connect(Hud.setPanelOpen)
 	StageView.start()
 	ArrowFx.start()
+	Aura.start()
 	FireControl.start()
 	FireControl.bindButton(Hud.fireButton())
 
 	Net.Sync.OnClientEvent:Connect(function(state: Types.PublicState)
 		enqueue(0, function()
-			ClientState.set(state)
+			onSync(state)
 		end)
 	end)
 	Net.Hit.OnClientEvent:Connect(onHit)
 	Net.Loot.OnClientEvent:Connect(function(loot: Types.Loot)
 		enqueue(0, function()
-			LootFx.play(loot)
+			LootFx.add(loot)
 		end)
 	end)
 	StageView.broke:Connect(function(kind: string)
@@ -177,6 +231,7 @@ function Main.start()
 	end)
 	RunService.Heartbeat:Connect(function()
 		drain()
+		LootFx.flush(false)
 		followStart()
 	end)
 	Net.Notice.OnClientEvent:Connect(function(text: string)

@@ -14,13 +14,19 @@ local faceStage, targetsFolder, shrink = Bot.faceStage, Bot.targetsFolder, Bot.s
 
 local function stored(store, userId)
 	local raw = store.data["u_" .. userId]
-	return raw and serde.decode("json", raw) or nil
+	local saved = raw and serde.decode("json", raw) or nil
+	if saved then
+		-- 커지는 둘은 글자로 적는다. 견주려고 수로 되돌린다.
+		saved.gold, saved.peak = tonumber(saved.gold), tonumber(saved.peak)
+	end
+	return saved
 end
 
--- 플레이 시간(seconds)만 빼고 견준다.
+-- 플레이 시간(seconds)을 빼고 견준다.
 local function withoutTime(profile)
 	local copy = table.clone(profile)
 	copy.seconds = nil
+	copy.wear = math.floor(copy.wear) -- 활시위는 초 단위로 저장한다
 	return copy
 end
 
@@ -94,8 +100,8 @@ test("나가면 저장되고, 새 서버에서 그대로 이어진다", function
 	local state = again:state()
 	t.eq(withoutTime(state.profile), snapshot, "진행이 그대로다")
 	t.eq(state.saveOk, true, "저장 가능")
-	t.eq(again:text(HUD .. "ArrowCard.ArrowName"):sub(1, #"강철 화살"), "강철 화살", "화면에 든 화살")
-	t.eq(again.serverPlayer.leaderstats["보스"].Value, snapshot.kills[1], "순위표")
+	t.eq(again:text(HUD .. "ArrowCard.ArrowName"):sub(1, #"2. 강철 화살"), "2. 강철 화살", "화면에 든 화살")
+	t.eq(again.serverPlayer.leaderstats["화살"].Value, 2, "순위표")
 	-- 부순 성문은 열린 채로, 보스가 바로 서 있다
 	local targets = targetsFolder(again)
 	t.eq(targets:FindFirstChild("Door1"), nil, "1번 문짝은 없다")
@@ -124,14 +130,11 @@ end)
 test("바뀐 것이 없으면 저장하지 않는다", function(t)
 	local sim, client, store = start(t)
 	local Layout = Bot.layoutOf(client)
-	-- 돌아다니고, 빗나가게 쏘고, 튕기는 화살을 쏘고, 창을 여닫는다
+	-- 돌아다니고, 창을 여닫는다(쏘면 활시위가 닳으므로 쏘지 않는다)
 	client:moveTo(Layout.stageX(1), 0)
-	client:aimAt(Sim.R.Vector3.new(Layout.stageX(1), 400, 0))
-	client:mouseDown()
 	sim:run(2)
 	faceStage(client, 2)
 	sim:run(2)
-	client:mouseUp()
 	client:keyPress(Sim.R.Enum.KeyCode.E)
 	client:keyPress(Sim.R.Enum.KeyCode.K)
 	sim:run(130) -- 자동 저장 시각을 두 번 지난다
@@ -149,10 +152,8 @@ test("자동 저장: 1분마다, 바뀐 것이 있을 때만", function(t)
 	faceStage(client, 1)
 	client:mouseDown()
 	sim:run(0.3)
-	t.eq(entry.dirty, false, "첫 조각이 떨어지기 전에는 저장할 것이 없다(성문 체력은 저장하지 않는다)")
-	sim:run(7.3)
-	t.eq(entry.dirty, true, "조각이 떨어져 골드를 받으면 저장할 것이 생긴다")
-	sim:run(12)
+	t.eq(entry.dirty, true, "한 발만 쏴도 활시위가 닳아 저장할 것이 생긴다")
+	sim:run(19.3)
 	t.eq(store.sets, 0, "아직 쓰지 않았다")
 	sim:runUntil(function()
 		return store.sets >= 1
@@ -163,11 +164,11 @@ test("자동 저장: 1분마다, 바뀐 것이 있을 때만", function(t)
 	local first = stored(store, client.userId)
 	t.ok(first and first.gates[1] == true, "자동 저장에 진행이 담긴다")
 
-	-- 그 뒤 4분 동안 계속 플레이
+	-- 그 뒤 2분 동안 계속 플레이
 	client:mouseDown()
-	sim:run(240)
+	sim:run(120)
 	client:mouseUp()
-	t.between(store.sets, 4, 5, "5분 동안 다섯 번쯤")
+	t.between(store.sets, 2, 3, "3분 동안 세 번쯤")
 	t.ok(
 		store.minInterval >= 55,
 		string.format("같은 사람 자료를 너무 자주 쓰지 않는다(가장 짧은 간격 %.1f초)", store.minInterval)
@@ -241,7 +242,8 @@ test("1판에서 하던 사람은 그대로 이어서 한다(성 다섯 → 열)
 	sim:run(1)
 	local p = entry.profile
 	t.eq(entry.saveOk, true, "저장할 수 있는 접속")
-	t.eq(p.v, 2, "새 저장 버전")
+	t.eq(p.v, 3, "새 저장 버전")
+	t.eq({ p.best, p.rebirths, p.stars, p.wear }, { 4, 0, 0, 0 }, "환생 자료는 처음부터")
 	t.eq({ p.gold, p.equipped, p.speedLv, p.critLv, p.stormLv, p.seconds >= 5000 }, { 123456, 4, 12, 9, 0, true }, "진행")
 	t.eq(p.mats, { 50, 40, 30, 20, 10, 0, 0, 0, 0, 0 }, "재료")
 	t.eq(p.owned, { true, true, true, true, false, false, false, false, false, false }, "화살")
@@ -263,15 +265,15 @@ test("1판에서 하던 사람은 그대로 이어서 한다(성 다섯 → 열)
 	sim:removeClient(client)
 	sim:run(1)
 	local saved = stored(store, 1001)
-	t.eq({ saved.v, #saved.owned, saved.kills[2], saved.stormLv }, { 2, 10, 25, 0 }, "새 버전으로 저장")
+	t.eq({ saved.v, #saved.owned, saved.kills[2], saved.stormLv }, { 3, 10, 25, 0 }, "새 버전으로 저장")
 end)
 
 test("더 새로운 버전이 저장한 자료는 이 서버가 덮어쓰지 않는다", function(t)
 	t.allowWarnings = true
 	local store = Sim.newStore("ok")
 	local future = v1Profile()
-	future.v = 3
-	future.rebirths = 7 -- 이 버전이 모르는 진행
+	future.v = 4
+	future.pets = 7 -- 이 버전이 모르는 진행
 	store.data["u_1001"] = serde.encode("json", future)
 	local original = store.data["u_1001"]
 	local sim, client = start(t, { store = store, client = { userId = 1001 } })
@@ -356,8 +358,14 @@ test("불러오기에 실패한 접속은 기존 자료를 덮어쓰지 않는�
 		"다시 접속"
 	)
 	local moved = table.clone(rich) -- 1판 자료는 성이 다섯이었다. 나머지 칸만 채워진다
-	moved.v, moved.stormLv = 2, 0
-	moved.calm, moved.goldenSeen = false, false
+	local Profile = again:require("ReplicatedStorage.Shared.Profile")
+	for key, value in Profile.new() do
+		if moved[key] == nil then
+			moved[key] = value -- 1판에 없던 것은 모두 처음 값이다
+		end
+	end
+	moved.v, moved.best = 3, 4
+	moved.peak = again:require("ReplicatedStorage.Shared.Formulas").dps(again:state().profile)
 	for _, key in { "mats", "enh", "kills", "pity", "owned", "gates" } do
 		moved[key] = table.clone(rich[key])
 		for i = 6, 10 do
@@ -366,7 +374,7 @@ test("불러오기에 실패한 접속은 기존 자료를 덮어쓰지 않는�
 	end
 	t.eq(again:state().profile, moved, "예전 진행 그대로")
 	t.eq(again:text(HUD .. "Resources.Gold"), "12.3만", "화면의 골드")
-	t.eq(again:text(HUD .. "ArrowCard.ArrowName"), "다이아몬드 화살 +2", "화면의 화살")
+	t.eq(again:text(HUD .. "ArrowCard.ArrowName"), "4. 다이아몬드 화살 +2", "화면의 화살")
 end)
 
 test("잠깐 실패해도 다시 시도해서 읽고 쓴다", function(t)

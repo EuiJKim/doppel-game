@@ -2,6 +2,7 @@
 -- 성벽을 조각으로 나누어 내 화면에서만 부순다.
 --   서버가 만든 성벽은 충돌과 조준을 위해 그대로 두고, 내 화면에서만 투명하게 한 뒤 그 자리에 40칸을 놓는다.
 --   카메라 가까이에 있는 성만 칸을 갖는다. 멀어지면 칸을 거두고 서버 성벽을 다시 보인다.
+--   성 번호는 여기서는 모두 자리 번호(1~10)다. 끝없는 성의 색은 SlotSkin 이 아는 번호를 따른다.
 --   새 화살을 얻으면 성 전체가 아래부터 무너지고, 그 성을 떠날 때까지 폐허로 남는다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +15,7 @@ local Signal = require(Shared:WaitForChild("Signal"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
+local SlotSkin = require(script.Parent:WaitForChild("SlotSkin"))
 
 local Rubble = {}
 
@@ -232,7 +234,7 @@ function Rubble.ensure(stage: number): Castle?
 		end
 	end
 	local def = Config.Stages[stage]
-	local look = Theme.Stages[stage]
+	local look = Theme.stageLook(SlotSkin.stage(stage))
 	local castle: Castle = {
 		stage = stage,
 		cells = {},
@@ -321,6 +323,21 @@ function Rubble.count(stage: number): (number, number)
 		end
 	end
 	return standing, #castle.cells
+end
+
+-- 성벽이 바닥에서부터 차례로 솟아 선다(같은 자리에 다음 번호의 성이 설 때).
+function Rubble.raise(stage: number)
+	local castle = Rubble.ensure(stage)
+	if not castle or castle.ruined then
+		return
+	end
+	local tallest = Config.Stages[stage].wallH + 3
+	for _, cell in castle.cells do
+		cell.up = true
+		cell.cracked = false
+		cell.rise = -1.2 * cell.home.Position.Y / tallest -- 위쪽 칸일수록 늦게 솟는다
+		cell.part.CFrame = DebrisPool.PARK
+	end
 end
 
 local function nearest(castle: Castle, point: Vector3): Cell?
@@ -499,7 +516,7 @@ function Rubble.collapse(stage: number)
 	end
 
 	-- 바닥에서 돌조각이 터져 나온다.
-	local look = Theme.Stages[stage]
+	local look = Theme.stageLook(SlotSkin.stage(stage))
 	local x = Layout.stageX(stage)
 	local burst = if DebrisPool.limits().debris >= 100 then 40 else 20
 	for index = 1, burst do
@@ -565,6 +582,9 @@ local function stepCells(castle: Castle, dt: number)
 		end
 		if cell.up and cell.rise < 1 then
 			cell.rise = math.min(1, cell.rise + dt / RISE_SECONDS)
+			if cell.rise < 0 then
+				continue
+			end
 			local left = (1 - cell.rise) * (1 - cell.rise)
 			local lift = CFrame.new(0, -left * (cell.home.Position.Y + 2), left * 5)
 			push(cell.part, cell.home * lift * CFrame.Angles(left * 1.5, 0, 0))

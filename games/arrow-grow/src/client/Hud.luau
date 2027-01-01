@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -19,6 +20,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local FireControl = require(script.Parent:WaitForChild("FireControl"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
@@ -37,6 +39,7 @@ local CARD_HEIGHT = 88
 local STORM_HEIGHT = 20
 local MAX_MATS = 3 -- 한꺼번에 보여 주는 재료 종류 수
 local TARGET_REFRESH = 0.1
+local DEEP = Config.TIERS + 1 -- 10번을 넘긴 화살의 재료를 보여 주는 칸
 local GAIN_SECONDS = 2.5 -- 얻은 것을 한 줄로 모아 보여 주는 시간
 
 local gui: ScreenGui
@@ -66,6 +69,15 @@ local arrowStats: TextLabel
 local upgradeButton: TextButton
 local skinButton: TextButton
 
+local autoButton: TextButton
+local buyAllButton: TextButton
+local rebirthButton: TextButton
+local wearFill: Frame
+local wearLabel: TextLabel
+local glow: UIStroke
+local nextButton: TextButton
+local backButton: TextButton
+
 local hintLabel: TextLabel
 local toastList: Frame
 local bannerTitle: TextLabel
@@ -75,6 +87,7 @@ local fireButton: TextButton
 
 local onUpgrade: (() -> ())? = nil
 local onSkins: (() -> ())? = nil
+local onRebirth: (() -> ())? = nil
 
 local panelOpen = false
 local toastOrder = 0
@@ -84,7 +97,8 @@ local gainMatName = ""
 local gainUntil = 0
 local shownGold = -1 -- 지금 화면에 적힌 골드
 local shownStorm = false -- 지금 화면이 폭풍 중으로 그려져 있는가
-local shownZone = 0 -- 지금 서 있는 성(없으면 0)
+local shownZone = 0 -- 지금 서 있는 성의 자리(없으면 0)
+local couldRebirth: boolean? = nil -- 조금 전에 환생할 수 있었는가(켜질 때 한 번만 빛나게)
 
 local function skinName(id: string): string
 	local def = Profile.skinDef(id)
@@ -224,7 +238,7 @@ local function buildResources()
 		Parent = bar,
 	})
 
-	for tier = 1, Config.TIERS do
+	for tier = 1, DEEP do
 		local chip = Ui.frame({
 			Name = "Mat" .. tier,
 			Size = UDim2.fromOffset(72, 28),
@@ -236,7 +250,8 @@ local function buildResources()
 		local dot = Ui.frame({
 			Position = UDim2.fromOffset(0, 7),
 			Size = UDim2.fromOffset(14, 14),
-			BackgroundColor3 = Theme.Mats[tier],
+			Name = "Dot",
+			BackgroundColor3 = Theme.Mats[tier] or Theme.Gold,
 			Parent = chip,
 		})
 		Ui.corner(dot, 3)
@@ -448,6 +463,115 @@ local function buildArrowCard()
 	})
 end
 
+-- 손이 자주 가는 단추들: 계속 쏘기, 모두 사기, 환생(활시위), 성 옮기기.
+local function buildSideButtons()
+	local function side(name: string, text: string, key: string, run: () -> ()): TextButton
+		local button = Ui.button({
+			Name = name,
+			BackgroundColor3 = Theme.Ui.panelLight,
+			TextColor3 = Theme.Ui.text,
+			TextSize = 16,
+			Text = withKey(text, key),
+			Parent = root,
+		})
+		Ui.corner(button, 8)
+		button.Activated:Connect(function()
+			Sfx.play("click")
+			run()
+		end)
+		return button
+	end
+
+	autoButton = side("AutoButton", "계속 쏘기", "T", Hud.toggleAuto)
+	buyAllButton = side("BuyAllButton", "모두 사기", "F", Hud.buyAll)
+	buyAllButton.BackgroundColor3 = Theme.Ui.good
+	buyAllButton.TextColor3 = Color3.fromRGB(30, 24, 10)
+	buyAllButton.Visible = false
+	nextButton = side("NextButton", "다음 성으로", "G", Hud.goNext)
+	nextButton.BackgroundColor3 = Theme.Ui.accent
+	nextButton.TextColor3 = Color3.fromRGB(30, 24, 10)
+	nextButton.Visible = false
+	backButton = side("BackButton", "앞 성으로", "", Hud.goBack)
+	backButton.TextSize = 14
+	backButton.Visible = false
+
+	-- 환생 단추. 아래쪽 줄이 활시위가 닳은 정도다.
+	rebirthButton = side("RebirthButton", "", "R", function()
+		if onRebirth then
+			onRebirth()
+		end
+	end)
+	rebirthButton.ClipsDescendants = true
+	wearLabel = Ui.label({
+		Name = "Wear",
+		Size = UDim2.new(1, 0, 1, -8),
+		Font = Ui.FONT_BOLD,
+		TextSize = 15,
+		ZIndex = 2,
+		Parent = rebirthButton,
+	})
+	local track = Ui.frame({
+		Name = "Track",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 8, 1, -5),
+		Size = UDim2.new(1, -16, 0, 5),
+		BackgroundColor3 = Theme.Ui.panel,
+		Parent = rebirthButton,
+	})
+	Ui.corner(track, 3)
+	wearFill = Ui.frame({
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Theme.Ui.accent,
+		Parent = track,
+	})
+	Ui.corner(wearFill, 3)
+	glow = Ui.stroke(rebirthButton, Theme.Gold, 6)
+	glow.Transparency = 1
+
+	FireControl.autoChanged:Connect(function(on: boolean, idle: boolean)
+		autoButton.Text = withKey(if on then "쏘는 중 · 멈추기" else "계속 쏘기", "T")
+		autoButton.BackgroundColor3 = if on then Theme.Ui.good else Theme.Ui.panelLight
+		autoButton.TextColor3 = if on then Color3.fromRGB(30, 24, 10) else Theme.Ui.text
+		if idle then
+			Hud.toast("한동안 조작이 없어 쏘기를 멈췄습니다", Theme.Ui.textDim)
+		end
+		Net.Action:FireServer("Auto", on)
+	end)
+end
+
+function Hud.toggleAuto()
+	FireControl.setAuto(not FireControl.auto())
+end
+
+function Hud.buyAll()
+	local state = ClientState.get()
+	if state and Rules.canBuyAny(state.profile) then
+		Net.Action:FireServer("BuyAll")
+	end
+end
+
+-- 지금 서 있는 성의 번호. 성 앞이 아니면 0.
+local function standing(): number
+	return if shownZone > 0 then ClientState.stageAt(shownZone) else 0
+end
+
+function Hud.goNext()
+	local state = ClientState.get()
+	local best = if state then Profile.bestOwned(state.profile) else 0
+	if best > 0 and standing() ~= best then
+		Net.Action:FireServer("Go", best)
+	end
+end
+
+-- 바로 앞 번호의 성으로. 막혔을 때 골드를 모으러 갈 수 있다.
+function Hud.goBack()
+	local at = standing()
+	if at > 1 then
+		Net.Action:FireServer("Go", at - 1)
+	end
+end
+
 local function buildOverlays()
 	-- 오른쪽 위에는 로블록스 순위표가 있으므로 알림은 왼쪽에 둔다.
 	toastList = Ui.frame({
@@ -552,6 +676,16 @@ local function placeHud()
 		resourceBar.AnchorPoint = Vector2.new(0, 0)
 		resourceBar.Position = UDim2.fromOffset(16, 12)
 		gainLabel.Position = UDim2.fromOffset(20, 60)
+		-- 오른쪽 아래는 점프와 발사 단추, 왼쪽 아래는 걷기에 쓰이므로 오른쪽 위에 세로로 쌓는다.
+		for index, button in { rebirthButton, autoButton, buyAllButton } do
+			button.AnchorPoint = Vector2.new(1, 0)
+			button.Size = UDim2.fromOffset(150, 52)
+			button.Position = UDim2.new(1, -16, 0, 72 + (index - 1) * 58)
+		end
+		nextButton.Position = UDim2.new(0.5, 0, 0, 152)
+		nextButton.Size = UDim2.fromOffset(170, 48)
+		backButton.Position = UDim2.new(0.5, -93, 0, 152)
+		backButton.Size = UDim2.fromOffset(110, 48)
 		toastList.Position = UDim2.fromOffset(16, 92)
 		targetFrame.Position = UDim2.new(0.5, 0, 0, 66)
 		arrowCard.Size = UDim2.fromOffset(430, CARD_HEIGHT)
@@ -573,6 +707,21 @@ local function placeHud()
 		resourceBar.AnchorPoint = Vector2.new(0.5, 1)
 		resourceBar.Position = UDim2.new(0.5, 0, 1, -(cardTop + 6))
 		gainLabel.Position = UDim2.new(0, 20, LEFT_COLUMN_SCALE, 0)
+		-- 화살 카드의 오른쪽에 환생과 계속 쏘기, 왼쪽에 모두 사기.
+		local side = RESOURCE_WIDTH / 2 + 8
+		rebirthButton.AnchorPoint = Vector2.new(0, 1)
+		rebirthButton.Size = UDim2.fromOffset(170, 46)
+		rebirthButton.Position = UDim2.new(0.5, side, 1, -14)
+		autoButton.AnchorPoint = Vector2.new(0, 1)
+		autoButton.Size = UDim2.fromOffset(170, 36)
+		autoButton.Position = UDim2.new(0.5, side, 1, -66)
+		buyAllButton.AnchorPoint = Vector2.new(1, 1)
+		buyAllButton.Size = UDim2.fromOffset(130, 46)
+		buyAllButton.Position = UDim2.new(0.5, -side, 1, -14)
+		nextButton.Position = UDim2.new(0.5, 0, 0, 96)
+		nextButton.Size = UDim2.fromOffset(180, 36)
+		backButton.Position = UDim2.new(0.5, -98, 0, 96)
+		backButton.Size = UDim2.fromOffset(100, 36)
 		toastList.Position = UDim2.new(0, 16, LEFT_COLUMN_SCALE, 30)
 		targetFrame.Position = UDim2.new(0.5, 0, 0, 12)
 		arrowCard.Size = UDim2.fromOffset(RESOURCE_WIDTH, CARD_HEIGHT)
@@ -586,6 +735,11 @@ local function placeHud()
 		hintLabel.Size = UDim2.fromOffset(820, 30)
 		hintLabel.Position = UDim2.new(0.5, 0, 1, -(stormTop + STORM_HEIGHT + 6))
 	end
+	nextButton.AnchorPoint = Vector2.new(0.5, 0)
+	backButton.AnchorPoint = Vector2.new(1, 0)
+	autoButton.Text = withKey(if FireControl.auto() then "쏘는 중 · 멈추기" else "계속 쏘기", "T")
+	buyAllButton.Text = withKey("모두 사기", "F")
+	nextButton.Text = withKey("다음 성으로", "G")
 	upgradeButton.Text = withKey("강화", "E")
 	skinButton.Text = withKey("스킨", "K")
 end
@@ -654,25 +808,8 @@ local function buildFireButton()
 	end
 end
 
-local function canAffordSomething(profile: Types.Profile): boolean
-	local enhance = Formulas.enhanceCost(profile.enh[profile.equipped])
-	if enhance and profile.mats[profile.equipped] >= enhance then
-		return true
-	end
-	local speed = Formulas.speedCost(profile.speedLv)
-	if speed and profile.gold >= speed then
-		return true
-	end
-	local crit = Formulas.critCost(profile.critLv)
-	if crit and profile.gold >= crit then
-		return true
-	end
-	local storm = Formulas.stormCost(profile.stormLv)
-	return storm ~= nil and Rules.stormUnlocked(profile) and profile.gold >= storm
-end
-
 local function neverUpgraded(profile: Types.Profile): boolean
-	if profile.speedLv > 0 or profile.critLv > 0 or profile.stormLv > 0 then
+	if profile.speedLv + profile.critLv + profile.stormLv + profile.powerLv + profile.magnetLv + profile.rebirths > 0 then
 		return false
 	end
 	for tier = 1, Config.TIERS do
@@ -697,20 +834,24 @@ local function hintFor(profile: Types.Profile): string
 	if profile.kills[1] == 0 then
 		return "성문에서 나온 보스를 쓰러뜨리세요"
 	end
-	if neverUpgraded(profile) and canAffordSomething(profile) then
+	if neverUpgraded(profile) and Rules.canBuyAny(profile) then
 		return "강화 버튼" .. Hud.keyHint("E") .. "을 눌러 더 세게 만들 수 있습니다"
 	end
 
 	local best = Profile.bestOwned(profile)
-	if not profile.gates[best] then
-		return string.format("%s %d번 성문을 부술 수 있습니다", Korean.by(Config.Arrows[best].name), best)
+	if profile.rebirths == 0 and Rules.canRebirth(profile) then
+		return "활시위가 다 닳았습니다. 환생하면 별을 받고 더 빨리 세집니다"
 	end
-	if best < Config.TIERS then
+	local broken = if best <= Config.TIERS then profile.gates[best] else profile.tierGate >= best
+	if not broken then
+		return string.format("%s %d번 성문을 부술 수 있습니다", Korean.by(Formulas.arrowDef(best).name), best)
+	end
+	if best < Config.MAX_STAGE then
 		return string.format(
 			"%d번 성의 %s 잡으면 확률로 %s 나옵니다",
 			best,
-			Korean.object(Config.Stages[best].bossName),
-			Korean.subject(Config.Arrows[best + 1].name)
+			Korean.object(Formulas.stageDef(best).bossName),
+			Korean.subject(Formulas.arrowDef(best + 1).name)
 		)
 	end
 	for _, def in Config.BossSkins do
@@ -731,8 +872,10 @@ end
 local function matsToShow(profile: Types.Profile): { [number]: boolean }
 	local show: { [number]: boolean } = {}
 	local count = 0
-	for _, tier in { profile.equipped, shownZone, Profile.bestOwned(profile) } do
-		if tier >= 1 and not show[tier] and count < MAX_MATS and (profile.owned[tier] or profile.mats[tier] > 0) then
+	for _, number in { profile.equipped, standing(), Profile.bestOwned(profile) } do
+		local tier = math.min(number, DEEP)
+		local have = if tier == DEEP then profile.tier > 0 else tier >= 1 and (profile.owned[tier] or profile.mats[tier] > 0)
+		if tier >= 1 and not show[tier] and count < MAX_MATS and have then
 			show[tier] = true
 			count += 1
 		end
@@ -749,26 +892,77 @@ local function refresh(state: Types.PublicState)
 		matLabels[tier].Text = Formulas.formatNumber(profile.mats[tier])
 		matChips[tier].Visible = show[tier] == true
 	end
+	matLabels[DEEP].Text = Formulas.formatNumber(profile.tierMats)
+	matChips[DEEP].Visible = show[DEEP] == true
+	local dot = matChips[DEEP]:FindFirstChild("Dot")
+	if dot and dot:IsA("Frame") and profile.tier > 0 then
+		dot.BackgroundColor3 = Ui.arrowColor(profile.tier)
+	end
 	saveLabel.Visible = not state.saveOk
 
 	local tier = profile.equipped
-	local level = profile.enh[tier]
-	arrowName.Text = if level > 0 then string.format("%s +%d", Config.Arrows[tier].name, level) else Config.Arrows[tier].name
-	arrowName.TextColor3 = Theme.Arrows[tier].shaft:Lerp(Color3.new(1, 1, 1), 0.45)
+	local level = Formulas.enhOf(profile, tier)
+	local name = string.format("%d. %s", tier, Formulas.arrowDef(tier).name)
+	arrowName.Text = if level > 0 then string.format("%s +%d", name, level) else name
+	arrowName.TextColor3 = Ui.arrowColor(tier):Lerp(Color3.new(1, 1, 1), 0.45)
 	arrowStats.Text = string.format(
 		"피해 %s × %d갈래\n1초에 %s번 · 치명타 %s",
-		Formulas.formatNumber(Formulas.arrowDamage(tier, level)),
-		Formulas.forks(tier, shownStorm),
+		Formulas.formatNumber(Formulas.shotDamage(profile)),
+		Formulas.forks(tier, shownStorm, profile.rebirths),
 		string.format("%.2f", Formulas.attackSpeed(profile.speedLv)),
 		Formulas.formatPercent(Formulas.critChance(profile.critLv))
 	)
 
-	local affordable = canAffordSomething(profile)
+	local affordable = Rules.canBuyAny(profile)
 	upgradeButton.Text = withKey(if affordable then "강화 가능!" else "강화", "E")
 	upgradeButton.BackgroundColor3 = if affordable then Theme.Ui.good else Theme.Ui.accent
 
+	buyAllButton.Visible = affordable and not panelOpen
 	hintLabel.Text = hintFor(profile)
 	studioTools.Visible = state.studio
+end
+
+-- 환생할 수 있게 된 순간, 단추 테두리가 한 번 빛난다.
+local function shine()
+	Sfx.play("golden")
+	glow.Transparency = 0
+	local seconds = if ClientState.reduced() then 3 else 1.6
+	TweenService:Create(glow, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
+end
+
+-- 활시위가 닳은 정도와 환생 단추.
+local function refreshRebirth()
+	local state = ClientState.get()
+	rebirthButton.Visible = state ~= nil and not panelOpen
+	if not state then
+		return
+	end
+	local profile = state.profile
+	local worn = math.clamp(profile.wear / Formulas.wearNeed(profile.rebirths), 0, 1)
+	local ready = Rules.canRebirth(profile)
+	wearFill.Size = UDim2.fromScale(worn, 1)
+	wearFill.BackgroundColor3 = if ready then Theme.Gold else Theme.Ui.accent
+	if ready then
+		local stars = Formulas.rebirthStars(Profile.bestOwned(profile), profile.record, profile.frag)
+		wearLabel.Text = withKey(string.format("환생 · 별 %d개", stars), "R")
+		wearLabel.TextColor3 = Theme.Gold
+	else
+		wearLabel.Text = string.format("활시위 %d%% 닳음", math.floor(worn * 100))
+		wearLabel.TextColor3 = Theme.Ui.textDim
+	end
+	if ready and couldRebirth == false then
+		shine()
+	end
+	couldRebirth = ready
+end
+
+-- 성을 옮기는 단추. 가장 높은 성 앞에 서 있으면 "다음 성으로"는 필요 없다.
+local function refreshTravel()
+	local state = ClientState.get()
+	local best = if state then Profile.bestOwned(state.profile) else 0
+	local at = standing()
+	nextButton.Visible = state ~= nil and not panelOpen and at ~= best
+	backButton.Visible = state ~= nil and not panelOpen and at > 1
 end
 
 -- 폭풍 게이지를 그린다.
@@ -783,7 +977,7 @@ local function refreshStorm()
 		local total = Formulas.stormSeconds(state.profile.stormLv)
 		stormFill.Size = UDim2.fromScale(math.clamp(left / total, 0, 1), 1)
 		-- 번쩍임을 껐으면 색이 오가지 않는다.
-		local bright = not ClientState.calm() and math.floor(left * 2) % 2 == 0 -- 1초에 한 번만 오간다
+		local bright = not ClientState.reduced() and math.floor(left * 2) % 2 == 0 -- 1초에 한 번만 오간다
 		stormFill.BackgroundColor3 = if bright then Theme.Ui.accent else Theme.Ui.crit
 		stormLabel.Text = string.format("화살 폭풍! %.1f초", left)
 	elseif ClientState.finaleReady() then
@@ -806,28 +1000,29 @@ local function refreshTarget()
 		targetFrame.Visible = false
 		return
 	end
-	local stage = Layout.zoneOf(rootPart.Position.X, rootPart.Position.Z)
-	shownZone = stage or 0
-	if not stage or panelOpen then
+	local slot = Layout.zoneOf(rootPart.Position.X, rootPart.Position.Z)
+	shownZone = slot or 0
+	if not slot or panelOpen then
 		targetFrame.Visible = false
 		return
 	end
+	local stage = ClientState.stageAt(slot)
 
 	local profile = state.profile
-	local def = Config.Stages[stage]
+	local def = Formulas.stageDef(stage)
 	local hp, maxHp, isBoss = ClientState.target(stage)
 	targetFrame.Visible = true
 	local golden, goldenLeft = ClientState.golden(stage)
 	targetName.Text = if golden and isBoss
 		then "황금 보스! " .. def.bossName
-		elseif isBoss then def.bossName
+		elseif isBoss then string.format("%d. %s", stage, def.bossName)
 		else string.format("%d. %s", stage, def.gateName)
 	targetHp.Text = string.format("%s / %s", Formulas.formatNumber(hp), Formulas.formatNumber(maxHp))
 	targetFill.Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1)
 	targetFill.BackgroundColor3 = if golden and isBoss then Theme.Gold elseif isBoss then Theme.Ui.hpBoss else Theme.Ui.hpGate
 
 	if not Formulas.canDamageStage(profile.equipped, stage) then
-		targetSub.Text = string.format("%s 이상이 있어야 피해를 줄 수 있습니다", Config.Arrows[stage].name)
+		targetSub.Text = string.format("%s 이상이 있어야 피해를 줄 수 있습니다", Formulas.arrowDef(stage).name)
 		targetSub.TextColor3 = Theme.Ui.bad
 		return
 	end
@@ -844,20 +1039,26 @@ local function refreshTarget()
 	end
 
 	local special = Rules.specialDrop(profile, stage)
+	local tail = Rules.tailDrop(profile, stage)
 	if special then
-		local rewardName = if special.arrow > 0 then Config.Arrows[special.arrow].name else skinName(special.skin) .. " 스킨"
+		local rewardName = if special.arrow > 0 then Formulas.arrowDef(special.arrow).name else skinName(special.skin) .. " 스킨"
 		local text = string.format("%s 확률 %s", rewardName, Formulas.formatPercent(special.chance))
 		if special.pity > 0 then
-			text ..= string.format(" · 앞으로 %d마리 안에는 반드시", math.max(1, special.pity - profile.pity[stage]))
+			text ..= string.format(" · 앞으로 %d마리 안에는 반드시", math.max(1, special.pity - Rules.pityOf(profile, stage)))
 		end
 		targetSub.Text = text
+	elseif tail then
+		targetSub.Text = string.format("%s 스킨 확률 %s", skinName(tail.skin), Formulas.formatPercent(tail.chance))
+	elseif stage > Config.TIERS then
+		targetSub.Text = "골드를 줍니다(새 화살은 더 높은 성에서 나옵니다)"
 	else
 		targetSub.Text =
-			string.format("%s 골드를 줍니다(특별 보상은 이미 얻음)", Korean.conjunction(Config.Arrows[stage].matName))
+			string.format("%s 골드를 줍니다(특별 보상은 이미 얻음)", Korean.conjunction(Formulas.arrowDef(stage).matName))
 	end
 end
 
-function Hud.setHandlers(upgrade: () -> (), skins: () -> ())
+function Hud.setHandlers(upgrade: () -> (), skins: () -> (), rebirth: () -> ())
+	onRebirth = rebirth
 	onUpgrade = upgrade
 	onSkins = skins
 end
@@ -869,8 +1070,23 @@ function Hud.setPanelOpen(open: boolean)
 	hintLabel.Visible = not open
 	resourceBar.Visible = not open
 	effectsButton.Visible = not open
+	autoButton.Visible = not open
+	local state = ClientState.get()
+	buyAllButton.Visible = not open and state ~= nil and Rules.canBuyAny(state.profile)
 	refreshStorm()
 	refreshTarget()
+	refreshRebirth()
+	refreshTravel()
+end
+
+-- 환생 연출이 나오는 동안에는 글자와 단추를 모두 치운다.
+function Hud.setHidden(hidden: boolean)
+	root.Visible = not hidden
+	fireButton.Visible = not hidden and InputMode.get() == "touch"
+end
+
+function Hud.gui(): ScreenGui
+	return gui
 end
 
 function Hud.root(): Frame
@@ -896,9 +1112,23 @@ function Hud.start()
 	buildTarget()
 	buildStorm()
 	buildArrowCard()
+	buildSideButtons()
 	buildOverlays()
 	buildFireButton()
 	placeHud()
+
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed or not root.Visible then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.T then
+			Hud.toggleAuto()
+		elseif input.KeyCode == Enum.KeyCode.F then
+			Hud.buyAll()
+		elseif input.KeyCode == Enum.KeyCode.G then
+			Hud.goNext()
+		end
+	end)
 
 	ClientState.changed:Connect(refresh)
 	local state = ClientState.get()
@@ -908,7 +1138,7 @@ function Hud.start()
 
 	-- 조작 장치가 바뀌면(예: 터치 노트북에서 마우스를 잡았을 때) 버튼과 안내 글을 다시 맞춘다.
 	InputMode.changed:Connect(function(mode: InputMode.Mode)
-		fireButton.Visible = mode == "touch"
+		fireButton.Visible = mode == "touch" and root.Visible
 		placeFireButton()
 		placeHud()
 		local now = ClientState.get()
@@ -925,6 +1155,8 @@ function Hud.start()
 			local zone = shownZone
 			refreshTarget()
 			refreshStorm()
+			refreshRebirth()
+			refreshTravel()
 			-- 골드, 폭풍, 서 있는 성은 전체 상태가 오지 않아도 바뀐다.
 			local _, left = ClientState.storm()
 			local now = ClientState.get()
