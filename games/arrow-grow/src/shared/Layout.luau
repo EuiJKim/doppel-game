@@ -182,6 +182,7 @@ export type FieldArea = {
 	x: number, -- 가운데
 	startZ: number, -- 사람이 서는 자리
 	targetZ: number, -- 부술 것이 서는 줄
+	top: number, -- 부술 것이 올라선 언덕의 높이. 시작 화면에서 내 캐릭터가 가리지 않게 올렸다
 	minX: number,
 	maxX: number,
 	minZ: number,
@@ -189,8 +190,8 @@ export type FieldArea = {
 }
 
 Layout.Fields = {
-	wagon = { x = -340, startZ = 2, targetZ = -32, minX = -415, maxX = -265, minZ = -90, maxZ = 50 },
-	rock = { x = -640, startZ = 14, targetZ = -34, minX = -715, maxX = -565, minZ = -90, maxZ = 50 },
+	wagon = { x = -340, startZ = 2, targetZ = -32, top = 8, minX = -415, maxX = -265, minZ = -90, maxZ = 50 },
+	rock = { x = -640, startZ = 14, targetZ = -34, top = 12, minX = -715, maxX = -565, minZ = -90, maxZ = 50 },
 } :: { [string]: FieldArea }
 
 Layout.WAGON_RUN = 26 -- 마차가 가운데에서 양쪽으로 가는 거리
@@ -224,7 +225,7 @@ end
 
 -- 시작 자리에서 위를 보는 각. 부술 것의 위쪽이 화면 안에 들어올 만큼만 든다.
 function Layout.fieldPitch(place: Types.Place): number
-	return if place == "rock" then math.rad(2) else math.rad(-6)
+	return if place == "rock" then math.rad(3) else math.rad(0)
 end
 
 -- 지금 보이는가. 마차는 지나가고 나면 잠깐 비었다가 다시 온다.
@@ -254,8 +255,8 @@ end
 function Layout.fieldBox(place: Types.Place, target: Types.FieldTarget, now: number): Box
 	local w, h, d = Layout.fieldSize(place, target.train)
 	local x = Layout.fieldX(place, target, now)
-	local z = Layout.Fields[place].targetZ
-	return { minX = x - w / 2, maxX = x + w / 2, minY = 0, maxY = h, minZ = z - d / 2, maxZ = z + d / 2 }
+	local z, top = Layout.Fields[place].targetZ, Layout.Fields[place].top
+	return { minX = x - w / 2, maxX = x + w / 2, minY = top, maxY = top + h, minZ = z - d / 2, maxZ = z + d / 2 }
 end
 
 -- 광선(시작점 o, 방향 d)이 상자에 닿는 거리. 방향은 길이 1이어야 한다. 닿지 않으면 nil.

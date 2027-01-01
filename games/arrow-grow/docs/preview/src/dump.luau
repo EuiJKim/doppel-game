@@ -195,7 +195,7 @@ local function beams(m, parts, eye)
 			end
 			return list[#list].Value, list[#list].Value, 0
 		end
-		local pieces = 14
+		local pieces = beam.Segments
 		for n = 1, pieces do
 			local from, to = spot((n - 1) / pieces), spot(n / pieces)
 			local t = (n - 0.5) / pieces
@@ -608,6 +608,16 @@ function scenes.storms()
 		m.Aura.mark(Vector3.new(m.x + 2, 12, m.StageView.aimPoint(5, 0).Z), 5, true)
 		run(m, 0.12)
 		dump(m, "light" .. light)
+	end
+	-- 폭풍이 아닌 보통 때: 꼬리와 발밑 고리만으로 갈린다
+	for light = 8, 12 do
+		local m = world(5, { start = true, light = light, tier = 3 })
+		pour(m, 2, 9, 6, false, 1, 0.7)
+		for _ = 1, 5 do
+			m.ArrowFx.volley(m.bow, m.StageView.aimPoint(5, 1), 3, "default", 5, false, 5)
+			run(m, 0.1)
+		end
+		dump(m, "calm" .. light)
 	end
 	local m = world(5, { start = true, light = 12, tier = 3 })
 	m.StageView.collapse(5)
