@@ -81,6 +81,7 @@ local function result(s, extra)
 		kind = s.Rules.KIND_GATE,
 		stage = s.stage,
 		cells = 0,
+		crushed = 0,
 		hp = def.gateHp,
 		maxHp = def.gateHp,
 		flag = false,

@@ -6,7 +6,9 @@
 local Config = require(script.Parent:WaitForChild("Config"))
 local Formulas = require(script.Parent:WaitForChild("Formulas"))
 local Korean = require(script.Parent:WaitForChild("Korean"))
+local Pace = require(script.Parent:WaitForChild("Pace"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
+local Rain = require(script.Parent:WaitForChild("Rain"))
 local Types = require(script.Parent:WaitForChild("Types"))
 
 type Profile = Types.Profile
@@ -73,6 +75,9 @@ function Rules.newSession(profile: Profile): Session
 		goldenEnd = table.create(Config.TIERS, 0),
 		goldenStreak = 0,
 		finale = nil,
+		left = {},
+		greeted = 1,
+		rain = Rain.new(),
 	}
 	if profile.tier > 0 then
 		setDeep(profile, session, profile.tier)
@@ -90,6 +95,9 @@ function Rules.copySession(session: Session): Session
 		goldenEnd = table.clone(session.goldenEnd),
 		goldenStreak = session.goldenStreak,
 		finale = if session.finale then table.clone(session.finale) else nil,
+		left = {}, -- 화면은 지금 선 성만 안다
+		greeted = session.greeted,
+		rain = table.clone(session.rain),
 	}
 end
 
@@ -203,6 +211,7 @@ function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden
 		kills = kills,
 		golden = isGolden,
 		guaranteed = false,
+		rain = false,
 	}
 
 	local special = Rules.specialDrop(profile, stageIndex)
@@ -231,6 +240,7 @@ function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden
 	loot.guaranteed = guaranteed
 	if special.arrow > 0 then
 		grantArrow(profile, special.arrow)
+		Pace.arrow(profile, special.arrow)
 		loot.arrow = special.arrow
 	else
 		table.insert(profile.skins, special.skin)
@@ -276,6 +286,7 @@ local function newResult(profile: Profile, session: Session, slot: number, now: 
 		shotId = 0,
 		forks = 0,
 		cells = 0,
+		crushed = 0,
 		gold = 0,
 		totalGold = profile.gold,
 		charge = session.charge,
@@ -332,11 +343,24 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 		session.gateHp[slot] = hp
 		if result.flag then
 			profile.gates[slot] = true
+			Pace.gate(profile)
+			Rain.restart(session.rain, now)
 			if slot == Config.TIERS then
 				profile.tierGate = math.max(profile.tierGate, stageIndex)
 			end
 			session.goldenEnd[slot] = 0
 			session.bossHp[slot] = stage.bossHp
+			if stageIndex > 1 and stageIndex == Profile.bestOwned(profile) then
+				-- 새 성의 첫 보스는 무너진 문에 깔려 갑옷이 벗겨진 채 나온다. 벗겨진 갑옷의 골드는 지금 준다(합은 그대로).
+				local hurt = stage.bossHp * (1 - Config.CRUSH)
+				local armorGold = math.floor(Formulas.bossGold(stageIndex, false, scale) / 2)
+				local cells, gold = breakCells(stage.armorCells, stage.bossHp, hurt, stage.bossHp, armorGold)
+				session.bossHp[slot] = hurt
+				result.crushed = cells
+				result.gold += gold
+				addGold(profile, gold)
+				result.totalGold = profile.gold
+			end
 		end
 		return nil
 	end
@@ -353,6 +377,11 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 
 	local had = Profile.bestOwned(profile)
 	local loot = Rules.rollLoot(profile, stageIndex, roll, golden)
+	loot.rain = Rain.took(profile, session.rain, loot, now)
+	if loot.rain then
+		session.charge = 1 -- 다음 명중에서 바로 폭풍이 터진다
+		result.charge = 1
+	end
 	result.totalGold = profile.gold
 	if not golden then
 		session.goldenStreak += 1
@@ -386,6 +415,14 @@ function Rules.resolveShot(profile: Profile, session: Session, slot: number, rol
 	local crit = roll() < Formulas.critChance(profile.critLv)
 	if crit then
 		damage *= Config.Crit.multiplier
+	end
+
+	-- 이번 판에 처음 온 가장 높은 성: 첫 명중에서 바로 폭풍이 터진다(문이 아직 서 있을 때만. 한 성에 한 번).
+	if result.stage > session.greeted and result.stage == Profile.bestOwned(profile) then
+		session.greeted = result.stage
+		if not profile.gates[slot] then
+			session.charge = 1
+		end
 	end
 
 	-- 폭풍: 맞힐 때마다 차고, 가득 차면 시작하고, 끝난 뒤 처음 맞힌 화살을 따라 큰 한 방이 떨어진다.
@@ -615,7 +652,22 @@ function Rules.goStage(profile: Profile, session: Session, n: number): (boolean,
 		return false, "아직 갈 수 없는 성입니다"
 	end
 	if n >= Config.TIERS and n ~= session.deep then
+		local slot = Config.TIERS
+		session.left[session.deep] = {
+			gate = session.gateHp[slot],
+			boss = session.bossHp[slot],
+			goldenEnd = session.goldenEnd[slot],
+		}
 		setDeep(profile, session, n)
+		local left = session.left[n]
+		if left then
+			session.left[n] = nil
+			if not profile.gates[slot] then
+				session.gateHp[slot] = left.gate
+			end
+			session.bossHp[slot] = left.boss
+			session.goldenEnd[slot] = left.goldenEnd -- 달아날 때가 지났으면 다음에 맞힐 때 보통 보스로 바뀐다
+		end
 	end
 	return true, ""
 end
@@ -623,6 +675,7 @@ end
 -- 쏘고 있던 시간만큼 활시위가 닳는다. 빗나가도 센다.
 function Rules.wear(profile: Profile, seconds: number)
 	profile.wear = math.min(Formulas.wearNeed(profile.rebirths), profile.wear + seconds)
+	Pace.tick(profile, seconds)
 end
 
 -- 이제까지 가장 높았던 힘을 고쳐 적고, 지금 빛의 단계를 돌려준다.
@@ -652,6 +705,7 @@ function Rules.rebirth(profile: Profile, session: Session): (boolean, string, nu
 	profile.record = math.max(profile.record, reached)
 	profile.frag = 0
 	profile.wear = 0
+	Pace.turn(profile)
 
 	profile.gold = 0
 	profile.critLv = 0
@@ -682,7 +736,10 @@ function Rules.rebirth(profile: Profile, session: Session): (boolean, string, nu
 	session.stormEnd = 0
 	session.goldenEnd = fresh.goldenEnd
 	session.goldenStreak = streak
+	session.left = {}
 	session.finale = nil
+	session.greeted = fresh.greeted
+	session.rain = fresh.rain
 	return true, "", stars
 end
 

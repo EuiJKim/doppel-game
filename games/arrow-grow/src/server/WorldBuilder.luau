@@ -14,6 +14,8 @@ local Layout = require(Shared:WaitForChild("Layout"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
+local CastleDetail = require(script.Parent:WaitForChild("CastleDetail"))
+
 local WorldBuilder = {}
 
 local WALL_Z = Layout.WALL_Z
@@ -223,31 +225,9 @@ local function buildGround(world: Instance)
 	barrier("BarrierEast", maxX - 1, midZ, 2, depth)
 end
 
--- 1~5번 성의 탑 꼭대기: 요철과 층층 지붕, 깃발
-local function classicTop(parent: Instance, look: Theme.StageLook, cx: number, cz: number, towerW: number, depth: number, capTop: number)
-	for _, sx in { -1, 1 } do
-		for _, sz in { -1, 1 } do
-			block(parent, "TowerMerlon", cx + sx * towerW / 2, capTop + 1.5, cz + sz * depth / 2, 3, 3, 3, look.wall, look.wallMaterial)
-		end
-	end
-
-	-- 지붕: 점점 작아지는 블록을 세 층 쌓는다.
-	local roofTop = capTop
-	for layer = 0, 2 do
-		local shrink = 1 + layer * 3.5
-		local sx = math.max(2, towerW - shrink)
-		local sz = math.max(2, depth - shrink)
-		block(parent, "Roof", cx, capTop + 2 + layer * 4, cz, sx, 4, sz, look.roof, Enum.Material.Slate)
-		roofTop = capTop + 4 + layer * 4
-	end
-
-	block(parent, "FlagPole", cx, roofTop + 4.5, cz, 0.5, 9, 0.5, rgb(60, 60, 64), Enum.Material.Metal)
-	block(parent, "Flag", cx + 2.75, roofTop + 7, cz, 5, 3, 0.3, look.flag, Enum.Material.Fabric)
-end
-
 local NEON, PLASTIC = Enum.Material.Neon, Enum.Material.SmoothPlastic
 
--- 탑 꼭대기에 올리는 것. 성마다 다르다. side 는 왼쪽 -1, 오른쪽 1.
+-- 6~10번 탑 꼭대기에 올리는 것. 성마다 다르다(1~5번은 CastleDetail 에 있다). side 는 왼쪽 -1, 오른쪽 1.
 local TOPS: { [number]: (parent: Instance, look: Theme.StageLook, cx: number, cz: number, towerW: number, y: number, side: number) -> () } =
 	{
 		-- 기차역: 왼쪽은 시계탑, 오른쪽은 연기 나는 큰 굴뚝
@@ -375,13 +355,20 @@ local function buildTower(parent: Instance, index: number, look: Theme.StageLook
 	local front = WALL_Z + 3
 	local cz = front - depth / 2
 
-	block(parent, "Tower", cx, towerH / 2, cz, towerW, towerH, depth, look.wall, look.wallMaterial)
-	block(parent, "TowerCap", cx, towerH + 1.25, cz, towerW + 3, 2.5, depth + 3, look.trim, look.wallMaterial)
+	local own = CastleDetail.Towers[index]
+	local color, material = if own then own.color else look.wall, if own then own.material else look.wallMaterial
+	if own and own.round then
+		post(parent, "Tower", cx, towerH / 2, cz, depth, towerH, color, material)
+		post(parent, "TowerCap", cx, towerH + 1.25, cz, depth + 2, 2.5, own.cap, material)
+	else
+		block(parent, "Tower", cx, towerH / 2, cz, towerW, towerH, depth, color, material)
+		block(parent, "TowerCap", cx, towerH + 1.25, cz, towerW + 3, 2.5, depth + 3, if own then own.cap else look.trim, material)
+	end
 	local top = TOPS[index]
 	if top then
 		top(parent, look, cx, cz, towerW, towerH + 2.5, side)
 	else
-		classicTop(parent, look, cx, cz, towerW, depth, towerH + 2.5)
+		CastleDetail.Tops[index](parent, look, cx, cz, towerW, towerH + 2.5, side)
 	end
 
 	-- 밤하늘과 불의 산은 창에서 빛이 새어 나온다.
@@ -712,7 +699,7 @@ local function buildCastle(world: Instance, index: number)
 			look.wallMaterial
 		)
 	end
-	block(castle, "FrameTop", x, def.gateH + 1, WALL_Z + 0.4, def.gateW + 4, 2, 0.8, look.trim, look.wallMaterial)
+	block(castle, "FrameTop", x, def.gateH + 1, WALL_Z + 0.5, def.gateW + 4, 2, 1.1, look.trim, look.wallMaterial)
 
 	-- 성문 안쪽의 어두운 통로. 보스가 여기서 걸어 나온다.
 	local tunnelDepth = ALCOVE_DEPTH - WALL_THICK
@@ -757,6 +744,7 @@ local function buildCastle(world: Instance, index: number)
 		buildTorch(castle, x + side * (def.gateW / 2 + 4), torchY)
 	end
 	buildSign(castle, index, look)
+	CastleDetail.castle(castle, index)
 	local dress = DRESS[index]
 	if dress then
 		local scene = folder(world, "Scene" .. index)
@@ -820,6 +808,14 @@ local function buildTree(parent: Instance, rng: Random, x: number, z: number)
 	local height = rng:NextNumber(6, 11)
 	local crown = rng:NextNumber(7, 11)
 	local green = rgb(rng:NextInteger(54, 84), rng:NextInteger(128, 160), rng:NextInteger(58, 84))
+	if rng:NextNumber() < 0.35 then
+		-- 키 크고 짙은 침엽수
+		local pine = green:Lerp(rgb(30, 84, 62), 0.6)
+		block(parent, "Trunk", x, 2.5, z, 1.4, 5, 1.4, rgb(98, 72, 50), Enum.Material.Wood)
+		egg(parent, "Leaves", x, height * 0.9, z, crown * 0.85, height * 1.2, crown * 0.85, pine, Enum.Material.Grass)
+		egg(parent, "Leaves", x, height * 1.45, z, crown * 0.55, height * 1.1, crown * 0.55, pine, Enum.Material.Grass)
+		return
+	end
 	block(parent, "Trunk", x, height / 2, z, 1.6, height, 1.6, rgb(112, 82, 54), Enum.Material.Wood)
 	ball(parent, "Leaves", x, height + crown * 0.3, z, crown, green, Enum.Material.Grass)
 	ball(
@@ -841,8 +837,11 @@ local function buildDecor(world: Instance)
 
 	-- 길 남쪽의 나무와 바위
 	local roadEdge = Layout.ROAD_Z + Layout.ROAD_WIDTH / 2
-	for _ = 1, 90 do
-		buildTree(decor, rng, rng:NextNumber(minX, maxX), rng:NextNumber(roadEdge + 8, Layout.ISLAND_MAX_Z - 8))
+	for _ = 1, 66 do
+		local x, z = rng:NextNumber(minX, maxX), rng:NextNumber(roadEdge + 8, Layout.ISLAND_MAX_Z - 8)
+		if not CastleDetail.taken(x, z) then
+			buildTree(decor, rng, x, z)
+		end
 	end
 	for _ = 1, 30 do
 		local size = rng:NextNumber(2, 5)
@@ -875,10 +874,7 @@ local function buildDecor(world: Instance)
 		local height = rng:NextNumber(70, 130)
 		local z = rng:NextNumber(-108, -98)
 		local stone = rgb(rng:NextInteger(84, 100), rng:NextInteger(96, 112), rng:NextInteger(88, 104))
-		block(decor, "Mountain", x, height * 0.225, z, 52, height * 0.45, 26, stone, Enum.Material.Slate)
-		block(decor, "Mountain", x, height * 0.6, z, 36, height * 0.3, 20, stone, Enum.Material.Slate)
-		local peak = if height > 104 then rgb(236, 240, 246) else stone
-		block(decor, "Mountain", x, height * 0.875, z, 19, height * 0.25, 14, peak, Enum.Material.Slate)
+		CastleDetail.mountain(decor, x, z, height, stone)
 		x += rng:NextNumber(36, 48)
 	end
 end
@@ -950,6 +946,7 @@ function WorldBuilder.build()
 	end
 	buildSpawn(world)
 	buildDecor(world)
+	CastleDetail.island(world)
 
 	world.Parent = Workspace
 	setupLighting()

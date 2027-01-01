@@ -175,7 +175,7 @@ local function dump(m, name, extra)
 		if item:IsA("BasePart") and item.Transparency < 1 and item.Name ~= "RightHand" then
 			local cf = item.CFrame
 			local p = cf.Position
-			if p.Y > -30 and math.abs(p.X - m.x) < 420 then
+			if p.Y > -30 and math.abs(p.X - m.x) < 420 + item.Size.X / 2 then
 				local light = item:FindFirstChildOfClass("PointLight")
 				table.insert(parts, {
 					n = item.Name,
@@ -207,6 +207,7 @@ local function dump(m, name, extra)
 		night = sky.clock ~= nil,
 		haze = { sky.haze.R, sky.haze.G, sky.haze.B },
 		density = sky.density,
+		outdoor = { sky.outdoor.R, sky.outdoor.G, sky.outdoor.B },
 		stage = m.stage,
 		fov = 70,
 	}
@@ -419,6 +420,82 @@ function scenes.rebirth()
 		at = shot[2]
 		local clock = m.client.world.dm:GetService("Lighting").ClockTime
 		dump(m, shot[1], { night = clock < 5 or clock > 19, haze = if clock < 5 or clock > 19 then { 0.16, 0.16, 0.36 } else nil })
+	end
+end
+
+-- 1~5번 성 전체. 조금 떨어져서 본다.
+function scenes.front()
+	for stage = 1, 5 do
+		local m = world(stage, { ex = 0, ey = 0, ez = 0, gate = true })
+		local def = m.Config.Stages[stage]
+		m.eye = Vector3.new(m.x + def.castleW * 0.16, def.wallH * 0.5, m.Layout.WALL_Z + def.castleW * 0.98)
+		m.look = Vector3.new(m.x, def.towerH * 0.58, m.Layout.WALL_Z)
+		dump(m, "front" .. stage)
+		m.client.world.running = false
+	end
+end
+
+-- 보스의 얼굴 가까이.
+function scenes.faces()
+	for stage = 1, 10 do
+		local m = world(stage, {})
+		local h = m.Config.Stages[stage].bossH
+		m.eye = Vector3.new(m.x + h * 0.3, h * 0.72, m.Layout.WALL_Z + 5 + h * 1.35)
+		m.look = Vector3.new(m.x, h * 0.62, m.Layout.WALL_Z + 8)
+		dump(m, "face" .. stage)
+	end
+end
+
+-- 오래 버틴 1~5번 보스가 쓰러지는 순간.
+function scenes.falls()
+	for stage = 1, 5 do
+		local m = world(stage, {})
+		local h = m.Config.Stages[stage].bossH
+		m.eye = Vector3.new(m.x + h * 0.3, h * 0.72, m.Layout.WALL_Z + 5 + h * 1.5)
+		m.look = Vector3.new(m.x, h * 0.5, m.Layout.WALL_Z + 8)
+		run(m, 3.5)
+		hit(m, m.StageView.aimPoint(stage, 0), 0.1, { crushed = 0 })
+		run(m, 1)
+		hit(m, m.StageView.aimPoint(stage, 0), 1, { flag = true, crushed = 0 })
+		run(m, if stage % 2 == 0 then 0.47 else 0.37)
+		dump(m, "fall" .. stage)
+	end
+end
+
+-- 닫힌 성문의 가까이.
+function scenes.gates()
+	for stage = 1, 5, 4 do
+		local m = world(stage, { gate = true })
+		local def = m.Config.Stages[stage]
+		m.eye = Vector3.new(m.x + def.gateW * 0.5, def.gateH * 0.55, m.Layout.WALL_Z + def.gateH * 1.35)
+		m.look = Vector3.new(m.x + def.gateW * 0.1, def.gateH * 0.6, m.Layout.WALL_Z)
+		dump(m, "gate" .. stage)
+	end
+end
+
+-- 길을 걸으며 본 섬.
+function scenes.walk()
+	for n, spot in { { 40, 20, 1, 9 }, { 150, 21, 2, 13 }, { 330, 20, 4, 9 }, { 405, 22, 5, 9 } } do
+		local m = world(spot[3], {})
+		m.client:moveTo(spot[1], spot[2])
+		m.eye = Vector3.new(spot[1] - 14, 11, spot[2] + 4)
+		m.look = Vector3.new(spot[1] + 40, 12, spot[2] - 8)
+		run(m, spot[4])
+		dump(m, "walk" .. n)
+	end
+end
+
+-- 부서진 벽의 가까이.
+function scenes.wall()
+	for stage = 1, 5 do
+		local m = world(stage, {})
+		local def = m.Config.Stages[stage]
+		local at = Vector3.new(m.x + def.gateW / 2 + 7, def.wallH * 0.52, m.Layout.WALL_Z)
+		m.Rubble.strike(stage, at, Vector3.new(0, 0, -1), 4)
+		run(m, 4.5)
+		m.eye = at + Vector3.new(7, 2, 26)
+		m.look = at + Vector3.new(1, 0, 0)
+		dump(m, "wall" .. stage)
 	end
 end
 

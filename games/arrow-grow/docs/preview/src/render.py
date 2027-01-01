@@ -36,7 +36,16 @@ def base(kind):
     return mesh
 
 
+def wedge():  # 뒤(+Z)가 높은 쐐기
+    h = 0.5
+    points = [(-h, -h, -h), (h, -h, -h), (h, -h, h), (-h, -h, h), (-h, h, h), (h, h, h)]
+    mesh = bpy.data.meshes.new("wedge")
+    mesh.from_pydata(points, [], [(0, 1, 2, 3), (3, 2, 5, 4), (0, 4, 5, 1), (0, 3, 4), (1, 5, 2)])
+    return mesh
+
+
 BASES = {k: base(k) for k in ("Block", "Ball", "Cylinder")}
+BASES["Wedge"] = wedge()
 BASES["Egg"] = BASES["Ball"]
 SHINY = {"Metal": (0.35, 0.8), "Foil": (0.25, 0.9), "DiamondPlate": (0.4, 0.8), "Glass": (0.08, 0.0), "Ice": (0.15, 0.0), "Marble": (0.3, 0.0)}
 
@@ -134,6 +143,9 @@ else:
 sun = bpy.data.lights.new("sun", "SUN")
 sun.energy = 1.2 if night else 3.4
 sun.color = (0.7, 0.75, 1) if night else (1, 0.95, 0.86)
+if data.get("outdoor") and not night:  # 그 성의 바깥 빛깔로 해를 조금 물들인다
+    o = data["outdoor"]
+    sun.color = tuple(min(1, s * (v / max(o)) ** 1.5) for s, v in zip((1, 0.95, 0.9), o))
 sun.angle = 0.05
 lamp = bpy.data.objects.new("sun", sun)
 lamp.rotation_euler = Vector((0.45, 0.75, -0.85)).to_track_quat("-Z", "Y").to_euler()

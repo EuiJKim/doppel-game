@@ -13,6 +13,9 @@ require("./suites/rebirth")
 require("./suites/shop")
 require("./suites/fx")
 require("./suites/review")
+require("./suites/detail")
+require("./suites/review31")
+require("./suites/polish")
 if process.env.ARROW_LONG == "1" then
 	require("./suites/long")
 end

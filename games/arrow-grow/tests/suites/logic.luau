@@ -295,7 +295,7 @@ test("화살 한 발: 튕김, 성문, 보스", function(t)
 	local Rules, Profile, Config = m.Rules, m.Profile, m.Config
 	local profile = Profile.new()
 	local session = Rules.newSession(profile)
-	t.eq(session.gateHp, { 300, 6500, 40000, 360000, 1.8e6, 1.2e7, 1.2e8, 1.2e9, 1.2e10, 1.2e11 }, "처음 성문 체력")
+	t.eq(session.gateHp, { 300, 3900, 22000, 185000, 9.5e5, 1.2e7, 1.2e8, 1.2e9, 1.2e10, 1.2e11 }, "처음 성문 체력")
 	t.eq(session.bossHp[1], 360, "처음 보스 체력")
 	t.eq(session.charge, 0.5, "폭풍 게이지는 절반 찬 채로 시작")
 	t.eq(session.stormEnd, 0, "폭풍은 아직")
@@ -305,8 +305,8 @@ test("화살 한 발: 튕김, 성문, 보스", function(t)
 	local blocked = Rules.resolveShot(profile, session, 2, constant(0.9), 0)
 	t.eq(blocked.kind, Rules.KIND_BLOCKED, "튕김")
 	t.eq(blocked.damage, 0, "튕기면 피해 없음")
-	t.eq(session.gateHp[2], 6500, "튕기면 체력 그대로")
-	t.eq(blocked.maxHp, 6500, "튕겨도 체력 정보는 준다")
+	t.eq(session.gateHp[2], 3900, "튕기면 체력 그대로")
+	t.eq(blocked.maxHp, 3900, "튕겨도 체력 정보는 준다")
 	t.eq(session.charge, -1e9, "튕기면 폭풍도 차지 않는다")
 
 	-- 없는 성
@@ -409,7 +409,13 @@ test(
 						gold += result.gold
 						t.ok(result.cells >= 0 and result.gold >= 0, "줄어들지 않는다")
 					until result.flag
-					if cells ~= def.gateCells or gold ~= def.gold or profile.gold ~= def.gold then
+					-- 새 성의 첫 보스는 문에 깔려 갑옷 몇 조각을 잃고 나온다. 그 몫의 골드는 성문과 함께 온다.
+					local crushed = result.crushed
+					local early = F.goldForCells(math.floor(F.bossGold(stage, false) / 2), def.armorCells, crushed)
+					if golden then
+						crushed = 0
+					end
+					if cells ~= def.gateCells or gold ~= def.gold + early or profile.gold ~= def.gold + early then
 						t.fail(string.format("성문 %d, 화살 %d: 조각 %d, 골드 %d", stage, tier, cells, gold))
 					end
 					if golden then
@@ -423,7 +429,13 @@ test(
 						gold += result.gold
 					until result.flag
 					local total = F.bossGold(stage, golden)
-					if cells ~= def.armorCells or gold + loot.gold ~= total or profile.gold ~= def.gold + total then
+					local held = session.rain.gold -- 조각 비 주머니에 모아 둔 몫
+					local paid = if golden then 0 else early
+					if
+						cells + crushed ~= def.armorCells
+						or gold + loot.gold + held + paid ~= total
+						or profile.gold + held ~= def.gold + early + total - paid
+					then
 						t.fail(string.format("보스 %d, 화살 %d: 조각 %d, 골드 %d + %d", stage, tier, cells, gold, loot.gold))
 					end
 					t.eq(result.totalGold, profile.gold, "결과의 골드 = 자료의 골드")
@@ -643,7 +655,7 @@ test("드롭: 확률, 천장, 이미 가진 뒤", function(t)
 
 	-- 5번 보스는 기차가 먼저이고, 기차를 가진 뒤에야 불씨 꼬리를 굴린다
 	local king = Profile.new()
-	t.eq(Rules.specialDrop(king, 5), { arrow = 6, skin = "", chance = 0.045, pity = 55 }, "먼저 기차")
+	t.eq(Rules.specialDrop(king, 5), { arrow = 6, skin = "", chance = 0.035, pity = 35 }, "먼저 기차")
 	local train = Rules.rollLoot(king, 5, dice({ 0.5, 0.0 }))
 	t.eq(train.arrow, 6, "기차 획득")
 	t.eq(train.skin, "", "꼬리는 아직 굴리지 않는다")

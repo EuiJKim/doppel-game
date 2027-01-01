@@ -13,6 +13,7 @@ local Korean = require(Shared:WaitForChild("Korean"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
+local Rain = require(Shared:WaitForChild("Rain"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Types = require(Shared:WaitForChild("Types"))
 
@@ -30,6 +31,8 @@ export type Entry = {
 	saveOk: boolean, -- 저장소에서 제대로 읽었는가(아니면 저장하지 않는다)
 	dirty: boolean, -- 저장할 변화가 있는가
 	saving: boolean,
+	ticket: DataService.Ticket?, -- 저장소에 붙여 둔 내 이름표
+	released: boolean, -- 잠금을 풀었는가
 	tokens: number, -- 화살 발사 허용량
 	tokenAt: number,
 	actionTokens: number, -- 강화 같은 요청 허용량
@@ -51,10 +54,11 @@ local PlayerService = {}
 
 local entries: { [Player]: Entry } = {}
 
--- 나가면서 저장하고 있는 사람(userId -> 진행 중인 수). 같은 사람이 곧바로 이 서버로 돌아오면
--- 그 저장이 끝난 뒤에 불러와야 옛 자료를 읽지 않는다.
+-- 나가면서 저장하고 있거나 불러오고 있는 사람(userId -> 진행 중인 수). 같은 사람이 곧바로 이 서버로 돌아오면
+-- 그 일이 끝난 뒤에 불러와야 옛 자료를 읽지 않고, 앞선 접속이 늦게 붙인 이름표에 밀려나지 않는다.
 local leaving: { [number]: number } = {}
 local REJOIN_WAIT = 15 -- 기다리는 한도(초)
+local PLACE_WAIT = 0.5 -- 환생한 사람을 세우는 동안 상태를 미루는 한도(초)
 local ENTER_WAIT = 15 -- 캐릭터가 세계에 들어오기를 기다리는 한도(초)
 local START_SIDE = 5 -- 성 앞에 세울 때 가운데에서 비켜서는 거리(스터드)
 local START_SPREAD = 3 -- 거기서 더 흩어지는 폭
@@ -173,7 +177,8 @@ local function addPlayTime(entry: Entry)
 end
 
 -- 바뀐 것이 있으면 저장한다. 저장소에서 읽지 못한 접속은 기존 자료를 덮어쓰지 않도록 저장하지 않는다.
-function PlayerService.save(entry: Entry): boolean
+-- leave 면(나갈 때, 서버가 닫힐 때) 다른 서버가 바로 이어받게 잠금도 푼다.
+function PlayerService.save(entry: Entry, leave: boolean?): boolean
 	if not entry.loaded or not entry.saveOk then
 		return false
 	end
@@ -181,18 +186,35 @@ function PlayerService.save(entry: Entry): boolean
 	while entry.saving do
 		task.wait(0.1)
 	end
-	if not entry.dirty then
+	local ticket = entry.ticket
+	if not entry.saveOk or not ticket then
+		return false -- 기다리는 사이에 다른 서버가 이어받았다
+	end
+	local release = leave == true
+	local dirty = entry.dirty
+	if not dirty and (entry.released or not (release or DataService.stale(ticket))) then
 		return true
 	end
 	entry.saving = true
-	addPlayTime(entry)
+	if dirty then
+		addPlayTime(entry)
+	end
 	entry.dirty = false
-	local ok = DataService.save(entry.player.UserId, Profile.pack(entry.profile))
-	if not ok then
+	local status = DataService.save(entry.player.UserId, if dirty then Profile.pack(entry.profile) else nil, ticket, release)
+	if status == "ok" then
+		entry.released = release
+	elseif dirty then
 		entry.dirty = true
 	end
 	entry.saving = false
-	return ok
+	if status == "lost" then
+		entry.saveOk = false
+		if entries[entry.player] == entry and not release then
+			PlayerService.sync(entry)
+			PlayerService.notice(entry.player, "다른 서버에서 이어서 하고 있습니다. 다시 접속해 보세요.")
+		end
+	end
+	return status == "ok"
 end
 
 local function makeLeaderstats(entry: Entry)
@@ -257,6 +279,43 @@ function PlayerService.bring(entry: Entry, stage: number, always: boolean)
 	task.spawn(placeAtFront, entry, character, false, stage)
 end
 
+-- 환생: 먼저 성 앞에 세우고, 그 뒤에 상태를 보낸다. 화면은 상태를 받는 순간 연출을 시작하므로 차례가 중요하다.
+-- 세우는 일이 늦어지면(다시 태어나는 중 등) 기다리지 않고 보낸다.
+function PlayerService.bringThenSync(entry: Entry, stage: number)
+	entry.dirty = true
+	PlayerService.refresh(entry)
+	local sent = false
+	local function send()
+		if not sent and entries[entry.player] == entry then
+			sent = true
+			PlayerService.sync(entry)
+		end
+	end
+	task.delay(PLACE_WAIT, send)
+	local character = entry.player.Character
+	if character and character:FindFirstChild("HumanoidRootPart") then
+		task.spawn(function()
+			placeAtFront(entry, character, false, stage)
+			send()
+		end)
+	else
+		send()
+	end
+end
+
+local function hold(userId: number)
+	leaving[userId] = (leaving[userId] or 0) + 1
+end
+
+local function letGo(userId: number)
+	local left = (leaving[userId] or 1) - 1
+	if left > 0 then
+		leaving[userId] = left
+	else
+		leaving[userId] = nil
+	end
+end
+
 local function onPlayerAdded(player: Player)
 	if entries[player] then
 		return
@@ -275,6 +334,8 @@ local function onPlayerAdded(player: Player)
 		saveOk = false,
 		dirty = false,
 		saving = false,
+		ticket = nil,
+		released = false,
 		tokens = Config.Combat.bucketSize,
 		tokenAt = now,
 		actionTokens = Config.Combat.actionsPerSecond,
@@ -300,18 +361,28 @@ local function onPlayerAdded(player: Player)
 		end
 	end)
 
+	local userId = player.UserId
 	local waitUntil = os.clock() + REJOIN_WAIT
-	while leaving[player.UserId] and os.clock() < waitUntil do
+	while leaving[userId] and os.clock() < waitUntil do
 		task.wait(0.1)
 	end
 	if entries[player] ~= entry then
 		return -- 기다리는 사이에 나갔다
 	end
 
-	local ok, raw = DataService.load(player.UserId)
+	hold(userId)
+	local ok, raw, ticket = DataService.load(userId, function()
+		return entries[player] == entry
+	end)
 	if entries[player] ~= entry then
-		return -- 불러오는 사이에 나갔다
+		if ticket then
+			DataService.save(userId, nil, ticket, true) -- 불러오는 사이에 나갔다. 붙인 잠금을 푼다
+		end
+		letGo(userId)
+		return
 	end
+	letGo(userId)
+	entry.ticket = ticket
 	entry.profile = Profile.sanitize(raw)
 	entry.session = Rules.newSession(entry.profile)
 	-- 더 새로운 판에서 저장한 자료는 이 서버가 모르는 내용이 있을 수 있다. 읽기만 하고 덮어쓰지 않는다.
@@ -322,7 +393,7 @@ local function onPlayerAdded(player: Player)
 	for _, hook in loadHooks do
 		hook(entry)
 		if entries[player] ~= entry then
-			return
+			return -- 잠금은 onPlayerRemoving 이 푼다
 		end
 	end
 
@@ -350,21 +421,29 @@ local function onPlayerAdded(player: Player)
 	end
 end
 
+-- 조각 비로 모아 둔 것은 나가기 전에 돌려준다(다음 접속에는 주머니가 비어 있다).
+local function pourRain(entry: Entry)
+	if entry.loaded and entry.session.rain.gold + entry.session.rain.mats > 0 then
+		Rain.pour(entry.profile, entry.session.rain)
+		entry.dirty = true
+	end
+end
+
 local function onPlayerRemoving(player: Player)
 	local entry = entries[player]
 	if not entry then
 		return
 	end
 	local userId = player.UserId
-	leaving[userId] = (leaving[userId] or 0) + 1
-	PlayerService.save(entry)
-	entries[player] = nil
-	local left = (leaving[userId] or 1) - 1
-	if left > 0 then
-		leaving[userId] = left
+	hold(userId)
+	pourRain(entry)
+	if entry.ticket and not entry.loaded and entry.saveOk then
+		DataService.save(userId, nil, entry.ticket, true) -- 읽었지만 아직 시작하지 않았다. 잠금만 푼다
 	else
-		leaving[userId] = nil
+		PlayerService.save(entry, true)
 	end
+	entries[player] = nil
+	letGo(userId)
 end
 
 function PlayerService.start()
@@ -394,9 +473,7 @@ function PlayerService.start()
 		while true do
 			task.wait(Config.AUTOSAVE_SECONDS)
 			for _, entry in entries do
-				if entry.dirty then
-					task.spawn(PlayerService.save, entry)
-				end
+				task.spawn(PlayerService.save, entry) -- 쓸 것이 없으면 가끔 잠금만 새로 적는다
 			end
 		end
 	end)
@@ -406,8 +483,9 @@ function PlayerService.start()
 		local pending = 0
 		for _, entry in entries do
 			pending += 1
+			pourRain(entry)
 			task.spawn(function()
-				PlayerService.save(entry)
+				PlayerService.save(entry, true)
 				pending -= 1
 			end)
 		end

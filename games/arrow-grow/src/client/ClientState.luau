@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Rules = require(Shared:WaitForChild("Rules"))
@@ -91,7 +92,7 @@ function ClientState.applyHit(result: Types.ShotResult): News
 	if result.kind == Rules.KIND_GATE then
 		gateHp[slot] = result.hp
 		if result.flag then
-			bossHp[slot] = Formulas.bossHp(stage, false)
+			bossHp[slot] = Formulas.bossHp(stage, false) * (if result.crushed > 0 then 1 - Config.CRUSH else 1)
 			goldenEnd[slot] = 0
 		end
 	elseif result.kind == Rules.KIND_BOSS then

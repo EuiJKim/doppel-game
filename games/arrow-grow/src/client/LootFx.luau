@@ -11,14 +11,18 @@ local Config = require(Shared:WaitForChild("Config"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Korean = require(Shared:WaitForChild("Korean"))
 local Layout = require(Shared:WaitForChild("Layout"))
+local Pace = require(Shared:WaitForChild("Pace"))
 local Profile = require(Shared:WaitForChild("Profile"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
+local Banner = require(script.Parent:WaitForChild("Banner"))
+local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
+local Trophy = require(script.Parent:WaitForChild("Trophy"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
 local LootFx = {}
@@ -27,6 +31,10 @@ local BURST_SECONDS = 0.28
 local FLY_SECONDS = 0.38
 local PIECES = 40 -- 한꺼번에 날아다니는 조각의 한도
 local GOLDEN_BANNER_GAP = 4 -- 황금 보스를 연달아 잡을 때 큰 글씨를 다시 띄우기까지의 시간(초)
+
+local NEAR = 5 -- 천장까지 이만큼 남으면 쓰러뜨릴 때마다 음이 오른다
+local NEAR_NOTES = { 1, 1.12, 1.26, 1.33, 1.5 }
+local RAIN_COINS, RAIN_WAVES = 8, 3
 
 local waiting: Types.Loot? = nil -- 모으고 있는 보통 보상
 local shownAt = -100 -- 보통 보상을 마지막으로 보인 때
@@ -74,7 +82,7 @@ end
 -- 보상을 보여 준다. 화살, 꼬리, 황금 보스는 바로 보이고, 보통 보상은 정한 간격으로 모아서 보인다
 -- (세지면 1초에 여러 마리가 쓰러진다).
 function LootFx.add(loot: Types.Loot)
-	if loot.arrow > 0 or loot.skin ~= "" or loot.golden then
+	if loot.arrow > 0 or loot.skin ~= "" or loot.golden or loot.rain then
 		LootFx.flush(true)
 		LootFx.play(loot)
 		return
@@ -84,6 +92,7 @@ function LootFx.add(loot: Types.Loot)
 		sum.gold += loot.gold
 		sum.mats += loot.mats
 		sum.kills = loot.kills
+		sum.pity = loot.pity
 	else
 		LootFx.flush(true)
 		waiting = table.clone(loot)
@@ -101,6 +110,29 @@ function LootFx.flush(now: boolean)
 	end
 end
 
+-- 조각 비: 골드와 재료가 세 번에 나눠 쏟아진다.
+local function rain(loot: Types.Loot, from: Vector3)
+	local color = Theme.Mats[loot.matTier] or Ui.arrowColor(loot.matTier)
+	for wave = 1, RAIN_WAVES do
+		task.delay((wave - 1) * 0.3, function()
+			for index = 1, RAIN_COINS do
+				flyPiece(from + Vector3.new(math.random(-50, 50) / 10, 6, 0), if index % 2 == 0 then Theme.Gold else color, 1.1)
+			end
+		end)
+	end
+	for index, ratio in { 2, 1.5, 1.26, 1, 1.26, 1.5, 2 } do
+		task.delay((index - 1) * 0.1, function()
+			Sfx.note(ratio, 0.45)
+		end)
+	end
+	Hud.banner(
+		"조각 비!",
+		string.format("골드 +%s · %s +%d", Formulas.formatNumber(loot.gold), Formulas.arrowDef(loot.matTier).matName, loot.mats),
+		Theme.Gold,
+		Banner.PRIZE
+	)
+end
+
 function LootFx.play(loot: Types.Loot)
 	local stage = Formulas.findStage(loot.stage)
 	if not stage then
@@ -116,19 +148,30 @@ function LootFx.play(loot: Types.Loot)
 		flyPiece(from, Theme.Mats[loot.matTier] or Ui.arrowColor(loot.matTier), 1.1)
 	end
 
+	local left = loot.pityMax - loot.pity
+	if loot.arrow == 0 and loot.pityMax > 0 and left >= 1 and left <= NEAR then
+		Sfx.note(NEAR_NOTES[NEAR - left + 1], 0.5)
+	end
+
 	Hud.gain(loot.gold, Formulas.arrowDef(loot.matTier).matName, loot.mats)
 
 	if loot.arrow > 0 then
 		StageView.collapse(loot.stage) -- 새 화살을 얻은 순간 그 성이 통째로 무너진다
 		local arrow = Formulas.arrowDef(loot.arrow)
-		flyPiece(from, Ui.arrowColor(loot.arrow), 2.4)
+		Trophy.show(loot.arrow, from, Ui.arrowColor(loot.arrow))
+		local state = ClientState.get()
+		local pace = if state then Pace.arrowText(state.profile, loot.arrow) else nil
 		Hud.banner(
 			string.format("%d. %s!", loot.arrow, arrow.name),
-			if loot.nextStage > 0 then "새 성이 섰습니다" else string.format("%d번 성문을 부술 수 있습니다", loot.arrow),
-			Ui.arrowColor(loot.arrow):Lerp(Color3.new(1, 1, 1), 0.3)
+			if pace
+				then pace
+				elseif loot.nextStage > 0 then "새 성이 섰습니다"
+				else string.format("%d번 성문을 부술 수 있습니다", loot.arrow),
+			Ui.arrowColor(loot.arrow):Lerp(Color3.new(1, 1, 1), 0.3),
+			Banner.ARROW
 		)
 		Hud.toast(Korean.object(arrow.name) .. " 얻어 바로 장착했습니다", Theme.Ui.good)
-		Sfx.fanfare()
+		Sfx.fanfare(true)
 	end
 	if loot.skin ~= "" then
 		local def = Profile.skinDef(loot.skin)
@@ -137,7 +180,12 @@ function LootFx.play(loot: Types.Loot)
 			Hud.toast(name .. " 스킨도 얻었습니다!", Theme.Ui.accent)
 			return
 		end
-		Hud.banner(name .. " 스킨 획득!", "스킨 버튼" .. Hud.keyHint("K") .. "에서 바꿀 수 있습니다", Theme.Ui.accent)
+		Hud.banner(
+			name .. " 스킨 획득!",
+			"스킨 버튼" .. Hud.keyHint("K") .. "에서 바꿀 수 있습니다",
+			Theme.Ui.accent,
+			Banner.PRIZE
+		)
 		Sfx.fanfare()
 	elseif loot.arrow > 0 then
 		return
@@ -146,9 +194,14 @@ function LootFx.play(loot: Types.Loot)
 		Hud.banner(
 			"황금 보스 격파!",
 			string.format("골드 %d배 · 재료 +%d", Config.Golden.goldScale, Config.Golden.matBonus),
-			Theme.Gold
+			Theme.Gold,
+			Banner.PRIZE
 		)
 		Sfx.fanfare()
+	elseif loot.rain then
+		rain(loot, from)
+	elseif StageView.fallen(loot.stage) then
+		return -- 이긴 자리는 잠깐 조용하다
 	else
 		Sfx.play("loot")
 	end

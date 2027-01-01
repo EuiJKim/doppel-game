@@ -52,15 +52,15 @@ end
 
 Check.group("3판: 진행")
 
-test("첫 환생 15~25분, 한 판 8~25분, 환생 뒤 3분에 화살이 쏟아진다", function(t)
+test("첫 환생 12~18분, 한 판 8~25분, 환생 뒤 3분에 화살이 쏟아진다", function(t)
 	local m = modules(t)
 	local list = crowd(m, 9, 120, 20)
 	t.between(
 		median(pick(list, function(me)
 			return me.runs[1].time / 60
 		end)),
-		15,
-		25,
+		12,
+		18,
 		"첫 환생(분)"
 	)
 	for index = 1, 100 do
@@ -125,7 +125,7 @@ end, 25)
 test("빠른 모의와 한 발씩 쏜 결과가 맞고, 환생하지 않아도 끝이 막히지 않는다", function(t)
 	local m = modules(t)
 	local function first(exact)
-		return median(pick(crowd(m, 15, 30, 1, { exact = exact }), function(me)
+		return median(pick(crowd(m, 60, 30, 1, { exact = exact }), function(me)
 			return me.runs[1].time
 		end))
 	end
@@ -213,6 +213,7 @@ test("120번 성까지 모든 수가 유한하고, 조각 골드의 합이 보�
 		local slot = m.Layout.slot(n)
 		t.eq(Rules.stageAt(session, slot), n, "그 번호의 성이 서 있다 " .. n)
 		-- 몇 번에 나눠 부수든 합이 같다
+		local paid, torn = 0, 0 -- 문에 깔린 첫 보스의 갑옷 몫은 성문과 함께 온다
 		for _, kind in { "gate", "boss" } do
 			local before, cells = profile.gold, 0
 			local hp = if kind == "gate" then stage.gateHp else stage.bossHp
@@ -226,10 +227,14 @@ test("120번 성까지 모든 수가 유한하고, 조각 골드의 합이 보�
 			until result.flag
 			local scale = F.goldScale(profile)
 			local want = if kind == "gate" then F.gateGold(n, scale) else F.bossGold(n, false, scale)
-			t.ok(
-				math.abs(profile.gold - before - want) <= want * 1e-12,
-				string.format("%s %d: 받은 골드 %g, 정한 골드 %g", kind, n, profile.gold - before, want)
-			)
+			if kind == "gate" then
+				torn = result.crushed
+				paid = F.goldForCells(math.floor(F.bossGold(n, false, scale) / 2), stage.armorCells, torn)
+			else
+				cells += torn
+			end
+			local got = profile.gold - before + (if kind == "gate" then -paid else paid + session.rain.gold)
+			t.ok(math.abs(got - want) <= want * 1e-12, string.format("%s %d: 받은 골드 %g, 정한 골드 %g", kind, n, got, want))
 			t.eq(cells, if kind == "gate" then stage.gateCells else stage.armorCells, "조각을 모두 떼었다 " .. n)
 			assert(want == want and want < math.huge)
 		end

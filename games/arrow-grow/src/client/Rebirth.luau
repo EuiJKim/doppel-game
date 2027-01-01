@@ -11,12 +11,14 @@ local Workspace = game:GetService("Workspace")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Layout = require(Shared:WaitForChild("Layout"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local Bodies = require(script.Parent:WaitForChild("Bodies"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
+local RebirthSound = require(script.Parent:WaitForChild("RebirthSound"))
 
 local Rebirth = {}
 
@@ -80,7 +82,7 @@ type Show = {
 	ring: Part,
 	camera: Camera?,
 	cameraType: Enum.CameraType,
-	cameraFrom: CFrame,
+	cameraFrom: CFrame, -- 시작할 때의 카메라. 끝날 때는 적어 둔 것이 아니라 지금 몸의 자리로 세운다
 	light: { [string]: any },
 	connection: RBXScriptConnection?,
 }
@@ -279,12 +281,20 @@ local function build(top: number, hooks: Hooks): Show?
 	return made
 end
 
+-- 지금 몸의 등 뒤에서 성을 보는 자리. 연출 중에 걷거나 다시 태어났어도 맞다.
+local function homeView(current: Show): CFrame
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return Layout.startView(if root and root:IsA("BasePart") then root.Position else current.origin)
+end
+
 local function finish()
 	local current = show
 	if not current then
 		return
 	end
 	show = nil
+	RebirthSound.stop()
 	if current.connection then
 		current.connection:Disconnect()
 	end
@@ -293,7 +303,7 @@ local function finish()
 	end
 	local camera = current.camera
 	if camera then
-		camera.CFrame = current.cameraFrom
+		camera.CFrame = homeView(current)
 		camera.CameraType = current.cameraType
 	end
 	current.folder:Destroy()
@@ -334,7 +344,8 @@ local function moveCamera(current: Show)
 		eye, look, at = goalEye, goalLook, seconds
 	end
 	local t = smooth((age - at) / (Rebirth.SECONDS - at))
-	camera.CFrame = CFrame.lookAt(eye:Lerp(from.Position, t), look:Lerp(from.Position + from.LookVector * 30, t))
+	local home = homeView(current)
+	camera.CFrame = CFrame.lookAt(eye:Lerp(home.Position, t), look:Lerp(home.Position + home.LookVector * 30, t))
 end
 
 -- 끊어지면 밤이 되고, 새 시위가 감기는 동안 해가 뜬다.
@@ -652,6 +663,11 @@ function Rebirth.play(top: number, hooks: Hooks)
 		return
 	end
 	show = made
+	local stars: { number } = {}
+	for index, arrow in made.arrows do
+		stars[index] = arrow.delay + RISE_TIME
+	end
+	RebirthSound.start(made.calm, { rise = RISE_FROM, gather = GATHER, rain = RAIN, wound = WOUND, back = RETURN }, stars)
 	made.connection = RunService.RenderStepped:Connect(Rebirth.step)
 end
 

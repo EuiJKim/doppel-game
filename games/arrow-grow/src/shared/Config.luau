@@ -142,13 +142,13 @@ Config.Stages = {
 	{
 		gateName = "강철 성문",
 		bossName = "철갑 기사",
-		gateHp = 6500,
+		gateHp = 3900,
 		bossHp = 5200,
 		gold = 50,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.12,
-		pity = 20,
+		dropChance = 0.11,
+		pity = 16,
 		gateCells = 20,
 		armorCells = 8,
 		gateW = 16,
@@ -162,13 +162,13 @@ Config.Stages = {
 	{
 		gateName = "황금 성문",
 		bossName = "황금 골렘",
-		gateHp = 40000,
+		gateHp = 22000,
 		bossHp = 36000,
 		gold = 250,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.08,
-		pity = 30,
+		dropChance = 0.07,
+		pity = 21,
 		gateCells = 24,
 		armorCells = 10,
 		gateW = 19,
@@ -182,13 +182,13 @@ Config.Stages = {
 	{
 		gateName = "수정 성문",
 		bossName = "수정 거인",
-		gateHp = 360000,
+		gateHp = 185000,
 		bossHp = 300000,
 		gold = 1250,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.06,
-		pity = 40,
+		dropChance = 0.05,
+		pity = 27,
 		gateCells = 26,
 		armorCells = 10,
 		gateW = 23,
@@ -202,13 +202,13 @@ Config.Stages = {
 	{
 		gateName = "거인의 성문",
 		bossName = "성의 왕",
-		gateHp = 1800000,
+		gateHp = 950000,
 		bossHp = 1700000,
 		gold = 6000,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.045,
-		pity = 55,
+		dropChance = 0.035,
+		pity = 35,
 		gateCells = 28,
 		armorCells = 10,
 		gateW = 30,
@@ -445,6 +445,12 @@ Config.Golden = {
 	matBonus = 5,
 	seconds = 20,
 }
+
+-- 새로 간 성의 첫 보스는 무너진 문에 깔려 체력이 이만큼 깎인 채 나온다.
+Config.CRUSH = 0.4
+
+-- 조각 비(shared/Rain): 새 일 없이 이만큼(초) 지나면 다음 보스에게서 쏟아지고 폭풍이 바로 터진다.
+Config.Rain = { seconds = 45, fromStage = 2 }
 
 -- 성벽 조각. 내 화면에서만 부서지고 골드는 주지 않는다.
 Config.Wall = { cells = 40, strayShare = 0.25, straysPerCell = 2, minGap = 1.2, regrowSeconds = 25, finaleCells = 5 }

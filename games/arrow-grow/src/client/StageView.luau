@@ -23,8 +23,10 @@ local Types = require(Shared:WaitForChild("Types"))
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local Aura = require(script.Parent:WaitForChild("Aura"))
 local BossBuilder = require(script.Parent:WaitForChild("BossBuilder"))
+local BossCast = require(script.Parent:WaitForChild("BossCast"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
+local Life = require(script.Parent:WaitForChild("Life"))
 local Rebirth = require(script.Parent:WaitForChild("Rebirth"))
 local Rubble = require(script.Parent:WaitForChild("Rubble"))
 local SlotSkin = require(script.Parent:WaitForChild("SlotSkin"))
@@ -46,12 +48,22 @@ local SKY_CHECK = 0.5 -- 어느 성 앞인지 다시 보는 간격
 local SKY_SECONDS = 1.6 -- 하늘빛이 바뀌는 시간
 local BOSS_PIECES = 22 -- 보스가 쓰러질 때 튀는 조각 수
 local CRACK_STRIPS = 3
+local RUSH_LIFE = 2 -- 선 지 이 안에 쓰러졌으면 잇달아 잡는 중이다. 다음 보스는 걸어 나오지 않고 앞에 바로 선다
+local STUDS = 5 -- 쇠띠 하나에 박힌 징
+local DROP_SECONDS = 0.12 -- 그때 위에서 뛰어내리는 시간
+local LAST_SHARE = 0.25 -- 체력이 이 아래면 마지막 숨
+local LONG_LIFE = 3 -- 이보다 오래 버틴 보스만 굳었다가 쓰러지는 모습을 보인다
+local HOLD_SECONDS = 0.08 -- 굳는 시간
+local TOPPLE_SECONDS = 0.34 -- 쓰러지는 시간
 
 type Cell = { part: Part, home: CFrame, cracked: boolean }
+
+type Corpse = { model: Model, rig: BossBuilder.Rig, golden: boolean, base: CFrame, age: number }
 
 type View = {
 	index: number, -- 자리(1~10)
 	rising: number, -- 0보다 크면 옛 성이 무너지는 중이고, 이 시간(초) 뒤에 새 성이 올라온다
+	fallen: number, -- 무너진 뒤 비워 두는 남은 시간(초)
 	number: number, -- 그 자리에 선 성의 번호. 10번 자리에는 11번, 12번 ... 도 선다
 	door: Model?,
 	cells: { Cell },
@@ -66,6 +78,12 @@ type View = {
 	doorFlash: number,
 	bossFlash: number,
 	recoil: number, -- 맞고 뒤로 젖혀진 정도
+	bornAt: number, -- 보스가 나온 때
+	drop: number, -- 위에서 뛰어내리는 중이면 1~0
+	share: number, -- 남은 체력(0~1)
+	tired: number, -- 지친 정도(0~1)
+	flung: number, -- 잇달아 쓰러질 때 튕겨 나갈 쪽(-1, 1)
+	corpse: Corpse?, -- 굳었다가 쓰러지는 옛 보스
 	jolted: Cell?, -- 방금 맞아 움찔하는 문 조각
 	jolt: number,
 }
@@ -180,6 +198,15 @@ local function buildDoor(view: View)
 			look.band,
 			Enum.Material.Metal
 		)
+		-- 쇠띠에 박힌 징. 띠에 붙어 있어 띠가 떨어질 때 같이 사라진다.
+		for stud = 1, STUDS do
+			local spot = Vector3.new(x + ((stud - 0.5) / STUDS - 0.5) * def.gateW, def.gateH * ratio, Layout.WALL_Z + 0.55)
+			local knob =
+				doorPart(model, "Stud", Vector3.new(0.9, 0.9, 0.5), spot, look.band:Lerp(Color3.new(1, 1, 1), 0.4), Enum.Material.Metal)
+			knob.CanCollide = false
+			knob.CanQuery = false
+			knob.Parent = bands[n]
+		end
 	end
 
 	local strips: { Part } = {}
@@ -274,6 +301,26 @@ end
 ----------------------------------------------------------------------------------------------------
 -- 보스
 
+-- 몸의 조각을 모두 제자리에 놓는다. base 는 발 가운데.
+local function placeRig(rig: BossBuilder.Rig, base: CFrame, height: number, recoil: number, tired: number)
+	for _, item in rig.parts do
+		local cf = item.cf
+		if item.wave > 0 then
+			cf *= CFrame.Angles(math.sin(clock * 2.6 + item.phase) * item.wave, 0, math.cos(clock * 2.1 + item.phase) * item.wave)
+		elseif item.orbit then
+			local hub = CFrame.new(0, rig.orbitY, 0)
+			cf = hub * CFrame.Angles(0, 0, clock * 0.5) * hub:Inverse() * cf
+		elseif item.face == "brow" then
+			-- 맞으면 치켜뜨고, 지치면 안쪽으로 찌푸린다.
+			cf = CFrame.new(0, 0.022 * height * recoil, 0) * cf * CFrame.Angles(0, 0, item.side * BossCast.BROW_TIRED * tired)
+		elseif item.face == "jaw" then
+			cf = CFrame.new(0, -height * (0.02 * recoil + 0.012 * tired), 0) * cf
+		end
+		table.insert(parts, item.part)
+		table.insert(frames, base * cf)
+	end
+end
+
 local function placeBoss(view: View)
 	local rig = view.rig
 	if not rig then
@@ -284,19 +331,18 @@ local function placeBoss(view: View)
 	local hideZ = Layout.bossHideZ(view.index)
 	local t = math.clamp(view.emerge, 0, 1)
 	local eased = 1 - (1 - t) * (1 - t)
-	local bob = if t >= 1 then math.sin(clock * 2 + view.index) * 0.012 * height else 0
-	local base = CFrame.new(x, y + bob, hideZ + (standZ - hideZ) * eased - 0.025 * height * view.recoil)
-		* CFrame.Angles(-0.09 * view.recoil, 0, 0)
-	for _, item in rig.parts do
-		local cf = item.cf
-		if item.wave > 0 then
-			cf *= CFrame.Angles(math.sin(clock * 2.6 + item.phase) * item.wave, 0, math.cos(clock * 2.1 + item.phase) * item.wave)
-		elseif item.orbit then
-			local hub = CFrame.new(0, rig.orbitY, 0)
-			cf = hub * CFrame.Angles(0, 0, clock * 0.5) * hub:Inverse() * cf
+	local calm = ClientState.reduced()
+	local base = CFrame.new(x, y + 0.5 * height * view.drop * view.drop, hideZ + (standZ - hideZ) * eased)
+	if t >= 1 then
+		base *= BossCast.pose(rig.body, clock, height, view.recoil, view.tired, calm)
+	end
+	placeRig(rig, base, height, view.recoil, view.tired)
+	-- 마지막 숨: 눈이 1초에 한 번 흐려진다.
+	if view.tired > 0 and not calm then
+		local dim = BossCast.dim(clock, view.tired)
+		for _, eye in rig.eyes do
+			eye.part.Color = eye.color:Lerp(Color3.new(0, 0, 0), dim)
 		end
-		table.insert(parts, item.part)
-		table.insert(frames, base * cf)
 	end
 end
 
@@ -329,7 +375,37 @@ local function spawnBoss(view: View, walkOut: boolean, golden: boolean)
 	view.bossGlow = makeGlow(model)
 	view.emerge = if walkOut then 0 else 1
 	view.recoil = 0
+	view.bornAt = clock
+	view.drop = 0
+	view.share = 1
+	view.tired = 0
 	model.Parent = targetFolder()
+	placeBoss(view)
+	flush()
+end
+
+-- 잇달아 쓰러질 때: 모형을 버리지 않고 갑옷만 다시 입혀 앞에 바로 세운다.
+local function reviveBoss(view: View, golden: boolean)
+	local rig = view.rig
+	if not rig or view.golden ~= golden then
+		spawnBoss(view, false, golden)
+	else
+		for _, item in rig.stowed do
+			item.part.Parent = view.boss
+			table.insert(rig.parts, item)
+			table.insert(rig.armor, item.part)
+		end
+		table.clear(rig.stowed)
+		for _, eye in rig.eyes do
+			eye.part.Color = eye.color
+		end
+		view.emerge = 1
+		view.recoil = 0
+		view.bornAt = clock
+		view.share = 1
+		view.tired = 0
+	end
+	view.drop = if ClientState.reduced() then 0 else 1
 	placeBoss(view)
 	flush()
 end
@@ -368,22 +444,19 @@ local function popArmor(view: View, point: Vector3, direction: Vector3, count: n
 		end
 		for n, item in rig.parts do
 			if item.part == plate then
-				table.remove(rig.parts, n)
+				table.insert(rig.stowed, table.remove(rig.parts, n) :: BossBuilder.RigPart)
 				break
 			end
 		end
-		plate:Destroy()
+		plate.Parent = nil
 		popped += 1
 	end
 	return popped
 end
 
--- 보스가 쓰러진다: 몸을 이루던 조각이 그대로 흩어져 바닥에 구른다.
-local function shatterBoss(view: View): number
-	local rig = view.rig
-	if not rig then
-		return 0
-	end
+-- 몸을 이루던 조각이 그대로 흩어져 바닥에 구른다. 흩어지는 모습은 보스마다 다르다(BossCast).
+-- side 가 0이 아니면 잇달아 쓰러지는 중이라 통째로 그쪽으로 튕겨 나간다.
+local function scatter(view: View, rig: BossBuilder.Rig, golden: boolean, side: number): number
 	local height = Formulas.stageDef(view.number).bossH
 	local pieces: { Part } = {}
 	for _, item in rig.parts do
@@ -407,15 +480,11 @@ local function shatterBoss(view: View): number
 			size,
 			part.Color,
 			part.Material,
-			Vector3.new(
-				away.X * 1.6 + (math.random() * 2 - 1) * height * 0.5,
-				height * (0.3 + math.random() * 0.8),
-				height * (0.15 + math.random() * 0.8)
-			),
+			BossCast.fling(rig.body, part.Name, away, height, side),
 			if round then Enum.PartType.Ball else part.Shape
 		)
 	end
-	if view.golden then
+	if golden then
 		coins(Vector3.new(x, height * 0.6, z), 26, 1.5)
 	end
 	ArrowFx.burst(Vector3.new(x, height * 0.5, z), Theme.stageLook(view.number).eye, 30)
@@ -424,7 +493,70 @@ local function shatterBoss(view: View): number
 		shookAt = clock
 		ArrowFx.shake(0.35)
 	end
+	return count
+end
+
+-- 보스가 바로 터진다.
+local function shatterBoss(view: View): number
+	local rig = view.rig
+	local count = if rig then scatter(view, rig, view.golden, 0) else 0
 	dropBoss(view)
+	return count
+end
+
+local function endCorpse(view: View, burst: boolean)
+	local corpse = view.corpse
+	if corpse then
+		view.corpse = nil
+		if burst then
+			scatter(view, corpse.rig, corpse.golden, 0)
+		end
+		corpse.model:Destroy()
+	end
+end
+
+-- 오래 버틴 보스: 잠깐 굳었다가 저마다의 모습으로 쓰러진 뒤에 터진다. 새 보스는 그동안 통로 안에서 기다린다.
+local function stepCorpse(view: View, dt: number)
+	local corpse = view.corpse
+	if not corpse then
+		return
+	end
+	corpse.age += dt
+	local t = (corpse.age - HOLD_SECONDS) / TOPPLE_SECONDS
+	if t >= 1 then
+		endCorpse(view, true)
+	elseif t > 0 then
+		local height = Formulas.stageDef(view.number).bossH
+		placeRig(corpse.rig, corpse.base * BossCast.topple(corpse.rig.body, height, t), height, 1, 1)
+	end
+end
+
+-- 보스를 쓰러뜨린다. 튄 조각 수를 돌려준다.
+local function fellBoss(view: View, golden: boolean): number
+	local rig, model = view.rig, view.boss
+	if not rig or not model then
+		spawnBoss(view, true, golden)
+		return 0
+	end
+	endCorpse(view, true)
+	local age = clock - view.bornAt
+	if age < RUSH_LIFE then
+		view.flung = -view.flung
+		local count = scatter(view, rig, view.golden, view.flung)
+		reviveBoss(view, golden)
+		return count
+	elseif age <= LONG_LIFE or ClientState.reduced() then
+		local count = shatterBoss(view)
+		spawnBoss(view, true, golden)
+		return count
+	end
+	local x, y, z = Layout.bossFeet(view.index)
+	model.Name = "Fallen"
+	view.corpse = { model = model, rig = rig, golden = view.golden, base = CFrame.new(x, y, z), age = 0 }
+	local count = math.min(#rig.parts - 1, BOSS_PIECES)
+	view.boss, view.rig = nil, nil
+	spawnBoss(view, true, golden)
+	view.emerge = -(HOLD_SECONDS + TOPPLE_SECONDS) / EMERGE_SECONDS
 	return count
 end
 
@@ -441,7 +573,7 @@ local function reconcile(state: Types.PublicState)
 	runArrow = math.max(runArrow, arrow)
 	for index, view in views do
 		local def = Formulas.stageDef(view.number)
-		if index == rebirthSlot or view.rising > 0 then
+		if index == rebirthSlot or view.rising > 0 or view.fallen > 0 then
 			continue -- 환생 연출이 끝나면 다시 세운다
 		end
 		if state.profile.gates[index] == true then
@@ -459,6 +591,7 @@ local function reconcile(state: Types.PublicState)
 					hp, maxHp = state.session.bossHp[index], Formulas.bossHp(view.number, true)
 				end
 				local keep = platesLeft(rig, def.armorCells, hp, maxHp)
+				view.share = hp / maxHp
 				if #rig.armor < keep then
 					spawnBoss(view, false, golden)
 				end
@@ -466,11 +599,11 @@ local function reconcile(state: Types.PublicState)
 					local plate = table.remove(view.rig.armor) :: Part
 					for n, item in view.rig.parts do
 						if item.part == plate then
-							table.remove(view.rig.parts, n)
+							table.insert(view.rig.stowed, table.remove(view.rig.parts, n) :: BossBuilder.RigPart)
 							break
 						end
 					end
-					plate:Destroy()
+					plate.Parent = nil
 				end
 			end
 		else
@@ -499,6 +632,9 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 	local def = Formulas.stageDef(view.number)
 	local direction = shotDirection(point)
 
+	if view.fallen > 0 then
+		return -- 이긴 자리를 비워 둔 동안. 화살은 폐허에 꽂힌다
+	end
 	if result.kind == Rules.KIND_GATE then
 		if mayFlash() then
 			view.doorFlash = 1
@@ -511,6 +647,11 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 			ArrowFx.shake(0.5)
 			StageView.broke:Fire("gate", view.number, point, math.max(1, left))
 			spawnBoss(view, true, result.golden)
+			if result.crushed > 0 and view.rig then
+				-- 무너진 문에 깔린 보스: 갑옷이 벗겨진 채 걸어 나온다.
+				local rig = view.rig
+				popArmor(view, point, direction, #rig.armor - platesLeft(rig, def.armorCells, 1 - Config.CRUSH, 1))
+			end
 		else
 			-- 떨어질 수는 서버가 알려 준 수와 체력에 맞춘 수 가운데 큰 쪽(어긋나도 저절로 맞는다).
 			local keep = def.gateCells - Formulas.cellsGone(def.gateCells, result.hp, result.maxHp)
@@ -527,18 +668,18 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 		if mayFlash() then
 			view.bossFlash = 1
 		end
-		view.recoil = 1
+		view.recoil = if result.finale then 2.4 elseif result.crit then 1.4 else 1 -- 세게 맞을수록 크게 움찔한다
 		if result.flag and clock - fellAt < Config.BATCH_SECONDS then
 			-- 한 발에 쓰러질 만큼 세졌다. 무너지는 그림은 모아서 보이고, 서 있는 보스만 새것으로 맞춘다.
 			local rig = view.rig
 			if view.golden ~= result.golden or (rig and #rig.armor < rig.plates) then
-				spawnBoss(view, false, result.golden)
+				reviveBoss(view, result.golden)
 			end
+			view.bornAt = clock
 		elseif result.flag then
 			fellAt = clock
-			local pieces = shatterBoss(view)
+			local pieces = fellBoss(view, result.golden) -- 보스는 잡히는 즉시 다시 나온다
 			StageView.broke:Fire("boss", view.number, point, math.max(1, pieces))
-			spawnBoss(view, true, result.golden) -- 보스는 잡히는 즉시 다시 나온다
 		else
 			local late = result.golden and not ClientState.goldenStands(view.index) -- 이미 달아난 보스에게 맞은 늦은 결과
 			if view.golden ~= result.golden and not late then
@@ -546,6 +687,7 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 			end
 			local rig = view.rig
 			if rig and not late then
+				view.share = result.hp / math.max(1e-9, result.maxHp)
 				local keep = platesLeft(rig, def.armorCells, result.hp, result.maxHp)
 				local popped = popArmor(
 					view,
@@ -572,17 +714,29 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 	end
 end
 
+local FALLEN_SECONDS = 2.5 -- 이긴 자리를 비워 두는 시간
+
 -- 새 화살을 얻은 순간 성 전체가 무너진다. 그 성을 떠날 때까지 폐허로 남는다.
 function StageView.collapse(stage: number)
 	local view = views[Layout.slot(stage)]
 	if view and view.number == stage then
 		Rubble.collapse(view.index)
+		-- 이긴 자리는 잠깐 비운다. 쓰러지던 보스는 마저 쓰러진다. 피해와 골드는 서버가 그대로 센다.
+		dropBoss(view)
+		view.fallen = FALLEN_SECONDS
 	end
+end
+
+-- 그 성이 방금 무너져 비어 있는가.
+function StageView.fallen(stage: number): boolean
+	local view = views[Layout.slot(stage)]
+	return view ~= nil and view.number == stage and view.fallen > 0
 end
 
 -- 그 자리에 새 번호의 성을 세운다.
 local function raiseCastle(view: View)
 	view.rising = 0
+	view.fallen = 0
 	Rubble.release(view.index)
 	SlotSkin.apply(view.index, view.number)
 	skyTimer = 0
@@ -603,6 +757,7 @@ function StageView.setSlotStage(slot: number, stage: number)
 	if not view or view.number == stage then
 		return
 	end
+	endCorpse(view, false)
 	view.number = stage
 	removeDoor(view)
 	dropBoss(view)
@@ -620,11 +775,13 @@ end
 -- 환생 연출. 끝나거나 건너뛰면 onDone 을 꼭 한 번 부른다. arrow 는 하늘로 올라갈 가장 높은 화살(없으면 이번 판에 든 것).
 function StageView.rebirth(onDone: () -> (), arrow: number?)
 	StageView.skipRebirth()
-	local camera = Workspace.CurrentCamera
-	local cameraX = if camera then camera.CFrame.Position.X else 0
+	-- 무너질 성은 몸이 선 자리로 고른다(카메라는 아직 옛 성에 있을 수 있다).
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local hereX = if root and root:IsA("BasePart") then root.Position.X else Layout.stageX(1)
 	local slot, gap = 1, math.huge
 	for index in views do
-		local away = math.abs(cameraX - Layout.stageX(index))
+		local away = math.abs(hereX - Layout.stageX(index))
 		if away < gap then
 			slot, gap = index, away
 		end
@@ -693,9 +850,9 @@ end
 ----------------------------------------------------------------------------------------------------
 -- 성마다 다른 하늘빛. 내 화면의 조명만 바꾼다.
 
-local function paintSky(stage: number)
+local function paintSky(stage: number, now: boolean)
 	local sky: Theme.SkyLook = Theme.skyLook(stage) or Theme.Day
-	local info = TweenInfo.new(SKY_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	local info = TweenInfo.new(if now then 0.01 else SKY_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	TweenService:Create(Lighting, info, {
 		ClockTime = sky.clock or dayClock,
 		Ambient = sky.ambient,
@@ -722,12 +879,11 @@ local function stepSky(dt: number, cameraX: number)
 		end
 	end
 	nearest = views[nearest].number
-	if Theme.skyLook(nearest) == nil then
-		nearest = 0 -- 1~5번 성은 모두 맑은 낮
-	end
 	if nearest ~= skyStage then
+		local first = skyStage == 0 -- 접속하자마자는 서서히 바꾸지 않고 바로 그 성의 하늘이다
 		skyStage = nearest
-		paintSky(nearest)
+		paintSky(nearest, first)
+		Life.sky(nearest)
 	end
 end
 
@@ -736,7 +892,7 @@ function StageView.step(dt: number)
 	SlotSkin.step(dt)
 	local camera = Workspace.CurrentCamera
 	local cameraX = if camera then camera.CFrame.Position.X else 0
-	local calm = ClientState.calm()
+	local calm = ClientState.reduced()
 	for _, view in views do
 		if view.rising > 0 then
 			view.rising -= dt
@@ -746,6 +902,15 @@ function StageView.step(dt: number)
 				if state then
 					reconcile(state)
 				end
+			end
+		end
+		if view.fallen > 0 then
+			view.fallen -= dt
+			local state = ClientState.get()
+			if view.fallen <= 0 and state then
+				view.fallen = 0
+				reconcile(state)
+				view.emerge = if view.boss then 0 else view.emerge -- 걸어 나온다
 			end
 		end
 		local near = math.abs(cameraX - Layout.stageX(view.index)) < IDLE_RANGE
@@ -758,10 +923,14 @@ function StageView.step(dt: number)
 			if emerging then
 				view.emerge = math.min(1, view.emerge + dt / EMERGE_SECONDS)
 			end
+			view.drop = math.max(0, view.drop - dt / DROP_SECONDS)
+			local weary = if view.share < LAST_SHARE and view.share > 0 then 1 else 0
+			view.tired += math.clamp(weary - view.tired, -dt * 4, dt * 2)
 			if emerging or near then
 				placeBoss(view)
 			end
 		end
+		stepCorpse(view, dt)
 		view.recoil = math.max(0, view.recoil - dt * 6)
 		local jolted = view.jolted
 		if jolted then
@@ -791,6 +960,7 @@ function StageView.step(dt: number)
 		end
 	end
 	flush()
+	Life.step(dt, cameraX)
 	Rubble.step(dt, cameraX)
 	DebrisPool.step(dt)
 	stepSky(dt, cameraX)
@@ -802,6 +972,7 @@ function StageView.start()
 			index = index,
 			number = index,
 			rising = 0,
+			fallen = 0,
 			door = nil,
 			cells = {},
 			bands = {},
@@ -815,6 +986,12 @@ function StageView.start()
 			doorFlash = 0,
 			bossFlash = 0,
 			recoil = 0,
+			bornAt = -math.huge,
+			drop = 0,
+			share = 1,
+			tired = 0,
+			flung = 1,
+			corpse = nil,
 			jolted = nil,
 			jolt = 0,
 		}

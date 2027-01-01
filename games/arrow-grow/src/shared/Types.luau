@@ -86,6 +86,8 @@ export type Profile = {
 	wear: number, -- 이번 판에 활시위가 닳은 시간(쏘고 있던 초)
 	peak: number, -- 이제까지 가장 높았던 1초 피해. 빛의 단계를 정한다
 	autoFire: boolean, -- 계속 쏘기를 켜 두었는가
+	pace: { number }, -- 지난 판의 빠르기(Pace 모듈의 칸)
+	paceNow: { number }, -- 이번 판의 빠르기
 
 	-- 아래는 3-2(마차 길, 채석장)에서 쓴다. 자리만 만들어 두어 저장을 다시 옮기지 않게 한다.
 	frag: number,
@@ -107,7 +109,16 @@ export type Session = {
 	goldenEnd: { number }, -- 자리마다: 황금 보스가 달아나는 서버 시각. 0이면 보통 보스
 	goldenStreak: number, -- 황금 보스 없이 연달아 잡은 보스 수
 	finale: Finale?, -- 날아가고 있는 큰 한 방
+	left: { [number]: LeftStage }, -- 10번 자리에서 두고 온 성(번호 -> 남은 체력). 서버만 쓴다
+	greeted: number, -- 이번 판에 첫 명중으로 폭풍을 터뜨려 준 가장 높은 성
+	rain: Rain, -- 조각 비 주머니
 }
+
+-- 조각 비. at 은 다음 비가 올 수 있는 서버 시각(0이면 아직 세지 않는다), 나머지는 그 성에서 모아 둔 것.
+export type Rain = { at: number, stage: number, gold: number, mats: number }
+
+-- 두고 온 성의 모습. 갔다 와도 깎던 것이 그대로 있다.
+export type LeftStage = { gate: number, boss: number, goldenEnd: number }
 
 -- 떨어지고 있는 큰 한 방. 서버가 이 시각이 되면 그 자리의 목표에 피해를 준다.
 export type Finale = { at: number, slot: number, damage: number, shotId: number }
@@ -117,6 +128,7 @@ export type ShotResult = {
 	shotId: number,
 	forks: number, -- 이번에 나간 화살 수(폭풍이면 2배)
 	cells: number, -- 이번에 떨어진 성문 조각/갑옷 조각 수
+	crushed: number, -- 성문이 무너지며 나오는 보스에게서 벗겨진 갑옷 조각 수
 	gold: number, -- 이번에 조각이 준 골드
 	totalGold: number, -- 지금 가진 골드
 	charge: number, -- 폭풍 게이지 0~1
@@ -148,6 +160,7 @@ export type Loot = {
 	kills: number,
 	golden: boolean, -- 황금 보스였으면 true
 	guaranteed: boolean, -- 확률이 아니라 천장으로 얻었으면 true
+	rain: boolean, -- 이 보상에서 조각 비가 쏟아졌으면 true
 }
 
 -- 서버가 클라이언트에 보내는 내 상태 전체.

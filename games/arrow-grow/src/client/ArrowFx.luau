@@ -58,6 +58,7 @@ type Path = {
 
 type Small = {
 	tier: number,
+	big: number, -- 보통 때의 몇 배로 그리는가
 	parts: { Part },
 	tail: Trail?, -- 빛의 단계나 산 꼬리. 몇 개에만 단다
 	own: boolean,
@@ -96,7 +97,7 @@ type Body = {
 	wall: number, -- 성벽에 꽂히는 화살이면 성 번호, 아니면 0
 }
 
-type NumberSlot = { anchor: Part, board: BillboardGui, label: TextLabel }
+type NumberSlot = { anchor: Part, board: BillboardGui, label: TextLabel, scale: UIScale }
 
 local smalls: { Small } = {}
 local bodies: { Body } = {}
@@ -127,8 +128,12 @@ local otherBodyMeter: Meter = { left = 0 }
 local numberMeter: Meter = { left = 1 }
 local sparkMeter: Meter = { left = 0 }
 
+local SWELL = 1.6 -- 강화를 산 바로 뒤의 한 발은 이만큼 굵다
+local swelling = false
+
 local pendingDamage = 0
 local pendingCrit = false
+local pendingFinale = false
 local pendingAt: Vector3? = nil
 
 local wave: Part? = nil
@@ -314,7 +319,7 @@ end
 
 -- 화면을 짧게 흔든다. 번쩍임과 흔들림을 끈 사람에게는 하지 않는다.
 function ArrowFx.shake(power: number)
-	if ClientState.calm() then
+	if ClientState.reduced() then
 		return
 	end
 	shakeAge = 0
@@ -424,7 +429,7 @@ end
 local function paintSmall(small: Small, tier: number, turn: number)
 	small.tier = tier
 	for index, piece in Bodies.small(tier) do
-		Bodies.paint(small.parts[index], piece, Bodies.smallScale(tier), turn)
+		Bodies.paint(small.parts[index], piece, Bodies.smallScale(tier) * small.big, turn)
 	end
 end
 
@@ -454,6 +459,7 @@ local function freeSmall(tier: number): Small?
 		end
 		local made: Small = {
 			tier = 0,
+			big = 1,
 			parts = parts,
 			tail = nil,
 			own = true,
@@ -494,6 +500,11 @@ local function launchSmall(
 	if not small then
 		return
 	end
+	local big = if own and swelling then SWELL else 1
+	if small.big ~= big then
+		small.big = big
+		paintSmall(small, tier, math.random(1, 12))
+	end
 	small.busy = true
 	small.landed = false
 	small.age = -delay
@@ -507,7 +518,7 @@ local function launchSmall(
 end
 
 local function placeSmall(small: Small, base: CFrame)
-	local scale = Bodies.smallScale(small.tier)
+	local scale = Bodies.smallScale(small.tier) * small.big
 	for index, piece in Bodies.small(small.tier) do
 		push(small.parts[index], Bodies.place(base, piece, scale, clock))
 	end
@@ -872,28 +883,38 @@ local function numberSlot(): NumberSlot
 	label.TextStrokeColor3 = Color3.new(0, 0, 0)
 	label.Text = ""
 	label.Parent = board
+	local scale = Instance.new("UIScale")
+	scale.Parent = label
 	anchor.Parent = home
 
-	local made: NumberSlot = { anchor = anchor, board = board, label = label }
+	local made: NumberSlot = { anchor = anchor, board = board, label = label, scale = scale }
 	numbers[numberIndex] = made
 	return made
 end
 
 -- 피해 숫자가 떠오른다.
-function ArrowFx.number(position: Vector3, text: string, color: Color3, big: boolean)
+function ArrowFx.number(position: Vector3, text: string, color: Color3, big: boolean, huge: boolean?)
 	local slot = numberSlot()
 	local board, label = slot.board, slot.label
 	slot.anchor.Position = position
 	label.Text = text
-	label.TextSize = if big then 34 else 24
+	label.TextSize = if huge then 52 elseif big then 34 else 24
 	label.TextColor3 = color
 	label.TextTransparency = 0
 	label.TextStrokeTransparency = 0.3
 	local start = Vector3.new(math.random(-20, 20) / 10, 0, 0)
 	board.StudsOffset = start
+	local aside = 0
+	slot.scale.Scale = 1
+	if (big or huge) and not ClientState.reduced() then
+		-- 치명타는 크게 튀었다가 옆으로 떠오른다.
+		aside = if start.X < 0 then -2.5 else 2.5
+		slot.scale.Scale = 1.6
+		TweenService:Create(slot.scale, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
 
-	local info = TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(board, info, { StudsOffset = start + Vector3.new(0, 5, 0) }):Play()
+	local info = TweenInfo.new(if huge then 1.2 else 0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(board, info, { StudsOffset = start + Vector3.new(aside, 5, 0) }):Play()
 	TweenService:Create(label, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 end
 
@@ -904,14 +925,15 @@ local function showPending()
 	end
 	local text = Formulas.formatNumber(pendingDamage)
 	local color = if pendingCrit then Theme.Ui.crit else Color3.new(1, 1, 1)
-	ArrowFx.number(at, if pendingCrit then text .. "!" else text, color, pendingCrit)
+	ArrowFx.number(at, if pendingCrit then text .. "!" else text, if pendingFinale then Theme.Gold else color, pendingCrit, pendingFinale)
 	pendingAt = nil
 	pendingDamage = 0
 	pendingCrit = false
+	pendingFinale = false
 end
 
 -- 서버가 알려 준 한 번의 결과를 숫자와 빛으로 보여 준다. 숫자가 한도보다 잦으면 모아서 한 번에 띄운다.
-function ArrowFx.showHit(position: Vector3, damage: number, crit: boolean, blocked: boolean, skinId: string)
+function ArrowFx.showHit(position: Vector3, damage: number, crit: boolean, blocked: boolean, skinId: string, finale: boolean?)
 	if blocked then
 		if take(numberMeter) then
 			ArrowFx.number(position, "튕김", Theme.Ui.textDim, false)
@@ -920,6 +942,7 @@ function ArrowFx.showHit(position: Vector3, damage: number, crit: boolean, block
 	end
 	pendingDamage += damage
 	pendingCrit = pendingCrit or crit
+	pendingFinale = pendingFinale or finale == true
 	pendingAt = position
 	showPending()
 	ArrowFx.burst(position, Aura.burstColor(skinId), if crit then 14 else 7)
@@ -927,6 +950,11 @@ end
 
 ----------------------------------------------------------------------------------------------------
 -- 쏘기
+
+-- 다음 한 발을 굵게 그린다.
+function ArrowFx.swell()
+	swelling = true
+end
 
 -- 화살 한 번을 그린다. 갈래가 부채꼴로 벌어졌다가 목표로 모인다.
 local function draw(
@@ -1041,7 +1069,9 @@ function ArrowFx.volley(
 	stage: number?,
 	least: number?
 ): number
-	return draw(from, to, tier, skinId, forks, storm, stage, true, Aura.level(), least)
+	local seconds = draw(from, to, tier, skinId, forks, storm, stage, true, Aura.level(), least)
+	swelling = false
+	return seconds
 end
 
 -- 폭풍 끝의 큰 한 방: 발밑의 예고 -> 하늘에서 떨어짐 -> 충격파. seconds 초 뒤에 닿는다. 그 초를 돌려준다.
@@ -1121,7 +1151,7 @@ local function stepWave(dt: number)
 			wave.Size = Vector3.new(0.5, waveSize * open, waveSize * open)
 			wave.Transparency = 0.55 + 0.45 * ratio
 			flash.Size = Vector3.one * (waveSize * (0.08 + 0.2 * open))
-			flash.Transparency = if ClientState.calm() then 1 else math.min(1, 0.3 + 1.1 * ratio)
+			flash.Transparency = if ClientState.reduced() then 1 else math.min(1, 0.3 + 1.1 * ratio)
 		end
 	end
 end

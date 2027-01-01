@@ -159,6 +159,14 @@ function Layout.targetCenter(stage: number, gateBroken: boolean): (number, numbe
 	return (box.minX + box.maxX) / 2, y, (box.minZ + box.maxZ) / 2
 end
 
+-- 그 자리에 선 사람의 등 뒤에서 성을 보는 카메라. 성 앞에 세워 줄 때와 환생 연출이 끝날 때 쓴다.
+function Layout.startView(position: Vector3): CFrame
+	local focus = Vector3.new(position.X, Layout.CAMERA_FOCUS, position.Z)
+	local pitch = Layout.startPitch(Layout.zoneOf(position.X, position.Z) or 1)
+	local look = Vector3.new(0, math.sin(pitch), -math.cos(pitch))
+	return CFrame.lookAt(focus - look * Layout.CAMERA_ZOOM, focus)
+end
+
 -- 플레이어가 서 있는 성의 자리(1~10). 어느 성 앞도 아니면 nil.
 function Layout.zoneOf(x: number, z: number): number?
 	if z < Layout.WALL_Z - Layout.ALCOVE_DEPTH or z > Layout.WALL_Z + Layout.ZONE_DEPTH then

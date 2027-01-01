@@ -26,6 +26,7 @@ end
 local function withoutTime(profile)
 	local copy = table.clone(profile)
 	copy.seconds = nil
+	copy.paceNow = nil
 	copy.wear = math.floor(copy.wear) -- 활시위는 초 단위로 저장한다
 	return copy
 end
@@ -113,7 +114,7 @@ test("나가면 저장되고, 새 서버에서 그대로 이어진다", function
 	t.near(again:position().X, Layout.stageX(2), 9, "가장 높은 화살의 성 앞에서 시작한다")
 	t.near(again.serverCharacter.HumanoidRootPart.CFrame.Position.X, again:position().X, 0.5, "서버가 아는 자리도 같다")
 	t.ok(again.world.dm:GetService("Workspace").CurrentCamera.CFrame.LookVector.Z < -0.9, "시점이 성 쪽을 본다")
-	t.eq(session.gateHp[2], 650, "다음 성문도 가득 찬 채로")
+	t.eq(session.gateHp[2], 390, "다음 성문도 가득 찬 채로")
 
 	-- 이어서 플레이가 된다
 	faceStage(again, 2)
@@ -143,7 +144,7 @@ test("바뀐 것이 없으면 저장하지 않는다", function(t)
 	sim:run(2)
 	t.eq(sim:shutdownServer(), true, "서버 닫기")
 	t.eq(store.sets, 0, "나갈 때도 쓰지 않는다")
-	t.eq(stored(store, client.userId), nil, "저장소는 비어 있다")
+	t.eq(stored(store, client.userId), { v = 3 }, "저장소에는 잠그느라 만든 빈 자료뿐이다")
 end)
 
 test("자동 저장: 1분마다, 바뀐 것이 있을 때만", function(t)
@@ -409,7 +410,7 @@ test("저장이 끝내 실패하면 다음 자동 저장 때 다시 쓴다", fun
 		return store.sets >= 3
 	end, 70)
 	sim:run(1)
-	t.eq(stored(store, client.userId), nil, "세 번 다 실패")
+	t.eq(stored(store, client.userId), { v = 3 }, "세 번 다 실패")
 	t.eq(entry.dirty, true, "저장할 것이 남아 있다고 기억한다")
 	t.eq(entry.saving, false, "저장 중 표시는 풀린다")
 	sim:run(62)
@@ -503,6 +504,7 @@ test("서버가 닫힐 때 남아 있던 모두를 한 번씩 저장한다", fun
 end)
 
 test("깨진 저장 자료도 고쳐서 불러온다", function(t)
+	t.allowWarnings = true -- 빈 칸이 있는 배열은 잠그며 되쓰지 못한다. 그때는 읽기만 하고, 첫 저장 때 고친 자료로 쓴다
 	for index, raw in
 		{
 			'"hello"',

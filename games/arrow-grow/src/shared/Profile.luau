@@ -3,6 +3,7 @@
 
 local Config = require(script.Parent:WaitForChild("Config"))
 local Formulas = require(script.Parent:WaitForChild("Formulas"))
+local Pace = require(script.Parent:WaitForChild("Pace"))
 local Types = require(script.Parent:WaitForChild("Types"))
 
 type Profile = Types.Profile
@@ -62,6 +63,8 @@ function Profile.new(): Profile
 		wear = 0,
 		peak = 0,
 		autoFire = false,
+		pace = Pace.new(),
+		paceNow = Pace.new(),
 		frag = 0,
 		crystals = 0,
 		blastLv = 0,
@@ -200,6 +203,8 @@ function Profile.sanitize(raw: any): Profile
 		end
 	end
 	profile.autoFire = raw.autoFire == true
+	profile.pace = Pace.clean(raw.pace)
+	profile.paceNow = Pace.clean(raw.paceNow)
 	profile.frag = cleanInt(raw.frag, 0, MAX_COUNT, 0)
 	profile.crystals = cleanInt(raw.crystals, 0, MAX_COUNT, 0)
 	profile.blastLv = cleanInt(raw.blastLv, 0, MAX_LEVEL, 0)
@@ -212,6 +217,11 @@ function Profile.sanitize(raw: any): Profile
 	profile.loadAt = cleanInt(raw.loadAt, 0, MAX_COUNT, 0)
 
 	local old = type(raw.v) ~= "number" or raw.v < 3
+	if old then
+		-- 2판에서는 10번 성의 횟수가 별똥별 꼬리의 것이었다. 3판에서 그 칸은 11번 화살의 것이다.
+		profile.tailPity = profile.pity[Config.TIERS]
+		profile.pity[Config.TIERS] = 0
+	end
 	local need = Formulas.wearNeed(profile.rebirths)
 	profile.wear = cleanInt(raw.wear, 0, need, 0)
 	if old and Profile.bestOwned(profile) >= Config.Rebirth.tier then
@@ -285,6 +295,8 @@ function Profile.copy(profile: Profile): Profile
 		wear = profile.wear,
 		peak = profile.peak,
 		autoFire = profile.autoFire,
+		pace = table.clone(profile.pace),
+		paceNow = table.clone(profile.paceNow),
 		frag = profile.frag,
 		crystals = profile.crystals,
 		blastLv = profile.blastLv,
@@ -301,6 +313,7 @@ function Profile.pack(profile: Profile): { [string]: any }
 	packed.gold = string.format("%.17g", profile.gold)
 	packed.peak = string.format("%.17g", profile.peak)
 	packed.wear = math.floor(profile.wear)
+	packed.paceNow = Pace.pack(profile.paceNow)
 	return packed
 end
 

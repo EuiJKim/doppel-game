@@ -243,7 +243,7 @@ local function makeRow(parent: Instance, name: string, order: number, barColor: 
 	local title = Ui.label({
 		Name = "Title",
 		Position = UDim2.fromOffset(24, 7),
-		Size = UDim2.fromOffset(250, 22),
+		Size = UDim2.fromOffset(if withSecondary then 200 else 250, 22),
 		Font = Ui.FONT_BOLD,
 		TextSize = 17,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -262,8 +262,9 @@ local function makeRow(parent: Instance, name: string, order: number, barColor: 
 	local cost = Ui.label({
 		Name = "Cost",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, if withSecondary then -196 else -108, 0, 0),
-		Size = UDim2.fromOffset(130, ROW_HEIGHT),
+		Position = UDim2.new(1, if withSecondary then -196 else -108, 0, if withSecondary then 7 else 0),
+		-- 재료 이름이 길면("얼음 통나무 조각 12/20") 피해 글과 겹치므로 화살 줄에서는 이름과 같은 높이에 둔다.
+		Size = if withSecondary then UDim2.fromOffset(174, 22) else UDim2.fromOffset(130, ROW_HEIGHT),
 		Font = Ui.FONT_BOLD,
 		TextSize = 14,
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -604,8 +605,13 @@ local function refreshSkins(state: Types.PublicState)
 end
 
 local function refresh(state: Types.PublicState)
-	refreshUpgrade(state.profile)
-	refreshSkins(state)
+	-- 닫힌 창은 그리지 않는다. 열 때 그린다.
+	if upgradePanel.Visible then
+		refreshUpgrade(state.profile)
+	end
+	if skinPanel.Visible then
+		refreshSkins(state)
+	end
 end
 
 -- 게임패스의 실제 가격을 읽어 와서 버튼에 쓴다. 읽기 전이나 읽지 못했을 때는 설정의 price 를 보여 준다.
@@ -632,13 +638,21 @@ Panels.makeWindow = makeWindow
 Panels.makeRow = makeRow
 
 function Panels.toggleUpgrade()
+	local state = ClientState.get()
 	if not upgradePanel.Visible then
+		if state then
+			refreshUpgrade(state.profile)
+		end
 		orderRows()
 	end
 	Panels.show(upgradePanel)
 end
 
 function Panels.toggleSkins()
+	local state = ClientState.get()
+	if not skinPanel.Visible and state then
+		refreshSkins(state)
+	end
 	Panels.show(skinPanel)
 end
 
@@ -670,8 +684,8 @@ function Panels.start(parent: Instance)
 	end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-		if processed then
-			return
+		if processed or not (parent :: GuiObject).Visible then
+			return -- 환생 연출 중에는 화면을 치워 두었으므로 창도 열지 않는다
 		end
 		if input.KeyCode == Enum.KeyCode.E then
 			Panels.toggleUpgrade()

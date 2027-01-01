@@ -34,6 +34,8 @@ function Sim.new(options)
 	self.placeBytes = readPlace(options.place or "build/ArrowGrow.rbxl")
 	self.clients = {}
 	self.dt = 1 / 60
+	self.moveLag = 0 -- 서버가 옮긴 사람의 자리가 화면에 늦게 오는 시간(초). 소식(latency)과 차례가 뒤바뀌는 경우를 시험한다
+	self.attributeLag = 0 -- 플레이어에 붙은 표시가 화면에 늦게 오는 시간(초)
 	self.patch = options.patch -- function(Config) : 서버와 클라이언트의 Config 를 같은 식으로 고친다
 	local sim = self
 	self.engine.preFrame = {
@@ -46,7 +48,19 @@ end
 
 -- 저장소 흉내. mode: "ok" 정상, "noaccess" 저장소를 열 수 없음, "failing" 요청이 늘 실패.
 function Sim.newStore(mode)
-	return { mode = mode or "ok", data = {}, gets = 0, sets = 0, failNext = 0, lastSetAt = {}, minInterval = math.huge, delay = 0.1 }
+	-- meta: 키에 붙은 메타데이터. claims: 내용은 그대로 두고 메타데이터만 쓴 횟수(읽으면서 잠그기, 잠금 풀기).
+	return {
+		mode = mode or "ok",
+		data = {},
+		meta = {},
+		gets = 0,
+		sets = 0,
+		claims = 0,
+		failNext = 0,
+		lastSetAt = {},
+		minInterval = math.huge,
+		delay = 0.1,
+	}
 end
 
 local function checkStorable(value, path)
@@ -76,9 +90,26 @@ local function checkStorable(value, path)
 	end
 end
 
+-- 메타데이터는 열쇠 50자, 값 250자, 모두 합쳐 300자까지다.
+local function checkMetadata(metadata)
+	assert(type(metadata) == "table", "메타데이터는 표여야 한다")
+	for key, value in metadata do
+		assert(type(key) == "string" and #key <= 50, "메타데이터의 열쇠")
+		assert(#tostring(value) <= 250, "메타데이터의 값이 길다: " .. key)
+	end
+	assert(#serde.encode("json", metadata) <= 300, "메타데이터가 300자를 넘는다")
+end
+
+-- 서버마다 손잡이를 따로 준다. 같은 저장소를 서버 둘이 함께 쓸 수 있다.
 function Sim:attachStore(world, store)
 	local sched = self.sched
 	local handle = {}
+	local function request(seconds)
+		sched:wait(seconds)
+		if world.crashed then
+			sched:wait(1e9) -- 죽은 서버의 요청은 끝나지 않는다
+		end
+	end
 	local function maybeFail()
 		if store.mode == "failing" then
 			error("DataStore 요청 실패(흉내)")
@@ -88,33 +119,102 @@ function Sim:attachStore(world, store)
 			error("DataStore 요청 실패(흉내)")
 		end
 	end
-	function handle.GetAsync(_self, key)
-		assert(type(key) == "string", "GetAsync(키)")
-		sched:wait(store.getDelay or store.delay)
-		store.gets += 1
-		maybeFail()
+	-- 지금 값과, 그 값의 정보(DataStoreKeyInfo). 키가 없으면 둘 다 nil.
+	local function current(key)
 		local raw = store.data[key]
 		if raw == nil then
-			return nil
+			return nil, nil
 		end
-		return serde.decode("json", raw)
+		local held = store.meta[key] or {}
+		return serde.decode("json", raw),
+			{
+				GetMetadata = function()
+					return table.clone(held.metadata or {})
+				end,
+				GetUserIds = function()
+					return table.clone(held.userIds or {})
+				end,
+			}
 	end
-	function handle.SetAsync(_self, key, value)
-		assert(type(key) == "string", "SetAsync(키, 값)")
-		checkStorable(value, key)
-		sched:wait(store.setDelay or store.delay)
-		store.sets += 1
-		maybeFail()
+	local function write(key, encoded)
 		local last = store.lastSetAt[key]
 		if last then
 			store.minInterval = math.min(store.minInterval, sched.now - last)
 		end
 		store.lastSetAt[key] = sched.now
-		store.data[key] = serde.encode("json", value)
+		store.data[key] = encoded
 	end
-	store.handle = handle
+	function handle.GetAsync(_self, key)
+		assert(type(key) == "string", "GetAsync(키)")
+		request(store.getDelay or store.delay)
+		store.gets += 1
+		maybeFail()
+		return current(key)
+	end
+	-- 옛 판의 서버가 쓰던 것. 메타데이터를 주지 않으면 있던 것이 지워진다.
+	function handle.SetAsync(_self, key, value)
+		assert(type(key) == "string", "SetAsync(키, 값)")
+		checkStorable(value, key)
+		request(store.setDelay or store.delay)
+		store.sets += 1
+		maybeFail()
+		write(key, serde.encode("json", value))
+		store.meta[key] = nil
+	end
+	-- 읽고 고쳐 쓰기. 다른 서버와 겹치면 고치는 함수를 다시 부르므로, 늘 두 번 불러 본다.
+	-- 내용을 바꾸는 것은 쓰기(sets)로, 내용을 그대로 두거나 그만두는 것은 읽기(gets)로 센다.
+	function handle.UpdateAsync(_self, key, transform)
+		assert(type(key) == "string" and type(transform) == "function", "UpdateAsync(키, 함수)")
+		if store.failUpdates then
+			request(store.delay)
+			store.gets += 1
+			error("DataStore 쓰기 실패(흉내)")
+		end
+		local value = transform(current(key))
+		local changes = value ~= nil and store.data[key] ~= nil and serde.encode("json", value) ~= serde.encode("json", (current(key)))
+		request(if changes then store.setDelay or store.delay else store.getDelay or store.delay)
+		if changes then
+			store.sets += 1
+		else
+			store.gets += 1
+		end
+		maybeFail()
+		local result, userIds, metadata = transform(current(key))
+		if result == nil then
+			return nil
+		end
+		checkStorable(result, key)
+		if changes then
+			write(key, serde.encode("json", result))
+		else
+			store.claims += 1
+			store.data[key] = serde.encode("json", result)
+		end
+		if metadata then
+			checkMetadata(metadata)
+		end
+		store.meta[key] = { metadata = metadata, userIds = userIds }
+		if store.loseReply and store.loseReply > 0 then
+			store.loseReply -= 1
+			error("DataStore 답을 받지 못했다(흉내. 쓰기는 됐다)")
+		end
+		return current(key)
+	end
 	store.lastSetAt = {} -- 서버가 바뀌면 시계도 새로 시작한다
-	world.datastore = store
+	world.datastore = setmetatable({ handle = handle }, { __index = store, __newindex = store })
+end
+
+-- 서버가 갑자기 죽는다: 나가는 사람의 저장도, 닫힐 때의 저장도 하지 못한다.
+function Sim:crashServer()
+	local server = self.server
+	server.crashed = true
+	server.running = false
+	for _, client in self.clients do
+		if client.world.server == server then
+			client.world.connected = false
+			client.world.running = false
+		end
+	end
 end
 
 function Sim:startServer(options)
@@ -279,11 +379,18 @@ function Sim:replicate()
 			local serverRoot = owner.serverCharacter:FindFirstChild("HumanoidRootPart")
 			if root and serverRoot then
 				if owner.pushedCFrame and serverRoot.CFrame ~= owner.pushedCFrame then
-					root.CFrame = serverRoot.CFrame -- 서버가 캐릭터를 옮겼다(성 앞에 세워 주기). 그 자리를 따른다
+					-- 서버가 캐릭터를 옮겼다(성 앞에 세워 주기). 그 자리를 따른다(moveLag 만큼 늦게)
+					owner.moveAt = owner.moveAt or self.sched.now + self.moveLag
+					if self.sched.now >= owner.moveAt then
+						root.CFrame = serverRoot.CFrame
+						owner.pushedCFrame = serverRoot.CFrame
+						owner.moveAt = nil
+					end
 				else
 					serverRoot.CFrame = root.CFrame
+					owner.pushedCFrame = serverRoot.CFrame
+					owner.moveAt = nil
 				end
-				owner.pushedCFrame = serverRoot.CFrame
 			end
 			-- 서버가 캐릭터에 쥐여 준 도구(활)가 클라이언트에도 보인다.
 			local tool = owner.serverCharacter:FindFirstChildOfClass("Tool")
@@ -331,7 +438,13 @@ function Sim:replicate()
 			end
 			for key, value in owner.serverPlayer:GetAttributes() do
 				if target:GetAttribute(key) ~= value then
-					target:SetAttribute(key, value)
+					if self.attributeLag > 0 then
+						self.engine:send(self.attributeLag, function()
+							target:SetAttribute(key, value)
+						end)
+					else
+						target:SetAttribute(key, value)
+					end
 				end
 			end
 		end
@@ -359,7 +472,7 @@ end
 
 function Sim:removeClient(client)
 	local engine = self.engine
-	local server = self.server
+	local server = client.world.server -- 서버를 둘 세웠을 때도 그 사람이 있던 서버에서 나간다
 	engine:fire(server.dm:GetService("Players"), "PlayerRemoving", engine:wrap(client.serverPlayer))
 	self.sched:flushDeferred()
 	client.serverPlayer.Parent = nil
@@ -436,6 +549,7 @@ function Client:spawnCharacter(position)
 	-- 실제 로블록스의 순서를 따른다: Character 지정 -> CharacterAdded -> (그 뒤에) Workspace 에 놓임.
 	-- 그래서 서버의 CharacterAdded 처리기가 돌 때 캐릭터는 아직 세계 밖에 있다.
 	self.pushedCFrame = nil
+	self.moveAt = nil
 	self.serverCharacter = buildCharacter(self.name, position)
 	self.serverPlayer.Character = self.serverCharacter
 	engine:fire(self.serverPlayer, "CharacterAdded", engine:wrap(self.serverCharacter))

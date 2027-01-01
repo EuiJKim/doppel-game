@@ -101,8 +101,10 @@ local function onAction(player: Player, name: any, arg: any)
 		local stars
 		ok, message, stars = Rules.rebirth(profile, entry.session)
 		if ok then
-			PlayerService.bring(entry, Profile.bestOwned(profile), true)
+			PlayerService.bringThenSync(entry, Profile.bestOwned(profile))
 			PlayerService.notice(player, string.format("별 %d개를 받았습니다", stars))
+			task.spawn(PlayerService.save, entry) -- 1분을 기다리지 않는다. 서버가 곧 죽어도 환생은 남는다
+			return
 		end
 	elseif name == "Star" or name == "StarAll" then
 		local before = Profile.bestOwned(profile)

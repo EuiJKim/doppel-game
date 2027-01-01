@@ -72,7 +72,18 @@ local function build(): Tool
 		piece("LowerTip", Vector3.new(0.2, 0.9, 0.2), WOOD, Enum.Material.Wood),
 		CFrame.new(0, -2.05, 0.56) * CFrame.Angles(-tipLean, 0, 0)
 	)
-	attach(handle, piece("String", Vector3.new(0.06, 4.7, 0.06), STRING, Enum.Material.SmoothPlastic), CFrame.new(0, 0, 0.8))
+	-- 시위는 위아래 반 토막이고, 쏠 때 화면에서 당겨 보일 수 있게(client/BowPose) Weld 로 붙인다.
+	for _, side in { 1, -1 } do
+		local name = if side > 0 then "StringTop" else "StringLow"
+		local half = piece(name, Vector3.new(0.06, 2.35, 0.06), STRING, Enum.Material.SmoothPlastic)
+		local weld = Instance.new("Weld")
+		weld.Part0 = handle
+		weld.Part1 = half
+		weld.C0 = CFrame.new(0, side * 2.35 / 2, 0.8)
+		weld.Parent = half
+		half.CFrame = handle.CFrame * weld.C0
+		half.Parent = tool
+	end
 
 	return tool
 end

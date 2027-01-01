@@ -262,6 +262,12 @@ export type SkyLook = {
 Theme.Day =
 	{ ambient = rgb(92, 96, 110), outdoor = rgb(150, 156, 170), brightness = 2.4, haze = rgb(206, 220, 236), density = 0.26 } :: SkyLook
 Theme.Sky = {
+	-- 맑은 아침, 흐린 낮, 노을, 서리 낀 파랑, 숲의 옅은 초록
+	[1] = { ambient = rgb(104, 104, 104), outdoor = rgb(164, 162, 156), brightness = 2.5, haze = rgb(214, 232, 240), density = 0.24 },
+	[2] = { ambient = rgb(98, 102, 114), outdoor = rgb(150, 156, 168), brightness = 2.1, haze = rgb(176, 186, 200), density = 0.33 },
+	[3] = { ambient = rgb(122, 98, 92), outdoor = rgb(182, 148, 132), brightness = 2.3, haze = rgb(250, 186, 132), density = 0.32 },
+	[4] = { ambient = rgb(92, 106, 132), outdoor = rgb(150, 172, 204), brightness = 2.3, haze = rgb(182, 218, 250), density = 0.34 },
+	[5] = { ambient = rgb(94, 108, 92), outdoor = rgb(152, 170, 146), brightness = 2.2, haze = rgb(190, 220, 180), density = 0.32 },
 	[6] = { ambient = rgb(112, 98, 88), outdoor = rgb(176, 156, 136), brightness = 2.2, haze = rgb(236, 206, 168), density = 0.32 },
 	[7] = { ambient = rgb(70, 116, 130), outdoor = rgb(110, 176, 190), brightness = 2.0, haze = rgb(96, 190, 206), density = 0.4 },
 	[8] = { ambient = rgb(120, 130, 154), outdoor = rgb(186, 200, 226), brightness = 2.7, haze = rgb(236, 244, 255), density = 0.3 },
@@ -557,7 +563,7 @@ function Theme.stageLook(n: number): StageLook
 	return look
 end
 
--- n번 성의 하늘. 1~5번은 없다(맑은 낮).
+-- n번 성의 하늘.
 function Theme.skyLook(n: number): SkyLook?
 	if n <= 10 then
 		return Theme.Sky[n]

@@ -19,6 +19,7 @@ type SoundDef = { id: string, volume: number, pitch: number, group: string? }
 
 local SOUNDS: { [string]: SoundDef } = {
 	shoot = { id = "rbxasset://sounds/action_jump.mp3", volume = 0.25, pitch = 1.7, group = "shoot" },
+	splash = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.4, pitch = 1, group = "hit" }, -- 고래가 부딪히는 소리
 	hit = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.35, pitch = 1.3, group = "hit" },
 	crit = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.6, pitch = 0.9, group = "hit" },
 	blocked = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.3, pitch = 2.2, group = "hit" },
@@ -34,8 +35,29 @@ local SOUNDS: { [string]: SoundDef } = {
 	golden = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.7, pitch = 1.9 },
 	goldenFled = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.5, pitch = 0.7 },
 	click = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.5, pitch = 1 },
+	-- 가락을 만드는 음. 무리가 없으므로 다른 소리에 밀려 빠지지 않는다.
+	note = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.6, pitch = 1.4 },
+	noteLow = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.35, pitch = 0.5 },
+	stormBoom = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.3, pitch = 0.8 },
+	-- 환생 연출
+	tight = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.5, pitch = 0.6 },
+	wind = { id = "rbxasset://sounds/action_falling.ogg", volume = 0.35, pitch = 0.7 },
+	wound = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.6, pitch = 0.5 },
+	returned = { id = "rbxasset://sounds/action_jump.mp3", volume = 0.5, pitch = 1.2 },
 	loot = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.45, pitch = 1.4, group = "loot" },
 }
+
+-- 자주 나는 소리는 높낮이가 조금씩 다른 셋을 만들어 두고 돌려 쓴다.
+local VARIED = { shoot = true, hit = true, crit = true, splash = true }
+local VARY = { 1, 0.94, 1.06 }
+local HEAVY_FROM, HEAVY_SHOOT = 5, 1.1 / 1.7 -- 5번 화살부터는 쏘는 소리가 무겁다
+local WHALE = 7
+local RAMP_STEP, RAMP_MOST, RAMP_REST = 1.03, 1.3, 1 -- 이어서 부서지면 소리가 조금씩 높아지고, 쉬면 돌아온다
+
+local variants: { [string]: { Sound }? } = {}
+local variantTurn = 0
+local ramp = 1
+local brokeAt = -math.huge
 
 local templates: { [string]: Sound } = {}
 local lastPlayed: { [string]: number } = {} -- [무리] = 마지막으로 낸 때
@@ -83,8 +105,51 @@ local function template(name: string): Sound?
 	return sound
 end
 
+-- 높낮이가 조금 다른 셋 가운데 다음 것.
+local function variant(name: string, base: Sound): Sound
+	local list: { Sound } = variants[name] or { base }
+	variants[name] = list
+	for index = #list + 1, #VARY do
+		local copy = base:Clone()
+		copy.Parent = SoundService
+		list[index] = copy
+	end
+	variantTurn = variantTurn % #VARY + 1
+	return list[variantTurn]
+end
+
+-- 따로 다룰 소리를 하나 만들어 준다(부른 쪽이 켜고 지운다).
+function Sfx.copy(name: string): Sound?
+	local sound = template(name)
+	if not sound then
+		return nil
+	end
+	local copy = sound:Clone()
+	copy.Parent = SoundService
+	return copy
+end
+
+-- 가락의 음 하나. ratio 는 으뜸음의 몇 배 높이인가.
+function Sfx.note(ratio: number, volume: number?)
+	Sfx.play("note", SOUNDS.note.pitch * ratio, volume)
+end
+
+-- 쏘는 소리와 맞는 소리는 화살에 따라 다르다.
+function Sfx.shoot(tier: number)
+	local sound = template("shoot")
+	if sound and allow("shoot") then
+		local chosen = variant("shoot", sound)
+		chosen.PlaybackSpeed = SOUNDS.shoot.pitch * VARY[variantTurn] * (if tier >= HEAVY_FROM then HEAVY_SHOOT else 1)
+		SoundService:PlayLocalSound(chosen)
+	end
+end
+
+function Sfx.hit(tier: number, crit: boolean)
+	Sfx.play(if crit then "crit" elseif tier == WHALE then "splash" else "hit")
+end
+
 -- pitch를 주면 그 소리만 높낮이를 바꿔서 낸다.
-function Sfx.play(name: string, pitch: number?)
+function Sfx.play(name: string, pitch: number?, volume: number?)
 	local sound = template(name)
 	if not sound then
 		return
@@ -93,9 +158,14 @@ function Sfx.play(name: string, pitch: number?)
 	if group and not allow(group) then
 		return
 	end
-	if pitch then
+	if VARIED[name] and not pitch then
+		local chosen = variant(name, sound)
+		chosen.PlaybackSpeed = SOUNDS[name].pitch * VARY[variantTurn]
+		SoundService:PlayLocalSound(chosen)
+	elseif pitch then
 		local copy = sound:Clone()
 		copy.PlaybackSpeed = pitch
+		copy.Volume = volume or copy.Volume
 		copy.Parent = SoundService
 		SoundService:PlayLocalSound(copy)
 		task.delay(2, function()
@@ -109,15 +179,30 @@ end
 -- 조각이 떨어지는 소리.
 function Sfx.breaking()
 	breakTurn = breakTurn % 3 + 1
-	Sfx.play("break" .. breakTurn)
+	local now = os.clock()
+	ramp = if now - brokeAt > RAMP_REST then 1 else math.min(RAMP_MOST, ramp * RAMP_STEP)
+	brokeAt = now
+	local name = "break" .. breakTurn
+	local sound = template(name)
+	if sound then
+		sound.PlaybackSpeed = SOUNDS[name].pitch * ramp
+	end
+	Sfx.play(name)
 end
 
--- 새 화살을 얻었을 때의 짧은 가락.
-function Sfx.fanfare()
-	local base = SOUNDS.loot.pitch
+-- 짧은 가락. big 이면 새 화살: 마지막 음에 낮은 울림을 겹치고 한 음을 더 올린다.
+function Sfx.fanfare(big: boolean?)
 	for step, ratio in { 1, 1.26, 1.5, 2 } do
 		task.delay((step - 1) * 0.11, function()
-			Sfx.play("loot", base * ratio)
+			Sfx.note(ratio)
+			if big and step == 4 then
+				Sfx.play("noteLow")
+			end
+		end)
+	end
+	if big then
+		task.delay(0.48, function()
+			Sfx.note(2.52)
 		end)
 	end
 end

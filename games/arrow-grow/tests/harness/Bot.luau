@@ -65,8 +65,10 @@ end
 -- 화면이 아는 자료와 서버 자료를 견준다. 닳은 활시위는 양쪽이 따로 세므로 1초까지 봐준다.
 function Bot.sameProfile(t, client, entry, label)
 	local a, b = table.clone(client:state().profile), table.clone(entry.profile)
+	a.paceNow, b.paceNow = table.clone(a.paceNow), table.clone(b.paceNow)
 	t.near(a.wear, b.wear, 1, label .. ": 활시위")
 	a.wear, b.wear = 0, 0
+	a.paceNow[11], b.paceNow[11] = 0, 0 -- 이번 판에 쏜 시간도 양쪽이 따로 센다
 	a.seconds, b.seconds = 0, 0 -- 논 시간은 저장할 때만 더한다
 	a.peak, b.peak = math.floor(a.peak + 0.5), math.floor(b.peak + 0.5)
 	t.eq(a, b, label)

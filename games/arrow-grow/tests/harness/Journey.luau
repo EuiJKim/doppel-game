@@ -46,6 +46,7 @@ function Journey.new(m, seed, options)
 		first = {}, -- 화살마다 처음 얻은 때
 		lights = { 0 }, -- 빛의 단계마다 오른 때
 		buys = 0,
+		gift = 0, -- 거저 얻은 폭풍이 더 해 주는 만큼(맞힌 화살 수로)
 	}
 end
 
@@ -61,7 +62,16 @@ local function average(me)
 	return base * (crit * (fill + m.Config.Storm.multiplier * storm) + finale) / (fill + storm)
 end
 
+-- 폭풍 하나가 보통 때보다 더 맞히는 만큼(평균으로 맞히는 화살 수).
+local function free(me)
+	local F, Storm = me.m.Formulas, me.m.Config.Storm
+	local rate = F.attackSpeed(me.profile.speedLv) * me.efficiency
+	return rate * (Storm.multiplier - 1) * F.stormSeconds(me.profile.stormLv) + rate * Storm.finaleSeconds / me.efficiency
+end
+
 local function killTime(me, hp)
+	-- 새 성에 처음 왔거나 조각 비가 내렸으면 폭풍 하나를 거저 얻는다.
+	hp -= me.gift * average(me)
 	return math.max(1, hp / average(me) + 0.5) / (me.m.Formulas.attackSpeed(me.profile.speedLv) * me.efficiency)
 end
 
@@ -110,6 +120,7 @@ local function took(me, result, loot, best)
 		return
 	end
 	me.kills += 1
+	me.rained = loot.rain
 	if loot.arrow > 0 then
 		me.moved = true
 		me.reached[loot.arrow] = me.time
@@ -180,7 +191,18 @@ local function step(me)
 		return
 	end
 	local golden = profile.gates[slot] and session.goldenEnd[slot] > me.time
-	local hp = if profile.gates[slot] then m.Formulas.bossHp(stage, golden) else m.Formulas.stageDef(stage).gateHp
+	local hp = if golden
+		then m.Formulas.bossHp(stage, true)
+		elseif profile.gates[slot] then session.bossHp[slot]
+		else m.Formulas.stageDef(stage).gateHp
+	me.gift = 0
+	if not profile.gates[slot] and stage > session.greeted then
+		session.greeted = stage
+		me.gift = free(me) / 2 -- 차 있던 게이지의 반쯤은 버려진다
+	elseif me.rained then
+		me.rained = false
+		me.gift = free(me) / 2
+	end
 	local seconds = killTime(me, hp)
 	if golden and me.time + seconds > session.goldenEnd[slot] then
 		spend(me, session.goldenEnd[slot] - me.time) -- 못 잡고 놓친다

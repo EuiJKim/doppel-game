@@ -10,90 +10,27 @@ local Formulas = require(Shared:WaitForChild("Formulas"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
+local BossCast = require(script.Parent:WaitForChild("BossCast"))
+
 local BossBuilder = {}
 
 -- 조각 하나: 이름, 가운데 위치(x, y, z), 크기(x, y, z), 색 종류.
 -- 색 종류: "body" 몸, "accent" 장식, "dark" 어두운 부분, "eye" 빛나는 부분, "hot" 빛나는 장식, "steel" 쇠,
---          "red" 붉은 천, "gold" 금, "white" 흰색, "ink" 검은색
+--          "red" 붉은 천, "gold" 금, "white" 흰색, "ink" 검은색, "pale" 몸보다 밝은 색(나무 단면)
 -- shape: "ball" 공(크기는 x값을 지름으로 쓴다), "egg" 늘어나는 둥근 모양, "rodX"/"rodY"/"rodZ" 그 방향으로 누운 원기둥
-type Spec = {
-	n: string,
-	p: { number },
-	s: { number },
-	c: string,
-	shape: string?,
-	r: { number }?, -- 기울기(도)
-	wave: number?, -- 살아 움직이는 정도(라디안)
-	orbit: boolean?, -- 머리 뒤를 천천히 돈다(별지기의 별)
-}
+type Spec = BossCast.Spec
 
 -- 움직일 때 쓰는 자료: 파트와, 발 가운데에서 본 제자리.
-export type RigPart = { part: Part, cf: CFrame, wave: number, phase: number, orbit: boolean }
-export type Rig = { parts: { RigPart }, armor: { Part }, plates: number, orbitY: number }
-
-local COMMON: { Spec } = {
-	{ n = "LegL", p = { -0.1, 0.19, 0 }, s = { 0.15, 0.38, 0.2 }, c = "body" },
-	{ n = "LegR", p = { 0.1, 0.19, 0 }, s = { 0.15, 0.38, 0.2 }, c = "body" },
-	{ n = "Hips", p = { 0, 0.41, 0 }, s = { 0.38, 0.08, 0.24 }, c = "dark" },
-	{ n = "Torso", p = { 0, 0.59, 0 }, s = { 0.38, 0.3, 0.26 }, c = "body" },
-	{ n = "ShoulderL", p = { -0.235, 0.7, 0 }, s = { 0.15, 0.12, 0.28 }, c = "accent" },
-	{ n = "ShoulderR", p = { 0.235, 0.7, 0 }, s = { 0.15, 0.12, 0.28 }, c = "accent" },
-	{ n = "ArmL", p = { -0.25, 0.47, 0 }, s = { 0.12, 0.34, 0.16 }, c = "body" },
-	{ n = "ArmR", p = { 0.25, 0.47, 0 }, s = { 0.12, 0.34, 0.16 }, c = "body" },
-	{ n = "Head", p = { 0, 0.86, 0 }, s = { 0.22, 0.22, 0.22 }, c = "body" },
-	{ n = "EyeL", p = { -0.055, 0.875, 0.113 }, s = { 0.045, 0.03, 0.014 }, c = "eye" },
-	{ n = "EyeR", p = { 0.055, 0.875, 0.113 }, s = { 0.045, 0.03, 0.014 }, c = "eye" },
-}
-
-local EXTRAS: { { Spec } } = {
-	-- 1. 통나무 대장: 머리에 새싹, 허리에 나무 테, 손에 몽둥이
-	{
-		{ n = "Sprout", p = { 0, 1.0, 0 }, s = { 0.1, 0.1, 0.1 }, c = "accent", shape = "ball" },
-		{ n = "Leaf", p = { 0.06, 0.985, 0.03 }, s = { 0.07, 0.07, 0.07 }, c = "accent", shape = "ball" },
-		{ n = "Ring", p = { 0, 0.52, 0 }, s = { 0.39, 0.03, 0.27 }, c = "dark" },
-		{ n = "Emblem", p = { 0, 0.62, 0.131 }, s = { 0.14, 0.1, 0.012 }, c = "accent" },
-		{ n = "Club", p = { 0.31, 0.2, 0.06 }, s = { 0.08, 0.38, 0.08 }, c = "dark" },
-	},
-	-- 2. 철갑 기사: 투구 깃, 눈가리개, 방패와 칼
-	{
-		{ n = "Plume", p = { 0, 1.02, -0.02 }, s = { 0.05, 0.12, 0.18 }, c = "accent" },
-		{ n = "Visor", p = { 0, 0.875, 0.108 }, s = { 0.2, 0.06, 0.012 }, c = "dark" },
-		{ n = "Shield", p = { -0.31, 0.47, 0.1 }, s = { 0.04, 0.3, 0.24 }, c = "accent" },
-		{ n = "Sword", p = { 0.31, 0.5, 0.12 }, s = { 0.04, 0.5, 0.02 }, c = "steel" },
-		{ n = "Emblem", p = { 0, 0.62, 0.131 }, s = { 0.12, 0.12, 0.012 }, c = "accent" },
-	},
-	-- 3. 황금 골렘: 큰 주먹, 가슴의 보석, 머리의 뿔 장식
-	{
-		{ n = "FistL", p = { -0.25, 0.27, 0 }, s = { 0.19, 0.19, 0.19 }, c = "body", shape = "ball" },
-		{ n = "FistR", p = { 0.25, 0.27, 0 }, s = { 0.19, 0.19, 0.19 }, c = "body", shape = "ball" },
-		{ n = "Gem", p = { 0, 0.6, 0.134 }, s = { 0.11, 0.11, 0.02 }, c = "eye" },
-		{ n = "StudL", p = { -0.08, 0.985, 0 }, s = { 0.05, 0.05, 0.05 }, c = "accent" },
-		{ n = "StudR", p = { 0.08, 0.985, 0 }, s = { 0.05, 0.05, 0.05 }, c = "accent" },
-		{ n = "StudTop", p = { 0, 1.0, 0 }, s = { 0.06, 0.08, 0.06 }, c = "accent" },
-	},
-	-- 4. 수정 거인: 어깨와 머리의 수정 기둥, 가슴 속의 빛나는 핵
-	{
-		{ n = "CrystalL", p = { -0.235, 0.85, 0 }, s = { 0.07, 0.2, 0.07 }, c = "accent" },
-		{ n = "CrystalR", p = { 0.235, 0.85, 0 }, s = { 0.07, 0.2, 0.07 }, c = "accent" },
-		{ n = "CrystalL2", p = { -0.3, 0.81, -0.04 }, s = { 0.05, 0.14, 0.05 }, c = "accent" },
-		{ n = "CrystalR2", p = { 0.3, 0.81, -0.04 }, s = { 0.05, 0.14, 0.05 }, c = "accent" },
-		{ n = "CrystalTop", p = { 0, 1.04, 0 }, s = { 0.07, 0.16, 0.07 }, c = "accent" },
-		{ n = "Core", p = { 0, 0.6, 0 }, s = { 0.16, 0.16, 0.16 }, c = "eye", shape = "ball" },
-	},
-	-- 5. 성의 왕: 왕관, 뿔, 망토, 앞에 세운 큰 칼
-	{
-		{ n = "CrownBand", p = { 0, 0.985, 0 }, s = { 0.24, 0.035, 0.24 }, c = "accent" },
-		{ n = "CrownA", p = { -0.09, 1.03, 0.09 }, s = { 0.04, 0.07, 0.04 }, c = "accent" },
-		{ n = "CrownB", p = { 0.09, 1.03, 0.09 }, s = { 0.04, 0.07, 0.04 }, c = "accent" },
-		{ n = "CrownC", p = { -0.09, 1.03, -0.09 }, s = { 0.04, 0.07, 0.04 }, c = "accent" },
-		{ n = "CrownD", p = { 0.09, 1.03, -0.09 }, s = { 0.04, 0.07, 0.04 }, c = "accent" },
-		{ n = "HornL", p = { -0.135, 0.93, 0 }, s = { 0.05, 0.14, 0.05 }, c = "dark" },
-		{ n = "HornR", p = { 0.135, 0.93, 0 }, s = { 0.05, 0.14, 0.05 }, c = "dark" },
-		{ n = "Cape", p = { 0, 0.5, -0.15 }, s = { 0.42, 0.56, 0.03 }, c = "red" },
-		{ n = "Blade", p = { 0.25, 0.4, 0.17 }, s = { 0.06, 0.72, 0.03 }, c = "steel" },
-		{ n = "Hilt", p = { 0.25, 0.78, 0.17 }, s = { 0.17, 0.03, 0.05 }, c = "accent" },
-		{ n = "Emblem", p = { 0, 0.62, 0.131 }, s = { 0.12, 0.14, 0.012 }, c = "eye" },
-	},
+-- face: "brow" 눈썹, "jaw" 턱과 수염, "eye" 눈. side 는 왼쪽 -1, 오른쪽 1.
+export type RigPart = { part: Part, cf: CFrame, wave: number, phase: number, orbit: boolean, face: string?, side: number }
+export type Rig = {
+	parts: { RigPart },
+	armor: { Part },
+	stowed: { RigPart }, -- 떨어져 나간 갑옷. 잇달아 쓰러질 때 다시 입힌다
+	eyes: { { part: Part, color: Color3 } },
+	plates: number,
+	orbitY: number,
+	body: number, -- 몸통 번호(1~10). 버릇을 고른다
 }
 
 local function one(n: string, p: { number }, s: { number }, c: string, shape: string?, r: { number }?, wave: number?): Spec
@@ -245,17 +182,16 @@ for index = 0, 9 do
 	table.insert(STARS, star)
 end
 
+-- 눈썹. 7번에는 이미 있다.
+pair(STATION, "Brow", { 0.06, 0.908, 0.108 }, { 0.1, 0.03, 0.03 }, "ink", nil, { 0, 0, 14 })
+pair(THUNDER, "Brow", { 0.065, 0.915, 0.125 }, { 0.13, 0.045, 0.05 }, "white", nil, { 0, 0, 20 })
+pair(VOLCANO, "Brow", { 0.065, 0.893, 0.145 }, { 0.14, 0.05, 0.06 }, "dark", nil, { 0, 0, 18 })
+pair(STARS, "Brow", { 0.05, 0.898, 0.125 }, { 0.085, 0.022, 0.03 }, "gold", nil, { 0, 0, 20 })
+
 local WHOLE: { [number]: { Spec } } = { [6] = STATION, [7] = OCEAN, [8] = THUNDER, [9] = VOLCANO, [10] = STARS }
 
 -- 갑옷 조각이 놓이는 자리. 좌우 한 쌍씩 { x, y, z, 폭, 높이, 두께 }. 앞에서부터 그 성의 armorCells 개를 쓴다.
--- 6번부터는 몸 모양이 달라 자리도 따로 정한다. 얼굴은 가리지 않는다.
-local ARMOR: { { number } } = {
-	{ 0.1, 0.665, 0.15, 0.185, 0.14, 0.04 },
-	{ 0.1, 0.515, 0.15, 0.185, 0.14, 0.04 },
-	{ 0.245, 0.785, 0, 0.2, 0.06, 0.3 },
-	{ 0.1, 0.28, 0.12, 0.155, 0.17, 0.04 },
-	{ 0.25, 0.42, 0.1, 0.135, 0.17, 0.04 },
-}
+-- 몸 모양마다 자리를 따로 정한다(1~5번은 BossCast). 얼굴은 가리지 않는다.
 local ARMOR_OF: { [number]: { { number } } } = {
 	[6] = {
 		{ 0.085, 0.64, 0.185, 0.16, 0.14, 0.04 },
@@ -304,8 +240,8 @@ local function rgb(r: number, g: number, b: number): Color3
 end
 
 local ARMOR_COLORS = {
-	rgb(112, 82, 54),
-	rgb(88, 98, 122),
+	rgb(78, 120, 62),
+	rgb(66, 78, 110),
 	rgb(206, 128, 44),
 	rgb(70, 130, 196),
 	rgb(128, 34, 44),
@@ -331,6 +267,9 @@ local function paint(part: Part, kind: string, look: Theme.StageLook, golden: bo
 		part.Material = look.bodyMaterial
 	elseif kind == "dark" then
 		part.Color = look.body:Lerp(Color3.new(0, 0, 0), 0.45)
+		part.Material = look.bodyMaterial
+	elseif kind == "pale" then
+		part.Color = look.body:Lerp(rgb(255, 226, 176), 0.6)
 		part.Material = look.bodyMaterial
 	elseif kind == "steel" then
 		part.Color = rgb(206, 212, 224)
@@ -392,6 +331,18 @@ local function form(part: Part, shape: string?, size: Vector3): CFrame
 	return CFrame.identity
 end
 
+-- 이름으로 얼굴의 어느 곳인지 안다.
+local function faceOf(name: string): string?
+	if string.find(name, "^Brow") then
+		return "brow"
+	elseif string.find(name, "^Jaw") or string.find(name, "^Beard") then
+		return "jaw"
+	elseif string.find(name, "^Eye") then
+		return "eye"
+	end
+	return nil
+end
+
 -- n번 성의 보스를 만든다. 모형, 발 가운데에 있는 보이지 않는 기준 조각, 움직일 때 쓰는 자료를 돌려준다.
 -- 모형은 원점(발이 0,0,0)에 만들어진다. 11번부터는 5~10번 보스의 모습이 다른 재질을 입고 나온다.
 function BossBuilder.build(number: number, golden: boolean?): (Model, Part, Rig)
@@ -405,11 +356,31 @@ function BossBuilder.build(number: number, golden: boolean?): (Model, Part, Rig)
 	local model = Instance.new("Model")
 	model.Name = "Boss" .. slot
 
-	local rig: Rig = { parts = {}, armor = {}, plates = 0, orbitY = 0.86 * height }
+	local rig: Rig = {
+		parts = {},
+		armor = {},
+		stowed = {},
+		eyes = {},
+		plates = 0,
+		orbitY = (if stage == 4 then 0.56 else 0.86) * height,
+		body = stage,
+	}
 	local function join(part: Part, cf: CFrame, wave: number, orbit: boolean)
 		part.CFrame = cf
 		part.Parent = model
-		table.insert(rig.parts, { part = part, cf = cf, wave = wave, phase = #rig.parts * 0.9, orbit = orbit })
+		local face = faceOf(part.Name)
+		table.insert(rig.parts, {
+			part = part,
+			cf = cf,
+			wave = wave,
+			phase = #rig.parts * 0.9,
+			orbit = orbit,
+			face = face,
+			side = if cf.Position.X < 0 then -1 else 1,
+		})
+		if face == "eye" then
+			table.insert(rig.eyes, { part = part, color = part.Color })
+		end
 	end
 
 	local root = newPart("Root")
@@ -430,18 +401,11 @@ function BossBuilder.build(number: number, golden: boolean?): (Model, Part, Rig)
 		join(part, cf * stand, spec.wave or 0, spec.orbit == true)
 	end
 
-	local whole = WHOLE[stage]
-	for _, spec in whole or COMMON do
+	for _, spec in WHOLE[stage] or BossCast.Whole[stage] do
 		add(spec)
 	end
-	if not whole then
-		local extras: { Spec } = EXTRAS[stage] or {}
-		for _, spec in extras do
-			add(spec)
-		end
-	end
 
-	local places = ARMOR_OF[stage] or ARMOR
+	local places = ARMOR_OF[stage] or BossCast.Armor[stage]
 	for index = 1, math.min(armorCells, #places * 2) do
 		local place = places[(index + 1) // 2]
 		local side = if index % 2 == 1 then -1 else 1

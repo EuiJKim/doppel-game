@@ -17,6 +17,7 @@ local Types = require(Shared:WaitForChild("Types"))
 
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
+local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
@@ -24,6 +25,7 @@ local Ui = require(script.Parent:WaitForChild("Ui"))
 local RebirthPanel = {}
 
 local CONFIRM_SECONDS = 4 -- 첫 번째로 누른 뒤 이 안에 다시 눌러야 환생한다
+local SKIP_AFTER = 1 -- 연출이 뜨자마자 누르던 키(뛰기 등)로 건너뛰지 않게 기다리는 시간(초)
 local REFRESH = 0.5 -- 창이 열려 있는 동안 활시위를 다시 그리는 간격(초)
 local WIDTH = 600
 
@@ -40,6 +42,8 @@ local rows: { [string]: any } = {}
 local titleFrame: Frame
 local titleLabel: TextLabel
 local titleSub: TextLabel
+local skipButton: TextButton
+local titleAt = 0 -- 연출의 글자를 띄운 때
 
 local armedAt = -100 -- "정말?"을 띄운 때
 
@@ -255,7 +259,7 @@ local function buildTitle(gui: ScreenGui, skip: () -> ())
 		TextStrokeTransparency = 0.3,
 		Parent = scale,
 	})
-	local button = Ui.button({
+	skipButton = Ui.button({
 		Name = "Skip",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -28),
@@ -265,8 +269,8 @@ local function buildTitle(gui: ScreenGui, skip: () -> ())
 		Text = "건너뛰기",
 		Parent = scale,
 	})
-	Ui.corner(button, 8)
-	button.Activated:Connect(function()
+	Ui.corner(skipButton, 8)
+	skipButton.Activated:Connect(function()
 		Sfx.play("click")
 		skip()
 	end)
@@ -275,6 +279,9 @@ end
 function RebirthPanel.showTitle(rebirths: number, stars: number)
 	titleLabel.Text = string.format("%d번째 환생", rebirths)
 	titleSub.Text = string.format("별 %d개", stars)
+	local mode = InputMode.get()
+	skipButton.Text = if mode == "pad" then "건너뛰기 (B)" elseif mode == "mouse" then "건너뛰기 (스페이스)" else "건너뛰기"
+	titleAt = os.clock()
 	titleFrame.Visible = true
 end
 
@@ -296,7 +303,11 @@ end
 function RebirthPanel.start(gui: ScreenGui, skip: () -> ())
 	build(Hud.root())
 	buildTitle(gui, skip)
-	ClientState.changed:Connect(refresh)
+	ClientState.changed:Connect(function()
+		if window.Visible then -- 닫힌 창은 그리지 않는다. 열 때 그린다
+			refresh()
+		end
+	end)
 
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt: number)
@@ -307,7 +318,14 @@ function RebirthPanel.start(gui: ScreenGui, skip: () -> ())
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-		if not processed and input.KeyCode == Enum.KeyCode.R and not titleFrame.Visible then
+		if titleFrame.Visible then
+			-- 게임패드의 B 는 늘, 스페이스는 글을 쓰는 중이 아닐 때 건너뛴다.
+			local key = input.KeyCode
+			if os.clock() - titleAt >= SKIP_AFTER and (key == Enum.KeyCode.ButtonB or (key == Enum.KeyCode.Space and not processed)) then
+				Sfx.play("click")
+				skip()
+			end
+		elseif not processed and input.KeyCode == Enum.KeyCode.R and Hud.root().Visible then
 			RebirthPanel.toggle()
 		end
 	end)

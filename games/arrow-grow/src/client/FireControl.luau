@@ -20,6 +20,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Signal = require(Shared:WaitForChild("Signal"))
 
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
+local BowPose = require(script.Parent:WaitForChild("BowPose"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
@@ -274,7 +275,8 @@ local function step()
 	lastLand = now + seconds
 	shots[shotId] = { point = land, at = lastLand }
 	shots[shotId - REMEMBER_SHOTS] = nil
-	Sfx.play("shoot")
+	Sfx.shoot(tier)
+	BowPose.shot(1 / interval)
 end
 
 -- 그 화살이 닿는 자리와 때(피해 숫자를 띄우고 조각을 떼어 낼 곳). 기억이 없으면 nil.

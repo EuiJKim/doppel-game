@@ -1024,6 +1024,18 @@ function Engine:installOverrides()
 		assert(soundReal and soundReal.ClassName == "Sound", "PlayLocalSound 에는 Sound 를 넣는다")
 		local world = engine:worldOf(real)
 		world.stats.sounds[soundReal.SoundId] = (world.stats.sounds[soundReal.SoundId] or 0) + 1
+		if engine.onSound then
+			engine.onSound(soundReal.Name, soundReal.PlaybackSpeed, soundReal.Volume)
+		end
+	end)
+
+	self:method("Sound", "Play", function(proxy)
+		local real = engine.realOf[proxy]
+		local world = engine:worldOf(real)
+		world.stats.sounds[real.SoundId] = (world.stats.sounds[real.SoundId] or 0) + 1
+		if engine.onSound then
+			engine.onSound(real.Name, real.PlaybackSpeed, real.Volume)
+		end
 	end)
 
 	-- 글자 크기 재기(대강의 모형): 한글은 글자 크기의 0.93배, 그 밖의 글자는 0.55배 폭으로 본다.
@@ -1120,6 +1132,13 @@ function Engine:installOverrides()
 		end
 		store.name = name
 		return store.handle
+	end)
+
+	self:method("HttpService", "GenerateGUID", function(_proxy, wrap)
+		assert(wrap == nil or type(wrap) == "boolean", "GenerateGUID(괄호를 두를지)")
+		engine.guids = (engine.guids or 0) + 1
+		local text = string.format("%08X-0000-4000-8000-%012X", engine.guids, math.random(0, 2 ^ 30))
+		return if wrap == false then text else "{" .. text .. "}"
 	end)
 
 	self:method("DataModel", "BindToClose", function(proxy, fn)

@@ -105,6 +105,8 @@ test("2판 저장 열 가지를 읽어도 아무것도 줄지 않고, 기차부�
 		end
 		raw = serde.decode("json", serde.encode("json", raw))
 		local p = m.Profile.sanitize(raw)
+		t.eq(p.tailPity, if best == 10 then 3 else 0, "10번 성의 횟수는 별똥별 꼬리의 것으로 옮긴다")
+		raw.pity[10] = 0
 		for key, value in raw do
 			if key ~= "v" then
 				t.eq(p[key], value, string.format("%d번까지 가진 사람의 %s", best, key))

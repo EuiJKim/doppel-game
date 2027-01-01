@@ -242,7 +242,7 @@ test("화살 등급이 낮으면 튕기고, 빗나가면 아무 일도 없다", 
 	sim:run(3)
 	client:mouseUp()
 	sim:run(0.3)
-	t.eq(entry.session.gateHp[2], 6500, "피해가 들어가지 않는다")
+	t.eq(entry.session.gateHp[2], 3900, "피해가 들어가지 않는다")
 	t.ok((client.world.stats.received.Hit or 0) >= 5, "튕겼다는 결과는 온다")
 	t.ok(client:sees("강철 화살 이상이 필요합니다"), "튕김 알림")
 	t.ok((client.world.stats.sounds["rbxasset://sounds/action_jump_land.mp3"] or 0) >= 5, "튕기는 소리")
@@ -413,7 +413,7 @@ test("강화 창과 스킨 창", function(t)
 
 	-- 스튜디오 시험 도구로 골드와 재료를 받는다
 	t.eq(client:click(HUD .. "StudioTools.DebugGold"), true, "시험 도구 버튼")
-	sim:run(0.3)
+	sim:run(0.6) -- 화면의 골드는 0.25초 동안 세어 오른다
 	t.eq(entry.profile.gold, 100000, "골드를 받았다")
 	t.eq(client:text(HUD .. "Resources.Gold"), "10만", "화면의 골드")
 	t.eq(client:text(panel .. "Gold"), "가진 골드 10만", "창 머리의 골드도 바뀐다")
@@ -568,8 +568,8 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 	local Hud = client:require("ReplicatedStorage.Client.Hud")
 	local banner = Hud.banner
 	local bannerSeen = {}
-	Hud.banner = function(title, sub, color)
-		banner(title, sub, color)
+	Hud.banner = function(title, sub, color, rank)
+		banner(title, sub, color, rank)
 		bannerSeen[title] = client:sees(title)
 	end
 
@@ -682,6 +682,7 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 	for _, part in standing do
 		should += part -- 아직 서 있는 보스에게서 떼어 낸 몫
 	end
+	should -= entry.session.rain.gold -- 조각 비 주머니에 모아 둔 몫
 	t.eq(earned, should, "조각과 전리품으로 받은 골드의 합")
 	t.eq(profile.gold, should - spent, "남은 골드 = 번 것 - 쓴 것")
 	t.ok(goldenKills.total >= 1, "황금 보스도 잡았다")
@@ -919,7 +920,7 @@ test("조작 장치가 바뀌면 발사 버튼, 안내 글, 화면 배치가 따
 		t.eq(fire.Visible, false, label .. ": 화면의 발사 버튼이 없다")
 		-- 왼쪽 위에는 로블록스 채팅 창이 뜨므로 비워 둔다
 		t.eq(resources.AnchorPoint, R.Vector2.new(0.5, 1), label .. ": 가진 것은 아래 가운데")
-		t.eq(resources.Position, R.UDim2.new(0.5, 0, 1, -(14 + 88 + 6)), label .. ": 화살 카드 바로 위")
+		t.eq(resources.Position, R.UDim2.new(0.5, 0, 1, -(14 + 104 + 6)), label .. ": 화살 카드 바로 위")
 		t.eq(card.Size.X.Offset, resources.Size.X.Offset, label .. ": 화살 카드와 너비가 같다")
 		t.ok(toasts.Position.Y.Scale >= 0.35, label .. ": 알림은 채팅 창보다 아래에서 시작한다")
 		t.ok(gain.Position.Y.Scale >= 0.35, label .. ": 얻은 것 표시도 채팅 창보다 아래")
@@ -1190,7 +1191,7 @@ test("신호를 미뤄 부르는 방식(Deferred)에서도 똑같이 동작한�
 		"강철 화살까지 얻는다"
 	)
 	client:mouseUp()
-	sim:run(0.5)
+	sim:run(2.7) -- 이긴 자리는 2.5초 비어 있다
 	Bot.sameProfile(t, client, entry, "양쪽 자료 일치")
 	t.ok(targetsFolder(client):FindFirstChild("Boss1"), "보스 모형")
 	client:keyPress(Enum.KeyCode.E)

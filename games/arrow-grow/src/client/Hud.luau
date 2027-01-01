@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -15,10 +16,12 @@ local Korean = require(Shared:WaitForChild("Korean"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
+local Rain = require(Shared:WaitForChild("Rain"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
+local Banner = require(script.Parent:WaitForChild("Banner"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local FireControl = require(script.Parent:WaitForChild("FireControl"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
@@ -35,7 +38,9 @@ local TOAST_TEXT_SIZE = 17
 local LEFT_COLUMN_SCALE = 0.38 -- PC에서 알림이 시작하는 높이(화면 높이에 대한 비율). 채팅 창보다 아래다
 local RESOURCE_WIDTH = 560
 local RESOURCE_HEIGHT = 44
-local CARD_HEIGHT = 88
+local CARD_HEIGHT = 104
+local TARGET_HEIGHT = 86
+local COUNT_SECONDS = 0.25 -- 골드가 세어 오르는 시간
 local STORM_HEIGHT = 20
 local MAX_MATS = 3 -- 한꺼번에 보여 주는 재료 종류 수
 local TARGET_REFRESH = 0.1
@@ -62,6 +67,13 @@ local targetName: TextLabel
 local targetHp: TextLabel
 local targetFill: Frame
 local targetSub: TextLabel
+local pityTrack: Frame
+local pityFill: Frame
+local rainLabel: TextLabel
+local stormEdge: UIStroke
+local lightLabel: TextLabel
+local lightFill: Frame
+local goldScale: UIScale
 
 local arrowCard: Frame
 local arrowName: TextLabel
@@ -95,6 +107,9 @@ local gainGold = 0
 local gainMats = 0
 local gainMatName = ""
 local gainUntil = 0
+local countFrom, countTo, countAt = -1, -1, 0 -- 화면의 골드가 세어 오르는 처음과 끝, 시작한 때
+local jumpedAt = -math.huge -- 골드 글자가 마지막으로 튄 때
+local wornOut: boolean? = nil -- 조금 전에 활시위가 다 닳아 있었는가
 local shownGold = -1 -- 지금 화면에 적힌 골드
 local shownStorm = false -- 지금 화면이 폭풍 중으로 그려져 있는가
 local shownZone = 0 -- 지금 서 있는 성의 자리(없으면 0)
@@ -200,17 +215,49 @@ function Hud.gain(gold: number, matName: string, mats: number)
 end
 
 -- 큰 글씨 알림(새 화살을 얻었을 때 등).
-function Hud.banner(title: string, sub: string, color: Color3?)
-	bannerTitle.Text = title
-	bannerTitle.TextColor3 = color or Theme.Ui.accent
-	bannerSub.Text = sub
-	bannerTitle.TextTransparency = 0
-	bannerTitle.TextStrokeTransparency = 0.2
-	bannerSub.TextTransparency = 0
-	bannerSub.TextStrokeTransparency = 0.4
-	local info = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 2.4)
-	TweenService:Create(bannerTitle, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-	TweenService:Create(bannerSub, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+-- rank 는 Banner 의 차례. 큰 소식이 작은 소식에 덮이지 않는다.
+function Hud.banner(title: string, sub: string, color: Color3?, rank: number?)
+	Banner.show(title, sub, color or Theme.Ui.accent, rank or Banner.PRIZE)
+end
+
+-- 강화를 샀을 때 글자가 떠오르는 자리: 화살 카드의 강화 단추 위.
+function Hud.buyPopAt(): UDim2
+	if panelOpen then
+		return UDim2.new(0.5, 0, 0, 64)
+	end
+	return UDim2.new(0.5, arrowCard.Size.X.Offset / 2 - 84, 1, -CARD_HEIGHT - 14)
+end
+
+-- 가진 골드를 적는다. 늘면 세어 오르고, 한꺼번에 많이 늘면 한 번 튄다. 줄면 바로 적는다.
+local function showGold(gold: number)
+	if gold == countTo then
+		return
+	end
+	local now = os.clock()
+	if countTo < 0 or gold < countTo then
+		countFrom = gold
+	else
+		countFrom += (countTo - countFrom) * math.clamp((now - countAt) / COUNT_SECONDS, 0, 1)
+		if gold - countTo > countTo * 0.05 and now - jumpedAt > 1 and not ClientState.reduced() then
+			jumpedAt = now
+			goldScale.Scale = 1.15
+			TweenService:Create(goldScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		end
+	end
+	countTo = gold
+	countAt = now
+end
+
+local function stepGold()
+	if countTo < 0 then
+		return
+	end
+	local t = (os.clock() - countAt) / COUNT_SECONDS
+	local value = if t >= 1 then countTo else math.floor(countFrom + (countTo - countFrom) * t)
+	local text = Formulas.formatNumber(value)
+	if goldLabel.Text ~= text then
+		goldLabel.Text = text
+	end
 end
 
 local function buildResources()
@@ -237,6 +284,9 @@ local function buildResources()
 		LayoutOrder = 2,
 		Parent = bar,
 	})
+
+	goldScale = Instance.new("UIScale")
+	goldScale.Parent = goldLabel
 
 	for tier = 1, DEEP do
 		local chip = Ui.frame({
@@ -307,7 +357,7 @@ local function buildTarget()
 		Name = "Target",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 66),
-		Size = UDim2.fromOffset(520, 78),
+		Size = UDim2.fromOffset(520, TARGET_HEIGHT),
 		BackgroundTransparency = 0.15,
 		Visible = false,
 		Parent = root,
@@ -348,10 +398,33 @@ local function buildTarget()
 	Ui.corner(targetFill, 8)
 	targetSub = Ui.label({
 		Name = "Sub",
-		Position = UDim2.fromOffset(14, 52),
+		Position = UDim2.fromOffset(14, 61),
 		Size = UDim2.new(1, -28, 0, 22),
-		TextSize = 15,
+		TextSize = 16,
 		TextColor3 = Theme.Ui.textDim,
+		Parent = targetFrame,
+	})
+	-- 둘째 막대: 다음 화살이 반드시 나오는 때까지 얼마나 왔는가.
+	pityTrack = Ui.frame({
+		Name = "PityTrack",
+		Position = UDim2.fromOffset(14, 53),
+		Size = UDim2.new(1, -28, 0, 6),
+		BackgroundColor3 = Theme.Ui.panelLight,
+		Visible = false,
+		Parent = targetFrame,
+	})
+	Ui.corner(pityTrack, 3)
+	pityFill = Ui.frame({ Name = "Pity", Size = UDim2.fromScale(0, 1), Parent = pityTrack })
+	Ui.corner(pityFill, 3)
+	rainLabel = Ui.label({
+		Name = "Rain",
+		Position = UDim2.fromOffset(14, 6),
+		Size = UDim2.fromOffset(130, 24),
+		Font = Ui.FONT_BOLD,
+		TextSize = 14,
+		TextColor3 = Theme.Gold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Visible = false,
 		Parent = targetFrame,
 	})
 end
@@ -367,6 +440,8 @@ local function buildStorm()
 		Parent = root,
 	})
 	Ui.corner(stormFrame, 8)
+	stormEdge = Ui.stroke(stormFrame, Theme.Ui.crit, 3)
+	stormEdge.Transparency = 1
 	stormFill = Ui.frame({
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
@@ -435,6 +510,26 @@ local function buildArrowCard()
 		Parent = card,
 	})
 	Ui.corner(skinButton, 8)
+	-- 다음 빛까지 얼마나 왔는가.
+	lightLabel = Ui.label({
+		Name = "NextLight",
+		Position = UDim2.fromOffset(16, 80),
+		Size = UDim2.new(1, -32, 0, 15),
+		TextSize = 13,
+		TextColor3 = Theme.Ui.textDim,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = card,
+	})
+	local lightTrack = Ui.frame({
+		Name = "LightTrack",
+		Position = UDim2.fromOffset(14, 96),
+		Size = UDim2.new(1, -28, 0, 4),
+		BackgroundColor3 = Theme.Ui.panelLight,
+		Parent = card,
+	})
+	Ui.corner(lightTrack, 2)
+	lightFill = Ui.frame({ Name = "Fill", Size = UDim2.fromScale(0, 1), Parent = lightTrack })
+	Ui.corner(lightFill, 2)
 
 	upgradeButton.Activated:Connect(function()
 		Sfx.play("click")
@@ -535,6 +630,7 @@ local function buildSideButtons()
 		autoButton.TextColor3 = if on then Color3.fromRGB(30, 24, 10) else Theme.Ui.text
 		if idle then
 			Hud.toast("한동안 조작이 없어 쏘기를 멈췄습니다", Theme.Ui.textDim)
+			return -- 저절로 멈춘 것은 사람이 고른 설정이 아니다. 저장해 둔 설정은 그대로 둔다
 		end
 		Net.Action:FireServer("Auto", on)
 	end)
@@ -620,6 +716,7 @@ local function buildOverlays()
 		TextStrokeTransparency = 1,
 		Parent = root,
 	})
+	Banner.start(bannerTitle, bannerSub)
 
 	-- 스튜디오에서 시험할 때만 보이는 버튼들
 	-- 왼쪽에는 가진 것과 알림이 있으므로 오른쪽 가운데에 둔다.
@@ -682,10 +779,19 @@ local function placeHud()
 			button.Size = UDim2.fromOffset(150, 52)
 			button.Position = UDim2.new(1, -16, 0, 72 + (index - 1) * 58)
 		end
-		nextButton.Position = UDim2.new(0.5, 0, 0, 152)
-		nextButton.Size = UDim2.fromOffset(170, 48)
-		backButton.Position = UDim2.new(0.5, -93, 0, 152)
-		backButton.Size = UDim2.fromOffset(110, 48)
+		-- 손가락으로 누를 수 있게 실제 크기로 높이 46, 사이 12 픽셀이 넘게. 왼쪽의 알림과 겹치지 않게 모자라면 오른쪽으로 민다.
+		local drawn = root:FindFirstChildOfClass("UIScale")
+		local factor = if drawn then drawn.Scale else 1
+		local tall, apart = math.max(48, math.ceil(46 / factor)), math.ceil(12 / factor)
+		local top, left = 66 + TARGET_HEIGHT + 8, 16 + TOAST_WIDTH + 8
+		local shift = math.max(0, left - (gui.AbsoluteSize.X / factor / 2 - 85 - apart - 120))
+		nextButton.Position = UDim2.new(0.5, shift, 0, top)
+		nextButton.Size = UDim2.fromOffset(170, tall)
+		backButton.Position = UDim2.new(0.5, shift - 85 - apart, 0, top)
+		backButton.Size = UDim2.fromOffset(120, tall)
+		-- 큰 글씨는 그 아래에.
+		bannerTitle.Position = UDim2.new(0.5, 0, 0, top + tall + 40)
+		bannerSub.Position = UDim2.new(0.5, 0, 0, top + tall + 84)
 		toastList.Position = UDim2.fromOffset(16, 92)
 		targetFrame.Position = UDim2.new(0.5, 0, 0, 66)
 		arrowCard.Size = UDim2.fromOffset(430, CARD_HEIGHT)
@@ -718,10 +824,12 @@ local function placeHud()
 		buyAllButton.AnchorPoint = Vector2.new(1, 1)
 		buyAllButton.Size = UDim2.fromOffset(130, 46)
 		buyAllButton.Position = UDim2.new(0.5, -side, 1, -14)
-		nextButton.Position = UDim2.new(0.5, 0, 0, 96)
+		nextButton.Position = UDim2.new(0.5, 0, 0, 104)
 		nextButton.Size = UDim2.fromOffset(180, 36)
-		backButton.Position = UDim2.new(0.5, -98, 0, 96)
+		backButton.Position = UDim2.new(0.5, -98, 0, 104)
 		backButton.Size = UDim2.fromOffset(100, 36)
+		bannerTitle.Position = UDim2.fromScale(0.5, 0.3)
+		bannerSub.Position = UDim2.new(0.5, 0, 0.3, 50)
 		toastList.Position = UDim2.new(0, 16, LEFT_COLUMN_SCALE, 30)
 		targetFrame.Position = UDim2.new(0.5, 0, 0, 12)
 		arrowCard.Size = UDim2.fromOffset(RESOURCE_WIDTH, CARD_HEIGHT)
@@ -886,7 +994,8 @@ end
 local function refresh(state: Types.PublicState)
 	local profile = state.profile
 	shownGold = profile.gold
-	goldLabel.Text = Formulas.formatNumber(profile.gold)
+	showGold(profile.gold)
+	stepGold()
 	local show = matsToShow(profile)
 	for tier = 1, Config.TIERS do
 		matLabels[tier].Text = Formulas.formatNumber(profile.mats[tier])
@@ -930,6 +1039,34 @@ local function shine()
 	TweenService:Create(glow, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
 end
 
+-- 1초에 한 번 부드럽게 오가는 값(0~1). 움직임을 줄인 사람에게는 멈춰 있다.
+local function breathe(): number
+	return if ClientState.reduced() then 0.5 else 0.5 + 0.5 * math.sin(os.clock() * math.pi * 2)
+end
+
+-- 다음 빛까지: 지금 단계의 힘과 다음 단계의 힘 사이를 배수로 잰다.
+local function refreshLight()
+	local state = ClientState.get()
+	if not state then
+		return
+	end
+	local peak = state.profile.peak
+	local level = Formulas.lightLevel(peak)
+	local coming = if level < Config.LIGHT_MAX then Config.Light[level + 1] else nil
+	lightLabel.Visible = coming ~= nil
+	local track = lightFill.Parent :: Frame
+	track.Visible = coming ~= nil
+	if not coming then
+		return
+	end
+	local floor = math.max(Config.Light[level].need, 10)
+	local ratio = math.clamp(math.log(math.max(peak, floor) / floor) / math.log(coming.need / floor), 0, 1)
+	local color = Theme.light(level + 1).color
+	lightLabel.Text = string.format("다음 빛 %s %d%%", coming.name, math.floor(ratio * 100))
+	lightFill.Size = UDim2.fromScale(ratio, 1)
+	lightFill.BackgroundColor3 = if ratio >= 0.9 then color:Lerp(Color3.new(1, 1, 1), breathe() * 0.5) else color
+end
+
 -- 활시위가 닳은 정도와 환생 단추.
 local function refreshRebirth()
 	local state = ClientState.get()
@@ -946,6 +1083,15 @@ local function refreshRebirth()
 		local stars = Formulas.rebirthStars(Profile.bestOwned(profile), profile.record, profile.frag)
 		wearLabel.Text = withKey(string.format("환생 · 별 %d개", stars), "R")
 		wearLabel.TextColor3 = Theme.Gold
+	elseif worn >= 1 then
+		-- 시위는 다 닳았고 화살만 모자라다.
+		local need = Formulas.arrowDef(Config.Rebirth.tier).name
+		wearLabel.Text = Korean.object(need) .. " 얻으면 환생"
+		wearLabel.TextColor3 = Theme.Gold
+		wearFill.BackgroundColor3 = Theme.Gold
+		if wornOut == false then
+			Hud.toast(string.format("활시위가 다 닳았습니다. %s 얻으면 환생합니다", Korean.object(need)), Theme.Gold)
+		end
 	else
 		wearLabel.Text = string.format("활시위 %d%% 닳음", math.floor(worn * 100))
 		wearLabel.TextColor3 = Theme.Ui.textDim
@@ -953,6 +1099,8 @@ local function refreshRebirth()
 	if ready and couldRebirth == false then
 		shine()
 	end
+	wearFill.BackgroundTransparency = if worn >= 1 and not ready then 0.4 else 0
+	wornOut = worn >= 1
 	couldRebirth = ready
 end
 
@@ -989,6 +1137,8 @@ local function refreshStorm()
 		stormFill.BackgroundColor3 = Theme.Ui.accent
 		stormLabel.Text = string.format("폭풍 %d%%", math.floor(charge * 100))
 	end
+	-- 거의 찼으면 테두리가 밝아진다.
+	stormEdge.Transparency = if left <= 0 and charge >= 0.85 then 0.55 - 0.45 * math.clamp((charge - 0.85) / 0.15, 0, 1) else 1
 end
 
 -- 서 있는 성 구역의 목표 체력을 보여 준다.
@@ -1021,6 +1171,15 @@ local function refreshTarget()
 	targetFill.Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1)
 	targetFill.BackgroundColor3 = if golden and isBoss then Theme.Gold elseif isBoss then Theme.Ui.hpBoss else Theme.Ui.hpGate
 
+	pityTrack.Visible = false
+	local rainAt = if isBoss
+			and not golden
+			and stage >= Config.Rain.fromStage
+		then Rain.ratio(state.session.rain, Workspace:GetServerTimeNow())
+		else 0
+	rainLabel.Visible = rainAt > 0
+	rainLabel.Text = if rainAt >= 1 then "곧 조각 비!" else string.format("조각 비 %d%%", math.floor(rainAt * 100))
+
 	if not Formulas.canDamageStage(profile.equipped, stage) then
 		targetSub.Text = string.format("%s 이상이 있어야 피해를 줄 수 있습니다", Formulas.arrowDef(stage).name)
 		targetSub.TextColor3 = Theme.Ui.bad
@@ -1044,7 +1203,14 @@ local function refreshTarget()
 		local rewardName = if special.arrow > 0 then Formulas.arrowDef(special.arrow).name else skinName(special.skin) .. " 스킨"
 		local text = string.format("%s 확률 %s", rewardName, Formulas.formatPercent(special.chance))
 		if special.pity > 0 then
-			text ..= string.format(" · 앞으로 %d마리 안에는 반드시", math.max(1, special.pity - Rules.pityOf(profile, stage)))
+			local pity = Rules.pityOf(profile, stage)
+			text ..= string.format(" · 앞으로 %d마리 안에는 반드시", math.max(1, special.pity - pity))
+			local ratio = math.clamp(pity / special.pity, 0, 1)
+			local color = if special.arrow > 0 then Ui.arrowColor(special.arrow) else Theme.Ui.accent
+			color = color:Lerp(Color3.new(1, 1, 1), 0.3)
+			pityTrack.Visible = true
+			pityFill.Size = UDim2.fromScale(ratio, 1)
+			pityFill.BackgroundColor3 = if ratio >= 0.75 then color:Lerp(Color3.new(1, 1, 1), breathe() * 0.6) else color
 		end
 		targetSub.Text = text
 	elseif tail then
@@ -1149,6 +1315,7 @@ function Hud.start()
 
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt: number)
+		stepGold()
 		elapsed += dt
 		if elapsed >= TARGET_REFRESH then
 			elapsed = 0
@@ -1157,6 +1324,7 @@ function Hud.start()
 			refreshStorm()
 			refreshRebirth()
 			refreshTravel()
+			refreshLight()
 			-- 골드, 폭풍, 서 있는 성은 전체 상태가 오지 않아도 바뀐다.
 			local _, left = ClientState.storm()
 			local now = ClientState.get()

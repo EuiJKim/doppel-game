@@ -12,6 +12,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
+local Pace = require(Shared:WaitForChild("Pace"))
 local Profile = require(Shared:WaitForChild("Profile"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -19,6 +20,8 @@ local Types = require(Shared:WaitForChild("Types"))
 
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local Aura = require(script.Parent:WaitForChild("Aura"))
+local Banner = require(script.Parent:WaitForChild("Banner"))
+local BowPose = require(script.Parent:WaitForChild("BowPose"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local FireControl = require(script.Parent:WaitForChild("FireControl"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
@@ -27,12 +30,16 @@ local LootFx = require(script.Parent:WaitForChild("LootFx"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
 local RebirthPanel = require(script.Parent:WaitForChild("RebirthPanel"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local Spree = require(script.Parent:WaitForChild("Spree"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
+local StormFx = require(script.Parent:WaitForChild("StormFx"))
+local Trophy = require(script.Parent:WaitForChild("Trophy"))
 
 local Main = {}
 
 local BLOCKED_TOAST_SECONDS = 4 -- "튕김" 안내를 다시 띄우기까지의 간격
 local GOLDEN_TOAST_SECONDS = 4 -- 황금 보스 소식을 다시 띄우기까지의 간격
+local ARRIVED = 12 -- 시작하는 자리에서 이 안이면 그 성 앞에 온 것이다(스터드)
 local MAX_WAIT = 1.5 -- 화살이 닿기를 기다리는 한도(초)
 local lastBlockedToast = -100
 local lastGoldenToast = -100
@@ -79,11 +86,11 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 		return
 	end
 
-	ArrowFx.showHit(point, result.damage, result.crit, false, skin)
+	ArrowFx.showHit(point, result.damage, result.crit, false, skin, result.finale)
 	if result.finale then
 		Sfx.play("finale")
 	else
-		Sfx.play(if result.crit then "crit" else "hit")
+		Sfx.hit(if state then state.profile.equipped else 1, result.crit)
 	end
 	if result.gold > 0 then
 		Hud.gain(result.gold, Formulas.arrowDef(stage).matName, 0)
@@ -91,13 +98,14 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 	if result.flag then
 		if result.kind == Rules.KIND_GATE then
 			Sfx.play("gateBreak")
-			Hud.banner(def.gateName .. " 돌파!", def.bossName .. " 등장", Theme.Ui.accent)
-		else
+			local faster = if state then Pace.gateText(state.profile) else nil
+			Hud.banner(def.gateName .. " 돌파!", faster or (def.bossName .. " 등장"), Theme.Ui.accent, Banner.GATE)
+		elseif not StageView.fallen(stage) then
 			Sfx.play("bossDown")
 		end
 	end
 	if news.stormBegan then
-		Sfx.play("stormStart")
+		StormFx.began()
 	end
 	local now = os.clock()
 	if (news.goldenCame or news.goldenFled) and now - lastGoldenToast < GOLDEN_TOAST_SECONDS then
@@ -141,9 +149,11 @@ local function onHit(result: Types.ShotResult)
 end
 
 -- 환생 연출: 쏘기와 글자를 치우고 StageView 에 맡긴다. 끝나거나 건너뛰면 별을 쓰는 창을 연다.
-local function playRebirth(state: Types.PublicState, top: number, stars: number)
-	FireControl.setPaused(true)
-	Hud.setHidden(true)
+-- 소식은 서버가 나를 옮긴 것보다 먼저 보일 수 있으므로, 몸이 새 판의 성 앞에 온 뒤에 시작한다.
+local REBIRTH_WAIT = 1 -- 그래도 오지 않으면 이만큼만 기다린다(초)
+local rebirthAt: { untilTime: number, x: number, z: number, run: () -> () }? = nil
+
+local function startRebirth(state: Types.PublicState, top: number, stars: number)
 	RebirthPanel.showTitle(state.profile.rebirths, stars)
 	StageView.rebirth(function()
 		RebirthPanel.hideTitle()
@@ -153,6 +163,41 @@ local function playRebirth(state: Types.PublicState, top: number, stars: number)
 			RebirthPanel.open()
 		end
 	end, top)
+end
+
+local function playRebirth(state: Types.PublicState, top: number, stars: number)
+	FireControl.setPaused(true)
+	Hud.setHidden(true)
+	local x, z = Layout.startPoint(Profile.bestOwned(state.profile))
+	rebirthAt = {
+		untilTime = os.clock() + REBIRTH_WAIT,
+		x = x,
+		z = z,
+		run = function()
+			startRebirth(state, top, stars)
+		end,
+	}
+end
+
+-- 새 화살과 빛의 단계가 함께 오르면 빛을 조금 미룬다. 큰 순간이 둘이 된다.
+local LIGHT_WAIT = 1.6
+local lightTurn = 0
+local lightWaits = 0 -- 미뤄 둔 빛이 오를 때
+local function raiseLight(level: number, wait: number)
+	lightTurn += 1
+	local mine = lightTurn
+	local function run()
+		if mine == lightTurn then
+			Aura.levelUp(level)
+			Hud.banner(Config.Light[level].name, string.format("빛의 단계 %d", level), Theme.Ui.accent, Banner.LIGHT)
+		end
+	end
+	if wait > 0 then
+		lightWaits = os.clock() + wait
+		task.delay(wait, run)
+	else
+		run()
+	end
 end
 
 -- 서버가 보낸 상태 전체를 받아들인다.
@@ -166,12 +211,19 @@ local function onSync(state: Types.PublicState)
 
 	local level = Formulas.lightLevel(state.profile.peak)
 	if before and level > Formulas.lightLevel(before.profile.peak) then
-		Aura.levelUp(level)
-		Hud.banner(Config.Light[level].name, string.format("빛의 단계 %d", level), Theme.Ui.accent)
-	else
+		raiseLight(level, if Profile.bestOwned(state.profile) > Profile.bestOwned(before.profile) then LIGHT_WAIT else 0)
+	elseif os.clock() >= lightWaits then
 		Aura.set(level)
 	end
+	if before then
+		Spree.check(before.profile, state.profile)
+	end
 	if before and state.profile.rebirths > before.profile.rebirths then
+		lightTurn += 1 -- 미뤄 둔 빛은 버린다. 단계만 맞춘다
+		lightWaits = 0
+		Aura.set(level)
+		Banner.clear()
+		Trophy.clear()
 		playRebirth(state, Profile.bestOwned(before.profile), state.profile.stars - before.profile.stars)
 	end
 end
@@ -190,11 +242,28 @@ local function followStart()
 		return
 	end
 	seenStarts = starts
-	local focus = Vector3.new(root.Position.X, Layout.CAMERA_FOCUS, root.Position.Z)
-	local stage = Layout.zoneOf(root.Position.X, root.Position.Z) or 1
-	local pitch = Layout.startPitch(stage)
-	local look = Vector3.new(0, math.sin(pitch), -math.cos(pitch))
-	camera.CFrame = CFrame.lookAt(focus - look * Layout.CAMERA_ZOOM, focus)
+	camera.CFrame = Layout.startView(root.Position)
+end
+
+-- 몸이 새 판의 성 앞에 왔으면 카메라를 그 뒤에 세우고 환생 연출을 시작한다.
+local function stepRebirth()
+	local waiting = rebirthAt
+	if not waiting then
+		return
+	end
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local here = if root and root:IsA("BasePart") then root.Position else nil
+	local arrived = here ~= nil and math.abs(here.X - waiting.x) < ARRIVED and math.abs(here.Z - waiting.z) < ARRIVED
+	if not arrived and os.clock() < waiting.untilTime then
+		return
+	end
+	rebirthAt = nil
+	local camera = Workspace.CurrentCamera
+	if here and camera then
+		camera.CFrame = Layout.startView(here)
+	end
+	waiting.run()
 end
 
 function Main.start()
@@ -208,6 +277,8 @@ function Main.start()
 	StageView.start()
 	ArrowFx.start()
 	Aura.start()
+	StormFx.start()
+	BowPose.start()
 	FireControl.start()
 	FireControl.bindButton(Hud.fireButton())
 
@@ -233,6 +304,7 @@ function Main.start()
 		drain()
 		LootFx.flush(false)
 		followStart()
+		stepRebirth()
 	end)
 	Net.Notice.OnClientEvent:Connect(function(text: string)
 		Hud.toast(text, Theme.Ui.accent)
