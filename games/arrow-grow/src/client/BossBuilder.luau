@@ -11,12 +11,14 @@ local Layout = require(Shared:WaitForChild("Layout"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
 local BossCast = require(script.Parent:WaitForChild("BossCast"))
+local BossGarb = require(script.Parent:WaitForChild("BossGarb"))
 
 local BossBuilder = {}
 
 -- 조각 하나: 이름, 가운데 위치(x, y, z), 크기(x, y, z), 색 종류.
 -- 색 종류: "body" 몸, "accent" 장식, "dark" 어두운 부분, "eye" 빛나는 부분, "hot" 빛나는 장식, "steel" 쇠,
 --          "red" 붉은 천, "gold" 금, "white" 흰색, "ink" 검은색, "pale" 몸보다 밝은 색(나무 단면)
+-- 깊은 성의 차림(BossGarb)만 쓰는 색: "shine" 재질의 밝은 색, "glow" 재질의 빛, "tint1"~"tint6" 무지개 색
 -- shape: "ball" 공(크기는 x값을 지름으로 쓴다), "egg" 늘어나는 둥근 모양, "rodX"/"rodY"/"rodZ" 그 방향으로 누운 원기둥
 type Spec = BossCast.Spec
 
@@ -255,7 +257,18 @@ local ARMOR_COLORS = {
 local GOLD, GOLD_LIGHT, GOLD_DARK = rgb(255, 200, 44), rgb(255, 236, 140), rgb(206, 142, 24)
 
 local function paint(part: Part, kind: string, look: Theme.StageLook, golden: boolean, finish: Theme.Finish?)
-	if kind == "eye" or kind == "hot" then
+	local tint = tonumber(string.match(kind, "^tint(%d)$"))
+	if tint or kind == "shine" or kind == "glow" then
+		local color = if tint
+			then Theme.Rainbow[tint]
+			elseif finish then (if kind == "glow" then finish.glow else finish.light)
+			else look.accent
+		part.Color = if golden then (if kind == "glow" then rgb(255, 255, 232) else GOLD_LIGHT) else color
+		part.Material = if golden
+			then Enum.Material.Foil
+			elseif kind == "glow" or not finish then Enum.Material.Neon
+			else finish.lightMaterial
+	elseif kind == "eye" or kind == "hot" then
 		part.Color = if golden then rgb(255, 255, 232) elseif kind == "eye" then look.eye else look.accent
 		part.Material = Enum.Material.Neon
 	elseif golden then
@@ -390,10 +403,18 @@ function BossBuilder.build(number: number, golden: boolean?): (Model, Part, Rig)
 	join(root, CFrame.identity, 0, false)
 	model.PrimaryPart = root
 
+	-- 깊은 성에서는 재질마다 몸집과 차림이 다르다.
+	local _, kind = Formulas.look(number)
+	local garb = BossGarb.All[kind]
+	local wide, tall = (if garb then garb.wide else 1) * height, (if garb then garb.tall else 1) * height
+	rig.orbitY = rig.orbitY / height * tall
+
 	local function add(spec: Spec)
 		local part = newPart(spec.n)
-		local stand = form(part, spec.shape, Vector3.new(spec.s[1], spec.s[2], spec.s[3]) * height)
-		local cf = CFrame.new(spec.p[1] * height, spec.p[2] * height, spec.p[3] * height)
+		-- 기운 조각은 늘이면 이음새가 벌어지므로 옆과 키를 섞은 만큼만 키운다.
+		local up = if spec.r then (wide + tall) / 2 else tall
+		local stand = form(part, spec.shape, Vector3.new(spec.s[1] * wide, spec.s[2] * up, spec.s[3] * wide))
+		local cf = CFrame.new(spec.p[1] * wide, spec.p[2] * tall, spec.p[3] * wide)
 		if spec.r then
 			cf *= CFrame.fromOrientation(math.rad(spec.r[1]), math.rad(spec.r[2]), math.rad(spec.r[3]))
 		end
@@ -402,7 +423,20 @@ function BossBuilder.build(number: number, golden: boolean?): (Model, Part, Rig)
 	end
 
 	for _, spec in WHOLE[stage] or BossCast.Whole[stage] do
-		add(spec)
+		if not garb or not BossGarb.drops(stage, spec.n) then
+			add(spec)
+		end
+	end
+	if garb then
+		for _, spec in BossGarb.head(kind, stage) do
+			add(spec)
+		end
+		-- 날개와 뿔은 몸집을 곱하지 않는다. 마른 보스도 날개는 넓다.
+		wide, tall = height, height
+		for _, spec in garb.specs do
+			add(spec)
+		end
+		wide, tall = garb.wide * height, garb.tall * height
 	end
 
 	local places = ARMOR_OF[stage] or BossCast.Armor[stage]
@@ -410,10 +444,10 @@ function BossBuilder.build(number: number, golden: boolean?): (Model, Part, Rig)
 		local place = places[(index + 1) // 2]
 		local side = if index % 2 == 1 then -1 else 1
 		local plate = newPart("Armor")
-		plate.Size = Vector3.new(place[4], place[5], place[6]) * height
+		plate.Size = Vector3.new(place[4] * wide, place[5] * tall, place[6] * wide)
 		plate.Color = if gold then GOLD_LIGHT elseif finish then finish.light:Lerp(look.wall, 0.35) else ARMOR_COLORS[stage]
 		plate.Material = if gold then Enum.Material.Foil elseif finish then look.bodyMaterial else Enum.Material.Metal
-		join(plate, CFrame.new(side * place[1] * height, place[2] * height, place[3] * height), 0, false)
+		join(plate, CFrame.new(side * place[1] * wide, place[2] * tall, place[3] * wide), 0, false)
 		rig.armor[index] = plate
 		rig.plates = index
 	end

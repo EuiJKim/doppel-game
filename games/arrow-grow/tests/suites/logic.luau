@@ -299,6 +299,7 @@ test("화살 한 발: 튕김, 성문, 보스", function(t)
 	t.eq(session.bossHp[1], 360, "처음 보스 체력")
 	t.eq(session.charge, 0.5, "폭풍 게이지는 절반 찬 채로 시작")
 	t.eq(session.stormEnd, 0, "폭풍은 아직")
+	profile.kills[1] = 1 -- 처음 온 사람의 선물(첫 폭풍, 깔린 첫 보스)은 audit2 에서 본다. 여기서는 보통 한 발을 센다
 	session = plainSession(m, profile)
 
 	-- 나무 화살로 2번 성문: 튕긴다
@@ -376,7 +377,7 @@ test("화살 한 발: 튕김, 성문, 보스", function(t)
 	t.eq(profile.gold, 40, "성문 20 + 보스 20")
 	t.eq(kill.totalGold, 40, "결과에 적힌 골드 = 받은 골드")
 	t.eq(profile.mats[1], 2, "재료가 더해짐")
-	t.eq(profile.kills[1], 1, "잡은 수")
+	t.eq(profile.kills[1], 2, "잡은 수(앞서 한 마리를 잡아 둔 사람)")
 	t.eq(profile.pity[1], 1, "천장 기록")
 	t.eq(profile.owned[2], false, "강철 화살 아직 없음")
 end)
@@ -620,6 +621,7 @@ test("드롭: 확률, 천장, 이미 가진 뒤", function(t)
 
 	-- 확률로 얻는다(주사위 0.2 < 0.25)
 	local profile = Profile.new()
+	profile.kills[1] = 1 -- 생애 첫 보스는 꼭 주므로(audit2) 둘째 보스부터 센다
 	local loot = Rules.rollLoot(profile, 1, dice({ 0, 0.2 }))
 	t.eq(loot.mats, 1, "재료 최소")
 	t.eq(loot.arrow, 2, "강철 화살 획득")
@@ -636,6 +638,7 @@ test("드롭: 확률, 천장, 이미 가진 뒤", function(t)
 
 	-- 천장: 운이 계속 없어도 8번째에는 반드시
 	local unlucky = Profile.new()
+	unlucky.kills[1] = 1
 	for kill = 1, 7 do
 		local l = Rules.rollLoot(unlucky, 1, dice({ 0.5, 0.99 }))
 		t.eq(l.arrow, 0, kill .. "번째는 실패")
@@ -655,7 +658,7 @@ test("드롭: 확률, 천장, 이미 가진 뒤", function(t)
 
 	-- 5번 보스는 기차가 먼저이고, 기차를 가진 뒤에야 불씨 꼬리를 굴린다
 	local king = Profile.new()
-	t.eq(Rules.specialDrop(king, 5), { arrow = 6, skin = "", chance = 0.035, pity = 35 }, "먼저 기차")
+	t.eq(Rules.specialDrop(king, 5), { arrow = 6, skin = "", chance = 0.035, pity = 18 }, "먼저 기차")
 	local train = Rules.rollLoot(king, 5, dice({ 0.5, 0.0 }))
 	t.eq(train.arrow, 6, "기차 획득")
 	t.eq(train.skin, "", "꼬리는 아직 굴리지 않는다")

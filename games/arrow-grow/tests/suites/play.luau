@@ -101,10 +101,17 @@ test("접속하면 맵, 활, 화면이 준비된다", function(t)
 	t.eq(sim.server.dm:GetService("Workspace"):FindFirstChild("ArrowTargets"), nil, "문짝과 보스는 서버에 만들지 않는다")
 end)
 
+-- 첫 보스를 이미 잡아 본 사람으로 바꾼다. 처음 온 사람의 선물(첫 명중 폭풍, 깔린 보스)은 audit2 에서 따로 본다.
+local function notFirst(entry)
+	entry.profile.kills[1] = 1
+	entry.session.greeted = 1
+end
+
 test("누르고 있으면 공격 속도대로 화살이 나가고 성문이 깎인다", function(t)
 	local sim, client = start(t)
 	local Layout = layoutOf(client)
 	local entry = entryOf(sim, client)
+	notFirst(entry)
 	faceStage(client, 1)
 	sim:run(0.3)
 	t.eq(client:find(HUD .. "Target").Visible, true, "성 앞에 서면 목표 체력이 보인다")
@@ -181,8 +188,8 @@ test("성문을 부수면 보스가 나오고, 보스는 잡히면 바로 다시
 	faceStage(client, 1)
 	sim:run(0.2)
 	t.eq(client:text(HUD .. "Target.Title"), "1. 통나무 대장", "목표 이름이 보스로")
-	t.ok(string.find(client:text(HUD .. "Target.Sub"), "강철 화살 확률 25%", 1, true), "드롭 확률 안내")
-	t.ok(string.find(client:text(HUD .. "Target.Sub"), "앞으로 8마리 안에는 반드시", 1, true), "천장 안내")
+	-- 처음 온 사람의 첫 보스는 꼭 준다(그 전에는 25%, 8마리였다)
+	t.eq(client:text(HUD .. "Target.Sub"), "첫 보스가 꼭 강철 화살을 줍니다!", "드롭 안내가 참말이다")
 	local firstBoss = targets:FindFirstChild("Boss1")
 
 	t.ok(
@@ -195,14 +202,15 @@ test("성문을 부수면 보스가 나오고, 보스는 잡히면 바로 다시
 	t.ok(profile.gold >= Config.Stages[1].gold, "골드를 받는다")
 	t.ok(profile.mats[1] >= 1, "재료를 받는다")
 	t.ok((client.world.stats.received.Loot or 0) >= 1, "전리품 소식이 온다")
+	t.ok(client:find(HUD .. "Gain").Visible, "얻은 것을 보여 준다")
+	t.ok(string.find(client:text(HUD .. "Gain"), "나무 조각 +", 1, true), "얻은 재료 글자")
+	sim:run(6) -- 첫 보스가 꼭 새 화살을 주므로 성이 무너지고, 새 보스는 그 뒤에 선다
 	local hp, maxHp = ClientState.target(1)
 	t.ok(hp > 0 and hp <= maxHp, "보스가 바로 다시 나와 있다(체력이 다시 찼다)")
 	t.ok(entry.session.bossHp[1] > 0, "서버의 보스 체력도 다시 찼다")
 	local newBoss = targets:FindFirstChild("Boss1")
 	t.ok(newBoss and newBoss ~= firstBoss, "새 보스 모형이 선다")
 	t.eq(countChildren(targets, "Boss1"), 1, "보스 모형은 하나만")
-	t.ok(client:find(HUD .. "Gain").Visible, "얻은 것을 보여 준다")
-	t.ok(string.find(client:text(HUD .. "Gain"), "나무 조각 +", 1, true), "얻은 재료 글자")
 
 	-- 계속 잡으면 늦어도 천장(8마리)에서 강철 화살이 나온다
 	t.ok(
@@ -278,6 +286,7 @@ test("서버는 너무 빠른 화살과 잘못된 요청을 버린다", function
 	local Layout = layoutOf(client)
 	local Net = client:require("ReplicatedStorage.Shared.Net")
 	local entry = entryOf(sim, client)
+	notFirst(entry)
 	client:moveTo(Layout.stageX(1), 0)
 	sim:run(0.2)
 	local x, y, z = Layout.targetCenter(1, false)
@@ -381,7 +390,7 @@ test("강화 창과 스킨 창", function(t)
 	t.eq(client:text(list .. "Arrow1.Cost"), "나무 조각 0/2", "강화 비용")
 	t.eq(client:text(list .. "Arrow1.Secondary"), "장착 중", "든 화살 표시")
 	t.eq(client:text(list .. "Arrow2.Title"), "강철 화살 (아직 없음)", "없는 화살")
-	t.eq(client:text(list .. "Arrow2.Info"), "1번 성의 통나무 대장이 25% 확률로 떨어뜨립니다", "얻는 곳 안내")
+	t.eq(client:text(list .. "Arrow2.Info"), "1번 성의 통나무 대장이 처음에는 꼭 떨어뜨립니다", "얻는 곳 안내")
 	t.eq(client:find(list .. "Arrow2.Primary").Visible, false, "없는 화살은 강화 버튼이 없다")
 	t.eq(client:text(list .. "Speed.Title"), "공격 속도 Lv 0/24", "공격 속도")
 	t.eq(client:text(list .. "Speed.Info"), "1초에 2.00발 → 2.25발", "공격 속도 효과")
@@ -520,7 +529,7 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 	local goals = {}
 	for stage = 1, Config.TIERS do
 		if stage < Config.TIERS then
-			table.insert(goals, { stage = stage, arrow = stage + 1, skin = "", pity = Config.Stages[stage].pity })
+			table.insert(goals, { stage = stage, arrow = stage + 1, skin = "", pity = if stage == 1 then 1 else Config.Stages[stage].pity }) -- 첫 보스는 꼭 준다
 		end
 		for _, def in Config.BossSkins do
 			if def.stage == stage then
@@ -944,8 +953,8 @@ test("조작 장치가 바뀌면 발사 버튼, 안내 글, 화면 배치가 따
 	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화", "터치: 단축키를 적지 않는다")
 	t.eq(resources.AnchorPoint, R.Vector2.new(0, 0), "터치: 가진 것은 왼쪽 위")
 	t.eq(resources.Position, R.UDim2.fromOffset(16, 8), "터치: 가진 것은 왼쪽 위")
-	t.eq(target.Position.Y, R.UDim.new(0, 58), "터치: 목표 체력은 가진 것 아래 줄")
-	t.ok(toasts.Position.Y.Offset > 58 + target.Size.Y.Offset, "터치: 알림은 그 아래")
+	t.eq(target.Position.Y, R.UDim.new(0, 2), "터치: 목표 체력은 맨 위의 얇은 띠(보스를 가리지 않는다)")
+	t.ok(toasts.Position.Y.Offset > 2 + target.Size.Y.Offset, "터치: 알림은 그 아래")
 	t.eq(card.Size.X.Offset, 430, "터치: 화살 카드는 좁게(조작할 자리를 남긴다)")
 
 	-- 게임패드로 바뀐다
@@ -1112,6 +1121,7 @@ test("두 사람: 진행은 따로이고, 서로의 화살은 보인다", functi
 		end, 120),
 		"첫째 사람이 성문을 부수고 보스를 잡는다"
 	)
+	sim:run(6) -- 첫 보스가 꼭 새 화살을 주므로 성이 무너졌다가 다시 선다
 
 	t.eq(bobEntry.session.gateHp[1], 300, "둘째 사람의 성문은 그대로다")
 	t.eq(bobEntry.profile.gates[1], false, "둘째 사람의 진행은 그대로다")
@@ -1485,6 +1495,8 @@ test("화면 요소가 서로, 그리고 로블록스 기본 화면과 겹치지
 		local strong = makeStrong(sim, client, 6)
 		strong.profile.gold, strong.profile.best = 1e6, 6
 		strong.profile.rebirths, strong.profile.codex.rare[1] = 1, 1 -- 도감과 오늘의 일 단추까지
+		-- 환생한 사람의 안내 글은 막혔을 때만 나온다
+		strong.profile.wear, strong.profile.enh[6], strong.profile.speedLv = 1e9, 0, 0
 		resync(sim, strong)
 		faceStage(client, 3)
 		serverModule(sim, "GiantService").summon() -- 거인의 단추까지 떠 있는 때

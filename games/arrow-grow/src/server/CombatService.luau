@@ -22,6 +22,7 @@ local CombatService = {}
 
 local AIM_LIMIT = 100000 -- 이보다 먼 좌표는 잘못된 값으로 본다
 local AIM_UPDATE_SECONDS = 0.2 -- 다른 사람에게 보이는 조준점을 고치는 간격
+local PAIR_SECONDS = 0.5 -- 함께 쏘는 사람을 다시 찾는 간격
 local FIRING_TIMEOUT = 0.6 -- 이 시간 동안 화살이 없으면 "쏘는 중" 표시를 끈다(느리게 쏘는 사람은 더 길게)
 local FIRING_SHOTS = 1.6 -- 화살 간격의 이 배수만큼은 기다려 준다(통신이 고르지 않아도 표시가 깜박이지 않게)
 local EYE_HEIGHT = 1.5 -- 화살이 나가는 높이(몸 가운데 기준)
@@ -41,6 +42,44 @@ local function validAim(aim: any): boolean
 		return false
 	end
 	return math.abs(x) < AIM_LIMIT and math.abs(y) < AIM_LIMIT and math.abs(z) < AIM_LIMIT
+end
+
+-- 두 사람이 같은 곳에서 쏘고 있는가: 같은 섬이거나 같은 자리의 성 앞.
+local function beside(one: PlayerService.Entry, other: PlayerService.Entry): boolean
+	local a, b = one.session, other.session
+	return one ~= other
+		and one.firing
+		and other.firing
+		and a.place == b.place
+		and a.place ~= "giant"
+		and (a.place ~= "castle" or (a.at > 0 and a.at == b.at))
+end
+
+-- 함께 쏘는 사람의 폭풍은 빨리 찬다. 서로 이득이고, 혼자이면 아무것도 바뀌지 않는다.
+local function pairUp()
+	local all = PlayerService.all()
+	for player, entry in all do
+		local together = false
+		for _, other in all do
+			if beside(entry, other) then
+				together = true
+				break
+			end
+		end
+		if together ~= entry.session.together then
+			entry.session.together = together
+			player:SetAttribute("Together", together)
+		end
+	end
+end
+
+-- 성을 무너뜨렸다: 옆에서 쏘던 사람에게도 조각이 쏟아지고 폭풍이 조금 찬다.
+local function cheer(entry: PlayerService.Entry, stage: number, serverNow: number)
+	for player, other in PlayerService.all() do
+		if beside(entry, other) and Rules.cheer(other.session, serverNow) then
+			PlayerService.show(player, "CheerShow", stage)
+		end
+	end
 end
 
 -- 결과를 쏜 사람에게 보낸다.
@@ -63,6 +102,9 @@ local function deliver(player: Player, entry: PlayerService.Entry, result: Types
 		return
 	end
 	if loot then
+		if loot.arrow > 0 then
+			cheer(entry, loot.stage, Workspace:GetServerTimeNow())
+		end
 		Net.Loot:FireClient(player, loot)
 	end
 	if #done == 0 then
@@ -201,7 +243,12 @@ function CombatService.start()
 	Net.Shoot.OnServerEvent:Connect(onShoot)
 
 	-- 화살이 끊기면 "쏘는 중" 표시를, 시간이 다 되면 "폭풍" 표시를 끈다.
+	local pairAt = 0
 	RunService.Heartbeat:Connect(function()
+		if os.clock() >= pairAt then
+			pairAt = os.clock() + PAIR_SECONDS
+			pairUp()
+		end
 		local now = os.clock()
 		local serverNow = Workspace:GetServerTimeNow()
 		for player, entry in PlayerService.all() do

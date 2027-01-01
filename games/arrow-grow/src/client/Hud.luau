@@ -48,6 +48,7 @@ local TOAST_TEXT_SIZE = 17
 local LEFT_COLUMN_SCALE = 0.38 -- PC에서 알림이 시작하는 높이(화면 높이에 대한 비율). 채팅 창보다 아래다
 local RESOURCE_WIDTH = 560
 local RESOURCE_HEIGHT = 44
+local TOUCH_RESOURCES = 322 -- 휴대전화: 골드와 재료 둘
 local CARD_HEIGHT = 104
 local TARGET_HEIGHT = 86
 local COUNT_SECONDS = 0.25 -- 골드가 세어 오르는 시간
@@ -55,6 +56,10 @@ local STORM_HEIGHT = 20
 local MAX_MATS = 3 -- 한꺼번에 보여 주는 재료 종류 수
 local TARGET_REFRESH = 0.1
 local DEEP = Config.TIERS + 1 -- 10번을 넘긴 화살의 재료를 보여 주는 칸
+local STRIP_WIDTH, STRIP_HEIGHT = 220, 16 -- 휴대전화의 이름판: 보스를 가리지 않는 얇은 띠(픽셀)
+local STRIP_SUB = 3 -- 휴대전화에서 보스가 처음 나온 뒤 확률 글을 보이는 시간(초)
+local HUSH = 30 -- 환생한 뒤 이만큼은 글을 뺀다(초). 강화 창을 보는 동안은 세지 않는다
+local AUTO_AFTER = 20 -- 처음 온 사람이 이만큼 누르고 있었으면 "계속 쏘기"가 금빛이 된다(초)
 local GAIN_SECONDS = 2.5 -- 얻은 것을 한 줄로 모아 보여 주는 시간
 
 local gui: ScreenGui
@@ -76,6 +81,7 @@ local stormLabel: TextLabel
 local targetFrame: Frame
 local targetName: TextLabel
 local targetHp: TextLabel
+local targetTrack: Frame
 local targetFill: Frame
 local targetSub: TextLabel
 local pityTrack: Frame
@@ -116,6 +122,10 @@ local onRebirth: (() -> ())? = nil
 
 local panelOpen = false
 local toastOrder = 0
+local hushLeft = 0
+local heldSeconds = 0 -- 처음 온 사람이 쏘고 있은 시간
+local knowsAuto = false -- "계속 쏘기"를 한 번이라도 썼다
+local subStage, subUntil = 0, 0 -- 확률 글을 보인 성과 그 글을 거둘 때
 local gainGold = 0
 local gainMats = 0
 local gainMatName = ""
@@ -267,6 +277,9 @@ end
 -- 큰 글씨 알림(새 화살을 얻었을 때 등).
 -- rank 는 Banner 의 차례. 큰 소식이 작은 소식에 덮이지 않는다.
 function Hud.banner(title: string, sub: string, color: Color3?, rank: number?)
+	if Hud.hushLeft() > 0 and (rank or Banner.PRIZE) < Banner.GOLDEN then
+		return
+	end
 	Banner.show(title, sub, color or Theme.Ui.accent, rank or Banner.PRIZE)
 end
 
@@ -400,6 +413,7 @@ local function buildTarget()
 	-- 이름과 설명은 가운데에 둔다(작은 창에서는 로블록스 채팅 창이 이 막대의 왼쪽 끝을 가릴 수 있다).
 	targetName = Ui.label({
 		Name = "Title",
+		ZIndex = 2,
 		Position = UDim2.fromOffset(14, 6),
 		Size = UDim2.new(1, -28, 0, 24),
 		Font = Ui.FONT_BLACK,
@@ -423,6 +437,7 @@ local function buildTarget()
 		BackgroundColor3 = Theme.Ui.panelLight,
 		Parent = targetFrame,
 	})
+	targetTrack = track
 	Ui.corner(track, 8)
 	targetFill = Ui.frame({
 		Name = "Fill",
@@ -437,6 +452,7 @@ local function buildTarget()
 		Size = UDim2.new(1, -28, 0, 22),
 		TextSize = 16,
 		TextColor3 = Theme.Ui.textDim,
+		TextStrokeTransparency = 0.5,
 		Parent = targetFrame,
 	})
 	-- 둘째 막대: 다음 화살이 반드시 나오는 때까지 얼마나 왔는가.
@@ -667,8 +683,24 @@ local function buildSideButtons()
 			Hud.toast("한동안 조작이 없어 쏘기를 멈췄습니다", Theme.Ui.textDim)
 			return -- 저절로 멈춘 것은 사람이 고른 설정이 아니다. 저장해 둔 설정은 그대로 둔다
 		end
+		knowsAuto = true
 		Net.Action:FireServer("Auto", on)
 	end)
+end
+
+-- 처음 온 사람이 한참 누르고 있었으면 "계속 쏘기" 단추를 금빛으로 알려 준다. 한 번 써 보면 다시 안 한다.
+local function stepAuto(dt: number)
+	local state = ClientState.get()
+	if knowsAuto or not state or state.profile.rebirths > 0 or FireControl.auto() then
+		return
+	end
+	if FireControl.isFiring() then
+		heldSeconds += dt
+	end
+	if heldSeconds >= AUTO_AFTER then
+		autoButton.BackgroundColor3 = Theme.Gold
+		autoButton.TextColor3 = Color3.fromRGB(30, 24, 10)
+	end
 end
 
 function Hud.toggleAuto()
@@ -832,7 +864,7 @@ function Hud.cell(button: GuiObject, column: number, row: number)
 	button.Position = UDim2.new(1, -16 - (column - 1) * (wide + gap), 0, GRID_TOP + (row - 1) * (tall + gap))
 end
 
--- 휴대전화. 위에서부터: 가진 것, 목표 체력, 성을 옮기는 단추, 얻은 것 한 줄, 알림과 큰 글씨가 번갈아 쓰는 자리.
+-- 휴대전화. 맨 위에 가진 것과 얇은 목표 체력 띠가 나란히, 그 아래 왼쪽에 성을 옮기는 단추, 얻은 것 한 줄, 알림과 큰 글씨가 번갈아 쓰는 자리.
 -- 오른쪽 위는 단추 아홉 칸, 오른쪽 아래는 점프와 발사, 아래 가운데는 화살 카드와 폭풍 게이지와 안내 글이다.
 local function placeTouch()
 	local factor = factorOf()
@@ -847,16 +879,27 @@ local function placeTouch()
 
 	resourceBar.AnchorPoint = Vector2.new(0, 0)
 	resourceBar.Position = UDim2.fromOffset(16, GRID_TOP)
-	resourceBar.Size = UDim2.fromOffset(math.min(RESOURCE_WIDTH, room), RESOURCE_HEIGHT)
-	local targetTop = GRID_TOP + RESOURCE_HEIGHT + 6
-	local targetWidth = math.min(520, room)
-	local middle = math.min(width / 2, right - targetWidth / 2)
-	targetFrame.Size = UDim2.fromOffset(targetWidth, TARGET_HEIGHT)
-	targetFrame.Position = UDim2.fromOffset(middle, targetTop)
-	local travelTop = targetTop + TARGET_HEIGHT + 6
+	resourceBar.Size = UDim2.fromOffset(math.min(TOUCH_RESOURCES, room), RESOURCE_HEIGHT)
+	-- 이름판은 얇은 띠다. 체력 막대 위에 이름을 적는다. 설명은 그 아래에 잠깐만 뜬다.
+	local stripLeft = 16 + resourceBar.Size.X.Offset + 6
+	local stripWidth = math.max(60, math.min(math.ceil(STRIP_WIDTH / factor), right - stripLeft))
+	local stripHeight = math.ceil(STRIP_HEIGHT / factor)
+	targetFrame.Size = UDim2.fromOffset(stripWidth, stripHeight)
+	targetFrame.Position = UDim2.fromOffset(stripLeft + stripWidth / 2, 2)
+	targetName.Position = UDim2.fromOffset(4, 0)
+	targetName.Size = UDim2.new(1, -8, 1, 0)
+	targetName.TextSize = touchText()
+	targetHp.Visible = false
+	targetTrack.Position = UDim2.new()
+	targetTrack.Size = UDim2.fromScale(1, 1)
+	targetSub.Position = UDim2.fromOffset(0, stripHeight + 2)
+	targetSub.Size = UDim2.new(1, 0, 0, touchText() * 2 + 6)
+	targetSub.TextSize = touchText()
+	targetSub.TextWrapped = true
+	local travelTop = GRID_TOP + RESOURCE_HEIGHT + 6
 	local nextWide, backWide = math.max(170, math.ceil(84 / factor)), math.max(130, math.ceil(64 / factor))
 	local apart = math.ceil(12 / factor)
-	local from = math.max(16, middle - (nextWide + backWide + apart) / 2)
+	local from = 16
 	backButton.Position = UDim2.fromOffset(from + backWide, travelTop)
 	backButton.Size = UDim2.fromOffset(backWide, tall)
 	nextButton.Position = UDim2.fromOffset(from + backWide + apart + nextWide / 2, travelTop)
@@ -889,13 +932,14 @@ local function placeTouch()
 	toastList.Size = UDim2.fromOffset(math.min(TOAST_WIDTH, room), toastRoom)
 	local wide = math.min(700, room)
 	local size = math.min(1, wide / 700, toastRoom / 100)
+	local bannerTop = math.max(top, height - stormTop - STORM_HEIGHT - 10 - hintTall - 110 * size) -- 큰 글씨는 보스의 얼굴 아래에 뜬다
 	local x = math.min(width / 2, right - wide / 2)
 	Banner.size = size
 	bannerTitle.Size = UDim2.fromOffset(wide, 62 * size)
-	bannerTitle.Position = UDim2.fromOffset(x, top + 31 * size)
+	bannerTitle.Position = UDim2.fromOffset(x, bannerTop + 31 * size)
 	bannerSub.Size = UDim2.fromOffset(wide, 30 * size)
 	bannerSub.TextSize = math.floor(24 * size)
-	bannerSub.Position = UDim2.fromOffset(x, top + 79 * size)
+	bannerSub.Position = UDim2.fromOffset(x, bannerTop + 79 * size)
 end
 
 -- 조작 장치에 맞춰 화면 요소의 자리를 잡는다.
@@ -938,6 +982,17 @@ local function placeHud()
 		toastList.Position = UDim2.new(0, 16, LEFT_COLUMN_SCALE, 30)
 		targetFrame.Position = UDim2.new(0.5, 0, 0, 12)
 		targetFrame.Size = UDim2.fromOffset(520, TARGET_HEIGHT)
+		targetName.Position = UDim2.fromOffset(14, 6)
+		targetName.Size = UDim2.new(1, -28, 0, 24)
+		targetName.TextSize = 19
+		targetHp.Visible = true
+		targetTrack.Position = UDim2.fromOffset(14, 34)
+		targetTrack.Size = UDim2.new(1, -28, 0, 16)
+		targetSub.Position = UDim2.fromOffset(14, 61)
+		targetSub.Size = UDim2.new(1, -28, 0, 22)
+		targetSub.TextSize = 16
+		targetSub.TextWrapped = false
+		targetSub.Visible = true
 		resourceBar.Size = UDim2.fromOffset(RESOURCE_WIDTH, RESOURCE_HEIGHT)
 		arrowCard.Size = UDim2.fromOffset(RESOURCE_WIDTH, CARD_HEIGHT)
 		arrowCard.Position = UDim2.new(0.5, 0, 1, -14)
@@ -1046,6 +1101,10 @@ end
 
 -- 화면 아래에 띄우는 "지금 할 일" 한 줄.
 local function hintFor(profile: Types.Profile): string
+	if profile.rebirths > 0 then
+		-- 한 번 환생한 사람은 할 일을 안다. 막혔을 때만 알려 준다.
+		return if Rules.rebirthPays(profile) then "다음 화살까지 멉니다. 지금 환생하면 더 빨리 세집니다" else ""
+	end
 	if not profile.gates[1] then
 		local mode = InputMode.get()
 		if mode == "touch" then
@@ -1063,7 +1122,7 @@ local function hintFor(profile: Types.Profile): string
 	end
 
 	local best = Profile.bestOwned(profile)
-	if profile.rebirths == 0 and Rules.canRebirth(profile) then
+	if Rules.canRebirth(profile) then
 		return "환생하면 별을 받고 더 빨리 세집니다"
 	end
 	local broken = if best <= Config.TIERS then profile.gates[best] else profile.tierGate >= best
@@ -1117,7 +1176,8 @@ local function refresh(state: Types.PublicState)
 	local crystals = Rules.placeOpen(profile, "rock")
 	crystalChip.Visible = crystals
 	crystalLabel.Text = Formulas.formatNumber(profile.crystals)
-	local show = matsToShow(profile, if crystals then MAX_MATS - 1 else MAX_MATS)
+	local most = if InputMode.get() == "touch" then MAX_MATS - 1 else MAX_MATS
+	local show = matsToShow(profile, if crystals then most - 1 else most)
 	for tier = 1, Config.TIERS do
 		matLabels[tier].Text = Formulas.formatNumber(profile.mats[tier])
 		matChips[tier].Visible = show[tier] == true
@@ -1152,6 +1212,7 @@ local function refresh(state: Types.PublicState)
 	buyAllButton.Visible = affordable and not panelOpen
 	local here: Types.Place = FieldInfo.here()
 	hintLabel.Text = if here == "castle" then hintFor(profile) else FieldInfo.hint(here)
+	hintLabel.Visible = not panelOpen and hintLabel.Text ~= ""
 	studioTools.Visible = state.studio
 end
 
@@ -1285,6 +1346,7 @@ local function refreshStorm()
 		stormFill.Size = UDim2.fromScale(math.clamp(charge, 0, 1), 1)
 		stormFill.BackgroundColor3 = Theme.Ui.accent
 		stormLabel.Text = string.format("폭풍 %d%%", math.floor(charge * 100))
+			.. (if Players.LocalPlayer:GetAttribute("Together") == true then " · 함께 쏴서 더 빨리!" else "")
 	end
 	-- 거의 찼으면 테두리가 밝아진다.
 	stormEdge.Transparency = if left <= 0 and charge >= 0.85 then 0.55 - 0.45 * math.clamp((charge - 0.85) / 0.15, 0, 1) else 1
@@ -1302,6 +1364,8 @@ local function refreshTarget()
 	local slot = Layout.zoneOf(rootPart.Position.X, rootPart.Position.Z)
 	shownZone = slot or 0
 	local field = FieldInfo.view()
+	local touch = InputMode.get() == "touch"
+	targetSub.Visible = not touch or field ~= nil
 	if field and not panelOpen then
 		targetFrame.Visible = true
 		targetName.Text = field.title
@@ -1339,12 +1403,30 @@ local function refreshTarget()
 			and stage >= Config.Rain.fromStage
 		then Rain.ratio(state.session.rain, Workspace:GetServerTimeNow())
 		else 0
-	rainLabel.Visible = rainAt > 0
+	rainLabel.Visible = rainAt > 0 and not touch
+	local sure = isBoss and Rules.sureNext(profile, stage)
+	if touch then
+		-- 보스가 처음 나온 잠깐만 확률을 적는다. 꼭 알아야 하는 말은 띠 안에 짧게 적는다.
+		if isBoss and subStage ~= stage then
+			subStage, subUntil = stage, os.clock() + STRIP_SUB
+		elseif not isBoss then
+			subStage = 0
+		end
+		targetSub.Visible = isBoss and os.clock() < subUntil
+		if golden and isBoss then
+			targetName.Text = if goldenLeft > Config.Golden.seconds
+				then "황금 보스!"
+				else string.format("황금 보스! %d초", math.ceil(goldenLeft))
+		elseif sure then
+			targetName.Text = string.format("%d. %s · 꼭 준다!", stage, def.bossName)
+		end
+	end
 	rainLabel.Text = if rainAt >= 1 then "곧 조각 비!" else string.format("조각 비 %d%%", math.floor(rainAt * 100))
 
 	if not Formulas.canDamageStage(profile.equipped, stage) then
 		targetSub.Text = string.format("%s 이상이 있어야 피해를 줄 수 있습니다", Formulas.arrowDef(stage).name)
 		targetSub.TextColor3 = Theme.Ui.bad
+		targetSub.Visible = true
 		return
 	end
 	targetSub.TextColor3 = Theme.Ui.textDim
@@ -1366,13 +1448,24 @@ local function refreshTarget()
 	if special then
 		local rewardName = if special.arrow > 0 then Formulas.arrowDef(special.arrow).name else skinName(special.skin) .. " 스킨"
 		local text = string.format("%s 확률 %s", rewardName, Formulas.formatPercent(special.chance))
-		if special.pity > 0 then
+		if sure then
+			-- 못 얻은 횟수가 찼거나, 깊은 성에서 9분을 쏘았거나, 처음 온 사람의 첫 보스다.
+			text = string.format(
+				"%s 보스가 꼭 %s 줍니다!",
+				if Rules.isFirst(profile) then "첫" else "다음",
+				Korean.object(rewardName)
+			)
+			targetSub.TextColor3 = Theme.Gold
+			pityTrack.Visible = not touch
+			pityFill.Size = UDim2.fromScale(1, 1)
+			pityFill.BackgroundColor3 = Theme.Gold:Lerp(Color3.new(1, 1, 1), breathe() * 0.6)
+		elseif special.pity > 0 then
 			local pity = Rules.pityOf(profile, stage)
 			text ..= string.format(" · 앞으로 %d마리 안에는 반드시", math.max(1, special.pity - pity))
 			local ratio = math.clamp(pity / special.pity, 0, 1)
 			local color = if special.arrow > 0 then Ui.arrowColor(special.arrow) else Theme.Ui.accent
 			color = color:Lerp(Color3.new(1, 1, 1), 0.3)
-			pityTrack.Visible = true
+			pityTrack.Visible = not touch
 			pityFill.Size = UDim2.fromScale(ratio, 1)
 			pityFill.BackgroundColor3 = if ratio >= 0.75 then color:Lerp(Color3.new(1, 1, 1), breathe() * 0.6) else color
 		end
@@ -1397,7 +1490,7 @@ end
 -- 가진 골드는 강화 창 머리에 따로 나온다.
 function Hud.setPanelOpen(open: boolean)
 	panelOpen = open
-	hintLabel.Visible = not open
+	hintLabel.Visible = not open and hintLabel.Text ~= ""
 	resourceBar.Visible = not open
 	autoButton.Visible = not open
 	local state = ClientState.get()
@@ -1412,6 +1505,16 @@ end
 function Hud.setHidden(hidden: boolean)
 	root.Visible = not hidden
 	fireButton.Visible = not hidden and InputMode.get() == "touch"
+end
+
+-- 환생 연출이 끝났다: 30초 동안은 새 화살, 별난 화살, 황금 보스만 글로 알린다.
+function Hud.hush()
+	hushLeft = HUSH
+end
+
+-- 글을 빼는 동안 남은 시간. 성을 떠나 있으면 0이다(마차 길과 거인의 소식은 그대로 나온다).
+function Hud.hushLeft(): number
+	return if FieldInfo.here() == "castle" then math.max(0, hushLeft) else 0
 end
 
 function Hud.gui(): ScreenGui
@@ -1490,6 +1593,10 @@ function Hud.start()
 	RunService.Heartbeat:Connect(function(dt: number)
 		stepGold()
 		stepToasts(dt)
+		stepAuto(dt)
+		if hushLeft > 0 and root.Visible and not panelOpen then
+			hushLeft -= dt
+		end
 		elapsed += dt
 		if elapsed >= TARGET_REFRESH then
 			elapsed = 0

@@ -13,6 +13,7 @@ local Banner = {}
 Banner.ARROW = 5
 Banner.RARE = 4
 Banner.LIGHT = 3
+Banner.GOLDEN = 2.5 -- 황금 보스와 한 번뿐인 상. 환생한 뒤 30초 동안에도 나온다
 Banner.PRIZE = 2
 Banner.GATE = 1
 Banner.STORM = 0 -- 작은 글씨. 다른 글씨가 떠 있으면 나오지 않는다

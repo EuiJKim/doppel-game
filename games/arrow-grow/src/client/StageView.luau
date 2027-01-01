@@ -48,6 +48,8 @@ local SKY_CHECK = 0.5 -- 어느 성 앞인지 다시 보는 간격
 local SKY_SECONDS = 1.6 -- 하늘빛이 바뀌는 시간
 local BOSS_PIECES = 22 -- 보스가 쓰러질 때 튀는 조각 수
 local CRACK_STRIPS = 3
+local WEAK_RAYS = 7 -- 금 간 문의 갈래 수
+local WEAK_GLOW = Color3.fromRGB(255, 214, 120)
 local RUSH_LIFE = 2 -- 선 지 이 안에 쓰러졌으면 잇달아 잡는 중이다. 다음 보스는 걸어 나오지 않고 앞에 바로 선다
 local STUDS = 5 -- 쇠띠 하나에 박힌 징
 local DROP_SECONDS = 0.12 -- 그때 위에서 뛰어내리는 시간
@@ -66,6 +68,7 @@ type View = {
 	fallen: number, -- 무너진 뒤 비워 두는 남은 시간(초)
 	number: number, -- 그 자리에 선 성의 번호. 10번 자리에는 11번, 12번 ... 도 선다
 	door: Model?,
+	weak: boolean, -- 금이 간 채 선 문(환생한 뒤의 첫 성문)
 	cells: { Cell },
 	bands: { Part },
 	strips: { Part }, -- 떨어지기 직전의 칸에 붙는 금
@@ -169,6 +172,64 @@ local function doorPart(model: Model, name: string, size: Vector3, position: Vec
 	return part
 end
 
+local function nearestCell(view: View, point: Vector3): number
+	local best, bestGap = 1, math.huge
+	for n, cell in view.cells do
+		local gap = (cell.home.Position - point).Magnitude
+		if gap < bestGap then
+			best, bestGap = n, gap
+		end
+	end
+	return best
+end
+
+-- 환생한 뒤의 첫 성문은 몇 초면 부서진다(Rules.gateCrack). 그래 보이게 금이 가 있다.
+local function isWeak(view: View): boolean
+	local state = ClientState.get()
+	return state ~= nil and state.profile.rebirths > 0 and Rules.gateCrack(state.profile, view.number) > 1
+end
+
+-- 문 가운데에서 여섯 갈래로 뻗은 금. 금은 칸에 붙어 있어 칸이 떨어질 때 같이 사라진다.
+local function weaken(view: View, look: Theme.StageLook)
+	local def = Formulas.stageDef(view.number)
+	local middle = Vector3.new(Layout.stageX(view.index), def.gateH * 0.52, Layout.WALL_Z + 0.5)
+	for n, cell in view.cells do
+		-- 칸마다 어긋나고 그을렸다.
+		local twist = ((n * 7) % 5 - 2) * 0.016
+		cell.part.Color = cell.part.Color:Lerp(Color3.new(0, 0, 0), 0.14 + (n * 3 % 4) * 0.07)
+		cell.part.CFrame = cell.home * CFrame.new(0, 0, (n * 5 % 3) * 0.28) * CFrame.Angles(twist, 0, twist * 1.6)
+		cell.home = cell.part.CFrame
+	end
+	local reach = math.min(def.gateW, def.gateH) * 0.5
+	for ray = 1, WEAK_RAYS do
+		local angle = (ray + 0.25) * math.pi * 2 / WEAK_RAYS
+		local at = middle
+		for step = 1, 4 do
+			local bend = angle + (if (step + ray) % 2 == 0 then 0.5 else -0.42)
+			local long = reach / 4 * 1.25
+			local way = Vector3.new(math.cos(bend), math.sin(bend), 0)
+			local spot = at + way * long / 2
+			at += way * long
+			local owner = view.cells[nearestCell(view, spot)]
+			if math.abs(spot.X - middle.X) < def.gateW / 2 and spot.Y > 0 and spot.Y < def.gateH then
+				local thick = (5 - step) * 0.2
+				local strip = doorPart(
+					view.door :: Model,
+					"Weak",
+					Vector3.new(long * 1.06, thick, 0.16),
+					Vector3.new(spot.X, spot.Y, Layout.WALL_Z + 0.84),
+					if step <= 2 then WEAK_GLOW else look.dark,
+					if step <= 2 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				)
+				strip.CFrame = CFrame.new(strip.Position) * CFrame.Angles(0, 0, bend)
+				strip.CanCollide = false
+				strip.CanQuery = false
+				strip.Parent = owner.part
+			end
+		end
+	end
+end
+
 local function buildDoor(view: View)
 	local index = view.index
 	local def = Formulas.stageDef(view.number)
@@ -226,18 +287,11 @@ local function buildDoor(view: View)
 	view.bands = bands
 	view.strips = strips
 	view.doorGlow = makeGlow(model)
-	model.Parent = targetFolder()
-end
-
-local function nearestCell(view: View, point: Vector3): number
-	local best, bestGap = 1, math.huge
-	for n, cell in view.cells do
-		local gap = (cell.home.Position - point).Magnitude
-		if gap < bestGap then
-			best, bestGap = n, gap
-		end
+	view.weak = isWeak(view)
+	if view.weak then
+		weaken(view, look)
 	end
-	return best
+	model.Parent = targetFolder()
 end
 
 local function hideStrips(view: View)
@@ -612,7 +666,7 @@ local function reconcile(state: Types.PublicState)
 		else
 			dropBoss(view)
 			local keep = def.gateCells - Formulas.cellsGone(def.gateCells, state.session.gateHp[index], def.gateHp)
-			if view.door and #view.cells < keep then
+			if view.door and (#view.cells < keep or (not view.weak and isWeak(view))) then
 				removeDoor(view)
 			end
 			if not view.door then
@@ -653,7 +707,7 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 			if result.crushed > 0 and view.rig then
 				-- 무너진 문에 깔린 보스: 갑옷이 벗겨진 채 걸어 나온다.
 				local rig = view.rig
-				popArmor(view, point, direction, #rig.armor - platesLeft(rig, def.armorCells, 1 - Config.CRUSH, 1))
+				popArmor(view, point, direction, #rig.armor - platesLeft(rig, def.armorCells, 1 - Formulas.crush(view.number), 1))
 			end
 		else
 			-- 떨어질 수는 서버가 알려 준 수와 체력에 맞춘 수 가운데 큰 쪽(어긋나도 저절로 맞는다).
@@ -992,6 +1046,7 @@ function StageView.start()
 			rising = 0,
 			fallen = 0,
 			door = nil,
+			weak = false,
 			cells = {},
 			bands = {},
 			strips = {},

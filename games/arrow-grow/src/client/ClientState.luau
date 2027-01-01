@@ -115,7 +115,7 @@ function ClientState.applyHit(result: Types.ShotResult): News
 	if result.kind == Rules.KIND_GATE then
 		gateHp[slot] = result.hp
 		if result.flag then
-			bossHp[slot] = Formulas.bossHp(stage, false) * (if result.crushed > 0 then 1 - Config.CRUSH else 1)
+			bossHp[slot] = Formulas.bossHp(stage, false) * (if result.crushed > 0 then 1 - Formulas.crush(stage) else 1)
 			goldenEnd[slot] = 0
 		end
 	elseif result.kind == Rules.KIND_BOSS then

@@ -19,12 +19,34 @@ local function world(stage, options)
 	local server = sim.engine:createWorld("server", sim.placeBytes)
 	sim.server = server
 	sim.engine:requirePath(server, "ServerScriptService.Server.WorldBuilder").build()
+	sim.engine:requirePath(server, "ServerScriptService.Server.BowTool").start()
 	local client = sim:addClient({ scripts = false, position = Vector3.new(0, 3, 0) })
+	-- 흉내 캐릭터에는 몸통이 없다. 덧붙이는 옷(Gear)이 붙을 몸통을 넣는다.
+	local torso = R.Instance.new("Part")
+	torso.Name = "UpperTorso"
+	torso.Size = Vector3.new(2, 1.9, 1)
+	torso.Transparency = 1
+	torso.Parent = client.character
 	local m = {}
-	for _, name in { "ArrowFx", "StageView", "ClientState", "Rubble", "DebrisPool", "Bodies", "Aura", "Rebirth", "FieldView", "GiantView" } do
+	for _, name in
+		{
+			"ArrowFx",
+			"StageView",
+			"ClientState",
+			"Rubble",
+			"DebrisPool",
+			"Bodies",
+			"Aura",
+			"Rebirth",
+			"FieldView",
+			"GiantView",
+			"Gear",
+			"BowPose",
+		}
+	do
 		m[name] = client:require("ReplicatedStorage.Client." .. name)
 	end
-	for _, name in { "Config", "Layout", "Formulas", "Theme" } do
+	for _, name in { "Config", "Layout", "Formulas", "Theme", "Rules" } do
 		m[name] = client:require("ReplicatedStorage.Shared." .. name)
 	end
 	local slot = m.Layout.slot(stage)
@@ -54,15 +76,21 @@ local function world(stage, options)
 		golden[slot] = 1e12
 	end
 	gateHp[slot], bossHp[slot] = def.gateHp, m.Formulas.bossHp(stage, options.golden == true)
+	-- 그림에 쓰는 상태에는 저장 내용이 다 들어 있지 않다. 금 간 문은 환생한 장면에서 지금 성에만 있는 것으로 친다.
+	m.Rules.gateCrack = function(profile, number)
+		return if profile.rebirths > 0 and number == stage then 2 else 1
+	end
 	m.StageView.setSlotStage(slot, stage)
 	m.ClientState.set({
-		profile = { equipped = options.tier or stage, gates = gates, skin = options.skin or "default", rebirths = 0 },
+		profile = { equipped = options.tier or stage, gates = gates, skin = options.skin or "default", rebirths = options.rebirths or 0 },
 		session = { gateHp = gateHp, bossHp = bossHp, goldenEnd = golden, charge = 0, stormEnd = 0, deep = math.max(10, stage) },
 	})
 	m.StageView.start()
 	m.ArrowFx.start()
 	m.Aura.start()
 	m.Aura.set(options.light or 1)
+	m.BowPose.start()
+	m.Gear.start()
 	client.world.running = true
 	sim:run(if stage > 10 then 3 else 0.3)
 	m.sim, m.client, m.stage, m.x, m.eye, m.look = sim, client, stage, x, eye, look
@@ -220,8 +248,46 @@ local function beams(m, parts, eye)
 	end
 end
 
+-- 흉내 엔진은 이어 붙인 것(Weld)을 옮겨 주지 않는다. 활과 덧붙인 옷의 자리를 직접 셈한다.
+-- 캐릭터는 성 쪽(-Z)을 보고 선 것으로 친다. 몸은 그린 사람이 넣은 블록이다.
+local FIGURE = {
+	{ 0, 0, 0, 2, 2, 1, { 0.16, 0.5, 0.85 } },
+	{ 0, 1.6, 0, 1.2, 1.2, 1.2, { 0.96, 0.8, 0.62 } },
+	{ -0.5, -2, 0, 0.95, 2, 1, { 0.2, 0.25, 0.35 } },
+	{ 0.5, -2, 0, 0.95, 2, 1, { 0.2, 0.25, 0.35 } },
+	{ -1.45, 0, 0, 0.9, 2, 1, { 0.96, 0.8, 0.62 } },
+	{ 1.45, 0.6, -0.8, 0.9, 0.9, 2, { 0.96, 0.8, 0.62 } },
+}
+local function posed(m, base)
+	local character = m.client.character
+	local torso, tool = character:FindFirstChild("UpperTorso"), character:FindFirstChildOfClass("Tool")
+	torso.CFrame = base
+	if tool then
+		tool.Handle.CFrame = base * CFrame.new(1.45, 0.6, -2)
+	end
+	for _, weld in character:GetDescendants() do
+		if weld.ClassName == "Weld" and weld.Part0 and weld.Part1 then
+			weld.Part1.CFrame = weld.Part0.CFrame * weld.C0
+		end
+	end
+	local out = {}
+	for _, item in FIGURE do
+		table.insert(out, {
+			n = "Body",
+			cf = { (base * CFrame.new(item[1], item[2], item[3])):GetComponents() },
+			s = { item[4], item[5], item[6] },
+			c = item[7],
+			m = "Plastic",
+			t = 0,
+			k = "Block",
+		})
+	end
+	return out
+end
+
 local function dump(m, name, extra)
-	local parts = {}
+	local parts = if m.place or (extra and extra.crowd) then {} else posed(m, CFrame.new(m.client:position()))
+	local drawn = #parts > 0
 	local workspace = m.client.world.dm:GetService("Workspace")
 	for _, item in workspace:GetDescendants() do
 		if item:IsA("BasePart") and item.Transparency < 1 and item.Name ~= "RightHand" then
@@ -256,7 +322,7 @@ local function dump(m, name, extra)
 		parts = parts,
 		eye = { m.eye.X, m.eye.Y, m.eye.Z },
 		look = { m.look.X, m.look.Y, m.look.Z },
-		root = { m.client:position().X, 3, m.client:position().Z },
+		root = if drawn then nil else { m.client:position().X, 3, m.client:position().Z },
 		night = sky.clock ~= nil,
 		haze = { sky.haze.R, sky.haze.G, sky.haze.B },
 		density = sky.density,
@@ -272,6 +338,84 @@ local function dump(m, name, extra)
 end
 
 local scenes = {}
+
+-- 환생 0, 10, 20, 40, 80번의 큰 한 방, 같은 순간
+function scenes.might()
+	for _, count in { 0, 10, 20, 40, 80 } do
+		local m = world(8, { start = true, ex = -8, light = 8, tier = 8, rebirths = count })
+		pour(m, 1.2, 6, 6, true, 0.8, 0.55)
+		hit(m, m.StageView.aimPoint(8, 0), 0.4, { finale = true })
+		run(m, 0.42)
+		dump(m, "might" .. count)
+		run(m, 0.5)
+		dump(m, "mightb" .. count)
+		m.client.world.running = false
+	end
+end
+
+-- 환생한 뒤의 첫 성문
+function scenes.weak()
+	for _, count in { 0, 3 } do
+		local m = world(6, { start = true, ex = 4, gate = true, tier = 6, rebirths = count })
+		run(m, 0.4)
+		dump(m, "weak" .. count)
+	end
+end
+
+-- 탑과 마차 길
+function scenes.plain()
+	local m = world(8, {})
+	local def = m.Config.Stages[8]
+	m.eye = Vector3.new(m.x + def.castleW * 0.16, def.wallH * 0.5, m.Layout.WALL_Z + def.castleW * 0.98)
+	m.look = Vector3.new(m.x, def.towerH * 0.58, m.Layout.WALL_Z)
+	dump(m, "plain8")
+end
+
+-- 빛의 단계 열둘에서 활과 몸: 윗줄은 등, 아랫줄은 앞
+function scenes.gear()
+	local m = world(1, {})
+	local parts, labels = {}, {}
+	for level = 1, 12 do
+		m.Aura.set(level, true)
+		run(m, 0.7)
+		local column = ((level - 1) % 6 - 2.5) * 8.4
+		local row = (level - 1) // 6
+		for view = 1, 2 do
+			local y = 14 - row * 19.5 - (view - 1) * 9.4
+			local base = CFrame.new(column, y, 0) * CFrame.Angles(0, if view == 1 then -0.35 else math.pi - 0.45, 0)
+			for _, part in posed(m, base) do
+				table.insert(parts, part)
+			end
+			for _, item in m.client.character:GetDescendants() do
+				if item:IsA("BasePart") and item.Transparency < 1 and item.Name ~= "RightHand" then
+					table.insert(parts, {
+						n = item.Name,
+						cf = { item.CFrame:GetComponents() },
+						s = { item.Size.X, item.Size.Y, item.Size.Z },
+						c = { item.Color.R, item.Color.G, item.Color.B },
+						m = item.Material.Name,
+						t = item.Transparency,
+						k = if item:FindFirstChildOfClass("SpecialMesh") then "Egg" else item.Shape.Name,
+					})
+				end
+			end
+		end
+		table.insert(labels, { x = column + 2.6, y = 14 - row * 19.5 + 4.2, text = level .. " " .. m.Config.Light[level].name })
+	end
+	local out = { parts = parts, labels = labels, eye = { 0, 0, 56 }, look = { 0, 0, 0 }, board = true, fov = 39, stage = 0 }
+	fs.writeFile(OUT .. "/gear.json", serde.encode("json", out))
+	print("gear", #parts)
+end
+
+-- 시작할 때의 화면에서 본 몸: 빛 1, 6, 10, 12
+function scenes.gearview()
+	for _, light in { 9, 10, 11, 12 } do
+		local m = world(5, { start = true, light = light, tier = 5 })
+		run(m, 0.5)
+		dump(m, "gearview" .. light)
+		m.client.world.running = false
+	end
+end
 
 -- 화살 열 가지를 나란히: 큰 몸통과 쏟아지는 것
 function scenes.arrows()
@@ -370,6 +514,17 @@ function scenes.bosses()
 		m.eye = Vector3.new(m.x + h * 0.35, h * 0.62, m.Layout.WALL_Z + 12 + h * 1.15)
 		m.look = Vector3.new(m.x, h * 0.55, m.Layout.WALL_Z + 8)
 		dump(m, "boss" .. stage)
+	end
+end
+
+-- 깊은 성의 보스: 왕(몸통 5)이 재질 여섯을 입은 것과, 다른 몸 여섯
+function scenes.garbs()
+	for _, stage in { 11, 17, 23, 29, 35, 41, 12, 18, 24, 13, 14, 16 } do
+		local m = world(stage, {})
+		local h = m.Formulas.stageDef(stage).bossH
+		m.eye = Vector3.new(m.x + h * 0.3, h * 0.66, m.Layout.WALL_Z + 12 + h * 1.45)
+		m.look = Vector3.new(m.x, h * 0.6, m.Layout.WALL_Z + 8)
+		dump(m, "garb" .. stage)
 	end
 end
 

@@ -265,6 +265,22 @@ local function arrange()
 	refresh()
 end
 
+-- 끝낸 일은 모아서 30초에 한 줄만 알린다. 환생한 바로 뒤에는 미뤄 둔다.
+local TELL_GAP = 30
+local ended: { string } = {}
+local toldAt = -math.huge
+local function tell()
+	if #ended == 0 or Hud.hushLeft() > 0 or os.clock() - toldAt < TELL_GAP or not Hud.root().Visible then
+		return
+	end
+	toldAt = os.clock()
+	Hud.toast(
+		if #ended == 1 then "오늘의 일 끝: " .. ended[1] else string.format("오늘의 일 %d개를 끝냈습니다", #ended),
+		Theme.Ui.good
+	)
+	table.clear(ended)
+end
+
 -- 상태가 새로 왔을 때. 그사이 끝난 일을 알린다(골드는 맞은 결과에 실려 와 이미 올랐다).
 -- 마지막 일이면 큰 글씨만 띄운다. 같은 말을 두 번 하지 않는다.
 function DailyPanel.onSync(before: Types.PublicState?, state: Types.PublicState)
@@ -279,17 +295,18 @@ function DailyPanel.onSync(before: Types.PublicState?, state: Types.PublicState)
 			local all = Daily.finished(card) and not Daily.finished(old)
 			for j, job in card.jobs do
 				if not all and job.have >= job.need and old.jobs[j].have < job.need then
-					Hud.toast("오늘의 일 끝: " .. Daily.text(job), Theme.Ui.good)
+					table.insert(ended, Daily.text(job))
 					RareFx.smallFlame()
 					Sfx.play("golden", 1.7)
 				end
 			end
 			if all then
+				table.clear(ended)
 				Hud.banner(
 					"오늘의 불꽃!",
 					Daily.colorName(Daily.colorOf(card.day)) .. " 불꽃을 얻었습니다",
 					Theme.Gold,
-					Banner.PRIZE
+					Banner.GOLDEN
 				)
 				Sfx.fanfare()
 			end
@@ -315,7 +332,8 @@ local function show()
 		greet = true
 	end
 	button.Visible = isOpen() and not Hud.panelOpen()
-	if greet and button.Visible and Hud.root().Visible then
+	tell()
+	if greet and button.Visible and Hud.root().Visible and Hud.hushLeft() <= 0 then
 		greet = false
 		Hud.toast("오늘의 일이 생겼습니다. 하던 대로 하면 채워집니다", Theme.Ui.accent)
 		if not ClientState.reduced() then

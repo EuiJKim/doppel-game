@@ -244,7 +244,7 @@ local V1_ARROWS = { 2.0, 2.5, 3.3, 4.3, 5.2 }
 
 test("쏟아지고 부서지는 맛: 첫 판의 1~6번 성", function(t)
 	local s = Balance.summary(modules(t), 150, { efficiency = 0.85, last = 6 })
-	t.between(s.stages[1].time.p50 / 60, 0.5, 2.5, "첫 화살(강철)은 금방 나온다(분)")
+	t.between(s.stages[1].time.p50 / 60, 0.1, 0.5, "첫 화살(강철)은 금방 나온다(분)") -- 첫 보스가 꼭 준다. 그 전에는 0.5~2.5
 	t.ok(s.stages[5].arrows.p50 >= 15, "5번 성에서 초당 15발 이상")
 	for i, stage in s.stages do
 		t.between(stage.time.p50 / math.max(stage.kills.p50, 1), 8, 45, "보스 한 마리쯤에 드는 시간(초) " .. i)

@@ -738,10 +738,12 @@ local function refreshUpgrade(profile: Types.Profile)
 			row.name.TextColor3 = Theme.Ui.textDim
 			row.info.Text = if source
 				then string.format(
-					"%d번 성의 %s %s 확률로 떨어뜨립니다",
+					"%d번 성의 %s %s 떨어뜨립니다",
 					tier - 1,
 					Korean.subject(source.bossName),
-					Formulas.formatPercent(source.dropChance)
+					if tier == 2 and Rules.isFirst(profile)
+						then "처음에는 꼭"
+						else Formulas.formatPercent(source.dropChance) .. " 확률로"
 				)
 				else ""
 			row.cost.Text = ""

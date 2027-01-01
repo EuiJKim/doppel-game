@@ -338,6 +338,11 @@ function Formulas.starDef(id: string): Types.StarDef?
 	return nil
 end
 
+-- 무너진 문에 깔린 보스가 잃은 체력의 몫. 1번 성에서는 처음 온 사람의 첫 보스만 깔린다.
+function Formulas.crush(stage: number): number
+	return if stage == 1 then Config.FIRST_CRUSH else Config.CRUSH
+end
+
 -- 다음 별 강화에 드는 별. 시작 화살은 최고 기록보다 정한 만큼 아래에서 멈춘다.
 function Formulas.starCost(profile: Types.Profile, id: string): number?
 	local def = Formulas.starDef(id)

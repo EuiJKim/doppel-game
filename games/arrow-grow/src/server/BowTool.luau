@@ -1,5 +1,5 @@
 --!strict
--- 활. 처음부터 끝까지 같은 활을 쓴다(바뀌는 것은 화살뿐).
+-- 활. 서버는 처음의 나무 활만 쥐여 준다. 강해질수록 달라지는 굵기와 재질은 저마다의 화면에서 입힌다(client/BowPose).
 -- 로블록스의 "도구(Tool)"로 만들어 캐릭터가 손에 들게 한다.
 
 local Players = game:GetService("Players")
@@ -31,9 +31,11 @@ end
 -- 손잡이(Handle)에 다른 조각을 붙인다. offset은 손잡이 기준 위치와 기울기.
 local function attach(handle: Part, part: Part, offset: CFrame)
 	part.CFrame = handle.CFrame * offset
-	local weld = Instance.new("WeldConstraint")
+	-- 화면 쪽에서 활대를 늘일 수 있게 자리(C0)를 가진 Weld 로 붙인다.
+	local weld = Instance.new("Weld")
 	weld.Part0 = handle
 	weld.Part1 = part
+	weld.C0 = offset
 	weld.Parent = part
 	part.Parent = handle.Parent
 end

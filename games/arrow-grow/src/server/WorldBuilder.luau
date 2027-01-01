@@ -442,7 +442,7 @@ local function buildSign(parent: Instance, index: number, look: Theme.StageLook)
 			Config.Arrows[index].name,
 			def.bossName,
 			reward,
-			Formulas.formatPercent(def.dropChance)
+			Formulas.formatPercent(def.dropChance) .. (if index == 1 then " (첫 보스는 꼭)" else "")
 		),
 		0.58,
 		0.34,

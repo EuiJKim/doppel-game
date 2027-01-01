@@ -794,6 +794,7 @@ test(
 		end
 		sim:run(1)
 		t.eq(visible("DailyButton"), true, "창을 닫으면 나타난다")
+		sim:run(32) -- 환생한 뒤 30초는 글을 아낀다
 		t.eq(has(toasts, "오늘의 일이 생겼습니다"), 1, "한 번만 알린다")
 		t.eq(sim:errors(), {}, "오류가 없다")
 	end,

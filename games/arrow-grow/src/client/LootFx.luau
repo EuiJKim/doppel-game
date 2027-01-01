@@ -184,7 +184,7 @@ function LootFx.play(loot: Types.Loot)
 			(if InputMode.get() == "touch" then "강화 창의 스킨·설정" else "스킨 버튼" .. Hud.keyHint("K"))
 				.. "에서 바꿀 수 있습니다",
 			Theme.Ui.accent,
-			Banner.PRIZE
+			Banner.GOLDEN
 		)
 		Sfx.fanfare()
 	elseif loot.arrow > 0 then
@@ -195,7 +195,7 @@ function LootFx.play(loot: Types.Loot)
 			"황금 보스 격파!",
 			string.format("골드 %d배 · 재료 +%d", Config.Golden.goldScale, Config.Golden.matBonus),
 			Theme.Gold,
-			Banner.PRIZE
+			Banner.GOLDEN
 		)
 		Sfx.fanfare()
 	elseif loot.rain then

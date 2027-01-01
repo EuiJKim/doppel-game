@@ -1025,6 +1025,9 @@ local function watch()
 			local kind, body = rare // 100, rare % 100
 			if Codex.Rare[kind] and Config.Arrows[body] then
 				RareFx.streak(kind)
+				if Hud.hushLeft() > 0 then
+					continue
+				end
 				Hud.toast(
 					string.format("%s님이 %s 얻었습니다!", player.DisplayName, Korean.object(RareFx.name(kind, body))),
 					RareFx.COLORS[kind]

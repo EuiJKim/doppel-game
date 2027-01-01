@@ -324,7 +324,7 @@ local function untilResult(sim, seconds)
 end
 
 test(
-	"혼자: 1분 전에 단추가 뜨고, 가기로 해도 하던 일이 이어지고, 쓰러뜨려 상을 받고 성으로 돌아온다",
+	"혼자: 25초 전에 단추가 뜨고, 가기로 해도 하던 일이 이어지고, 쓰러뜨려 상을 받고 성으로 돌아온다",
 	function(t)
 		local sim, client = near(t, 75, { studio = false })
 		sim:run(5)
@@ -332,10 +332,10 @@ test(
 		t.ok(
 			sim:runUntil(function()
 				return client:find(HUD .. "GiantButton").Visible
-			end, 20),
+			end, 60),
 			"단추가 떴다"
 		)
-		t.near(START - sim.sched.now, 60, 1.5, "1분 전")
+		t.near(START - sim.sched.now, 25, 1.5, "25초 전(그 전에는 1분 전부터 화면을 차지했다)")
 		t.ok(string.find(client:text(HUD .. "GiantButton.Title"), "거인이 온다"), "글")
 		client:click(HUD .. "GiantButton")
 		sim:run(2)
@@ -564,6 +564,10 @@ test("첫 환생 뒤에 가까운 거인의 때를 알려 준다. 거인 단추�
 	serverModule(sim, "PlayerService").changed(entry)
 	sim:run(0.5)
 	netOf(client).Action:FireServer("Rebirth")
+	sim:run(16)
+	if client:find(HUD .. "RebirthPanel").Visible then
+		client:keyPress(Enum.KeyCode.R) -- 창을 닫아야 조용한 30초가 흐른다
+	end
 	t.ok(
 		sim:runUntil(function()
 			return client:sees("분 뒤 거인이 옵니다")

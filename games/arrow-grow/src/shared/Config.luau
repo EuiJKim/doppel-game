@@ -208,7 +208,7 @@ Config.Stages = {
 		matMin = 1,
 		matMax = 3,
 		dropChance = 0.035,
-		pity = 35,
+		pity = 18, -- 첫 판의 가장 긴 기다림이다. 반드시 나오는 때를 당긴다
 		gateCells = 28,
 		armorCells = 10,
 		gateW = 30,
@@ -420,6 +420,7 @@ Config.Rebirth = {
 	recordStars = 10, -- 지난 환생 기록을 넘은 화살마다 받는 별
 	forksBase = 2, -- 환생한 사람은 모든 화살이 적어도 (이 값 + 환생 수) 갈래
 	forksMax = 6,
+	stuckSeconds = 180, -- 다음 화살이 이보다 오래 걸릴 것 같으면 환생이 낫다고 알린다
 	firstGate = 10, -- 환생한 뒤의 첫 성문은 많아야 이만큼(초) 쏘면 부서진다. 골드가 하나도 없어 힘을 못 올리는 때다
 	startBack = 15, -- 시작 화살은 최고 기록보다 이만큼 아래까지만
 }
@@ -503,6 +504,14 @@ Config.Golden = {
 
 -- 새로 간 성의 첫 보스는 무너진 문에 깔려 체력이 이만큼 깎인 채 나온다.
 Config.CRUSH = 0.4
+
+-- 처음 온 사람의 1번 성: 첫 명중에 폭풍이 터지고, 첫 보스는 문에 깔려 체력이 이만큼 깎인 채 나오고, 꼭 2번 화살을 준다.
+Config.FIRST_CRUSH = 0.75
+Config.FIRST_GATE = 1.8 -- 그 사람의 첫 성문은 같은 화살에 이만큼 더 깎인다
+
+-- 같은 곳에서 함께 쏘는 사람이 있으면: 폭풍이 그만큼 빨리 찬다. 한 사람이 성을 무너뜨리면 옆 사람의 폭풍이 cheer 만큼
+-- 바로 차고 조각이 seconds 초 쏟아진다(gap 초에 한 번). 골드와 확률과 피해는 그대로다.
+Config.Together = { charge = 1.2, cheer = 0.25, gap = 10, seconds = 3 }
 
 -- 조각 비(shared/Rain): 새 일 없이 이만큼(초) 지나면 다음 보스에게서 쏟아지고 폭풍이 바로 터진다.
 Config.Rain = { seconds = 45, fromStage = 2 }

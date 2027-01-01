@@ -10,6 +10,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 
 local Banner = require(script.Parent:WaitForChild("Banner"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local Hud = require(script.Parent:WaitForChild("Hud"))
 local Pulse = require(script.Parent:WaitForChild("Pulse"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 
@@ -32,7 +33,7 @@ function StormFx.began()
 	storming = true
 	Sfx.play("stormStart")
 	Sfx.play("stormBoom")
-	Banner.show("화살 폭풍!", "", Theme.Ui.crit, Banner.STORM)
+	Hud.banner("화살 폭풍!", "", Theme.Ui.crit, Banner.STORM)
 	Pulse.ring(Theme.Ui.accent, 4, 16, 0.4)
 	if not ClientState.reduced() then
 		tint(DEEPER, IN)

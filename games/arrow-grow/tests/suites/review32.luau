@@ -57,7 +57,7 @@ local function crowded(t, size)
 	for i = 1, 6 do
 		p.owned[i], p.gates[i] = true, true
 	end
-	p.equipped, p.best, p.gold, p.wear, p.crystals = 6, 6, 123456789, 300, 340
+	p.equipped, p.best, p.gold, p.wear, p.crystals = 6, 6, 123456789, 1e9, 340 -- 환생한 사람의 안내 글은 막혔을 때만 나온다
 	p.rebirths, p.codex.rare[1], p.load.wagon, p.load.rock = 1, 1, 30, 2
 	push(sim, entry)
 	t.ok(

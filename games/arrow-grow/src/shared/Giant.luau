@@ -11,7 +11,8 @@ local Types = require(script.Parent:WaitForChild("Types"))
 local Giant = {}
 
 Giant.PERIOD = 1800 -- 정각과 30분(서버 시각)
-Giant.WARN = 60 -- 이만큼 앞서 멀리서 보이고 단추가 뜬다
+Giant.WARN = 60 -- 이만큼 앞서 멀리서 보인다
+Giant.CALL = 25 -- 가는 단추는 이만큼 앞서 뜬다. 더 일찍 뜨면 빈 섬에서 기다리게 된다
 Giant.FIGHT = 180 -- 싸우는 시간
 Giant.OPEN_LEFT = 45 -- 서버가 늦게 켜졌을 때, 이보다 적게 남았으면 이번 거인은 거른다
 Giant.GO_LEFT = 15 -- 이보다 적게 남았으면 가는 단추를 거둔다

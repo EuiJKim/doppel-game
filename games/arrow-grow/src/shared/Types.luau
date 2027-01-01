@@ -180,6 +180,8 @@ export type Session = {
 	goldenStreak: number, -- 황금 보스 없이 연달아 잡은 보스 수
 	finale: Finale?, -- 날아가고 있는 큰 한 방
 	left: { [number]: LeftStage }, -- 10번 자리에서 두고 온 성(번호 -> 남은 체력). 서버만 쓴다
+	together: boolean, -- 같은 곳에서 쏘는 사람이 또 있는가
+	cheerAt: number, -- 옆 사람 덕에 폭풍이 찬 서버 시각
 	greeted: number, -- 이번 판에 첫 명중으로 폭풍을 터뜨려 준 가장 높은 성
 	rain: Rain, -- 조각 비 주머니
 	place: Place,

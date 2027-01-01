@@ -58,7 +58,7 @@ local function calling(): Types.GiantNews?
 	if
 		not giant
 		or giant.result ~= "fight"
-		or now < giant.startsAt - Giant.WARN
+		or now < giant.startsAt - Giant.CALL
 		or now > giant.startsAt + Giant.FIGHT - Giant.GO_LEFT
 		or FieldInfo.here() == "giant"
 	then
@@ -246,6 +246,9 @@ function GiantHud.onSync(before: Types.PublicState?, state: Types.PublicState)
 			task.wait(0.5) -- 환생 연출이 끝나기를 기다린다
 		end
 		task.wait(NOTICE_DELAY)
+		while Hud.hushLeft() > 0 do
+			task.wait(0.5)
+		end
 		if calling() or FieldInfo.here() == "giant" then
 			return -- 벌써 와 있으면 단추가 말한다
 		end

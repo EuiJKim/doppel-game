@@ -334,7 +334,7 @@ function CodexPanel.onSync(before: Types.PublicState?, state: Types.PublicState)
 		return
 	end
 	local was = Codex.lines(before.profile)
-	local wait = LINE_DELAY
+	local wait = Hud.hushLeft() + LINE_DELAY -- 환생한 바로 뒤에는 미뤄 둔다
 	local mine = turn
 	for index, line in Codex.lines(state.profile) do
 		if line.have >= #line.cells and was[index].have < #line.cells then

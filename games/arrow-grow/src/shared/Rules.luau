@@ -87,6 +87,12 @@ local function resumeGolden(session: Session, slot: number, now: number)
 	end
 end
 
+-- 처음 온 사람이 첫 보스를 아직 안 잡았는가. 그동안 1번 성은 세 가지를 거저 준다:
+-- 첫 명중의 폭풍, 문에 깔려 나오는 보스, 그 보스가 꼭 주는 2번 화살.
+function Rules.isFirst(profile: Profile): boolean
+	return profile.rebirths == 0 and profile.kills[1] == 0 and Profile.bestOwned(profile) == 1
+end
+
 -- 접속했을 때의 성문/보스 체력. 이미 부순 성문은 0이다. 폭풍 게이지는 조금 찬 채로 시작한다.
 function Rules.newSession(profile: Profile): Session
 	local gateHp = table.create(Config.TIERS, 0)
@@ -111,7 +117,9 @@ function Rules.newSession(profile: Profile): Session
 		goldenStreak = 0,
 		finale = nil,
 		left = {},
-		greeted = 1,
+		together = false,
+		cheerAt = -math.huge,
+		greeted = if Rules.isFirst(profile) then 0 else 1,
 		rain = Rain.new(),
 		place = "castle",
 		fields = { wagon = nil, rock = nil },
@@ -141,6 +149,8 @@ function Rules.copySession(session: Session): Session
 		goldenStreak = session.goldenStreak,
 		finale = if session.finale then table.clone(session.finale) else nil,
 		left = {}, -- 화면은 지금 선 성만 안다
+		together = session.together,
+		cheerAt = session.cheerAt,
 		greeted = session.greeted,
 		rain = table.clone(session.rain),
 		place = session.place,
@@ -162,6 +172,9 @@ function Rules.specialDrop(profile: Profile, stageIndex: number): Special?
 	local stage = Formulas.stageDef(stageIndex)
 	local nextArrow = stageIndex + 1
 	if nextArrow <= Config.MAX_STAGE and nextArrow > Profile.bestOwned(profile) then
+		if stageIndex == 1 and Rules.isFirst(profile) then
+			return { arrow = nextArrow, skin = "", chance = 1, pity = 1 } -- 첫 보스는 꼭 준다
+		end
 		return { arrow = nextArrow, skin = "", chance = stage.dropChance, pity = stage.pity }
 	end
 	for _, def in Config.BossSkins do
@@ -185,6 +198,17 @@ end
 -- 그 성에서 못 얻은 횟수(다음 화살의 천장).
 function Rules.pityOf(profile: Profile, stageIndex: number): number
 	return if stageIndex <= Config.TIERS then profile.pity[stageIndex] else profile.tierPity
+end
+
+-- 다음에 잡는 보스가 꼭 주는가: 못 얻은 횟수가 찼거나, 깊은 성에서는 그 번호에 온 뒤 정한 시간을 쏘았다.
+-- 깊은 성은 시간으로도 보장한다. 보스 하나가 오래 버티는 번호에서도 새 화살이 끝없이 밀리지 않는다.
+function Rules.sureNext(profile: Profile, stageIndex: number): boolean
+	local special = Rules.specialDrop(profile, stageIndex)
+	if not special or special.pity <= 0 then
+		return false
+	end
+	return Rules.pityOf(profile, stageIndex) + 1 >= special.pity
+		or (stageIndex > Config.TIERS and special.arrow > 0 and Pace.seconds(profile) - profile.tierAt >= Config.Deep.patience)
 end
 
 local function setPity(profile: Profile, stageIndex: number, value: number)
@@ -229,6 +253,7 @@ end
 function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden: boolean?): Loot
 	local stage = Formulas.stageDef(stageIndex)
 	local isGolden = golden == true
+	local special, guaranteed = Rules.specialDrop(profile, stageIndex), Rules.sureNext(profile, stageIndex)
 
 	local span = stage.matMax - stage.matMin + 1
 	local mats = stage.matMin + math.min(span - 1, math.floor(roll() * span))
@@ -278,7 +303,6 @@ function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden
 		rareBody = 0,
 	}
 
-	local special = Rules.specialDrop(profile, stageIndex)
 	local tail = Rules.tailDrop(profile, stageIndex)
 	if tail then
 		profile.tailPity += 1
@@ -293,11 +317,6 @@ function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden
 	end
 	loot.pityMax = special.pity
 	local streak = Rules.pityOf(profile, stageIndex) + 1
-	local guaranteed = special.pity > 0 and streak >= special.pity
-	if stageIndex > Config.TIERS and special.arrow > 0 then
-		-- 깊은 성은 시간으로도 보장한다. 보스 하나가 오래 버티는 번호에서도 새 화살이 끝없이 밀리지 않는다.
-		guaranteed = guaranteed or Pace.seconds(profile) - profile.tierAt >= Config.Deep.patience
-	end
 	local won = guaranteed or roll() < special.chance
 	if not won then
 		setPity(profile, stageIndex, streak)
@@ -421,7 +440,11 @@ end
 
 -- 환생한 뒤의 첫 성문은 금이 가 있어 그만큼 더 깎인다(1 이면 보통 문).
 -- 높은 시작 화살로 떠나면 골드가 없어 힘을 못 올린 채 아주 단단한 문 앞에 서기 때문이다. 주는 골드는 그대로다.
+-- 처음 온 사람의 1번 성문도 조금 금이 가 있다.
 function Rules.gateCrack(profile: Profile, stageIndex: number): number
+	if stageIndex == 1 and Rules.isFirst(profile) then
+		return Config.FIRST_GATE
+	end
 	if profile.rebirths == 0 or stageIndex ~= Profile.bestOwned(profile) or profile.tierGate > 0 then
 		return 1
 	end
@@ -468,9 +491,9 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 			end
 			session.goldenEnd[slot] = 0
 			session.bossHp[slot] = stage.bossHp
-			if stageIndex > 1 and stageIndex == Profile.bestOwned(profile) then
+			if stageIndex == Profile.bestOwned(profile) and (stageIndex > 1 or Rules.isFirst(profile)) then
 				-- 새 성의 첫 보스는 무너진 문에 깔려 갑옷이 벗겨진 채 나온다. 벗겨진 갑옷의 골드는 지금 준다(합은 그대로).
-				local hurt = stage.bossHp * (1 - Config.CRUSH)
+				local hurt = stage.bossHp * (1 - Formulas.crush(stageIndex))
 				local armorGold = math.floor(Formulas.bossGold(stageIndex, false, scale) / 2)
 				local cells, gold = breakCells(stageIndex, stage.armorCells, stage.bossHp, hurt, stage.bossHp, armorGold)
 				session.bossHp[slot] = hurt
@@ -813,7 +836,7 @@ function Rules.resolveShot(
 		session.stormEnd = 0
 		result.incoming = true
 	elseif not storming then
-		session.charge += Formulas.stormCharge(profile.speedLv)
+		session.charge += Formulas.stormCharge(profile.speedLv) * (if session.together then Config.Together.charge else 1)
 		if session.charge >= 1 - 1e-9 then
 			session.charge = 0
 			session.stormEnd = now + Formulas.stormSeconds(profile.stormLv)
@@ -827,6 +850,34 @@ function Rules.resolveShot(
 		return result, nil
 	end
 	return result, strike(profile, session, slot, result, damage, roll, now)
+end
+
+-- 옆 사람이 성을 무너뜨렸다: 내 폭풍이 조금 바로 찬다. 방금 받았으면 false.
+function Rules.cheer(session: Session, now: number): boolean
+	if now - session.cheerAt < Config.Together.gap then
+		return false
+	end
+	session.cheerAt = now
+	if session.stormEnd == 0 then
+		session.charge = math.min(1, session.charge + Config.Together.cheer)
+	end
+	return true
+end
+
+-- 환생하는 편이 나은가: 할 수 있는데, 다음 화살은 이 힘으로 한참 걸린다.
+function Rules.rebirthPays(profile: Profile): boolean
+	if not Rules.canRebirth(profile) then
+		return false
+	end
+	local stage = Profile.bestOwned(profile)
+	local special = Rules.specialDrop(profile, stage)
+	if not special then
+		return true
+	end
+	local kills = if Rules.sureNext(profile, stage)
+		then 1
+		else Formulas.expectedKills(special.chance, math.max(1, special.pity - Rules.pityOf(profile, stage)))
+	return kills * Formulas.bossHp(stage, false) / Formulas.dps(profile) > Config.Rebirth.stuckSeconds
 end
 
 -- 떨어지던 큰 한 방이 닿을 때가 됐으면 피해를 준다. 아직이거나 없으면 nil.

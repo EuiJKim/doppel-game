@@ -180,8 +180,11 @@ function FieldInfo.hint(place: Types.Place): string
 			else "강한 화살도 첫 화살도 똑같이 부숩니다. 쏘고 있기만 하면 됩니다"
 	end
 	local target = ClientState.field(place)
+	local state = ClientState.get()
 	if target and not target.loaded then
 		return "짐을 다 부쉈습니다. 성으로 돌아가 다음 화살을 노리세요"
+	elseif state and state.profile.rebirths > 0 then
+		return "" -- 이미 아는 사람이다
 	elseif place == "wagon" then
 		return "맞을 때마다 골드가 터집니다. 열두 번째에는 황금 기차가 옵니다"
 	end

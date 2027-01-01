@@ -253,6 +253,31 @@ end
 -- 금화 더미
 local function coinPile(parent: Instance, x: number, z: number, size: number)
 	egg(parent, "CoinPile", x, size * 0.12, z, size * 1.5, size * 0.75, size * 1.3, GOLDEN, Enum.Material.Foil)
+	-- 매끈한 금 덩어리로 보이지 않게 비스듬히 꽂힌 동전과 금괴를 얹는다.
+	for n = 1, 4 do
+		local angle = n * 2.1
+		local out = if n % 2 == 0 then 0.2 else 0.46
+		local y = size * (0.12 + 0.375 * math.sqrt(1 - (out / 0.75) ^ 2))
+		local spot = Vector3.new(x + math.cos(angle) * size * out, y, z + math.sin(angle) * size * out * 0.86)
+		local part = block(
+			parent,
+			"PileCoin",
+			spot.X,
+			spot.Y,
+			spot.Z,
+			size * (if n % 3 == 0 then 0.42 else 0.09),
+			size * (if n % 3 == 0 then 0.14 else 0.3),
+			size * (if n % 3 == 0 then 0.18 else 0.3),
+			if n % 2 == 0 then rgb(255, 232, 130) else rgb(232, 164, 30),
+			Enum.Material.Foil
+		)
+		if n % 3 ~= 0 then
+			part.Shape = Enum.PartType.Cylinder
+		end
+		part.CFrame *= CFrame.Angles(0.3, angle, 0.5)
+		part.CanCollide = false
+		part.CanQuery = false
+	end
 	for n = 1, 4 do
 		local angle = n * 1.7
 		local coin = post(
@@ -425,6 +450,54 @@ local function strewShards(parent: Instance, area: Layout.FieldArea, rng: Random
 	end
 end
 
+-- 부서진 채 버려진 마차 한 대: 기운 짐칸, 바퀴, 쏟아진 금.
+local function wreck(parent: Instance, x: number, z: number, turn: number, lean: number)
+	local wood, dark = rgb(158, 100, 56), rgb(92, 56, 36)
+	local base = CFrame.new(x, 1.9, z) * CFrame.Angles(0, turn, 0) * CFrame.Angles(0, 0, lean)
+	local function put(name: string, at: CFrame, size: Vector3, color: Color3, material: Enum.Material): Part
+		local part = loose(block(parent, name, 0, 0, 0, size.X, size.Y, size.Z, color, material))
+		part.CFrame = base * at
+		return part
+	end
+	put("WreckBed", CFrame.new(0, 0, 0), Vector3.new(8, 0.6, 4.6), dark, Enum.Material.Wood)
+	put("WreckSide", CFrame.new(0, 1.3, -2.1), Vector3.new(8, 2, 0.4), wood, Enum.Material.WoodPlanks)
+	put("WreckSide", CFrame.new(-0.9, 1.1, 2.1), Vector3.new(6, 1.5, 0.4), wood, Enum.Material.WoodPlanks)
+	put("WreckEnd", CFrame.new(-3.9, 1.3, 0), Vector3.new(0.4, 2, 4.4), wood, Enum.Material.WoodPlanks)
+	for _, spot in { { -2.4, 2.7 }, { 2.4, -2.7 } } do
+		local wheel = put(
+			"WreckWheel",
+			CFrame.new(spot[1], -0.1, spot[2]) * CFrame.Angles(0, math.pi / 2, 0),
+			Vector3.new(0.6, 3.6, 3.6),
+			dark,
+			Enum.Material.Wood
+		)
+		wheel.Shape = Enum.PartType.Cylinder
+	end
+	local pile = loose(egg(parent, "WreckGold", 0, 0, 0, 5, 2.4, 3.6, GOLDEN, Enum.Material.Foil))
+	pile.CFrame = base * CFrame.new(1, 0.9, 0)
+	put(
+		"WreckBar",
+		CFrame.new(1.4, 2, 0.5) * CFrame.Angles(0.3, 0.5, 0.2),
+		Vector3.new(1.9, 0.8, 0.9),
+		rgb(255, 232, 130),
+		Enum.Material.Foil
+	)
+	put("WreckBar", CFrame.new(4.8, 0.2, 1.3) * CFrame.Angles(0.1, 1.1, -lean), Vector3.new(1.9, 0.8, 0.9), GOLDEN, Enum.Material.Foil)
+end
+
+-- 길가에 쌓아 둔 짐: 자루 둘, 통 하나, 금이 든 궤
+local function cargo(parent: Instance, x: number, z: number, flip: number)
+	local sack = rgb(220, 196, 150)
+	loose(egg(parent, "Sack", x, 1.3, z, 3, 3, 2.8, sack, Enum.Material.Fabric))
+	loose(egg(parent, "Sack", x + flip * 2.5, 1.1, z + 0.8, 2.8, 2.5, 2.6, sack:Lerp(rgb(120, 80, 50), 0.2), Enum.Material.Fabric))
+	loose(post(parent, "Barrel", x - flip * 3, 1.9, z - 0.6, 2.9, 3.8, rgb(134, 84, 50), Enum.Material.WoodPlanks))
+	loose(post(parent, "BarrelBand", x - flip * 3, 1.9, z - 0.6, 3.05, 0.5, rgb(74, 74, 84), Enum.Material.Metal))
+	local chest = loose(block(parent, "Chest", x + flip * 0.4, 1, z + 3, 3.6, 2, 2.4, rgb(150, 60, 44), Enum.Material.WoodPlanks))
+	chest.CFrame *= CFrame.Angles(0, flip * 0.4, 0)
+	local gold = loose(egg(parent, "ChestGold", x + flip * 0.4, 2, z + 3, 3, 1.5, 1.9, GOLDEN, Enum.Material.Foil))
+	gold.CFrame *= CFrame.Angles(0, flip * 0.4, 0)
+end
+
 local function buildWagonRoad(world: Instance)
 	local area = Layout.Fields.wagon
 	local parent = folder(world, "Field_wagon")
@@ -462,6 +535,11 @@ local function buildWagonRoad(world: Instance)
 	coinPile(parent, area.x + 39, area.targetZ + 21, 4)
 	coinPile(parent, area.x - 22, area.targetZ + 16, 3.5)
 	strewGold(parent, area, rng)
+	-- 짐과 부서진 마차는 길의 양옆에만 둔다. 쏘는 선 위에는 아무것도 없다.
+	wreck(parent, area.x - 29, area.targetZ + 20, 0.5, -0.24)
+	wreck(parent, area.x + 27, area.targetZ + 25, -0.7, 0.2)
+	cargo(parent, area.x - 23, area.targetZ + 33, 1)
+	cargo(parent, area.x + 18, area.targetZ + 15, -1)
 	-- 궤짝, 통, 선인장
 	for _, spot in { { 52, 2 }, { 58, 6 }, { -54, 4 }, { -60, 0 }, { 56, 30 } } do
 		block(parent, "Crate", area.x + spot[1], 2.2, spot[2], 4.4, 4.4, 4.4, rgb(168, 118, 70), Enum.Material.WoodPlanks)

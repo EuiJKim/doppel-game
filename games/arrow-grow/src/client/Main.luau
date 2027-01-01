@@ -29,6 +29,8 @@ local FieldHud = require(script.Parent:WaitForChild("FieldHud"))
 local FieldInfo = require(script.Parent:WaitForChild("FieldInfo"))
 local FieldView = require(script.Parent:WaitForChild("FieldView"))
 local FireControl = require(script.Parent:WaitForChild("FireControl"))
+local FirstHand = require(script.Parent:WaitForChild("FirstHand"))
+local Gear = require(script.Parent:WaitForChild("Gear"))
 local GiantHud = require(script.Parent:WaitForChild("GiantHud"))
 local GiantView = require(script.Parent:WaitForChild("GiantView"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
@@ -41,6 +43,7 @@ local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Spree = require(script.Parent:WaitForChild("Spree"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
 local StormFx = require(script.Parent:WaitForChild("StormFx"))
+local Together = require(script.Parent:WaitForChild("Together"))
 local Trophy = require(script.Parent:WaitForChild("Trophy"))
 
 local Main = {}
@@ -144,7 +147,9 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 	elseif news.goldenFled then
 		lastGoldenToast = now
 		Sfx.play("goldenFled")
-		Hud.toast("황금 보스가 달아났습니다", Theme.Ui.textDim)
+		if Hud.hushLeft() <= 0 then
+			Hud.toast("황금 보스가 달아났습니다", Theme.Ui.textDim)
+		end
 	end
 end
 
@@ -196,6 +201,7 @@ local function startRebirth(state: Types.PublicState, top: number, stars: number
 	StageView.rebirth(function()
 		RebirthPanel.hideTitle()
 		Hud.setHidden(false)
+		Hud.hush()
 		FireControl.setPaused(false)
 		if state.profile.stars > 0 then
 			RebirthPanel.open()
@@ -341,8 +347,11 @@ function Main.start()
 	Aura.start()
 	StormFx.start()
 	BowPose.start()
+	Gear.start()
 	RareFx.start()
 	FireControl.start()
+	FirstHand.start()
+	Together.start()
 	FireControl.bindButton(Hud.fireButton())
 
 	Net.Sync.OnClientEvent:Connect(function(state: Types.PublicState)

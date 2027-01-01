@@ -64,8 +64,8 @@ type Sky = { kind: string, anchor: Part, streaks: { Streak }, orb: Part?, shown:
 type Share = { sky: number, feet: number }
 local SHARES: { [number]: { desktop: Share, touch: Share } } = {
 	[8] = { desktop = { sky = 8, feet = 2 }, touch = { sky = 3, feet = 2 } },
-	[9] = { desktop = { sky = 8, feet = 2 }, touch = { sky = 3, feet = 2 } },
-	[10] = { desktop = { sky = 8, feet = 4 }, touch = { sky = 3, feet = 2 } },
+	[9] = { desktop = { sky = 6, feet = 4 }, touch = { sky = 3, feet = 2 } },
+	[10] = { desktop = { sky = 6, feet = 6 }, touch = { sky = 3, feet = 2 } },
 	[11] = { desktop = { sky = 7, feet = 4 }, touch = { sky = 3, feet = 2 } },
 	[12] = { desktop = { sky = 9, feet = 4 }, touch = { sky = 4, feet = 2 } },
 }
@@ -226,12 +226,12 @@ local function buildMarks()
 	markIndex = 0
 	local look = Theme.light(level)
 	local kind = look.mark
-	if not kind then
+	local share = shareOf(level)
+	local want = (caps(level)) - share.sky - share.feet
+	if not kind or want <= 0 then
 		clear(markParts)
 		return
 	end
-	local share = shareOf(level)
-	local want = (caps(level)) - share.sky - share.feet
 	clear(markParts)
 	while #markParts < want do
 		table.insert(markParts, glowPart("Mark", look.color))
@@ -407,7 +407,7 @@ local function newBeam(anchor: Part): (Beam, Attachment, Attachment)
 	beam.FaceCamera = true
 	beam.LightInfluence = 0
 	beam.LightEmission = 0.8
-	beam.Segments = 20
+	beam.Segments = 40 -- 적으면 둥근 고리가 각져 보인다
 	beam.Parent = anchor
 	return beam, a, b
 end
@@ -425,17 +425,26 @@ local function newHalo(at: number, scale: number, count: number): Halo
 	local anchor = skyAnchor("Halo")
 	local beams: { Beam } = {}
 	for index = 1, count do
-		local radius = (if index <= 2 then 3.4 else 4.6) * scale
+		-- 고리는 둘씩 짝이다. 단계마다 놓인 모습이 다르다: 9 나란히, 10 물결처럼 셋, 11 서로 엇갈려 도는 궤도, 12 위로 좁아지는 관
+		local pair = (index + 1) // 2
+		local radius = (if at == 12 then 5.4 - pair * 0.9 else 2.4 + pair * 1.1) * scale
+		local pose = CFrame.identity
+		if at == 11 then
+			pose = CFrame.new(0, 0.75 * scale, 0) * CFrame.Angles(0.24 * (pair * 2 - 3), 0, 0.26 * (pair % 2 * 2 - 1))
+			radius = (3.3 + pair * 0.35) * scale
+		elseif at == 12 then
+			pose = CFrame.new(0, (pair - 1) * 0.55 * scale, 0)
+		end
 		local side = if index % 2 == 0 then 1 else -1
 		local beam, a, b = newBeam(anchor)
-		a.CFrame = CFrame.new(-radius, 0, 0) * CFrame.Angles(0, side * math.pi / 2, 0)
-		b.CFrame = CFrame.new(radius, 0, 0) * CFrame.Angles(0, -side * math.pi / 2, 0)
+		a.CFrame = pose * CFrame.new(-radius, 0, 0) * CFrame.Angles(0, side * math.pi / 2, 0)
+		b.CFrame = pose * CFrame.new(radius, 0, 0) * CFrame.Angles(0, -side * math.pi / 2, 0)
 		beam.CurveSize0, beam.CurveSize1 = radius * 4 / 3, radius * 4 / 3
 		local width = (if index <= 2 then 0.34 else 0.2) * math.sqrt(scale)
 		beam.Width0, beam.Width1 = width, width
 		-- 고리가 하나면 단계의 색 그대로, 둘이면 안쪽은 더 희게
 		beam.Color = ColorSequence.new(look.color:Lerp(Color3.new(1, 1, 1), if count > 2 and index <= 2 then 0.5 else 0.05))
-		beam.Transparency = NumberSequence.new(0.15)
+		beam.Transparency = NumberSequence.new(0.1 + 0.12 * pair)
 		beams[index] = beam
 	end
 	return { anchor = anchor, beams = beams }

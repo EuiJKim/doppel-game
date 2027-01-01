@@ -1,7 +1,7 @@
 --!strict
 -- 활: 쏠 때마다 시위가 당겨졌다 튕기고 어깨가 따라간다. 시위에는 지금 화살이 얹혀 있고,
--- 환생하면 시위가 빛나고 활대에 금띠가 하나씩 는다(다섯까지). 활은 늘 같은 활이다.
--- 모두 내 화면에서만 바꾼다. 남의 활은 화살과 금띠만 단다.
+-- 환생하면 시위가 빛나고 활대에 금띠가 하나씩 는다(다섯까지). 활대는 빛의 단계를 따라 나무, 쇠, 금, 수정, 별로 자란다(Gear).
+-- 모두 내 화면에서만 바꾼다. 남의 활도 같은 모습이고, 시위만 당겨지지 않는다.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -13,11 +13,12 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Bodies = require(script.Parent:WaitForChild("Bodies"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
+local Gear = require(script.Parent:WaitForChild("Gear"))
 
 local BowPose = {}
 
 local STRING_Z = 0.8 -- 손잡이에서 시위까지
-local TIP = 2.35 -- 시위가 걸린 끝의 높이
+local TIP = 2.35 -- 시위가 걸린 끝의 높이(나무 활)
 local PULL = 0.5 -- 시위를 당기는 길이
 local HOLD, BACK = 0.06, 0.12 -- 당겼다 놓는 시간, 돌아오는 시간
 local FAST = 8 -- 1초에 이보다 많이 쏘면 한 발마다가 아니라 떨림으로 보인다
@@ -40,6 +41,9 @@ type Dress = {
 	tier: number,
 	rebirths: number,
 	bands: { Part },
+	bow: Gear.Bow?, -- 지금 입힌 활
+	finish: number, -- 도감에서 고른 재질 활. 색은 RareFx 가 입힌다
+	crests: { Part },
 }
 
 local dresses: { [Player]: Dress } = {}
@@ -62,17 +66,18 @@ local function pulled(): number
 end
 
 -- 시위의 위쪽 반(side 1)과 아래쪽 반(-1)이 놓일 자리.
-local function stringAt(side: number, pull: number): CFrame
-	local lean = math.atan2(pull * PULL, TIP)
-	return CFrame.new(0, side * TIP / 2, STRING_Z + pull * PULL / 2) * CFrame.Angles(-side * lean, 0, 0)
+local function stringAt(side: number, pull: number, long: number): CFrame
+	local lean = math.atan2(pull * PULL, TIP * long)
+	return CFrame.new(0, side * TIP * long / 2, STRING_Z + pull * PULL / 2) * CFrame.Angles(-side * lean, 0, 0)
 end
 
 local function bend(dress: Dress, pull: number)
+	local long = if dress.bow then dress.bow.long else 1
 	if dress.top then
-		dress.top.C0 = stringAt(1, pull)
+		dress.top.C0 = stringAt(1, pull, long)
 	end
 	if dress.low then
-		dress.low.C0 = stringAt(-1, pull)
+		dress.low.C0 = stringAt(-1, pull, long)
 	end
 	-- 화살의 뒤끝이 시위에 걸린다.
 	local nock = CFrame.new(0, 0, STRING_Z + pull * PULL - ARROW_LONG / 2)
@@ -120,12 +125,15 @@ local function dressRebirth(dress: Dress, handle: BasePart, rebirths: number)
 	table.clear(dress.bands)
 	for index = 1, math.min(rebirths, BANDS) do
 		local band = DebrisPool.newPart("Band")
-		band.Size = Vector3.new(0.36, 0.14, 0.36)
+		local thick = (if dress.bow then dress.bow.thick else 0.26) + 0.1
+		band.Size = Vector3.new(thick, 0.14, thick)
 		band.Color = GOLD
 		band.Material = Enum.Material.Metal
 		local side = if index % 2 == 1 then 1 else -1
+		local long = if dress.bow then dress.bow.long else 1
 		local up = 0.72 + (index - 1) // 2 * 0.4
-		weldTo(handle, band, dress.tool).C0 = CFrame.new(0, side * up, 0.16 + (up - 1.12) * 0.29) * CFrame.Angles(side * math.rad(16), 0, 0)
+		weldTo(handle, band, dress.tool).C0 = CFrame.new(0, side * up * long, 0.16 + (up - 1.12) * 0.29)
+			* CFrame.Angles(side * math.rad(16), 0, 0)
 		dress.bands[index] = band
 	end
 	local color = if rebirths >= 5 then Color3.fromRGB(255, 150, 196) elseif rebirths >= 3 then Color3.fromRGB(130, 214, 255) else GOLD
@@ -133,6 +141,96 @@ local function dressRebirth(dress: Dress, handle: BasePart, rebirths: number)
 		part.Color = if rebirths > 0 then color else PLAIN
 		part.Material = if rebirths > 0 then Enum.Material.Neon else Enum.Material.SmoothPlastic
 	end
+end
+
+-- 활대를 그 단계의 활로 바꾼다: 굵기, 길이, 재질, 양 끝의 장식. 도감의 재질 활을 들었으면 색은 그대로 둔다.
+-- from 과 to 는 이어지는 두 끝의 { 높이, 시위 쪽으로 물러난 정도 }. 높이에는 활의 길이를 곱한다(손잡이 끝만 그대로).
+local LIMBS = {
+	{ name = "UpperLimb", side = 1, tip = false },
+	{ name = "LowerLimb", side = -1, tip = false },
+	{ name = "UpperTip", side = 1, tip = true },
+	{ name = "LowerTip", side = -1, tip = true },
+}
+local ROOT, ELBOW, END = Vector2.new(0.48, -0.02), Vector2.new(1.72, 0.32), Vector2.new(2.42, 0.81)
+
+local function dressBow(dress: Dress, handle: BasePart, bow: Gear.Bow, finish: number)
+	dress.bow, dress.finish = bow, finish
+	local look = Theme.finishes[finish]
+	for _, limb in LIMBS do
+		local part = dress.tool:FindFirstChild(limb.name)
+		local weld = part and part:FindFirstChildOfClass("Weld")
+		if part and part:IsA("BasePart") and weld then
+			local thick = bow.thick * (if limb.tip then 0.77 else 1)
+			local long = Vector2.new(bow.long, 1)
+			local from, to = if limb.tip then ELBOW * long else ROOT, if limb.tip then END * long else ELBOW * long
+			local way, middle = to - from, (from + to) / 2
+			part.Size = Vector3.new(thick, way.Magnitude + thick * 0.3, thick)
+			weld.C0 = CFrame.new(0, limb.side * middle.X, middle.Y) * CFrame.Angles(limb.side * math.atan2(way.Y, way.X), 0, 0)
+			if not look then
+				part.Color, part.Material = if limb.tip then bow.tip else bow.limb, if limb.tip then bow.tipMaterial else bow.material
+				part.Transparency = 0
+			end
+		end
+	end
+	if not look then
+		handle.Color = bow.grip
+	end
+	for _, half in dress.strings do
+		half.Size = Vector3.new(0.06, TIP * bow.long, 0.06)
+	end
+	for _, crest in dress.crests do
+		crest:Destroy()
+	end
+	table.clear(dress.crests)
+	local cloth = bow.cloth
+	if cloth then
+		-- 손잡이 아래에 늘어진 두 가닥의 천
+		for n, side in { -1, 1 } do
+			local strip = DebrisPool.newPart("BowCloth")
+			strip.Color = if n == 1 then cloth else cloth:Lerp(Color3.new(1, 1, 1), 0.25)
+			strip.Material = Enum.Material.Fabric
+			strip.Size = Vector3.new(0.34, 1.5 - n * 0.3, 0.1)
+			weldTo(handle, strip, dress.tool).C0 = CFrame.new(side * 0.24, -1.2, 0.34) * CFrame.Angles(-0.22, 0, side * 0.2)
+			table.insert(dress.crests, strip)
+		end
+	end
+	local kind = bow.crest
+	if not kind then
+		return
+	end
+	for _, side in { 1, -1 } do
+		-- 이름이 Tip 으로 끝나면 재질 활을 입힐 때(RareFx) 활 끝과 같은 색이 된다.
+		local crest = DebrisPool.newPart("CrestTip")
+		crest.Color = if look then look.light else bow.tip
+		crest.Material = if look then look.lightMaterial else bow.tipMaterial
+		local at = CFrame.new(0, side * 2.45 * bow.long, 0.84) * CFrame.Angles(side * math.rad(40), 0, 0)
+		if kind == "ember" then
+			crest.Shape = Enum.PartType.Ball
+			crest.Size = Vector3.one * 0.5
+			crest.Material = Enum.Material.Neon
+			crest.Color = Color3.fromRGB(255, 138, 40)
+		elseif kind == "blade" then
+			crest.Size = Vector3.new(0.16, 0.9, 0.42)
+		elseif kind == "orb" then
+			crest.Shape = Enum.PartType.Ball
+			crest.Size = Vector3.one * 0.62
+		elseif kind == "shard" then
+			crest.Size = Vector3.new(0.34, 1.15, 0.34)
+			at *= CFrame.Angles(0, math.pi / 4, 0)
+		else
+			-- 네모를 돌려 세운 별
+			crest.Size = Vector3.new(0.3, 0.8, 0.8)
+			at *= CFrame.Angles(math.pi / 4, 0, 0)
+		end
+		weldTo(handle, crest, dress.tool).C0 = at
+		table.insert(dress.crests, crest)
+	end
+end
+
+-- 재질 활을 벗기면 RareFx 가 처음의 나무 색으로 돌려놓는다. 그때는 다시 입힌다.
+local function faded(dress: Dress, bow: Gear.Bow): boolean
+	local part = dress.tool:FindFirstChild("UpperLimb")
+	return part ~= nil and part:IsA("BasePart") and (part.Color ~= bow.limb or part.Material ~= bow.material)
 end
 
 local function halfWeld(tool: Tool, name: string): (Weld?, BasePart?)
@@ -179,6 +277,9 @@ local function check(player: Player)
 			tier = 0,
 			rebirths = -1,
 			bands = {},
+			bow = nil,
+			finish = 0,
+			crests = {},
 		}
 		if high then
 			table.insert(made.strings, high)
@@ -188,6 +289,16 @@ local function check(player: Player)
 		end
 		dresses[player] = made
 		dress = made
+	end
+	local bow = Gear.bow(Gear.levelOf(player))
+	local finish: any = player:GetAttribute("BowFinish")
+	if type(finish) ~= "number" or not Theme.finishes[finish] then
+		finish = 0
+	end
+	if dress.bow ~= bow or dress.finish ~= finish or (finish == 0 and faded(dress, bow)) then
+		dressBow(dress, handle, bow, finish)
+		dress.rebirths = -1 -- 금띠도 굵어진 활대에 다시 감는다
+		bend(dress, 0)
 	end
 	if dress.tier ~= tier then
 		dressArrow(dress, handle, tier)
