@@ -1,7 +1,9 @@
 --!strict
 -- 저장되는 진행 자료를 만들고, 불러온 자료가 망가져 있어도 안전한 모양으로 고친다.
 
+local Codex = require(script.Parent:WaitForChild("Codex"))
 local Config = require(script.Parent:WaitForChild("Config"))
+local Daily = require(script.Parent:WaitForChild("Daily"))
 local Formulas = require(script.Parent:WaitForChild("Formulas"))
 local Pace = require(script.Parent:WaitForChild("Pace"))
 local Types = require(script.Parent:WaitForChild("Types"))
@@ -71,6 +73,9 @@ function Profile.new(): Profile
 		finaleLv = 0,
 		load = { wagon = Config.Field.wagon.load, rock = Config.Field.rock.load }, -- 처음에는 가득 차 있다
 		loadAt = 0,
+		codex = Codex.new(),
+		daily = Daily.new(),
+		giant = { stones = 0, id = 0, paid = 0, done = false },
 	}
 	profile.peak = Formulas.dps(profile)
 	return profile
@@ -194,6 +199,14 @@ function Profile.sanitize(raw: any): Profile
 	profile.tierGate = cleanInt(raw.tierGate, 0, top, 0)
 	profile.deepKills = cleanInt(raw.deepKills, 0, MAX_COUNT, 0)
 	profile.tailPity = cleanInt(raw.tailPity, 0, MAX_COUNT, 0)
+	profile.codex = Codex.clean(raw.codex, profile.deepKills)
+	profile.daily = Daily.clean(raw.daily)
+	if type(raw.giant) == "table" then
+		profile.giant.stones = cleanInt(raw.giant.stones, 0, MAX_COUNT, 0)
+		profile.giant.id = cleanReal(raw.giant.id, MAX_COUNT, 0)
+		profile.giant.paid = cleanReal(raw.giant.paid, 1, 0)
+		profile.giant.done = raw.giant.done == true
+	end
 	profile.powerLv = cleanInt(raw.powerLv, 0, MAX_LEVEL, 0)
 	profile.magnetLv = cleanInt(raw.magnetLv, 0, MAX_LEVEL, 0)
 	profile.rebirths = cleanInt(raw.rebirths, 0, MAX_COUNT, 0)
@@ -260,6 +273,7 @@ function Profile.sanitize(raw: any): Profile
 	end
 	-- 지금 힘보다 낮게 적혀 있으면(옛 판에는 없다) 지금 힘으로 맞춘다.
 	profile.peak = math.max(cleanBig(raw.peak), Formulas.dps(profile))
+	profile.peak = math.max(profile.peak, Formulas.dps(profile)) -- 빛 한 줄이 이제 찼으면 그 힘까지
 
 	return profile
 end
@@ -310,6 +324,9 @@ function Profile.copy(profile: Profile): Profile
 		finaleLv = profile.finaleLv,
 		load = table.clone(profile.load),
 		loadAt = profile.loadAt,
+		codex = Codex.copy(profile.codex),
+		daily = Daily.copy(profile.daily),
+		giant = table.clone(profile.giant),
 	}
 end
 

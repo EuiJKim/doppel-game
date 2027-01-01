@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Net = require(Shared:WaitForChild("Net"))
+local Profile = require(Shared:WaitForChild("Profile"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -31,8 +32,7 @@ local FieldHud = {}
 local PLACES: { Types.Place } = { "wagon", "rock" }
 local REFRESH = 0.25
 local NIGHT = 6 * 3600 -- 이보다 오래 비웠으면 "밤새"
-local OPEN_DELAY = 1.6 -- 성문 돌파 글씨를 읽은 뒤에 "열렸습니다"를 띄운다
-local FIELD_TOP = 160 -- 휴대전화에서 단추가 시작하는 높이(목표 체력 막대 바로 아래)
+local OPEN_LATEST = 90 -- 새 길은 큰 글씨가 조용해진 뒤 보스를 잡을 때 알린다. 이만큼 지나면 바로 다음 보스에서(초)
 local RESULT_DELAY = 1.2 -- 큰 한 방까지 세고 나서 결과를 보인다
 
 type Button = { place: Types.Place, key: string, frame: TextButton, title: TextLabel, sub: TextLabel, edge: UIStroke, scale: UIScale }
@@ -42,6 +42,7 @@ local card: Frame
 local cardTitle: TextLabel
 local cardDone = false -- 이번 접속에서 카드를 이미 보였는가
 local opened: { [string]: boolean }? = nil -- 조금 전에 열려 있던 곳
+local hidden: { [string]: number } = {} -- 열렸지만 아직 알리지 않은 곳과 열린 때. 단추도 그때 함께 나타난다
 local fresh: { [string]: boolean } = {} -- 막 열려 아직 가 보지 않은 곳. 단추 테두리가 숨 쉰다
 local turn = 0 -- 환생하면 오른다. 그 전에 걸어 둔 글씨는 버린다
 
@@ -57,6 +58,9 @@ local function go(place: Types.Place)
 		Net.Action:FireServer("Place", place)
 	end
 end
+
+local startButton: TextButton
+local laterButton: TextButton
 
 local function makeButton(place: Types.Place, key: string, color: Color3): Button
 	local frame = Ui.button({
@@ -86,6 +90,8 @@ local function makeButton(place: Types.Place, key: string, color: Color3): Butto
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Parent = frame,
 	})
+	sub.AnchorPoint = Vector2.new(0, 1)
+	sub.Position = UDim2.new(0, 6, 1, -5)
 	frame.Activated:Connect(function()
 		Sfx.play("click")
 		go(place)
@@ -141,6 +147,7 @@ local function buildCard()
 		Parent = card,
 	})
 	Ui.corner(start, 8)
+	startButton = start
 	start.Activated:Connect(function()
 		Sfx.play("golden")
 		go("wagon")
@@ -157,6 +164,7 @@ local function buildCard()
 		Parent = card,
 	})
 	Ui.corner(later, 8)
+	laterButton = later
 	later.Activated:Connect(function()
 		Sfx.play("click")
 		card.Visible = false
@@ -191,17 +199,22 @@ local function celebrate(place: string)
 end
 
 local function arrange()
-	-- 손가락으로 누를 수 있게 실제 크기로 높이 46, 사이 12 픽셀이 넘게.
-	local drawn = Hud.root():FindFirstChildOfClass("UIScale")
-	local factor = if drawn then drawn.Scale else 1
-	local tall, apart = math.max(48, math.ceil(46 / factor)), math.ceil(12 / factor)
+	local touch = InputMode.get() == "touch"
+	local tall = if touch then Hud.finger() else 50
+	card.Size = UDim2.fromOffset(460, 126 + tall)
+	startButton.Position = UDim2.new(0, 16, 1, -14 - tall)
+	startButton.Size = UDim2.new(1, -146, 0, tall)
+	laterButton.Position = UDim2.new(1, -16, 1, -14 - tall)
+	laterButton.Size = UDim2.fromOffset(104, tall)
 	for index, button in buttons do
 		local frame = button.frame
-		if InputMode.get() == "touch" then
-			-- 오른쪽 위 단추들의 왼쪽, 목표 체력 막대보다 아래.
-			frame.AnchorPoint = Vector2.new(1, 0)
-			frame.Size = UDim2.fromOffset(186, tall)
-			frame.Position = UDim2.new(1, -166 - apart, 0, FIELD_TOP + (index - 1) * (tall + apart))
+		local size = if touch then math.max(16, Hud.touchText() - 4) else 16
+		button.title.TextSize = size
+		button.title.Size = UDim2.new(1, -12, 0, size + 6)
+		button.sub.TextSize = if touch then size - 2 else 13
+		button.sub.Size = UDim2.new(1, -12, 0, size + 2)
+		if touch then
+			Hud.cell(frame, 3, index + 1)
 		else
 			frame.AnchorPoint = Vector2.new(1, 1)
 			frame.Size = UDim2.fromOffset(196, 48)
@@ -214,7 +227,23 @@ end
 function FieldHud.clear()
 	turn += 1
 	rushEnd = 0
+	table.clear(hidden)
 	card.Visible = false
+end
+
+-- 성의 보스를 잡았다. 새로 열린 길이 있고 큰 글씨가 조용하면 지금 알린다. 성문 돌파와 새 화살의 글씨에 겹치지 않는다.
+function FieldHud.onBoss(gotArrow: boolean)
+	if gotArrow then
+		return
+	end
+	for _, place in PLACES do
+		local at = hidden[place]
+		if at and (Banner.quiet() or os.clock() - at > OPEN_LATEST) then
+			hidden[place] = nil
+			celebrate(place)
+			return
+		end
+	end
 end
 
 local function refresh()
@@ -222,7 +251,12 @@ local function refresh()
 	local here: Types.Place = FieldInfo.here()
 	fresh[here] = nil
 	for _, button in buttons do
-		local show = state ~= nil and not Hud.panelOpen() and here ~= button.place and Rules.placeOpen(state.profile, button.place)
+		local show = state ~= nil
+			and not Hud.panelOpen()
+			and here ~= button.place
+			and hidden[button.place] == nil
+			and here ~= "giant"
+			and Rules.placeOpen(state.profile, button.place)
 		button.frame.Visible = show
 		if show then
 			local title, sub, full = FieldInfo.button(button.place)
@@ -266,12 +300,12 @@ function FieldHud.onSync(state: Types.PublicState)
 		for _, place in PLACES do
 			if now[place] and not was[place] then
 				fresh[place] = true
-				local mine = turn
-				task.delay(OPEN_DELAY, function()
-					if mine == turn then
-						celebrate(place)
-					end
-				end)
+				local def = if place == "wagon" then Config.Field.wagon else Config.Field.rock
+				if Profile.bestOwned(state.profile) <= def.unlockStage then
+					hidden[place] = os.clock()
+				else
+					celebrate(place) -- 이미 지나온 성이다
+				end
 			end
 		end
 	end
@@ -290,7 +324,7 @@ function FieldHud.onSync(state: Types.PublicState)
 		broken, gold, frag = 0, 0, 0
 		Hud.banner(
 			"밀린 마차를 부숴라!",
-			string.format("%d초 동안 폭풍이 꺼지지 않습니다", Config.Field.wagon.rushSeconds),
+			string.format("%d초 동안 폭풍이 꺼지지 않습니다", math.ceil(FieldInfo.rushLeft())),
 			Theme.Gold
 		)
 		StormFx.began() -- 여기서는 명중이 아니라 도착이 폭풍을 연다. 소리와 짙은 색은 같다
@@ -318,10 +352,7 @@ function FieldHud.start()
 	buttons = { makeButton("wagon", "Z", Theme.Gold), makeButton("rock", "C", FieldInfo.CRYSTAL) }
 	buildCard()
 	arrange()
-	InputMode.changed:Connect(arrange)
-	Hud.gui():GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		task.defer(arrange) -- 배율이 먼저 바뀐 뒤에
-	end)
+	Hud.placed:Connect(arrange)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if processed or not Hud.root().Visible then
 			return

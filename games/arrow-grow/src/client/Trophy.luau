@@ -1,6 +1,6 @@
 --!strict
 -- 새 화살을 얻은 순간, 그 화살이 보스 자리에서 날아와 머리 위에서 한 바퀴 반 돌고 활로 들어간다.
--- 쏘기는 멈추지 않는다. 몸 위에만 떠서 겨눈 곳을 가리지 않는다.
+-- 별난 화살은 다른 색을 입고 떠서 도감 단추로 간다(Special). 쏘기는 멈추지 않는다. 몸 위에만 떠서 겨눈 곳을 가리지 않는다.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -15,12 +15,22 @@ local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Trophy = {}
 
 local COME, STAY, GO = 0.35, 1.1, 0.25
+Trophy.COME = COME
 Trophy.SECONDS = COME + STAY + GO
 local LONG = 5.5 -- 가장 긴 쪽의 길이(스터드)
 local WIDE = 4 -- 둥근 것의 지름
 local ABOVE = 7
 
-type Show = { parts: { Part }, shape: Bodies.Shape, scale: number, from: Vector3, age: number, color: Color3 }
+-- 활로 들어가지 않는 것: 입히는 법, 머무는 시간, 가는 곳, 끝났을 때(중간에 치워져도 한 번 부른다).
+export type Special = {
+	dress: (Part, Bodies.Piece, number, number) -> (),
+	stay: number,
+	go: number,
+	to: () -> Vector3,
+	done: () -> (),
+}
+
+type Show = { parts: { Part }, shape: Bodies.Shape, scale: number, from: Vector3, age: number, color: Color3, special: Special? }
 
 local show: Show? = nil
 local connection: RBXScriptConnection? = nil
@@ -37,6 +47,14 @@ local function clear()
 		connection:Disconnect()
 		connection = nil
 	end
+	local special = current and current.special
+	if special then
+		special.done()
+	end
+end
+
+function Trophy.busy(): boolean
+	return show ~= nil
 end
 
 local function step(dt: number)
@@ -49,9 +67,13 @@ local function step(dt: number)
 	end
 	current.age += dt
 	local age = current.age
-	if age >= Trophy.SECONDS then
-		ArrowFx.burst(root.Position + Vector3.new(0, 1, 0), current.color, 30)
-		Sfx.note(2, 0.45)
+	local special = current.special
+	local stay, go = if special then special.stay else STAY, if special then special.go else GO
+	if age >= COME + stay + go then
+		if not special then
+			ArrowFx.burst(root.Position + Vector3.new(0, 1, 0), current.color, 30)
+			Sfx.note(2, 0.45)
+		end
 		clear()
 		return
 	end
@@ -63,12 +85,12 @@ local function step(dt: number)
 		t = 1 - (1 - t) ^ 2
 		position = current.from:Lerp(over, t) + Vector3.new(0, math.sin(t * math.pi) * 4, 0)
 		size = 0.4 + 0.6 * t
-	elseif age > COME + STAY then
-		local t = (age - COME - STAY) / GO
-		position = over:Lerp(root.Position + Vector3.new(0, 1, 0), t * t)
+	elseif age > COME + stay then
+		local t = (age - COME - stay) / go
+		position = over:Lerp(if special then special.to() else root.Position + Vector3.new(0, 1, 0), t * t)
 		size = 1 - 0.85 * t
 	end
-	local angle = if calm then 0.5 else math.clamp((age - COME) / STAY, 0, 1) * math.pi * 3
+	local angle = if calm then 0.5 else math.clamp((age - COME) / stay, 0, 1) * math.pi * 3
 	-- 긴 것은 옆으로 눕혀 몸통이 다 보이게, 서는 것은 세운 채로 돌린다.
 	local base = CFrame.new(position)
 		* CFrame.Angles(0, angle + (if current.shape.upright then math.pi else math.pi / 2), 0)
@@ -84,7 +106,7 @@ local function step(dt: number)
 end
 
 -- n번 화살을 들어 보인다. from 은 보스가 쓰러진 자리.
-function Trophy.show(n: number, from: Vector3, color: Color3)
+function Trophy.show(n: number, from: Vector3, color: Color3, special: Special?)
 	clear()
 	local shape = Bodies.shape(n)
 	local made: Show = {
@@ -94,10 +116,15 @@ function Trophy.show(n: number, from: Vector3, color: Color3)
 		from = from,
 		age = 0,
 		color = color,
+		special = special,
 	}
 	for index, piece in shape.pieces do
 		local part = DebrisPool.newPart("Trophy")
-		Bodies.paint(part, piece, made.scale * 0.4, index)
+		if special then
+			special.dress(part, piece, made.scale * 0.4, index)
+		else
+			Bodies.paint(part, piece, made.scale * 0.4, index)
+		end
 		part.CFrame = CFrame.new(from)
 		part.Parent = ArrowFx.folder()
 		made.parts[index] = part

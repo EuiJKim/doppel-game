@@ -1,5 +1,5 @@
 --!strict
--- 마차 길과 채석장에 대해 화면에 적을 것을 정한다. 그리지는 않는다(Hud 와 FieldHud 가 쓴다).
+-- 마차 길과 채석장, 거인에 대해 화면에 적을 것을 정한다. 그리지는 않는다(Hud 와 FieldHud 가 쓴다).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,12 +8,14 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
+local Giant = require(Shared:WaitForChild("Giant"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local GiantView = require(script.Parent:WaitForChild("GiantView"))
 
 local FieldInfo = {}
 
@@ -63,7 +65,12 @@ function FieldInfo.button(place: Types.Place): (string, string, boolean)
 	local load = ClientState.load(place)
 	local def = if place == "wagon" then Config.Field.wagon else Config.Field.rock
 	if place == "wagon" and state.session.away > 0 then
-		return string.format("밀린 마차 %s!", FieldInfo.count(place, load)), "30초 동안 폭풍이 안 꺼집니다", true
+		return string.format("밀린 마차 %s!", FieldInfo.count(place, load)),
+			string.format(
+				"%d초 동안 폭풍이 안 꺼집니다",
+				math.ceil(if state.session.rushLeft > 0 then state.session.rushLeft else Config.Field.wagon.rushSeconds)
+			),
+			true
 	end
 	local title = string.format("%s · %s %s", def.name, if place == "wagon" then "짐" else "수정", FieldInfo.count(place, load))
 	local need = Rules.needAt(state.profile, place)
@@ -78,9 +85,59 @@ function FieldInfo.button(place: Types.Place): (string, string, boolean)
 	return title, sub, load >= def.load - 1e-6
 end
 
+-- 초를 "1:05" 로.
+function FieldInfo.time(seconds: number): string
+	local left = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", left // 60, left % 60)
+end
+
+-- 거인 앞에 서 있을 때: 지금 층의 남은 조각, 남은 시간, 내가 부순 조각.
+local function giantView(): View?
+	local giant = ClientState.giant()
+	if not giant then
+		return nil
+	end
+	local now = Workspace:GetServerTimeNow()
+	local mine = string.format("내 화살이 부순 조각 %d개", giant.cells)
+	local each = GiantView.CELLS
+	if giant.result ~= "fight" then
+		local down = giant.result == "down"
+		return {
+			title = if down then "금화 비!" else "거인이 손을 흔듭니다",
+			hp = if down then 0 else Giant.CELLS - giant.gone,
+			maxHp = Giant.CELLS,
+			sub = mine,
+			color = Theme.Gold,
+		}
+	elseif now < giant.startsAt then
+		return {
+			title = "거인이 일어납니다",
+			hp = Giant.CELLS,
+			maxHp = Giant.CELLS,
+			sub = string.format("%d초 뒤 모두 함께 쏩니다", math.ceil(giant.startsAt - now)),
+			color = Theme.Gold,
+		}
+	end
+	local layer = math.min(GiantView.LAYERS, giant.gone // each + 1)
+	local sub = string.format("남은 시간 %s · %s", FieldInfo.time(giant.startsAt + Giant.FIGHT - now), mine)
+	if giant.folks > 1 then
+		sub ..= string.format(" · 함께 %d명", giant.folks)
+	end
+	return {
+		title = string.format("%s %d/%d", GiantView.layerName(layer), layer, GiantView.LAYERS),
+		hp = each * layer - giant.gone,
+		maxHp = each,
+		sub = sub,
+		color = if giant.storm then Theme.Ui.crit else Theme.Gold,
+	}
+end
+
 -- 지금 부수는 것. 성에 있거나 아직 아무것도 없으면 nil.
 function FieldInfo.view(): View?
 	local place: Types.Place = FieldInfo.here()
+	if place == "giant" then
+		return giantView()
+	end
 	local target = ClientState.field(place)
 	if place == "castle" or not target then
 		return nil
@@ -116,6 +173,12 @@ end
 
 -- 화면 아래의 안내 한 줄.
 function FieldInfo.hint(place: Types.Place): string
+	if place == "giant" then
+		local giant = ClientState.giant()
+		return if giant and giant.result ~= "fight"
+			then "잠시 뒤 성으로 돌아갑니다"
+			else "강한 화살도 첫 화살도 똑같이 부숩니다. 쏘고 있기만 하면 됩니다"
+	end
 	local target = ClientState.field(place)
 	if target and not target.loaded then
 		return "짐을 다 부쉈습니다. 성으로 돌아가 다음 화살을 노리세요"

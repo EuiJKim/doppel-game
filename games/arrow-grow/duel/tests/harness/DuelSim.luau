@@ -207,7 +207,17 @@ local function buildCharacter(name, rig)
 	torso.Size = Vector3.new(2, 2, 1)
 	torso.CFrame = root.CFrame
 	torso.Parent = model
-	if rig ~= "plain" then
+	if rig == "constraint" then
+		-- 새로 만든 장소의 캐릭터: Motor6D 가 없고 두 붙임점을 AnimationConstraint 가 잇는다
+		local first, second = R.Instance.new("Attachment"), R.Instance.new("Attachment")
+		first.Name, second.Name = "RootRigAttachment", "RootRigAttachment"
+		first.CFrame = CFrame.new(0, -0.2, 0)
+		first.Parent, second.Parent = root, torso
+		local hinge = R.Instance.new("AnimationConstraint")
+		hinge.Name = "Root"
+		hinge.Attachment0, hinge.Attachment1 = first, second
+		hinge.Parent = torso
+	elseif rig ~= "plain" then
 		local motor = R.Instance.new("Motor6D")
 		motor.Name = if rig == "R6" then "RootJoint" else "Root"
 		motor.C0 = CFrame.new(0, -0.2, 0)

@@ -141,7 +141,7 @@ test("새 화살 가락은 네 음이 다 난다(바로 앞에 전리품 소리�
 	t.eq(count(s.heard, "noteLow"), 1, "낮은 울림 하나")
 end)
 
-test("큰 글씨는 차례를 지킨다: 새 화살이 먼저, 빛은 1.5초 뒤, 줄은 둘까지", function(t)
+test("큰 글씨는 차례를 지킨다: 새 화살이 먼저, 빛은 1.5초 뒤, 같은 때에 둘까지", function(t)
 	local s = begin(t)
 	s.sim:run(4)
 	local B, Hud = s.c.Banner, s.c.Hud
@@ -161,7 +161,7 @@ test("큰 글씨는 차례를 지킨다: 새 화살이 먼저, 빛은 1.5초 뒤
 	t.eq(title(), "불씨", "성문 소식은 건너뛰었다")
 	for i = 1, 10 do
 		Hud.banner("소식 " .. i, "", nil, B.PRIZE)
-		t.ok(B.waiting() <= 2, "줄은 둘까지")
+		t.ok(B.waiting() <= 1, "떠 있는 것까지 둘")
 	end
 	s.sim:run(6)
 	t.eq(B.waiting(), 0, "줄이 빈다")
@@ -170,7 +170,7 @@ test("큰 글씨는 차례를 지킨다: 새 화살이 먼저, 빛은 1.5초 뒤
 	t.eq(title(), "황금", "폭풍 글씨는 다른 글씨를 덮지 않는다")
 end)
 
-test("실제로 새 화살과 빛이 함께 올라도 둘 다 제 시간을 얻는다", function(t)
+test("새 화살과 빛이 함께 오르면 큰 글씨는 새 화살만, 빛은 화살 카드에 적는다", function(t)
 	local s = begin(t)
 	s.give(2, function(p)
 		p.gates[2], p.pity[2] = true, s.m.Config.Stages[2].pity - 1
@@ -181,9 +181,11 @@ test("실제로 새 화살과 빛이 함께 올라도 둘 다 제 시간을 얻�
 	local seen = {}
 	local label = s.client:find(HUD .. "BannerTitle")
 	local last
+	local card = false
 	s.client:mouseDown()
 	for _ = 1, 480 do
 		s.sim:run(1 / 60)
+		card = card or string.find(s.client:text(HUD .. "ArrowCard.NextLight"), "빛의 단계 2", 1, true) ~= nil
 		if label.Text ~= last then
 			last = label.Text
 			table.insert(seen, { text = last, at = s.sim.sched.now })
@@ -198,10 +200,8 @@ test("실제로 새 화살과 빛이 함께 올라도 둘 다 제 시간을 얻�
 			light = i
 		end
 	end
-	if t.ok(arrow ~= nil and light ~= nil, "둘 다 나온다") then
-		t.ok(seen[arrow + 1].at - seen[arrow].at >= 1.4, "새 화살이 1.4초 넘게 남는다")
-		t.ok(light > arrow, "빛은 그 뒤에")
-	end
+	t.ok(arrow ~= nil and light == nil, "새 화살만 크게")
+	t.ok(card, "빛은 카드에")
 end)
 
 test("활시위가 다 닳았는데 화살이 모자라면 그렇다고 말한다", function(t)
@@ -209,10 +209,10 @@ test("활시위가 다 닳았는데 화살이 모자라면 그렇다고 말한�
 	s.give(5, function(p)
 		p.wear = 710
 	end)
-	local toasts = 0
+	local toasts = 0 -- 단추가 이미 말하므로 알림은 없다
 	local old = s.c.Hud.toast
 	s.c.Hud.toast = function(text, color)
-		if string.find(text, "활시위가 다 닳았습니다", 1, true) then
+		if string.find(text, "활시위", 1, true) then
 			toasts += 1
 		end
 		return old(text, color)
@@ -220,12 +220,12 @@ test("활시위가 다 닳았는데 화살이 모자라면 그렇다고 말한�
 	s.entry.profile.wear = 720
 	s.push()
 	s.sim:run(1)
-	t.eq(s.client:text(HUD .. "RebirthButton.Wear"), "기차를 얻으면 환생", "단추의 글자")
-	t.eq(toasts, 1, "알림은 한 번")
+	t.eq(s.client:text(HUD .. "RebirthButton.Wear"), "기차를 얻으면 환생!", "단추의 글자")
+	t.eq(toasts, 0, "알림은 없다")
 	s.entry.profile.owned[6], s.entry.profile.best = true, 6
 	s.push()
 	t.ok(string.find(s.client:text(HUD .. "RebirthButton.Wear"), "환생 · 별", 1, true), "얻으면 환생할 수 있다")
-	t.eq(toasts, 1, "그 뒤로도 한 번")
+	t.eq(toasts, 0, "그 뒤로도 없다")
 end)
 
 test("새 화살을 머리 위에 들어 보이고, 2초 안에 치운다(쏘기는 그대로)", function(t)
@@ -441,7 +441,7 @@ test("조각 비: 새 일 없이 45초가 지나면 쏟아지고, 받는 합은 
 		end
 		local with, rains, charge = play(true)
 		local without = play(nil)
-		t.ok(rains >= 2, "비가 내린다 " .. stage .. ": " .. rains)
+		t.ok(rains >= (if stage == 3 then 1 else 2), "비가 내린다 " .. stage .. ": " .. rains)
 		t.eq(charge, 1, "비가 내리면 다음 명중에서 폭풍")
 		t.eq(with.gold, without.gold, "골드의 합이 같다 " .. stage)
 		t.eq({ with.mats, with.tierMats }, { without.mats, without.tierMats }, "재료의 합이 같다 " .. stage)
@@ -544,8 +544,9 @@ test("다음 빛까지의 막대", function(t)
 	local s = begin(t)
 	local L = s.m.Config.Light
 	local function at(peak)
-		s.entry.profile.peak = peak
+		s.entry.profile.peak, s.entry.profile.critLv = peak, 1
 		s.push()
+		s.sim:run(4.5) -- 단계가 올랐다는 글이 지나간 뒤
 		return s.client:find(HUD .. "ArrowCard.LightTrack").Fill.Size.X.Scale
 	end
 	t.near(at(math.sqrt(L[2].need * L[3].need)), 0.5, 0.01, "기하 평균이면 절반")
@@ -722,6 +723,13 @@ test(
 		)
 		t.ok(entry.profile.load.wagon >= 29, "짐이 가득 차 있다")
 		sim:run(2)
+		t.eq(client:find(HUD .. "WagonButton").Visible, false, "성문 돌파에 겹쳐 말하지 않는다")
+		t.ok(
+			sim:runUntil(function()
+				return client:find(HUD .. "WagonButton").Visible
+			end, 130),
+			"다음 보스를 잡으면 열렸다고 알린다"
+		)
 		client:mouseUp()
 		local open = nil
 		for _, one in seen do

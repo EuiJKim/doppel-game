@@ -163,12 +163,12 @@ Config.Stages = {
 		gateName = "황금 성문",
 		bossName = "황금 골렘",
 		gateHp = 22000,
-		bossHp = 36000,
+		bossHp = 26000, -- 이 성에서 오래 막히지 않게 무르고 잘 나온다. 처음 하는 사람의 90%가 200초 안에 지나간다(tests/suites/review32)
 		gold = 250,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.07,
-		pity = 21,
+		dropChance = 0.14,
+		pity = 9,
 		gateCells = 24,
 		armorCells = 10,
 		gateW = 19,
@@ -329,6 +329,7 @@ Config.Deep = {
 	damageGrowth = 4,
 	dropChance = 0.08,
 	pity = 25,
+	goldGrains = 3, -- 깊은 성의 골드는 조각 하나를 이만큼 더 잘게 나누어 준다. 조각이 안 떨어져도 금화가 튄다. 합은 같다
 	armorCells = 24, -- 벽에 막혀 보스가 오래 버틸 때도 조각과 골드가 자주 떨어지게 한다
 	firstBody = 5, -- 통나무부터 달까지 여섯 몸통을 돌려 쓴다
 	finishes = { "얼음", "불", "수정", "황금", "무지개", "은하" },
@@ -375,7 +376,7 @@ Config.Field = {
 		crossSeconds = 12, -- 이 시간 동안 지나가고, 못 부쉈으면 부서진 그대로 다시 온다
 		gap = 0.5, -- 쓰러진 뒤 다음 것이 나오기까지(초)
 		load = 30,
-		perMinute = 4,
+		perMinute = 4.5,
 		awayPerHour = 15, -- 접속하지 않은 동안 쌓이는 짐
 		awayLoad = 120,
 		trainEvery = 12, -- 황금 기차가 오는 차례
@@ -385,7 +386,11 @@ Config.Field = {
 		rushAway = 3600, -- 이보다 오래 비웠다가 들어오면 밀린 마차를 한꺼번에 부순다(초)
 		rushSeconds = 30, -- 그동안은 폭풍이 꺼지지 않는다
 		rushGap = 0.1,
-		rushHp = 0.4, -- 밀린 마차는 무른 편이다. 주는 것은 같다
+		-- 밀린 마차는 그때의 힘에 맞춰 무르다. 며칠째든 30초에 이만큼 터진다. 주는 것과 쓰는 짐은 보통 마차와 같아서,
+		-- 받는 골드의 합은 쌓인 짐(비운 시간)으로만 정해진다.
+		rushCount = 70,
+		rushAim = 0.85, -- 이만큼 맞힌다고 보고 맞춘다
+		rushTrainHp = 3, -- 밀린 줄의 황금 기차 체력 = 밀린 마차의 이만큼
 		rushTrain = 5, -- 밀린 마차 가운데 이 차례에 황금 기차가 있다
 		fragPerArrow = 0.15, -- 짐이 찬 황금 기차가 주는 별 조각 = 화살 번호의 이만큼(적어도 1)
 	},
@@ -503,10 +508,10 @@ Config.Rain = { seconds = 45, fromStage = 2 }
 -- 성벽 조각. 내 화면에서만 부서지고 골드는 주지 않는다.
 Config.Wall = { cells = 40, strayShare = 0.25, straysPerCell = 2, minGap = 1.2, regrowSeconds = 25, finaleCells = 5 }
 
--- 그리는 한도. 넘치면 그림만 줄이고 피해는 그대로다. 실제 기기에서 확인하지 못한 값이다.
+-- 그리는 한도. own 은 1초에 그리는 내 화살, storm 은 폭풍 동안의 그것이다. 넘치면 그림만 줄이고 피해는 그대로다. 실제 기기에서 확인하지 못한 값이다.
 Config.Draw = {
-	desktop = { own = 60, others = 30, debris = 120, numbers = 8, hitSounds = 10, stick = 0.6 },
-	touch = { own = 30, others = 12, debris = 60, numbers = 5, hitSounds = 8, stick = 0.4 },
+	desktop = { own = 60, storm = 60, others = 30, debris = 120, numbers = 8, hitSounds = 10, stick = 0.6 },
+	touch = { own = 30, storm = 18, others = 12, debris = 40, numbers = 5, hitSounds = 8, stick = 0.4 },
 	bodiesPerSecond = 1.5, -- 큰 몸통(통나무, 기차, 달 ...)은 1초에 이만큼만 그리고 나머지는 작은 것으로 쏟는다
 }
 

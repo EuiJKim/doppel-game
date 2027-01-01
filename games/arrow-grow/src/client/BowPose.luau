@@ -234,9 +234,30 @@ function BowPose.step(dt: number)
 	end
 end
 
-local function motor(character: Model, name: string): Motor6D?
-	local found = character:FindFirstChild(name, true)
-	return if found and found:IsA("Motor6D") then found else nil
+-- 캐릭터의 관절. 옛 캐릭터는 Motor6D, 새로 만든 장소의 캐릭터는 AnimationConstraint 다(AvatarJointUpgrade).
+-- 둘 다 Transform 을 가지고 있고, 걷는 동작이 매 프레임 그것을 새로 적는다.
+type Joint = Motor6D | AnimationConstraint
+local joints: { [string]: Joint } = {}
+local jointsOf: Model? = nil
+local jointsAt = -math.huge
+
+local function joint(name: string): Joint?
+	local found = joints[name]
+	return if found and found.Parent then found else nil
+end
+
+-- 관절은 몸이 생긴 뒤에 나타나기도 하므로 잠깐씩 다시 찾는다.
+local function findJoints(character: Model)
+	if jointsOf == character and (joint("Waist") or joint("Right Shoulder") or clock - jointsAt < CHECK) then
+		return
+	end
+	jointsOf, jointsAt = character, clock
+	table.clear(joints)
+	for _, item in character:GetDescendants() do
+		if item:IsA("Motor6D") or item:IsA("AnimationConstraint") then
+			joints[item.Name] = item
+		end
+	end
 end
 
 -- 어깨와 허리. 걷는 동작이 정해진 뒤, 움직임을 셈하기 앞에 조금 더한다.
@@ -245,16 +266,17 @@ local function stepBody()
 	if not character or ClientState.reduced() then
 		return
 	end
+	findJoints(character)
 	local pull = pulled()
 	if pull > 0 then
-		local arm = motor(character, "RightShoulder") or motor(character, "Right Shoulder")
+		local arm = joint("RightShoulder") or joint("Right Shoulder")
 		if arm then
 			arm.Transform *= CFrame.Angles(ARM * pull, 0, 0)
 		end
 	end
 	local _, left = ClientState.storm()
 	if left > 0 and clock - shotAt < 0.5 then
-		local waist = motor(character, "Waist")
+		local waist = joint("Waist")
 		if waist then
 			waist.Transform *= CFrame.Angles(math.rad(4), 0, 0) -- 쏟아지는 힘에 몸이 뒤로 젖는다
 		end
@@ -263,7 +285,7 @@ end
 
 function BowPose.start()
 	RunService.Heartbeat:Connect(BowPose.step)
-	RunService.Stepped:Connect(stepBody)
+	RunService.PreSimulation:Connect(stepBody)
 end
 
 return BowPose

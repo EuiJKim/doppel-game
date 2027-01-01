@@ -30,7 +30,8 @@ local ghostAt = 0
 local goldUntil = 0
 local clock = 0
 local tunedAt = 0
-local joint: Motor6D? = nil
+type Hinge = Motor6D | Attachment
+local joint: Hinge? = nil
 local jointRest = CFrame.identity
 local searched: Instance? = nil -- 관절을 이미 찾아본 몸
 local tuned: Humanoid? = nil
@@ -94,8 +95,22 @@ local function tune(humanoid: Humanoid)
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 end
 
+-- 관절이 몸통에 붙는 자리. 걷는 동작은 이 값을 건드리지 않으므로 그 위에서 몸을 돌릴 수 있다.
+local function restOf(hinge: Hinge): CFrame
+	return if hinge:IsA("Motor6D") then hinge.C0 else hinge.CFrame
+end
+
+local function setRest(hinge: Hinge, to: CFrame)
+	if hinge:IsA("Motor6D") then
+		hinge.C0 = to
+	else
+		hinge.CFrame = to
+	end
+end
+
 -- 구르는 몸짓에 쓸 관절(R15 는 Root, R6 는 RootJoint). 없는 몸이면 잔상만 보인다.
-local function findJoint(root: BasePart): Motor6D?
+-- 새로 만든 장소의 캐릭터는 Motor6D 대신 AnimationConstraint 로 이어져 있다. 그때는 몸통 쪽 붙임점을 돌린다.
+local function findJoint(root: BasePart): Hinge?
 	local known = joint
 	if known and known:IsDescendantOf(Workspace) then
 		return known
@@ -105,10 +120,20 @@ local function findJoint(root: BasePart): Motor6D?
 		return nil
 	end
 	for _, item in character:GetDescendants() do
-		if item:IsA("Motor6D") and (item.Name == "Root" or item.Name == "RootJoint") then
-			joint = item
-			jointRest = item.C0
-			return item
+		if item.Name ~= "Root" and item.Name ~= "RootJoint" then
+			continue
+		end
+		local hinge: Hinge? = nil
+		if item:IsA("Motor6D") then
+			hinge = item
+		elseif item:IsA("AnimationConstraint") then
+			local first, second = item.Attachment0, item.Attachment1
+			hinge = if second and second.Parent == root then second else first
+		end
+		if hinge then
+			joint = hinge
+			jointRest = restOf(hinge)
+			return hinge
 		end
 	end
 	if clock - tunedAt > 3 then
@@ -201,10 +226,10 @@ function DuelBody.step(dt: number, state: DuelRules.State, root: BasePart, human
 			local part = math.clamp((now - dash.at) / dash.seconds, 0, 1)
 			local axis = root.CFrame:VectorToObjectSpace(Vector3.new(dash.dz, 0, -dash.dx))
 			if axis.Magnitude > 0.1 then
-				motor.C0 = CFrame.fromAxisAngle(axis.Unit, part * math.pi * 2) * jointRest
+				setRest(motor, CFrame.fromAxisAngle(axis.Unit, part * math.pi * 2) * jointRest)
 			end
-		elseif motor.C0 ~= jointRest then
-			motor.C0 = jointRest
+		elseif restOf(motor) ~= jointRest then
+			setRest(motor, jointRest)
 		end
 	end
 
@@ -275,7 +300,7 @@ function DuelBody.restore()
 	end
 	local motor = joint
 	if motor then
-		motor.C0 = jointRest
+		setRest(motor, jointRest)
 	end
 	tuned = nil
 	joint = nil

@@ -228,7 +228,12 @@ test("120번 성까지 모든 수가 유한하고, 조각 골드의 합이 보�
 			local want = if kind == "gate" then F.gateGold(n, scale) else F.bossGold(n, false, scale)
 			if kind == "gate" then
 				torn = result.crushed
-				paid = F.goldForCells(math.floor(F.bossGold(n, false, scale) / 2), stage.armorCells, torn)
+				local grains = stage.armorCells * (if n > Config.TIERS then Config.Deep.goldGrains else 1)
+				paid = F.goldForCells(
+					math.floor(F.bossGold(n, false, scale) / 2),
+					grains,
+					F.cellsGone(grains, session.bossHp[slot], stage.bossHp)
+				)
 			else
 				cells += torn
 			end

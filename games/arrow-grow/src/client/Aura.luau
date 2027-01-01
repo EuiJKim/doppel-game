@@ -53,22 +53,24 @@ type Ring = { parts: { Part }, halo: Halo?, scale: number, level: number }
 -- 고리 둘. 얇은 고리 모양 파트는 없으므로 반원으로 휜 빛줄기(Beam)를 둘씩 이어 만든다.
 type Halo = { anchor: Part, beams: { Beam } }
 
--- 폭풍 하늘. 시작 자리에서는 성이 하늘을 거의 다 가리므로, 성벽 앞 공중에 비치는 빛으로 건다.
--- 카메라를 따라다니고, 보스가 서는 가운데는 비워 둔다.
+-- 폭풍 하늘. 모두 세상에 서 있는 그림이라 내가 걸으면 가까워지고 멀어진다(카메라에 붙이지 않는다).
+--   장막: 성의 양옆 빈틈을 따라 뒤로 물러나며 늘어서고, 성벽 너머 하늘에도 걸린다. 보스 앞은 늘 비어 있다.
+--   은하: 내 발밑 바닥에서 천천히 돈다.
+--   해: 성이 무너지는 순간에만 성 뒤에서 크게 떠오른다.
 type Streak = { beam: Beam, a: Attachment, b: Attachment }
 type Sky = { kind: string, anchor: Part, streaks: { Streak }, orb: Part?, shown: number }
 
 -- 하늘과 발밑이 쓰는 수. 남는 것이 자국의 몫이다.
 type Share = { sky: number, feet: number }
 local SHARES: { [number]: { desktop: Share, touch: Share } } = {
-	[8] = { desktop = { sky = 9, feet = 0 }, touch = { sky = 5, feet = 0 } },
-	[9] = { desktop = { sky = 9, feet = 0 }, touch = { sky = 4, feet = 0 } },
-	[10] = { desktop = { sky = 7, feet = 4 }, touch = { sky = 3, feet = 2 } },
+	[8] = { desktop = { sky = 8, feet = 2 }, touch = { sky = 3, feet = 2 } },
+	[9] = { desktop = { sky = 8, feet = 2 }, touch = { sky = 3, feet = 2 } },
+	[10] = { desktop = { sky = 8, feet = 4 }, touch = { sky = 3, feet = 2 } },
 	[11] = { desktop = { sky = 7, feet = 4 }, touch = { sky = 3, feet = 2 } },
 	[12] = { desktop = { sky = 9, feet = 4 }, touch = { sky = 4, feet = 2 } },
 }
-local SKY_NEAR = 46 -- 카메라에서 하늘 그림까지의 거리. 성벽보다 가깝다
-local SKY_UNIT = 190 -- 하늘 그림의 치수는 이만큼 떨어져 있을 때를 기준으로 적었다
+local GALAXY = 8.2 -- 은하의 반지름
+local SUN = 46 -- 해의 지름
 local DAWN_SECONDS = 4 -- 성이 무너진 뒤 해가 떠 있는 시간
 
 local level = 1
@@ -405,7 +407,7 @@ local function newBeam(anchor: Part): (Beam, Attachment, Attachment)
 	beam.FaceCamera = true
 	beam.LightInfluence = 0
 	beam.LightEmission = 0.8
-	beam.Segments = 12
+	beam.Segments = 20
 	beam.Parent = anchor
 	return beam, a, b
 end
@@ -431,7 +433,8 @@ local function newHalo(at: number, scale: number, count: number): Halo
 		beam.CurveSize0, beam.CurveSize1 = radius * 4 / 3, radius * 4 / 3
 		local width = (if index <= 2 then 0.34 else 0.2) * math.sqrt(scale)
 		beam.Width0, beam.Width1 = width, width
-		beam.Color = ColorSequence.new(look.color:Lerp(Color3.new(1, 1, 1), if index <= 2 then 0.5 else 0.1))
+		-- 고리가 하나면 단계의 색 그대로, 둘이면 안쪽은 더 희게
+		beam.Color = ColorSequence.new(look.color:Lerp(Color3.new(1, 1, 1), if count > 2 and index <= 2 then 0.5 else 0.05))
 		beam.Transparency = NumberSequence.new(0.15)
 		beams[index] = beam
 	end
@@ -557,7 +560,17 @@ local function newStreak(sky: Sky): Streak
 	return streak
 end
 
-local AURORA = { Color3.fromRGB(70, 255, 160), Color3.fromRGB(60, 226, 220), Color3.fromRGB(150, 255, 110) }
+-- 장막의 아래 색 둘과 위로 사라지는 색. 단계마다 다르다.
+local function curtainColors(at: number): (Color3, Color3, Color3)
+	if at >= 12 then
+		return Color3.fromRGB(255, 214, 96), Color3.fromRGB(255, 168, 60), Color3.fromRGB(255, 110, 70)
+	elseif at == 10 then
+		return Color3.fromRGB(236, 244, 255), Color3.fromRGB(176, 206, 255), Color3.fromRGB(110, 130, 220)
+	elseif at == 9 then
+		return Color3.fromRGB(80, 170, 255), Color3.fromRGB(110, 236, 255), Color3.fromRGB(80, 70, 255)
+	end
+	return Color3.fromRGB(70, 255, 160), Color3.fromRGB(60, 232, 210), Color3.fromRGB(160, 80, 255)
+end
 
 -- 빛줄기의 투명도는 길이를 따라 fade 로 정하고, 나타나고 사라질 때는 show(0~1)를 곱한다.
 local function veil(beam: Beam, keys: { { number } }, show: number)
@@ -568,8 +581,8 @@ local function veil(beam: Beam, keys: { { number } }, show: number)
 	beam.Transparency = NumberSequence.new(out)
 end
 
-local AURORA_FADE = { { 0, 1 }, { 0.12, 0.35 }, { 0.45, 0.62 }, { 1, 1 } }
-local ARM_FADE = { { 0, 0.1 }, { 0.5, 0.45 }, { 1, 1 } }
+local AURORA_FADE = { { 0, 1 }, { 0.08, 0.35 }, { 0.35, 0.6 }, { 0.7, 0.82 }, { 1, 1 } }
+local ARM_FADE = { { 0, 0.5 }, { 0.25, 0.15 }, { 0.75, 0.45 }, { 1, 1 } }
 local RAY_FADE = { { 0, 0.3 }, { 0.4, 0.7 }, { 1, 1 } }
 
 local function clearSky()
@@ -591,27 +604,26 @@ local function buildSky()
 	end
 	local sky: Sky = { kind = kind, anchor = skyAnchor("StormSky"), streaks = {}, orb = nil, shown = 0 }
 	heaven = sky
-	if kind == "aurora" then
-		for index = 1, count do
-			local streak = newStreak(sky)
-			local color = AURORA[(index - 1) % 3 + 1]
-			streak.beam.Color = ColorSequence.new(color, Color3.fromRGB(150, 90, 255))
-		end
-	else
-		-- 은하의 밝은 가운데, 또는 해
-		local orb = glowPart("SkyOrb", if kind == "galaxy" then Color3.fromRGB(255, 240, 214) else Color3.fromRGB(255, 226, 120))
-		orb.Shape = Enum.PartType.Ball
-		orb.Size = Vector3.one * (if kind == "galaxy" then 13 else 34)
+	if kind ~= "aurora" then
+		-- 은하의 밝은 가운데(바닥에 납작하게), 또는 해
+		local galaxy = kind == "galaxy"
+		local orb = glowPart("SkyOrb", if galaxy then Color3.fromRGB(226, 190, 255) else Color3.fromRGB(255, 222, 112))
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = orb
+		orb.Size = if galaxy then Vector3.new(4.6, 0.3, 4.6) else Vector3.one * SUN
 		orb.Transparency = 1
 		sky.orb = orb
-		for index = 1, count - 1 do
-			local streak = newStreak(sky)
-			if kind == "galaxy" then
-				local tint = if index % 2 == 0 then Color3.fromRGB(120, 170, 255) else Color3.fromRGB(220, 120, 255)
-				streak.beam.Color = ColorSequence.new(Color3.fromRGB(255, 236, 220), tint)
-			else
-				streak.beam.Color = ColorSequence.new(Color3.fromRGB(255, 240, 170), Color3.fromRGB(255, 150, 60))
-			end
+		count -= 1
+	end
+	local bright, second, high = curtainColors(level)
+	for index = 1, count do
+		local beam = newStreak(sky).beam
+		if kind == "galaxy" then
+			local tint = if index % 2 == 0 then Color3.fromRGB(96, 150, 255) else Color3.fromRGB(226, 96, 255)
+			beam.Color = ColorSequence.new(Color3.fromRGB(255, 232, 255), tint)
+		else
+			beam.Color = ColorSequence.new(if index % 4 < 2 then bright else second, high)
 		end
 	end
 	for _, streak in sky.streaks do
@@ -619,27 +631,92 @@ local function buildSky()
 	end
 end
 
--- 은하의 팔과 해의 빛살: 가운데에서 뻗는 줄기.
-local function spread(sky: Sky, time: number, k: number)
-	local galaxy = sky.kind == "galaxy"
+-- 지금 선 곳의 가운데 x, 목표의 반너비, 뒤 벽의 높이와 z.
+local function stand(eye: Vector3): (number, number, number, number)
+	if Layout.inGiant(eye.X, eye.Z) then
+		-- 거인의 섬은 Layout.Fields 에 없다. 빛은 거인의 등 뒤에 둔다
+		return Layout.Giant.x, 96, 58, Layout.Giant.targetZ - 66
+	end
+	local place = Layout.placeOf(eye.X, eye.Z)
+	if place ~= "castle" then
+		local area = Layout.Fields[place]
+		return area.x, 46, if place == "rock" then 58 else 42, area.targetZ - 24
+	end
+	local best, gap = 1, math.huge
+	for slot = 1, #Config.Stages do
+		local far = math.abs(Layout.stageX(slot) - eye.X)
+		if far < gap then
+			best, gap = slot, far
+		end
+	end
+	local def = Config.Stages[best]
+	return Layout.stageX(best), def.castleW / 2, def.wallH, Layout.WALL_Z - Layout.WALL_THICK
+end
+
+-- 장막: 넷에 하나는 성벽 너머에, 나머지는 왼쪽과 오른쪽에 번갈아. 양옆은 뒤로 갈수록 멀어져 깊이가 보인다.
+local function hang(sky: Sky, eye: Vector3, time: number)
+	local x, half, wall, back = stand(eye)
+	local deep = 0
+	for index, streak in sky.streaks do
+		local wave = math.sin(time * 0.5 + index * 1.9)
+		local spot, low, long, wide
+		if index % 4 == 3 then
+			-- 성벽 너머 하늘. 벽 꼭대기에서 솟는다.
+			local side = if index % 8 == 3 then -1 else 1
+			local lone = #sky.streaks < 4
+			spot = Vector3.new(x + (if lone then 0 else side * half * 0.42) + wave * 5, 0, back - 24)
+			low, long, wide = wall - 4, 70, half * 0.62
+		else
+			deep += 1
+			local side = if deep % 2 == 1 then -1 else 1
+			local row = (deep - 1) // 2
+			spot = Vector3.new(x + side * (half + 11 + wave * 1.6), 0, back + 42 - row * 19 - (if side > 0 then 5 else 0))
+			low, long, wide = 7 + row * 4, 44 + row * 6, 9
+		end
+		low += 3 * math.sin(time * 0.3 + index * 1.4)
+		long += 8 * math.sin(time * 0.8 + index * 1.7)
+		streak.a.CFrame = CFrame.new(spot.X, low, spot.Z)
+		streak.b.CFrame = CFrame.new(spot.X + wave * 3, low + long, spot.Z - 6)
+		-- 곧게 선 판이 아니라 바람에 밀린 천처럼 휜다
+		local bow = CFrame.Angles(0, 0, math.pi / 2 + 0.13 * wave)
+		streak.a.CFrame *= bow
+		streak.b.CFrame *= CFrame.Angles(0, 0, math.pi / 2 + 0.16 * math.cos(time * 0.4 + index))
+		streak.beam.CurveSize0, streak.beam.CurveSize1 = long * 0.35, long * 0.35
+		streak.beam.Width0, streak.beam.Width1 = wide * 0.9, wide * 1.3
+		veil(streak.beam, AURORA_FADE, sky.shown)
+	end
+end
+
+-- 은하: 바닥에 누운 소용돌이. 발밑 고리 바깥에서 시작한다. 팔은 끝으로 갈수록 휘고 가늘어진다.
+local function swirl(sky: Sky, time: number)
 	local count = #sky.streaks
 	for index, streak in sky.streaks do
-		local angle = index / count * math.pi * 2 + time * (if galaxy then 0.16 else 0.05)
+		local angle = index / count * math.pi * 2 + time * 0.35
+		local far = GALAXY * (if index % 2 == 0 then 1 else 0.85)
+		local last = angle + 1.9 -- 팔 하나가 감기는 각
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local tip = Vector3.new(math.cos(last), 0, math.sin(last))
+		local along = Vector3.new(-math.sin(last), 0, math.cos(last))
+		-- 줄기가 나가는 방향은 붙인 자리의 X축이다.
+		streak.a.CFrame = CFrame.fromMatrix(out * 4.9, (out * 0.35 + Vector3.new(-math.sin(angle), 0, math.cos(angle))).Unit, Vector3.yAxis)
+		streak.b.CFrame = CFrame.fromMatrix(tip * far, (along + tip * 0.3).Unit, Vector3.yAxis)
+		streak.beam.CurveSize0, streak.beam.CurveSize1 = far * 0.4, far * 0.55
+		streak.beam.Width0, streak.beam.Width1 = 0.8, 0.2
+		veil(streak.beam, ARM_FADE, sky.shown)
+	end
+end
+
+-- 해의 빛살: 가운데에서 사방으로 뻗는 줄기.
+local function shine(sky: Sky, time: number)
+	local count = #sky.streaks
+	for index, streak in sky.streaks do
+		local angle = index / count * math.pi * 2 + time * 0.07 + 0.3
 		local out = Vector3.new(math.cos(angle), math.sin(angle), 0)
-		local side = Vector3.new(-math.sin(angle), math.cos(angle), 0)
-		local near, far = if galaxy then 3 else 18, if galaxy then 46 + 12 * (index % 2) else 52 + 16 * (index % 2)
-		local from = out * near
-		local to = if galaxy then out * far * 0.45 + side * far * 0.9 else out * far
-		-- 줄기가 나가는 방향은 붙인 자리의 X축이다. 은하의 팔은 끝으로 갈수록 휜다.
-		from *= k
-		to *= k
-		streak.a.CFrame = CFrame.fromMatrix(from, out, side)
-		streak.b.CFrame = if galaxy
-			then CFrame.fromMatrix(to, (side * 0.5 - out).Unit, (-side - out * 0.5).Unit)
-			else CFrame.fromMatrix(to, out, side)
-		local bend = if galaxy then far * 0.75 * k else 0
-		streak.beam.CurveSize0, streak.beam.CurveSize1 = bend, bend * 0.6
-		streak.beam.Width0, streak.beam.Width1 = (if galaxy then 11 else 7) * k, (if galaxy then 4 else 20) * k
+		streak.a.CFrame = CFrame.fromMatrix(out * SUN * 0.5, out, Vector3.zAxis)
+		streak.b.CFrame = CFrame.fromMatrix(out * SUN * (1.5 + 0.35 * (index % 2)), out, Vector3.zAxis)
+		streak.beam.CurveSize0, streak.beam.CurveSize1 = 0, 0
+		streak.beam.Width0, streak.beam.Width1 = 7, 30
+		veil(streak.beam, RAY_FADE, sky.shown)
 	end
 end
 
@@ -670,49 +747,33 @@ local function stepSky(dt: number)
 	local calm = ClientState.reduced()
 	local time = if calm then 0 else clock
 	local eye = camera.CFrame.Position
-	local away = SKY_NEAR
-	local x, height = 0, 0
-	if sky.kind == "dawn" and rising then
-		-- 무너진 성 바로 뒤, 산 앞에서 해가 떠오른다.
-		local up = if calm then 1 else math.min(1, dawnAge / 2)
-		away = math.max(SKY_NEAR, eye.Z - (Layout.WALL_Z - Layout.ALCOVE_DEPTH - 6))
-		height = 4 + 112 * (1 - (1 - up) * (1 - up))
-	elseif sky.kind ~= "aurora" then
-		x, height = 96, 70 -- 보스 옆 위쪽
-	end
-	local k = away / SKY_UNIT
-	local base = CFrame.new(eye + Vector3.new(x * k, height * k, -away))
-	if sky.kind == "aurora" then
-		local each = math.max(1, #sky.streaks / 3)
-		for index, streak in sky.streaks do
-			local curtain = (index - 1) % 3
-			local place = (index - 1) // 3 + 0.5 - each / 2
-			local wave = math.sin(time * 0.5 + place * 1.3 + curtain * 2)
-			-- 둘은 보스의 양옆에, 하나는 왕관보다 높은 곳에 건다. 얼굴 앞은 늘 비어 있다.
-			local high = curtain == 2
-			local spot = (if high then 0 elseif curtain == 0 then -118 else 118) + place * 21 + wave * 5
-			local low = (if high then 122 else 34) + 9 * math.sin(place * 1.4 + curtain * 2 + time * 0.3)
-			local long = (if high then 46 else 92) + 14 * math.sin(time * 0.8 + index * 1.7)
-			streak.a.CFrame = CFrame.new(spot * k, low * k, 0)
-			streak.b.CFrame = CFrame.new((spot + 6 + wave * 6) * k, (low + long) * k, 0)
-			streak.beam.Width0, streak.beam.Width1 = 23 * k, 21 * k
-			veil(streak.beam, AURORA_FADE, sky.shown)
+	local base = CFrame.new()
+	local orb = sky.orb
+	if sky.kind == "galaxy" then
+		local root = rootOf(Players.LocalPlayer)
+		base = if root then CFrame.new(root.Position - Vector3.new(0, FOOT - 0.55, 0)) else DebrisPool.PARK
+		swirl(sky, time)
+		if orb then
+			orb.Transparency = 1 - 0.7 * sky.shown
+			push(orb, base)
+		end
+	elseif sky.kind == "dawn" and dawnAge < DAWN_SECONDS + 1.2 then
+		-- 무너진 성 바로 뒤, 산 앞에서 해가 떠오른다. 성이 선 x 에 서므로 보스의 등 뒤가 환해진다.
+		local x = stand(eye)
+		local up = if calm then 1 else math.min(1, dawnAge / 1.8)
+		base = CFrame.new(x, 46 - 62 * (1 - up) * (1 - up), Layout.WALL_Z - Layout.ALCOVE_DEPTH - 14)
+		shine(sky, time)
+		if orb then
+			orb.Transparency = 1 - sky.shown
+			push(orb, base)
 		end
 	else
-		spread(sky, time, k)
-		for _, streak in sky.streaks do
-			veil(streak.beam, if sky.kind == "galaxy" then ARM_FADE else RAY_FADE, sky.shown)
-		end
-		if sky.kind == "galaxy" then
-			base *= CFrame.Angles(0.5, 0, 0.25) -- 비스듬히 누운 원반
+		hang(sky, eye, time)
+		if orb then
+			push(orb, DebrisPool.PARK)
 		end
 	end
 	push(sky.anchor, base)
-	if sky.orb then
-		sky.orb.Size = Vector3.one * ((if sky.kind == "galaxy" then 13 else 34) * k)
-		sky.orb.Transparency = 1 - sky.shown
-		push(sky.orb, base)
-	end
 	for _, streak in sky.streaks do
 		streak.beam.Enabled = true
 	end

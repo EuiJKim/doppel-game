@@ -32,6 +32,7 @@ local SOUNDS: { [string]: SoundDef } = {
 	collapse = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.8, pitch = 0.6 },
 	stormStart = { id = "rbxasset://sounds/action_jump.mp3", volume = 0.6, pitch = 0.7 },
 	finale = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.85, pitch = 0.7 },
+	giantBurst = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 1, pitch = 0.5 }, -- 거인이 터지는 순간. 가장 크다
 	golden = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.7, pitch = 1.9 },
 	goldenFled = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.5, pitch = 0.7 },
 	click = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.5, pitch = 1 },

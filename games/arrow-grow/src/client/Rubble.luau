@@ -107,7 +107,7 @@ local function takePart(): Part
 		return ready
 	end
 	local part = DebrisPool.newPart("Cell")
-	part.CastShadow = true
+	part.CastShadow = false -- 부서지는 동안만 잠깐 보인다
 	part.Parent = where
 	return part
 end

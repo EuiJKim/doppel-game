@@ -1,6 +1,8 @@
 --!strict
 -- 큰 글씨의 차례. 큰 소식이 작은 소식에 덮이지 않게 줄을 세운다.
---   새 화살 > 빛 > 황금 보스와 조각 비 > 성문 > 폭풍. 높은 것은 낮은 것을 바로 밀어내고, 낮은 것은 기다린다.
+-- 큰 글씨는 30초에 둘까지다. 새 화살과 별난 화살이 그 둘째 자리를 쓸 수 있고, 다른 소식은 하나가 이미 떴으면 작은 글씨가 된다.
+-- 성문 돌파는 30초 안에 아무것도 없었을 때만 나온다.
+--   새 화살 > 별난 화살 > 빛과 도감의 줄 > 황금 보스와 조각 비 > 성문 > 폭풍. 높은 것은 낮은 것을 바로 밀어내고, 낮은 것은 기다린다.
 
 local TweenService = game:GetService("TweenService")
 
@@ -8,20 +10,25 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local Banner = {}
 
-Banner.ARROW = 4
+Banner.ARROW = 5
+Banner.RARE = 4
 Banner.LIGHT = 3
 Banner.PRIZE = 2
 Banner.GATE = 1
 Banner.STORM = 0 -- 작은 글씨. 다른 글씨가 떠 있으면 나오지 않는다
 
 Banner.LEAST = 1.5 -- 뒤에 기다리는 것이 있어도 이만큼은 보인다(초)
-Banner.MOST = 2 -- 기다리는 줄의 길이
+Banner.MOST = 1 -- 기다리는 줄의 길이. 떠 있는 것까지 더해 같은 때의 글씨는 둘까지다
 local STAY, FADE = 2.4, 0.8
 local POP, POP_SECONDS = 1.35, 0.18
 local SIZE = 52
 local STORM_SIZE, STORM_STAY = 34, 0.6
 
+Banner.WINDOW = 30
+Banner.size = 1 -- 글자 크기의 배율. 좁은 화면에서 Hud 가 줄인다
+
 type Item = { title: string, sub: string, color: Color3, rank: number }
+local shown: { number } = {} -- 그동안 큰 글씨가 뜬 때
 
 local title: TextLabel
 local sub: TextLabel
@@ -31,12 +38,29 @@ local shownAt = -math.huge
 local shownRank = -1
 local turn = 0 -- 지금 떠 있는 글씨의 번호. 바뀌면 걸어 둔 차례는 버린다
 
+-- 지난 30초에 뜬 큰 글씨의 수.
+local function recent(): number
+	while shown[1] and os.clock() - shown[1] >= Banner.WINDOW do
+		table.remove(shown, 1)
+	end
+	return #shown
+end
+
+-- 30초 동안 큰 글씨가 없었고 기다리는 것도 없는가.
+function Banner.quiet(): boolean
+	return recent() == 0 and #queue == 0
+end
+
 local function draw(item: Item)
 	turn += 1
 	shownAt = os.clock()
 	shownRank = item.rank
-	local small = item.rank == Banner.STORM
-	title.TextSize = if small then STORM_SIZE else SIZE
+	local flash = item.rank == Banner.STORM
+	local small = flash or recent() >= (if item.rank >= Banner.RARE then 2 else 1)
+	if not small then
+		table.insert(shown, shownAt)
+	end
+	title.TextSize = math.floor((if small then STORM_SIZE else SIZE) * Banner.size)
 	title.Text = item.title
 	title.TextColor3 = item.color
 	sub.Text = item.sub
@@ -45,12 +69,12 @@ local function draw(item: Item)
 	sub.TextTransparency = 0
 	sub.TextStrokeTransparency = 0.4
 	local info = TweenInfo.new(
-		if small then 0.3 else FADE,
+		if flash then 0.3 else FADE,
 		Enum.EasingStyle.Quad,
 		Enum.EasingDirection.In,
 		0,
 		false,
-		if small then STORM_STAY else STAY
+		if flash then STORM_STAY else STAY
 	)
 	TweenService:Create(title, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 	TweenService:Create(sub, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
@@ -83,6 +107,9 @@ end
 function Banner.show(text: string, under: string, color: Color3, rank: number)
 	local item: Item = { title = text, sub = under, color = color, rank = rank }
 	local age = os.clock() - shownAt
+	if rank == Banner.GATE and not Banner.quiet() then
+		return
+	end
 	local busy = age < Banner.LEAST and shownRank > Banner.STORM
 	if rank == Banner.STORM then
 		if (shownRank > Banner.STORM and age < STAY) or #queue > 0 then
@@ -92,8 +119,6 @@ function Banner.show(text: string, under: string, color: Color3, rank: number)
 	elseif (not busy and #queue == 0) or rank > shownRank then
 		draw(item)
 		wait()
-	elseif rank == Banner.GATE and shownRank == Banner.ARROW then
-		return -- 새 화살이 떠 있으면 성문 소식은 건너뛴다
 	else
 		local at = #queue + 1
 		for index, other in queue do

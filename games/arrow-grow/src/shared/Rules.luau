@@ -3,7 +3,9 @@
 -- 서버가 이 함수들로 진행 자료를 바꾸고, 시험 코드도 같은 함수를 쓴다.
 -- 폭풍과 황금 보스는 시각이 필요하므로 부르는 쪽이 지금 시각(now, 초)을 준다.
 
+local Codex = require(script.Parent:WaitForChild("Codex"))
 local Config = require(script.Parent:WaitForChild("Config"))
+local Daily = require(script.Parent:WaitForChild("Daily"))
 local Formulas = require(script.Parent:WaitForChild("Formulas"))
 local Korean = require(script.Parent:WaitForChild("Korean"))
 local Pace = require(script.Parent:WaitForChild("Pace"))
@@ -54,6 +56,35 @@ local function setDeep(profile: Profile, session: Session, n: number)
 	session.gateHp[slot] = if broken then 0 else Formulas.stageDef(n).gateHp
 	session.bossHp[slot] = Formulas.bossHp(n, false)
 	session.goldenEnd[slot] = 0
+	session.held[slot] = 0
+end
+
+-- 두고 온 황금 보스는 달아나지 않고 기다린다: 남은 시간을 적어 두고, 달아날 때를 아주 먼 뒤로 미룬다.
+Rules.WAITING = 1e7
+local function holdGolden(session: Session, slot: number, now: number)
+	local left = session.goldenEnd[slot] - now
+	if left > 0 and session.held[slot] == 0 then
+		session.held[slot] = left
+		session.goldenEnd[slot] = now + Rules.WAITING
+	end
+end
+
+-- 이제부터 이 자리에서 싸운다(0이면 성을 떠났다). 나머지 자리의 황금 보스는 기다린다.
+local function standAt(session: Session, slot: number, now: number)
+	session.at = slot
+	for other = 1, Config.TIERS do
+		if other ~= slot then
+			holdGolden(session, other, now)
+		end
+	end
+end
+
+-- 기다리던 황금 보스를 다시 맞혔다. 남은 시간이 이어서 흐른다.
+local function resumeGolden(session: Session, slot: number, now: number)
+	if (session.held[slot] or 0) > 0 then
+		session.goldenEnd[slot] = now + session.held[slot]
+		session.held[slot] = 0
+	end
 end
 
 -- 접속했을 때의 성문/보스 체력. 이미 부순 성문은 0이다. 폭풍 게이지는 조금 찬 채로 시작한다.
@@ -75,6 +106,8 @@ function Rules.newSession(profile: Profile): Session
 		charge = Config.Storm.startCharge,
 		stormEnd = 0,
 		goldenEnd = table.create(Config.TIERS, 0),
+		held = table.create(Config.TIERS, 0),
+		at = 0,
 		goldenStreak = 0,
 		finale = nil,
 		left = {},
@@ -84,6 +117,8 @@ function Rules.newSession(profile: Profile): Session
 		fields = { wagon = nil, rock = nil },
 		away = 0,
 		rushEnd = 0,
+		rushLeft = 0,
+		rushHp = 0,
 		wagons = 0,
 	}
 	if profile.tier > 0 then
@@ -101,6 +136,8 @@ function Rules.copySession(session: Session): Session
 		charge = session.charge,
 		stormEnd = session.stormEnd,
 		goldenEnd = table.clone(session.goldenEnd),
+		held = table.clone(session.held),
+		at = session.at,
 		goldenStreak = session.goldenStreak,
 		finale = if session.finale then table.clone(session.finale) else nil,
 		left = {}, -- 화면은 지금 선 성만 안다
@@ -113,6 +150,8 @@ function Rules.copySession(session: Session): Session
 		},
 		away = session.away,
 		rushEnd = session.rushEnd,
+		rushLeft = session.rushLeft,
+		rushHp = session.rushHp,
 		wagons = session.wagons,
 	}
 end
@@ -234,6 +273,8 @@ function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden
 		golden = isGolden,
 		guaranteed = false,
 		rain = false,
+		rare = 0,
+		rareBody = 0,
 	}
 
 	local special = Rules.specialDrop(profile, stageIndex)
@@ -284,15 +325,24 @@ local function spawnBoss(profile: Profile, session: Session, slot: number, roll:
 		session.goldenStreak = 0
 	end
 	session.goldenEnd[slot] = if golden then now + Config.Golden.seconds else 0
+	session.held[slot] = 0
+	if session.at ~= slot then
+		holdGolden(session, slot, now) -- 떠난 뒤에 닿은 큰 한 방이 부른 것
+	end
 	session.bossHp[slot] = Formulas.bossHp(Rules.stageAt(session, slot), golden)
 end
 
 -- 체력이 before에서 after로 줄 때 떨어지는 조각 수와 그 조각들이 주는 골드.
 -- 골드는 "지금까지 준 합"의 차이로 구하므로 여러 조각을 한꺼번에 넘어도 빠지거나 두 번 나오지 않는다.
-local function breakCells(cells: number, before: number, after: number, maxHp: number, gold: number): (number, number)
-	local goneBefore = Formulas.cellsGone(cells, before, maxHp)
-	local goneAfter = Formulas.cellsGone(cells, after, maxHp)
-	return goneAfter - goneBefore, Formulas.goldForCells(gold, cells, goneAfter) - Formulas.goldForCells(gold, cells, goneBefore)
+-- 깊은 성은 오래 버티므로 골드를 조각보다 잘게 나누어 준다(Config.Deep.goldGrains).
+local function breakCells(stage: number, cells: number, before: number, after: number, maxHp: number, gold: number): (number, number)
+	local grains = cells * (if stage > Config.TIERS then Config.Deep.goldGrains else 1)
+	return Formulas.cellsGone(cells, after, maxHp) - Formulas.cellsGone(cells, before, maxHp),
+		Formulas.goldForCells(gold, grains, Formulas.cellsGone(grains, after, maxHp)) - Formulas.goldForCells(
+			gold,
+			grains,
+			Formulas.cellsGone(grains, before, maxHp)
+		)
 end
 
 -- 지금 폭풍 중인가.
@@ -347,8 +397,8 @@ end
 
 -- 그곳이 열렸는가. 한 번 연 곳은 환생해도 열려 있다(환생한 사람은 모두 그 너머까지 갔던 사람이다).
 function Rules.placeOpen(profile: Profile, place: Types.Place): boolean
-	if place == "castle" then
-		return true
+	if place == "castle" or place == "giant" then
+		return true -- 거인은 첫날 온 사람도 똑같이 돕는다
 	end
 	local stage = if place == "wagon" then Config.Field.wagon.unlockStage else Config.Field.rock.unlockStage
 	return profile.gates[stage] == true or profile.best > stage
@@ -378,7 +428,7 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 
 	if not profile.gates[slot] then
 		result.kind = Rules.KIND_GATE
-		result.cells, result.gold = breakCells(stage.gateCells, before, hp, result.maxHp, Formulas.gateGold(stageIndex, scale))
+		result.cells, result.gold = breakCells(stageIndex, stage.gateCells, before, hp, result.maxHp, Formulas.gateGold(stageIndex, scale))
 		addGold(profile, result.gold)
 		result.totalGold = profile.gold
 		session.gateHp[slot] = hp
@@ -402,7 +452,7 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 				-- 새 성의 첫 보스는 무너진 문에 깔려 갑옷이 벗겨진 채 나온다. 벗겨진 갑옷의 골드는 지금 준다(합은 그대로).
 				local hurt = stage.bossHp * (1 - Config.CRUSH)
 				local armorGold = math.floor(Formulas.bossGold(stageIndex, false, scale) / 2)
-				local cells, gold = breakCells(stage.armorCells, stage.bossHp, hurt, stage.bossHp, armorGold)
+				local cells, gold = breakCells(stageIndex, stage.armorCells, stage.bossHp, hurt, stage.bossHp, armorGold)
 				session.bossHp[slot] = hurt
 				result.crushed = cells
 				result.gold += gold
@@ -415,7 +465,7 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 
 	result.kind = Rules.KIND_BOSS
 	local armorGold = math.floor(Formulas.bossGold(stageIndex, golden, scale) / 2)
-	result.cells, result.gold = breakCells(stage.armorCells, before, hp, result.maxHp, armorGold)
+	result.cells, result.gold = breakCells(stageIndex, stage.armorCells, before, hp, result.maxHp, armorGold)
 	addGold(profile, result.gold)
 	if not result.flag then
 		session.bossHp[slot] = hp
@@ -438,6 +488,9 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 	if loot.nextStage == 0 then
 		spawnBoss(profile, session, slot, roll, now, loot.arrow == 0)
 	end
+	-- 도감: 잡은 보스를 적고 별난 화살을 굴린다. 맨 앞의 성에서만 나온다.
+	local body = Formulas.look(stageIndex)
+	loot.rare, loot.rareBody = Codex.kill(profile, body, stageIndex > Config.TIERS, stageIndex == had, roll)
 	result.goldenEnd = session.goldenEnd[slot]
 	result.golden = result.goldenEnd > 0
 	return loot
@@ -518,7 +571,7 @@ local function newTarget(profile: Profile, session: Session, place: Types.Place,
 		end
 	end
 	if target.jam then
-		target.maxHp *= wagon.rushHp
+		target.maxHp = session.rushHp * (if train then wagon.rushTrainHp else 1)
 	end
 	target.hp = target.maxHp
 	return target
@@ -526,7 +579,7 @@ end
 
 -- 그곳으로 옮긴다(성으로 돌아가는 것도). 부수다 만 것은 부서진 그대로 기다리고 있다.
 function Rules.enterPlace(profile: Profile, session: Session, place: Types.Place, now: number): (boolean, string)
-	if place ~= "castle" and place ~= "wagon" and place ~= "rock" then
+	if place ~= "castle" and place ~= "wagon" and place ~= "rock" and place ~= "giant" then
 		return false, "없는 곳입니다"
 	end
 	if not Rules.placeOpen(profile, place) then
@@ -537,19 +590,33 @@ function Rules.enterPlace(profile: Profile, session: Session, place: Types.Place
 		return true, ""
 	end
 	Rules.fillLoad(profile, session.place, now)
+	if session.place == "castle" then
+		standAt(session, 0, now)
+	elseif session.place == "wagon" and session.rushEnd - now >= 1 then
+		-- 밀린 마차를 부수다 떠났다(쓰러진 것도). 남은 시간은 다시 올 때까지 기다린다.
+		session.rushLeft = session.rushEnd - now
+		session.away = 1
+		session.rushEnd = 0
+		session.stormEnd = 0
+	end
 	session.place = place
 	if place == "wagon" and session.away > 0 then
 		-- 밀린 마차를 부수는 30초: 폭풍이 처음부터 끝까지 이어지고, 마차가 쉴 새 없이 밀려온다.
 		session.away = 0
-		session.rushEnd = now + Config.Field.wagon.rushSeconds
+		local again = session.rushLeft > 0
+		session.rushEnd = now + (if again then session.rushLeft else Config.Field.wagon.rushSeconds)
+		session.rushLeft = 0
+		if not again then
+			session.rushHp = Formulas.rushHp(profile, Profile.bestOwned(profile), profile.load.wagon)
+			session.wagons = Config.Field.wagon.trainEvery - Config.Field.wagon.rushTrain
+		end
 		session.stormEnd = session.rushEnd
 		if session.charge < 1 then
 			session.charge = 0 -- 거저 받아 둔 폭풍(조각 비, 새 성)은 남겨 두었다가 이 폭풍이 끝난 뒤에 쓴다
 		end
-		session.wagons = Config.Field.wagon.trainEvery - Config.Field.wagon.rushTrain
 		session.fields.wagon = nil
 	end
-	if place ~= "castle" then
+	if place == "wagon" or place == "rock" then
 		local target = if place == "wagon" then session.fields.wagon else session.fields.rock
 		if not target and now >= session.rushEnd then
 			session.charge = 1 -- 이번 판에 처음 온 곳: 첫 명중에서 바로 폭풍이 터진다(새 성과 같다)
@@ -681,6 +748,10 @@ function Rules.resolveShot(
 ): (ShotResult, Loot?)
 	local at: Types.Place = place or "castle"
 	local field = if at ~= "castle" then newFieldResult(profile, session, at) else nil
+	if at == "castle" and Config.Stages[slot] then
+		standAt(session, slot, now)
+		resumeGolden(session, slot, now)
+	end
 	local result = field or newResult(profile, session, slot, now)
 	if not field and (at ~= "castle" or not Config.Stages[slot]) then
 		result.kind = Rules.KIND_MISS
@@ -984,6 +1055,45 @@ local function cheapest(profile: Profile, list: { Upgrade }): (Upgrade?, number)
 	return best, bestCost
 end
 
+-- 끝난 일의 수만큼 골드를 주고, 준 골드를 돌려준다.
+local function payDaily(profile: Profile, count: number): number
+	local _, cost = cheapest(profile, GOLD_UPGRADES)
+	if count == 0 or cost == math.huge then
+		return 0
+	end
+	local gold = math.ceil(cost / 2) * count
+	addGold(profile, gold)
+	return gold
+end
+
+-- 쏜 결과를 오늘의 일에 더한다. 일 하나가 끝나면 다음에 살 가장 싼 강화 반 번어치의 골드를 준다.
+function Rules.noteDaily(profile: Profile, result: ShotResult, loot: Loot?): { Daily.Done }
+	local done = Daily.note(profile, result, loot)
+	local gold = payDaily(profile, #done)
+	if gold > 0 then
+		result.daily = gold
+		result.totalGold = profile.gold
+	end
+	return done
+end
+
+-- 거인을 도운 것을 오늘의 일에 더한다.
+function Rules.noteGiant(profile: Profile): { Daily.Done }
+	local done = Daily.noteGiant(profile)
+	payDaily(profile, #done)
+	return done
+end
+
+-- 날이 바뀌었으면 새 카드를 놓는다. 첫 환생 전에는 배울 것이 많으므로 오늘의 일이 없다.
+function Rules.turnDaily(profile: Profile, now: number): boolean
+	if profile.rebirths == 0 then
+		return false
+	end
+	return Daily.turn(profile, now, function(place: string): boolean
+		return Rules.placeOpen(profile, place :: Types.Place)
+	end)
+end
+
 -- 지금 살 수 있는 가장 싼 강화. 없으면 nil.
 local function affordable(profile: Profile): Upgrade?
 	local gold, goldCost = cheapest(profile, GOLD_UPGRADES)
@@ -1048,19 +1158,27 @@ end
 
 -- 싸울 성을 고른다. 이번 판에 가진 화살의 번호까지만 갈 수 있다.
 -- 10번 자리의 성은 여기서 바뀐다. 이미 그 성이면 그대로 둔다(체력이 다시 차지 않는다).
-function Rules.goStage(profile: Profile, session: Session, n: number): (boolean, string)
+-- now 를 주면 떠나는 성의 황금 보스가 기다린다.
+function Rules.goStage(profile: Profile, session: Session, n: number, now: number?): (boolean, string)
 	if not validNumber(n) then
 		return false, "없는 성입니다"
 	end
 	if n > Profile.bestOwned(profile) then
 		return false, "아직 갈 수 없는 성입니다"
 	end
+	if now then
+		standAt(session, math.min(n, Config.TIERS), now)
+	end
 	if n >= Config.TIERS and n ~= session.deep then
 		local slot = Config.TIERS
+		if now then
+			holdGolden(session, slot, now)
+		end
 		session.left[session.deep] = {
 			gate = session.gateHp[slot],
 			boss = session.bossHp[slot],
 			goldenEnd = session.goldenEnd[slot],
+			held = session.held[slot],
 		}
 		setDeep(profile, session, n)
 		local left = session.left[n]
@@ -1070,6 +1188,7 @@ function Rules.goStage(profile: Profile, session: Session, n: number): (boolean,
 				session.gateHp[slot] = left.gate
 			end
 			session.bossHp[slot] = left.boss
+			session.held[slot] = left.held
 			session.goldenEnd[slot] = left.goldenEnd -- 달아날 때가 지났으면 다음에 맞힐 때 보통 보스로 바뀐다
 		end
 	end
@@ -1140,6 +1259,8 @@ function Rules.rebirth(profile: Profile, session: Session, now: number): (boolea
 	session.charge = fresh.charge
 	session.stormEnd = 0
 	session.goldenEnd = fresh.goldenEnd
+	session.held = fresh.held
+	session.at = 0
 	session.goldenStreak = streak
 	session.left = {}
 	session.finale = nil
@@ -1149,6 +1270,7 @@ function Rules.rebirth(profile: Profile, session: Session, now: number): (boolea
 	session.place = "castle"
 	session.fields = fresh.fields
 	session.rushEnd = 0
+	session.rushLeft = 0
 	return true, "", stars
 end
 

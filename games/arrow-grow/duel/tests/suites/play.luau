@@ -342,30 +342,38 @@ test("게임패드: R2 로 쏘고 B 나 A 로 구른다", function(t)
 	t.ok(c:require("Client.ArrowFx").stats().launched - before <= 1, "떼면 멈춘다")
 end, 4)
 
-test("구르기는 걷는 쪽으로 14스터드, 몸이 돌고 제자리로 돌아온다(R15, R6, 관절 없는 몸)", function(t)
-	for _, rig in { "R15", "R6", "plain" } do
-		local sim, c = open(t, { rig = rig })
-		local motor = nil
-		for _, item in c.character:GetDescendants() do
-			motor = if item.ClassName == "Motor6D" then item else motor
+test(
+	"구르기는 걷는 쪽으로 14스터드, 몸이 돌고 제자리로 돌아온다(R15, R6, 새 관절, 관절 없는 몸)",
+	function(t)
+		for _, rig in { "R15", "R6", "constraint", "plain" } do
+			local sim, c = open(t, { rig = rig })
+			local motor, slot = nil, "C0"
+			for _, item in c.character:GetDescendants() do
+				motor = if item.ClassName == "Motor6D" then item else motor
+				if item.ClassName == "AnimationConstraint" then
+					motor, slot = item.Attachment0, "CFrame"
+				end
+			end
+			t.eq(motor ~= nil, rig ~= "plain", rig .. " 관절")
+			local rest = motor and motor[slot]
+			c:move(1, 0)
+			sim:run(0.3)
+			local x = c:root().CFrame.Position.X
+			c:key(Enum.KeyCode.Space)
+			sim:run(0.2)
+			if motor then
+				t.ok(motor[slot] ~= rest, rig .. " 몸이 돈다")
+			end
+			c:move(0, 0)
+			sim:run(0.4)
+			t.near(c:root().CFrame.Position.X - x, 14, 1.2, rig .. " 거리")
+			if motor then
+				t.eq(motor[slot], rest, rig .. " 제자리")
+			end
 		end
-		local rest = motor and motor.C0
-		c:move(1, 0)
-		sim:run(0.3)
-		local x = c:root().CFrame.Position.X
-		c:key(Enum.KeyCode.Space)
-		sim:run(0.2)
-		if motor then
-			t.ok(motor.C0 ~= rest, rig .. " 몸이 돈다")
-		end
-		c:move(0, 0)
-		sim:run(0.4)
-		t.near(c:root().CFrame.Position.X - x, 14, 1.2, rig .. " 거리")
-		if motor then
-			t.eq(motor.C0, rest, rig .. " 제자리")
-		end
-	end
-end, 3)
+	end,
+	3
+)
 
 test("그림이 판정과 같은 자리에서 움직인다(열차 머리, 팔)", function(t)
 	local sim, c = open(t)

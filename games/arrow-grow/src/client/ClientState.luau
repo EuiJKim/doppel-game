@@ -17,6 +17,8 @@ local Types = require(Shared:WaitForChild("Types"))
 
 local ClientState = {}
 
+local giant: Types.GiantNews? = nil
+
 -- 한 번 쏜 결과로 새로 일어난 일.
 export type News = {
 	stormBegan: boolean,
@@ -126,9 +128,26 @@ function ClientState.applyHit(result: Types.ShotResult): News
 	return news
 end
 
+-- 거인의 소식. 금화 비가 내리기 전에는 가진 골드를 고치지 않는다(상태 전체가 그때 온다).
+function ClientState.setGiant(news: Types.GiantNews)
+	giant = news
+	if current and news.totalGold > 0 then
+		current.profile.gold = news.totalGold
+	end
+end
+
+function ClientState.giant(): Types.GiantNews?
+	return giant
+end
+
+-- 거인과 지금 싸우고 있는가(일어선 뒤부터 시간이 다 될 때까지).
+function ClientState.giantFight(): boolean
+	return giant ~= nil and giant.result == "fight" and Workspace:GetServerTimeNow() >= giant.startsAt
+end
+
 -- 마차 길이나 채석장에서 지금 부수고 있는 것.
 function ClientState.field(place: Types.Place): Types.FieldTarget?
-	if not current or place == "castle" then
+	if not current or (place ~= "wagon" and place ~= "rock") then
 		return nil
 	end
 	return if place == "wagon" then current.session.fields.wagon else current.session.fields.rock

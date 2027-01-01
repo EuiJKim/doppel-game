@@ -96,10 +96,57 @@ export type Profile = {
 	finaleLv: number, -- 큰 한 방
 	load: { wagon: number, rock: number }, -- 쌓인 짐(소수). 조각을 뗀 만큼 줄어든다
 	loadAt: number, -- 짐을 마지막으로 센 서버 시각
+	codex: Codex,
+	daily: Daily,
+	giant: GiantRecord,
 }
 
--- 사람이 있는 곳: 성, 마차 길, 채석장.
-export type Place = "castle" | "wagon" | "rock"
+-- 함께 잡는 거인에게서 받은 것.
+export type GiantRecord = {
+	stones: number, -- 거인의 돌
+	id: number, -- 마지막으로 상을 받은 거인
+	paid: number, -- 그 거인의 골드 가운데 이미 받은 몫(0~1)
+	done: boolean, -- 끝의 상까지 받았는가
+}
+
+-- 서버가 보내는 거인의 소식. 앞의 일곱은 GiantView.State 와 같다.
+export type GiantNews = {
+	id: number,
+	startsAt: number,
+	folks: number,
+	gone: number,
+	storm: boolean,
+	result: "fight" | "down" | "leave",
+	resultAt: number,
+	hits: number, -- 그사이 남들이 맞힌 수
+	cells: number, -- 내 화살이 부순 조각
+	gold: number, -- 그사이 받은 골드
+	totalGold: number, -- 지금 가진 골드(금화 비가 내릴 때까지는 0: 아직 말하지 않는다)
+	prize: boolean, -- 끝의 상을 이번에 받았다
+	stone: boolean, -- 거인의 돌도 받았다
+}
+
+-- 도감에서 따로 적는 것. 재질·빛은 best 와 peak, 1~10번 성의 보스는 kills 에서 셈한다.
+export type Codex = {
+	deep: { number }, -- 11번 이상 성에서 몸통마다 잡은 보스 수
+	rare: { number }, -- 별난 화살: 종류(반짝, 무지개, 은하)마다 가진 몸통을 비트로 적는다
+	left: { number }, -- 종류마다 "많아야 이만큼 안에". 환생해도 이어진다
+	wear: { [string]: number }, -- 고른 상(Codex.SLOTS). 없으면 저절로, -1 이면 끔
+}
+
+-- 오늘의 일.
+export type DailyJob = { kind: number, need: number, have: number }
+export type DailyCard = { day: number, jobs: { DailyJob } }
+export type Daily = {
+	day: number, -- 마지막으로 카드를 놓은 날
+	count: number, -- 이제까지 받은 카드 수
+	cards: { DailyCard }, -- 오래된 것부터 셋까지
+	colors: number, -- 얻은 불꽃 색을 비트로 적는다
+	flame: number, -- 큰 한 방에 켠 색. -1 이면 끔
+}
+
+-- 사람이 있는 곳: 성, 마차 길, 채석장, 거인의 섬.
+export type Place = "castle" | "wagon" | "rock" | "giant"
 
 -- 마차 길이나 채석장에서 지금 부수고 있는 것. 그 사람에게만 있다.
 -- 줄 것은 나올 때 정해 두고 조각마다 나눠 준다. 자리는 Layout.fieldX 가 bornAt 으로 셈한다.
@@ -127,6 +174,8 @@ export type Session = {
 	charge: number, -- 폭풍 게이지 0~1
 	stormEnd: number, -- 폭풍이 끝나는 서버 시각. 0이면 폭풍이 아니다. 시각이 지났는데 0이 아니면 큰 한 방이 남아 있다
 	goldenEnd: { number }, -- 자리마다: 황금 보스가 달아나는 서버 시각. 0이면 보통 보스
+	held: { number }, -- 자리마다: 두고 온 황금 보스에게 남은 시간(초). 0이면 멈춰 있지 않다
+	at: number, -- 마지막으로 싸운 자리(1~10). 성에 없으면 0
 	goldenStreak: number, -- 황금 보스 없이 연달아 잡은 보스 수
 	finale: Finale?, -- 날아가고 있는 큰 한 방
 	left: { [number]: LeftStage }, -- 10번 자리에서 두고 온 성(번호 -> 남은 체력). 서버만 쓴다
@@ -136,6 +185,8 @@ export type Session = {
 	fields: { wagon: FieldTarget?, rock: FieldTarget? }, -- 아직 안 가 본 곳은 nil
 	away: number, -- 접속하기 전에 비운 시간(초). 밀린 마차를 부수러 가면 0이 된다
 	rushEnd: number, -- 밀린 마차를 부수는 때가 끝나는 서버 시각. 아니면 0
+	rushLeft: number, -- 밀린 마차를 부수다 떠났을 때 남은 시간(초). 다시 들어가면 이만큼 이어진다
+	rushHp: number, -- 그때의 마차 하나의 체력. 들어간 때의 힘으로 정한다
 	wagons: number, -- 이제까지 쓰러뜨린 마차 수(황금 기차의 차례를 센다)
 }
 
@@ -143,7 +194,7 @@ export type Session = {
 export type Rain = { at: number, stage: number, gold: number, mats: number }
 
 -- 두고 온 성의 모습. 갔다 와도 깎던 것이 그대로 있다.
-export type LeftStage = { gate: number, boss: number, goldenEnd: number }
+export type LeftStage = { gate: number, boss: number, goldenEnd: number, held: number }
 
 -- 떨어지고 있는 큰 한 방. 서버가 이 시각이 되면 그 자리의 목표에 피해를 준다.
 export type Finale = { at: number, slot: number, damage: number, shotId: number, place: Place? }
@@ -186,6 +237,7 @@ export type ShotResult = {
 	maxHp: number,
 	flag: boolean, -- 성문이 부서졌거나 보스가(마차, 수정이) 쓰러졌으면 true
 	field: FieldHit?,
+	daily: number?, -- 이 화살로 오늘의 일이 끝나서 받은 골드
 }
 
 -- 보스를 잡았을 때 받은 것.
@@ -203,6 +255,8 @@ export type Loot = {
 	golden: boolean, -- 황금 보스였으면 true
 	guaranteed: boolean, -- 확률이 아니라 천장으로 얻었으면 true
 	rain: boolean, -- 이 보상에서 조각 비가 쏟아졌으면 true
+	rare: number, -- 별난 화살의 종류(1 반짝, 2 무지개, 3 은하). 없으면 0
+	rareBody: number, -- 그 몸통(1~10)
 }
 
 -- 서버가 클라이언트에 보내는 내 상태 전체.

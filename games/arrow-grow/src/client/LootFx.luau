@@ -9,7 +9,6 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
-local Korean = require(Shared:WaitForChild("Korean"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Pace = require(Shared:WaitForChild("Pace"))
 local Profile = require(Shared:WaitForChild("Profile"))
@@ -20,6 +19,7 @@ local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local Banner = require(script.Parent:WaitForChild("Banner"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
+local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
 local Trophy = require(script.Parent:WaitForChild("Trophy"))
@@ -170,7 +170,6 @@ function LootFx.play(loot: Types.Loot)
 			Ui.arrowColor(loot.arrow):Lerp(Color3.new(1, 1, 1), 0.3),
 			Banner.ARROW
 		)
-		Hud.toast(Korean.object(arrow.name) .. " 얻어 바로 장착했습니다", Theme.Ui.good)
 		Sfx.fanfare(true)
 	end
 	if loot.skin ~= "" then
@@ -182,7 +181,8 @@ function LootFx.play(loot: Types.Loot)
 		end
 		Hud.banner(
 			name .. " 스킨 획득!",
-			"스킨 버튼" .. Hud.keyHint("K") .. "에서 바꿀 수 있습니다",
+			(if InputMode.get() == "touch" then "강화 창의 스킨·설정" else "스킨 버튼" .. Hud.keyHint("K"))
+				.. "에서 바꿀 수 있습니다",
 			Theme.Ui.accent,
 			Banner.PRIZE
 		)

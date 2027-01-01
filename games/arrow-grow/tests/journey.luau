@@ -12,7 +12,7 @@ local part = process.args[2]
 local sim = Sim.new({})
 local world = sim.engine:createWorld("server", sim.placeBytes)
 local m = {}
-for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout" } do
+for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Giant" } do
 	m[name] = sim.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
 end
 
@@ -260,7 +260,7 @@ end
 -- 하룻밤 비우고 돌아온 아침의 밀린 마차 30초.
 if section("morning") then
 	for _, minutes in { 30, 60 } do
-		for _, day in { 1, 2, 3, 7, 14, 30 } do
+		for _, day in { 1, 2, 3, 7, 14, 30, 60 } do
 			local list = crowd(people, {}, function(me)
 				Journey.days(me, minutes, day)
 				return Journey.morning(me, 24 - minutes / 60)
@@ -270,13 +270,17 @@ if section("morning") then
 					return me.out and me.out[key]
 				end))
 			end
+			local broken = pick(list, function(me)
+				return me.out and me.out.broken
+			end)
 			print(
 				string.format(
-					"하루 %d분, %d일째 다음 아침: 밀린 %d대, 30초에 마차 %d대와 기차 %d대, 별 조각 %d, 골드 빈틈 %.1f초, 그 골드로 강화 %d번",
+					"| %d분 | %d일 | %d (%d~%d) | %d | %d | %.1f초 | %d번 |",
 					minutes,
 					day,
-					of("waiting"),
-					of("broken") - of("trains"),
+					median(broken),
+					Journey.percentile(broken, 0),
+					Journey.percentile(broken, 1),
 					of("trains"),
 					of("frag"),
 					of("gap"),

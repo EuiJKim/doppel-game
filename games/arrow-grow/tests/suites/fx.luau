@@ -443,6 +443,55 @@ test("빛의 단계: 더하는 파트와 입자가 표의 상한 안이고, 단�
 	end
 end)
 
+test("폭풍 하늘은 보스 앞을 비우고, 해는 성이 무너질 때만 뜬다", function(t)
+	for _, touch in { false, true } do
+		for level = 8, 12 do
+			local s = setup(t, 7, true, nil, touch)
+			s.Aura.set(level)
+			local function lit()
+				local list = {}
+				for _, item in s.Aura.folder():GetDescendants() do
+					if item.ClassName == "Beam" and item.Enabled and item.Parent.Name == "StormSky" then
+						table.insert(list, item)
+					end
+				end
+				return list
+			end
+			s.sim:run(0.3)
+			t.eq(#lit(), 0, "보통 때는 꼬리와 고리뿐이다")
+			s.state.session.stormEnd = 1e12
+			s.ClientState.set(s.state)
+			s.sim:run(0.8)
+			local beams = lit()
+			t.ok(#beams >= 2, level .. "단계 폭풍 하늘이 켜진다")
+			local middle = s.Layout.stageX(7)
+			local half = s.Config.Stages[7].castleW / 2
+			for _, beam in beams do
+				for _, at in { beam.Attachment0, beam.Attachment1 } do
+					local point = (beam.Parent.CFrame * at.CFrame).Position
+					if level ~= 11 then
+						t.ok(
+							math.abs(point.X - middle) > half or point.Z < s.Layout.WALL_Z - 10,
+							"장막은 성 옆이나 성 너머에 있다"
+						)
+					else
+						t.ok(point.Y < 2, "은하는 바닥에 있다")
+					end
+				end
+			end
+			if level == 12 then
+				local sun = named(s.Aura.folder(), "SkyOrb")[1]
+				t.ok(sun.Position.Y < -50, "폭풍만으로는 해가 뜨지 않는다")
+				s.Aura.sunrise()
+				s.sim:run(2)
+				t.ok(sun.Position.Y > 30 and sun.Size.Y > 30, "성이 무너지면 크게 뜬다")
+				s.sim:run(4)
+				t.ok(sun.Position.Y < -50, "다시 진다")
+			end
+		end
+	end
+end)
+
 test("단계가 오르는 연출: 먼저 비우고, 1.5초 뒤 새 그림만 남고, 화살은 멈추지 않는다", function(t)
 	local s = setup(t, 5, true)
 	s.Aura.set(5)
@@ -734,6 +783,115 @@ test("부술 것의 파트 수: 마차 30, 황금 기차 90, 수정 50 안이고
 	end
 end)
 
+-- 시작 화면에서 부술 것의 몇 할을 내 캐릭터가 가리는가. 화면을 촘촘히 훑어 광선으로 센다.
+local function covered(s, place)
+	local startX, startZ = s.Layout.fieldStart(place)
+	local pitch = s.Layout.fieldPitch(place)
+	local eyeY, eyeZ = s.Layout.startCamera(startZ, pitch)
+	local body = {
+		{ -2.1, 0, 2.1, 4.1 }, -- 몸통과 팔과 다리
+		{ -0.8, 4, 0.8, 5.6 }, -- 머리
+		{ 1.2, 1.4, 2.8, 5.8 }, -- 활
+	}
+	local pieces = {}
+	for _, item in s.FieldView.folder():GetChildren() do
+		if item.Position.Y > -50 and item.Transparency < 0.9 then
+			table.insert(pieces, { cf = item.CFrame, half = item.Size / 2 })
+		end
+	end
+	local half = math.tan(math.rad(s.Layout.CAMERA_FOV / 2))
+	local sin, cos = math.sin(pitch), math.cos(pitch)
+	local seen, behind = 0, 0
+	for row = -40, 40 do
+		for column = -60, 60 do
+			local up, across = row / 40 * half, column / 60 * half * 16 / 9
+			local way = Vector3.new(across, sin + up * cos, -cos + up * sin).Unit
+			local hit = false
+			for _, piece in pieces do
+				local from = piece.cf:PointToObjectSpace(Vector3.new(startX, eyeY, eyeZ))
+				local to = piece.cf:VectorToObjectSpace(way)
+				local h = piece.half
+				local box = { minX = -h.X, maxX = h.X, minY = -h.Y, maxY = h.Y, minZ = -h.Z, maxZ = h.Z }
+				if s.Layout.rayBox(from.X, from.Y, from.Z, to.X, to.Y, to.Z, box, 0) then
+					hit = true
+					break
+				end
+			end
+			if hit then
+				seen += 1
+				local t = (startZ - eyeZ) / way.Z
+				local x, y = way.X * t, eyeY + way.Y * t
+				for _, part in body do
+					if x > part[1] and x < part[3] and y > part[2] and y < part[4] then
+						behind += 1
+						break
+					end
+				end
+			end
+		end
+	end
+	return behind / math.max(1, seen), seen
+end
+
+test("시작 화면에서 내 캐릭터가 부술 것을 가리는 비율은 10% 아래", function(t)
+	local cases = {
+		{ "마차", "wagon", { loaded = true } },
+		{ "빈 마차", "wagon", { loaded = false } },
+		{ "황금 기차", "wagon", { train = true } },
+		{ "꽉 찬 수정", "rock", { loaded = true } },
+		{ "빈 수정", "rock", { loaded = false } },
+	}
+	for _, case in cases do
+		local s = visit(t, case[2], case[3])
+		s.sim:run(0.6)
+		local worst = 0
+		for _ = 1, if case[2] == "wagon" and not case[3].train then 12 else 1 do
+			local part, seen = covered(s, case[2])
+			if s.FieldView.stats().shown > 0 then
+				t.ok(seen > 40, case[1] .. ": 화면 안에 보인다 " .. seen)
+				worst = math.max(worst, part)
+			end
+			s.sim:run(0.4)
+		end
+		print(string.format("        %s 가림: 가장 많을 때 %.1f%%", case[1], worst * 100))
+		t.ok(worst < 0.1, string.format("%s 가림 %.1f%%", case[1], worst * 100))
+	end
+end)
+
+test("앞마당의 작은 것은 섬마다 40개 안이고 걸음을 막지 않는다", function(t)
+	local s = visit(t, "wagon")
+	local names = {
+		Bank = true,
+		BankStep = true,
+		DaisStep = true,
+		Rut = true,
+		FallenCoin = true,
+		Nugget = true,
+		Stone = true,
+		LostWheel = true,
+		Plank = true,
+		Splinter = true,
+		Vein = true,
+		CartBody = true,
+		CartRim = true,
+		CartWheel = true,
+		CartGem = true,
+	}
+	for place in s.Layout.Fields do
+		local count = 0
+		for _, item in s.workspace:FindFirstChild("Field_" .. place, true):GetDescendants() do
+			if names[item.Name] or (place == "rock" and (item.Name == "Rail" or item.Name == "Sleeper")) then
+				count += 1
+				if not item.Name:find("Bank") and item.Name ~= "DaisStep" and item.Name ~= "LostWheel" then
+					t.ok(not item.CanCollide, item.Name .. " 은 걸리지 않는다")
+				end
+			end
+		end
+		print(string.format("        %s 섬에 더한 파트 %d", place, count))
+		t.ok(count > 15 and count <= 40, place .. " 더한 파트 " .. count)
+	end
+end)
+
 test("마차: 서버가 아는 자리에 있고, 맞은 만큼 떨어지고, 지나가면 부서진 그대로 다시 온다", function(t)
 	local s = visit(t, "wagon")
 	strike(s, 5)
@@ -767,7 +925,7 @@ test("수정: 금이 가다가 한꺼번에 무너지고, 다음 수정이 솟�
 		for _, item in named(s.FieldView.folder(), "Cell") do
 			y = math.max(y, item.Position.Y)
 		end
-		return y
+		return y - s.Layout.Fields.rock.top
 	end
 	t.ok(tallest() > 25, "키가 그대로다")
 	strike(s, 0, { gap = 1.5 })

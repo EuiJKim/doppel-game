@@ -16,8 +16,8 @@ local Profile = require(Shared:WaitForChild("Profile"))
 
 local DataService = {}
 
--- 이 접속의 이름표. seen 은 잠그지 못하고 읽기만 했을 때 그 키에 붙어 있던 이름표다.
-export type Ticket = { id: string, seen: string?, at: number }
+-- 이 접속의 이름표. seen 은 잠그지 못하고 읽기만 했을 때 그 키에 붙어 있던 이름표이고, read 는 그때 읽은 플레이 시간이다.
+export type Ticket = { id: string, seen: string?, read: number?, at: number }
 
 local ATTEMPTS = 3
 local LOCK_WAIT = 10 -- 다른 서버가 잠가 둔 자료를 기다리는 한도(초)
@@ -102,6 +102,10 @@ local function claim(ds: DataStore, userId: number, ticket: Ticket, force: boole
 	return status, raw
 end
 
+local function playSeconds(data: any): number
+	return if type(data) == "table" and type(data.seconds) == "number" then data.seconds else 0
+end
+
 -- 불러오기. 첫 값은 저장소에 닿았는지(false면 이번 접속은 저장하면 안 된다), 둘째 값은 읽은 자료(없으면 nil),
 -- 셋째 값은 저장할 때 쓸 이름표. alive 가 false 를 돌려주면(기다리는 사이에 나갔으면) 그만둔다.
 function DataService.load(userId: number, alive: () -> boolean): (boolean, any, Ticket?)
@@ -121,6 +125,7 @@ function DataService.load(userId: number, alive: () -> boolean): (boolean, any, 
 			-- 쓰기만 막힌 때일 수 있다. 마지막에는 읽기만 해 보고, 잠금은 처음 저장할 때 붙인다.
 			local value, info = ds:GetAsync(keyFor(userId))
 			ticket.seen = metadataOf(info).lock
+			ticket.read = playSeconds(value)
 			return "ok", value
 		end)
 		if ok and status == "ok" then
@@ -144,19 +149,17 @@ function DataService.stale(ticket: Ticket): boolean
 	return os.clock() - ticket.at >= LOCK_TOUCH
 end
 
-local function playSeconds(data: any): number
-	return if type(data) == "table" and type(data.seconds) == "number" then data.seconds else 0
-end
-
 -- 저장. data 가 nil 이면 내용은 두고 잠금만 새로 적는다. release 면 잠금을 푼다.
--- "ok" 썼다 / "failed" 이번에는 못 썼다(다음에 다시) / "lost" 이 접속은 더 쓰면 안 된다(다른 서버나 더 새로운 판이 이어받았다).
-function DataService.save(userId: number, data: any, ticket: Ticket, release: boolean): string
+-- "ok" 썼다 / "failed" 이번에는 못 썼다(다음에 다시) / "lost" 이 접속은 더 쓰면 안 된다(다른 서버나 더 새로운 판이 이어받았다)
+-- / "newer" 읽기만 하고 들어온 뒤에 앞 서버의 마지막 저장이 늦게 닿았다. 덮지 않고, 잠근 뒤 그 자료(둘째 값)를 돌려준다. 그것으로 이어서 한다.
+function DataService.save(userId: number, data: any, ticket: Ticket, release: boolean): (string, any)
 	local ds = getStore()
 	if not ds then
-		return "failed"
+		return "failed", nil
 	end
 	for attempt = 1, ATTEMPTS do
 		local status = "failed"
+		local late: any = nil
 		local ok, problem = pcall(function()
 			ds:UpdateAsync(keyFor(userId), function(old: any, info: any): ...any
 				local metadata = metadataOf(info)
@@ -168,6 +171,12 @@ function DataService.save(userId: number, data: any, ticket: Ticket, release: bo
 					if metadata.lock ~= nil and metadata.lock ~= ticket.seen then
 						status = "lost"
 						return nil
+					end
+					local read = ticket.read
+					if read and playSeconds(old) > read then
+						status = "newer"
+						late = old
+						return old, { userId }, sign(metadata, ticket, release)
 					end
 					-- 이름표가 없다: 잠금을 모르는 옛 판의 서버가 늦게 쓴 것이다. 더 오래 논 쪽을 남긴다.
 					if data == nil or playSeconds(old) > playSeconds(data) then
@@ -184,17 +193,18 @@ function DataService.save(userId: number, data: any, ticket: Ticket, release: bo
 			end)
 		end)
 		if ok then
-			if status == "ok" then
+			if status == "ok" or status == "newer" then
 				ticket.at = os.clock()
+				ticket.read = nil
 			end
-			return status
+			return status, late
 		end
 		warn(string.format("[화살 키우기] 저장 실패 %d/%d: %s", attempt, ATTEMPTS, tostring(problem)))
 		if attempt < ATTEMPTS then
 			task.wait(attempt)
 		end
 	end
-	return "failed"
+	return "failed", nil
 end
 
 return DataService

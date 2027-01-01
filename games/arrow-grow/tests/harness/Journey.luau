@@ -44,7 +44,9 @@ function Journey.new(m, seed, options)
 		-- 가는 곳: "all"(셋 다), "castle", "wagon"(성과 마차 길), "rock"(성과 채석장)
 		mode = options.mode or "all",
 		stay = nil, -- 마차 길이나 채석장에 있으면 떠날 때
-		spent = { castle = 0, wagon = 0, rock = 0 },
+		spent = { castle = 0, wagon = 0, rock = 0, giant = 0 },
+		skipGiant = options.giant == false, -- 거인에게 가지 않는 사람
+		giants = {}, -- 거인을 도운 때와 받은 골드
 		visits = {}, -- 옮긴 때
 		seen = {}, -- 가 본 곳
 		profile = profile,
@@ -63,6 +65,8 @@ function Journey.new(m, seed, options)
 		lights = { 0 }, -- 빛의 단계마다 오른 때
 		buys = 0,
 		gift = 0, -- 거저 얻은 폭풍이 더 해 주는 만큼(맞힌 화살 수로)
+		daily = {}, -- 오늘의 일이 끝난 때
+		rares = {}, -- 별난 화살을 얻은 때
 	}
 end
 
@@ -144,6 +148,12 @@ end
 
 -- Rules 가 돌려준 결과를 적는다.
 local function took(me, result, loot, best)
+	for _, job in me.m.Rules.noteDaily(me.profile, result, loot) do
+		table.insert(me.daily, { time = me.time, all = job.all })
+	end
+	if loot and loot.rare > 0 then
+		table.insert(me.rares, { time = me.time, kind = loot.rare, body = loot.rareBody })
+	end
 	if not loot then
 		if result.flag or (result.gold > 0 and not me.exact) then
 			me.buys += me.m.Rules.buyAll(me.profile)
@@ -171,6 +181,7 @@ local function rebirth(me)
 	local profile = me.profile
 	local tier = me.m.Profile.bestOwned(profile)
 	local ok, why, stars = me.m.Rules.rebirth(profile, me.session, clock(me))
+	me.m.Rules.turnDaily(profile, clock(me)) -- 첫 환생을 하면 오늘의 일이 생긴다
 	assert(ok, why)
 	table.insert(me.runs, {
 		start = me.runStart,
@@ -281,9 +292,58 @@ local function field(me)
 	took(me, result, nil, profile.best)
 end
 
+-- 단추가 떠 있으면 거인에게 간다. 혼자 있는 서버로 친다: 떠나는 12초 전부터 쓰러진 뒤 13초까지.
+local function giant(me)
+	local G, now = me.m.Giant, clock(me)
+	if not G or me.skipGiant then
+		return false
+	end
+	local start = G.startFor(now)
+	if me.lastGiant == start or now < start - G.LEAD or now > start + G.FIGHT - G.GO_LEFT then
+		return false
+	end
+	me.lastGiant = start
+	if me.stay then
+		move(me, "castle")
+	end
+	move(me, "giant")
+	me.stay = nil
+	local raid = G.new(start)
+	local every = 1 / me.m.Formulas.attackSpeed(me.profile.speedLv)
+	local from = me.time
+	me.time += math.max(0, start - clock(me))
+	while raid.result == "fight" do
+		me.time += every
+		me.m.Rules.wear(me.profile, every)
+		if me.aim() < me.efficiency then
+			G.hit(raid, 1, every, clock(me))
+		end
+		G.expire(raid, clock(me))
+	end
+	me.time += if raid.result == "down" then G.DOWN_STAY else G.LEAVE_STAY
+	local gold, _, stone = 0, false, false
+	if raid.people[1] then
+		gold, _, stone = G.pay(raid, raid.people[1], me.profile)
+	end
+	if stone then
+		for _, job in me.m.Rules.noteGiant(me.profile) do
+			table.insert(me.daily, { time = me.time, all = job.all })
+		end
+	end
+	me.spent.giant += me.time - from
+	table.insert(me.giants, { time = me.time, gold = gold, result = raid.result })
+	me.buys += me.m.Rules.buyAll(me.profile)
+	light(me)
+	move(me, "castle")
+	return true
+end
+
 -- 성문 하나나 보스 하나(exact 면 화살 한 번).
 local function step(me)
 	local m, profile, session = me.m, me.profile, me.session
+	if not me.exact and giant(me) then
+		return
+	end
 	if me.moved then
 		me.moved = false
 		me.time += if profile.rebirths == 0 then WALK else HOP
@@ -356,8 +416,8 @@ function Journey.play(me, untilTime)
 	end
 end
 
--- 하루 minutes 분씩 days 일. 그날마다의 { rebirths, best } 를 돌려준다.
-function Journey.days(me, minutes, days)
+-- 하루 minutes 분씩 days 일. 하루가 끝날 때마다 each 를 부른다. 그날마다의 { rebirths, best } 를 돌려준다.
+function Journey.days(me, minutes, days, each)
 	local out = {}
 	for day = 1, days do
 		if day > 1 then
@@ -368,7 +428,11 @@ function Journey.days(me, minutes, days)
 			me.slept += 24 * 3600 - minutes * 60 -- 접속하지 않은 시간
 			me.m.Rules.arrive(me.profile, me.session, clock(me))
 		end
+		me.m.Rules.turnDaily(me.profile, clock(me))
 		Journey.play(me, day * minutes * 60)
+		if each then
+			each(day)
+		end
 		out[day] = { rebirths = me.profile.rebirths, best = me.profile.best, peak = me.profile.peak }
 	end
 	return out

@@ -126,6 +126,7 @@ local function makeGlow(parent: Instance): Highlight
 	glow.FillTransparency = 1
 	glow.OutlineTransparency = 1
 	glow.DepthMode = Enum.HighlightDepthMode.Occluded
+	glow.Enabled = false -- 번쩍이는 동안에만 켠다
 	glow.Parent = parent
 	return glow
 end
@@ -157,6 +158,7 @@ local function doorPart(model: Model, name: string, size: Vector3, position: Vec
 	part.Name = name
 	part.Anchored = true
 	part.CanTouch = false
+	part.CastShadow = false -- 성벽 안쪽에 서 있어 그림자가 거의 보이지 않는다
 	part.Size = size
 	part.Position = position
 	part.Color = color
@@ -963,12 +965,14 @@ function StageView.step(dt: number)
 		if view.bossFlash > 0 then
 			view.bossFlash = math.max(0, view.bossFlash - dt * FLASH_FADE)
 			if view.bossGlow then
+				view.bossGlow.Enabled = view.bossFlash > 0 and not calm
 				view.bossGlow.FillTransparency = if calm then 1 else 1 - FLASH_FILL * view.bossFlash
 			end
 		end
 		if view.doorFlash > 0 then
 			view.doorFlash = math.max(0, view.doorFlash - dt * FLASH_FADE)
 			if view.doorGlow then
+				view.doorGlow.Enabled = view.doorFlash > 0 and not calm
 				view.doorGlow.FillTransparency = if calm then 1 else 1 - FLASH_FILL * view.doorFlash
 			end
 		end

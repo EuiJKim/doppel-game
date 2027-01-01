@@ -1,6 +1,7 @@
 --!strict
 -- 숫자 계산만 모아 둔 곳. 서버와 클라이언트가 같은 식을 쓴다.
 
+local Codex = require(script.Parent:WaitForChild("Codex"))
 local Config = require(script.Parent:WaitForChild("Config"))
 local Types = require(script.Parent:WaitForChild("Types"))
 
@@ -115,16 +116,19 @@ function Formulas.starLevel(profile: Types.Profile, id: string): number
 	return profile.starLv[id] or 0
 end
 
--- 모든 화살에 곱하는 힘: 화살 힘 강화, 폭발, 별의 힘.
+-- 모든 화살에 곱하는 힘: 화살 힘 강화, 폭발, 별의 힘, 도감의 줄.
 function Formulas.powerScale(profile: Types.Profile): number
 	return Config.Power.perLevel ^ profile.powerLv
 		* (1 + Config.Blast.perLevel * profile.blastLv)
 		* Config.Stars[1].perLevel ^ Formulas.starLevel(profile, "power")
+		* Codex.scale(profile)
 end
 
--- 모든 골드에 곱하는 배수: 골드 자석과 황금 별.
+-- 모든 골드에 곱하는 배수: 골드 자석, 황금 별, 도감의 줄.
 function Formulas.goldScale(profile: Types.Profile): number
-	return (1 + Config.Magnet.perLevel * profile.magnetLv) * (1 + Config.Stars[2].perLevel * Formulas.starLevel(profile, "gold"))
+	return (1 + Config.Magnet.perLevel * profile.magnetLv)
+		* (1 + Config.Stars[2].perLevel * Formulas.starLevel(profile, "gold"))
+		* Codex.scale(profile)
 end
 
 -- 모든 재료와 수정에 곱하는 배수: 재료 눈썰미와 수정 별.
@@ -281,6 +285,23 @@ function Formulas.dps(profile: Types.Profile): number
 		* Formulas.forks(profile.equipped, false, profile.rebirths)
 		* Formulas.attackSpeed(profile.speedLv)
 		* (1 + crit * (Config.Crit.multiplier - 1))
+end
+
+-- 밀린 마차 하나의 체력: 가진 가장 좋은 화살로 쏠 때 30초에 정한 수(짐이 적으면 그 짐만큼)가 쓰러지게.
+-- 들어간 때에 한 번 정한다. 그사이 강화를 사면 그만큼 더 빨리 터진다.
+function Formulas.rushHp(profile: Types.Profile, best: number, load: number): number
+	local wagon = Config.Field.wagon
+	local able = table.clone(profile)
+	able.equipped = best
+	local crit = 1 + Formulas.critChance(profile.critLv) * (Config.Crit.multiplier - 1)
+	local perHit = Formulas.shotDamage(able) * Formulas.forks(best, true, profile.rebirths) * crit
+	local rate = Formulas.attackSpeed(profile.speedLv) * wagon.rushAim
+	local count = math.clamp(load, 1, wagon.rushCount)
+	local trains = math.max(0, (count - wagon.rushTrain) / wagon.trainEvery + 1)
+	-- 다음 것을 기다리는 동안과, 쓰러뜨리고 남아 버려지는 반 발을 뺀다.
+	local hits = rate * (wagon.rushSeconds - count * wagon.rushGap) - count * 0.5
+	local each = math.max(0.5, hits / (count + trains * (wagon.rushTrainHp - 1)))
+	return perHit * each
 end
 
 -- 빛의 단계(1부터). 이제까지 가장 높았던 1초 피해로 정한다.

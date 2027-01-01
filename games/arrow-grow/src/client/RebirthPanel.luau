@@ -184,11 +184,16 @@ local function build(parent: Instance)
 		refresh()
 	end)
 
-	local list = Ui.frame({
+	local list = Ui.apply(Instance.new("ScrollingFrame"), {
 		Name = "Stars_List",
 		Position = UDim2.fromOffset(14, 200),
 		Size = UDim2.new(1, -14, 0, #Config.Stars * 62),
 		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 8,
+		ScrollBarImageColor3 = Theme.Ui.textDim,
+		Active = true,
 		Parent = window,
 	})
 	Ui.list(list, Enum.FillDirection.Vertical, 4)
@@ -233,6 +238,34 @@ local function build(parent: Instance)
 	tail.Activated:Connect(function()
 		Sfx.play("click")
 		Panels.toggleSkins()
+	end)
+
+	-- 휴대전화에서는 단추를 손가락 크기로 키우고, 글은 두 줄로 줄이고, 별 강화는 굴려서 본다.
+	Panels.onArrange(function(tall: number?, high: number)
+		local top = if tall then tall + 10 else 148
+		window.Size = UDim2.fromOffset(if tall then 760 else WIDTH, if tall then high else 504)
+		starLabel.Position = UDim2.new(1, if tall then -tall - 20 else -58, 0, if tall then (tall - 18) / 2 else 10)
+		keepLabel.Visible, loseLabel.Visible = tall == nil, tall == nil
+		gainLabel.Position = if tall then UDim2.fromOffset(100, 8) else UDim2.fromOffset(20, 72)
+		gainLabel.Size = if tall then UDim2.fromOffset(300, 32) else UDim2.new(1, -40, 0, 32)
+		whyLabel.Position = if tall then UDim2.fromOffset(100, 42) else UDim2.fromOffset(20, 104)
+		whyLabel.Size = if tall then UDim2.fromOffset(400, 36) else UDim2.new(1, -40, 0, 20)
+		goButton.Position = UDim2.fromOffset(20, top)
+		goButton.Size = UDim2.new(1, -40, 0, tall or 46)
+		local step = 62
+		for _, row in rows do
+			step = Panels.fitRow(row, tall) + 4
+		end
+		local listTop = if tall then top + tall + 6 else 200
+		local listTall = if tall then high - listTop - tall - 12 else #Config.Stars * 62
+		list.Position = UDim2.fromOffset(14, listTop)
+		list.Size = UDim2.new(1, -14, 0, listTall)
+		list.CanvasSize = UDim2.fromOffset(0, #Config.Stars * step)
+		for _, button in { spendButton, tail } do
+			button.Size = UDim2.fromOffset(if button == tail then 150 else 220, tall or 40)
+			button.Position = UDim2.new(button.Position.X.Scale, button.Position.X.Offset, 0, if tall then high - tall - 6 else 454)
+		end
+		skipButton.Size = UDim2.fromOffset(180, tall or 50)
 	end)
 end
 
@@ -309,8 +342,8 @@ function RebirthPanel.toggle()
 end
 
 function RebirthPanel.start(gui: ScreenGui, skip: () -> ())
-	build(Hud.root())
 	buildTitle(gui, skip)
+	build(Hud.root())
 	ClientState.changed:Connect(function()
 		if window.Visible then -- 닫힌 창은 그리지 않는다. 열 때 그린다
 			refresh()

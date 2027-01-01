@@ -23,13 +23,19 @@ local Aura = require(script.Parent:WaitForChild("Aura"))
 local Banner = require(script.Parent:WaitForChild("Banner"))
 local BowPose = require(script.Parent:WaitForChild("BowPose"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local CodexPanel = require(script.Parent:WaitForChild("CodexPanel"))
+local DailyPanel = require(script.Parent:WaitForChild("DailyPanel"))
 local FieldHud = require(script.Parent:WaitForChild("FieldHud"))
+local FieldInfo = require(script.Parent:WaitForChild("FieldInfo"))
 local FieldView = require(script.Parent:WaitForChild("FieldView"))
 local FireControl = require(script.Parent:WaitForChild("FireControl"))
+local GiantHud = require(script.Parent:WaitForChild("GiantHud"))
+local GiantView = require(script.Parent:WaitForChild("GiantView"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local LootFx = require(script.Parent:WaitForChild("LootFx"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
+local RareFx = require(script.Parent:WaitForChild("RareFx"))
 local RebirthPanel = require(script.Parent:WaitForChild("RebirthPanel"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Spree = require(script.Parent:WaitForChild("Spree"))
@@ -97,11 +103,18 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 	ArrowFx.showHit(point, result.damage, result.crit, false, skin, result.finale)
 	if result.finale then
 		Sfx.play("finale")
+		RareFx.finale(point)
 	else
 		Sfx.hit(if state then state.profile.equipped else 1, result.crit)
 	end
+	if result.daily then
+		Hud.gain(result.daily, Formulas.arrowDef(stage).matName, 0) -- 오늘의 일 하나를 끝냈다
+	end
 	if result.gold > 0 and not field then
 		Hud.gain(result.gold, Formulas.arrowDef(stage).matName, 0)
+		if result.cells == 0 then
+			ArrowFx.burst(point, Theme.Gold, 8) -- 조각은 안 떨어졌어도 금화가 튄다
+		end
 	end
 	if result.flag and not field then
 		if result.kind == Rules.KIND_GATE then
@@ -122,7 +135,12 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 	if news.goldenCame then
 		lastGoldenToast = now
 		Sfx.play("golden")
-		Hud.toast(string.format("황금 보스가 나왔습니다! %d초 안에 잡으세요", Config.Golden.seconds), Theme.Gold)
+		Hud.toast(
+			if FieldInfo.here() == "castle" and FireControl.zone() == Layout.slot(stage)
+				then string.format("황금 보스가 나왔습니다! %d초 안에 잡으세요", Config.Golden.seconds)
+				else string.format("떠나온 %d번 성에 황금 보스가 기다리고 있습니다", stage),
+			Theme.Gold
+		)
 	elseif news.goldenFled then
 		lastGoldenToast = now
 		Sfx.play("goldenFled")
@@ -209,7 +227,7 @@ local function raiseLight(level: number, wait: number)
 	local function run()
 		if mine == lightTurn then
 			Aura.levelUp(level)
-			Hud.banner(Config.Light[level].name, string.format("빛의 단계 %d", level), Theme.Ui.accent, Banner.LIGHT)
+			Hud.lightUp(level) -- 큰 글씨 대신 화살 카드에 적는다
 		end
 	end
 	if wait > 0 then
@@ -231,6 +249,9 @@ local function onSync(state: Types.PublicState)
 		FieldView.rush(state.session.rushEnd)
 	end
 	FieldHud.onSync(state)
+	CodexPanel.onSync(before, state)
+	DailyPanel.onSync(before, state)
+	GiantHud.onSync(before, state)
 	if not before then
 		FireControl.setAuto(state.profile.autoFire) -- 저장해 둔 설정은 처음 한 번만 읽는다
 	end
@@ -251,6 +272,8 @@ local function onSync(state: Types.PublicState)
 		Banner.clear()
 		FieldHud.clear()
 		Trophy.clear()
+		RareFx.clear()
+		CodexPanel.clear()
 		playRebirth(state, Profile.bestOwned(before.profile), state.profile.stars - before.profile.stars)
 	end
 end
@@ -308,12 +331,17 @@ function Main.start()
 	Hud.setHandlers(Panels.toggleUpgrade, Panels.toggleSkins, RebirthPanel.toggle)
 	Panels.changed:Connect(Hud.setPanelOpen)
 	FieldHud.start()
+	CodexPanel.start()
+	DailyPanel.start()
+	GiantHud.start()
 	StageView.start()
 	FieldView.start()
 	ArrowFx.start()
+	GiantView.start()
 	Aura.start()
 	StormFx.start()
 	BowPose.start()
+	RareFx.start()
 	FireControl.start()
 	FireControl.bindButton(Hud.fireButton())
 
@@ -323,9 +351,14 @@ function Main.start()
 		end)
 	end)
 	Net.Hit.OnClientEvent:Connect(onHit)
+	Net.Giant.OnClientEvent:Connect(GiantHud.onNews)
 	Net.Loot.OnClientEvent:Connect(function(loot: Types.Loot)
 		enqueue(0, function()
 			LootFx.add(loot)
+			FieldHud.onBoss(loot.arrow > 0)
+			if loot.rare > 0 then
+				RareFx.show(loot.rare, loot.rareBody, Vector3.new(Layout.bossFeet(loot.stage)))
+			end
 		end)
 	end)
 	StageView.broke:Connect(function(kind: string)

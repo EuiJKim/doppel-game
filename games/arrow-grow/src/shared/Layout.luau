@@ -164,8 +164,16 @@ end
 function Layout.startView(position: Vector3): CFrame
 	local focus = Vector3.new(position.X, Layout.CAMERA_FOCUS, position.Z)
 	local place: Types.Place = Layout.placeOf(position.X, position.Z)
-	local pitch = if place == "castle" then Layout.startPitch(Layout.zoneOf(position.X, position.Z) or 1) else Layout.fieldPitch(place)
-	local look = Vector3.new(0, math.sin(pitch), -math.cos(pitch))
+	local pitch = if place == "castle"
+		then Layout.startPitch(Layout.zoneOf(position.X, position.Z) or 1)
+		elseif place == "giant" then Layout.giantPitch()
+		else Layout.fieldPitch(place)
+	local flat = Vector3.new(0, 0, -1)
+	if place == "giant" then
+		-- 옆자리에 선 사람도 거인의 가운데를 본다
+		flat = Vector3.new(Layout.Giant.x - focus.X, 0, Layout.Giant.targetZ - focus.Z).Unit
+	end
+	local look = flat * math.cos(pitch) + Vector3.new(0, math.sin(pitch), 0)
 	return CFrame.lookAt(focus - look * Layout.CAMERA_ZOOM, focus)
 end
 
@@ -191,6 +199,7 @@ export type FieldArea = {
 	x: number, -- 가운데
 	startZ: number, -- 사람이 서는 자리
 	targetZ: number, -- 부술 것이 서는 줄
+	top: number, -- 부술 것이 올라선 언덕의 높이. 시작 화면에서 내 캐릭터가 가리지 않게 올렸다
 	minX: number,
 	maxX: number,
 	minZ: number,
@@ -198,8 +207,8 @@ export type FieldArea = {
 }
 
 Layout.Fields = {
-	wagon = { x = -340, startZ = 2, targetZ = -32, minX = -415, maxX = -265, minZ = -90, maxZ = 50 },
-	rock = { x = -640, startZ = 14, targetZ = -34, minX = -715, maxX = -565, minZ = -90, maxZ = 50 },
+	wagon = { x = -340, startZ = 2, targetZ = -32, top = 8, minX = -415, maxX = -265, minZ = -90, maxZ = 50 },
+	rock = { x = -640, startZ = 14, targetZ = -34, top = 12, minX = -715, maxX = -565, minZ = -90, maxZ = 50 },
 } :: { [string]: FieldArea }
 
 Layout.WAGON_RUN = 26 -- 마차가 가운데에서 양쪽으로 가는 거리
@@ -212,6 +221,9 @@ function Layout.placeOf(x: number, z: number): Types.Place
 		if x >= area.minX and x <= area.maxX and z >= area.minZ and z <= area.maxZ then
 			return place :: Types.Place
 		end
+	end
+	if Layout.inGiant(x, z) then
+		return "giant"
 	end
 	return "castle"
 end
@@ -233,7 +245,7 @@ end
 
 -- 시작 자리에서 위를 보는 각. 부술 것의 위쪽이 화면 안에 들어올 만큼만 든다.
 function Layout.fieldPitch(place: Types.Place): number
-	return if place == "rock" then math.rad(2) else math.rad(-6)
+	return if place == "rock" then math.rad(3) else math.rad(0)
 end
 
 -- 지금 보이는가. 마차는 지나가고 나면 잠깐 비었다가 다시 온다.
@@ -263,8 +275,70 @@ end
 function Layout.fieldBox(place: Types.Place, target: Types.FieldTarget, now: number): Box
 	local w, h, d = Layout.fieldSize(place, target.train)
 	local x = Layout.fieldX(place, target, now)
-	local z = Layout.Fields[place].targetZ
-	return { minX = x - w / 2, maxX = x + w / 2, minY = 0, maxY = h, minZ = z - d / 2, maxZ = z + d / 2 }
+	local z, top = Layout.Fields[place].targetZ, Layout.Fields[place].top
+	return { minX = x - w / 2, maxX = x + w / 2, minY = top, maxY = top + h, minZ = z - d / 2, maxZ = z + d / 2 }
+end
+
+----------------------------------------------------------------------------------------------------
+-- 거인의 섬. 채석장보다 더 서쪽에 있다. 모두가 남쪽에 서서 한 거인을 본다.
+
+export type GiantArea = {
+	x: number, -- 거인이 서는 가운데
+	startZ: number, -- 사람이 서는 첫 줄
+	frontZ: number, -- 사람이 더 못 가는 줄
+	targetZ: number, -- 거인이 서는 줄
+	height: number,
+	minX: number,
+	maxX: number,
+	minZ: number,
+	maxZ: number,
+}
+
+Layout.Giant = {
+	x = -1060,
+	startZ = 54,
+	frontZ = -34,
+	targetZ = -96,
+	height = 150,
+	minX = -1215,
+	maxX = -905,
+	minZ = -280,
+	maxZ = 90,
+} :: GiantArea
+
+Layout.GIANT_ROW = 20 -- 한 줄에 서는 사람 수. 뒤에 선 사람이 앞사람의 카메라를 막지 않게 넓게 한 줄로 선다
+
+function Layout.inGiant(x: number, z: number): boolean
+	local area = Layout.Giant
+	return x >= area.minX and x <= area.maxX and z >= area.minZ and z <= area.maxZ
+end
+
+-- n번째로 온 사람이 서는 자리. 가운데부터 양옆으로, 거인을 둘러싸듯 휘어서 선다. 스무 명이 넘으면 앞에 한 줄 더.
+function Layout.giantStart(index: number): (number, number)
+	local area = Layout.Giant
+	local place = (math.max(1, index) - 1) % (Layout.GIANT_ROW * 2)
+	local row, seat = place // Layout.GIANT_ROW, place % Layout.GIANT_ROW
+	local side = if seat % 2 == 0 then 1 else -1
+	local off = side * ((seat + 1) // 2) * 6.5 + row * 3.2
+	return area.x + off, area.startZ - row * 22 - off * off / 420
+end
+
+-- 시작 자리에서 위를 보는 각. 머리 꼭대기까지 화면에 들어온다.
+function Layout.giantPitch(): number
+	return math.rad(17)
+end
+
+-- 서버가 맞았는지 볼 때 쓰는 상자. 팔을 흔들어도 바뀌지 않는다.
+function Layout.giantBox(): Box
+	local area = Layout.Giant
+	return {
+		minX = area.x - 54,
+		maxX = area.x + 54,
+		minY = 0,
+		maxY = area.height,
+		minZ = area.targetZ - 26,
+		maxZ = area.targetZ + 26,
+	}
 end
 
 -- 광선(시작점 o, 방향 d)이 상자에 닿는 거리. 방향은 길이 1이어야 한다. 닿지 않으면 nil.

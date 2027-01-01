@@ -12,7 +12,7 @@ local HUD = Bot.HUD
 local entryOf, start = Bot.entryOf, Bot.start
 local faceStage = Bot.faceStage
 
-local SKINS = HUD .. "SkinPanel."
+local SKINS = HUD .. "SkinPanel.List."
 local PASS = { sky = 1111, rose = 2222, rainbow = 3333 }
 
 -- 게임패스 번호를 채운 설정.

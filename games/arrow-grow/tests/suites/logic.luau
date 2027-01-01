@@ -89,8 +89,8 @@ test("설정값이 서로 맞는다", function(t)
 			t.ok(arrow.forks >= prevArrow.forks, "갈래는 줄지 않는다 " .. i)
 			t.ok(stage.gateHp > prevStage.gateHp and stage.bossHp > prevStage.bossHp, "성은 뒤로 갈수록 단단하다 " .. i)
 			t.ok(stage.gold > prevStage.gold, "골드는 뒤로 갈수록 많다 " .. i)
-			-- 5번까지는 뒤로 갈수록 귀하다. 6번부터는 체력이 열 배씩 뛰므로 확률을 더 낮추지 않는다(3판).
-			t.ok(i > 5 or stage.dropChance <= prevStage.dropChance, "뒤로 갈수록 드롭이 귀하다 " .. i)
+			-- 5번까지는 뒤로 갈수록 귀하다(3번 성만 첫날 오래 막히지 않게 너그럽다). 6번부터는 체력이 열 배씩 뛰므로 확률을 더 낮추지 않는다(3판).
+			t.ok(i > 5 or i == 3 or stage.dropChance <= prevStage.dropChance, "뒤로 갈수록 드롭이 귀하다 " .. i)
 			t.ok(i < 6 or stage.dropChance == 0.05, "6번부터는 5% " .. i)
 			-- 새 화살(강화 0)이 이전 화살(최고 강화)보다 세야 "바로 바꿔 드는" 규칙이 옳다.
 			t.ok(
@@ -361,7 +361,7 @@ test("화살 한 발: 튕김, 성문, 보스", function(t)
 	t.eq(gold, 8, "갑옷 골드 10의 7/8")
 
 	-- 마지막 한 발: 치명타 아님(0.9), 재료 주사위 0.5 -> 2개, 드롭 0.99 -> 실패, 황금 보스 0.99 -> 실패
-	local kill, loot = Rules.resolveShot(profile, session, 1, dice({ 0.9, 0.5, 0.99, 0.99 }), 0)
+	local kill, loot = Rules.resolveShot(profile, session, 1, dice({ 0.9, 0.5, 0.99, 0.99, 0.99 }), 0)
 	t.eq(kill.flag, true, "보스 쓰러짐")
 	t.eq(kill.hp, 0, "쓰러진 순간 체력 0")
 	t.eq({ kill.cells, kill.gold }, { 1, 2 }, "마지막 조각과 나머지 갑옷 골드")
@@ -592,7 +592,7 @@ test("황금 보스: 첫 번째는 여섯 마리째, 그 뒤로는 30마리 안�
 	lucky.equipped, lucky.owned[2], lucky.gates[1] = 10, true, true
 	local s2 = Rules.newSession(lucky)
 	s2.charge = -1e9
-	t.eq(Rules.resolveShot(lucky, s2, 1, dice({ 0.9, 0.5, 0.01 }), 0).golden, true, "5% 확률")
+	t.eq(Rules.resolveShot(lucky, s2, 1, dice({ 0.9, 0.5, 0.01, 0.99 }), 0).golden, true, "5% 확률")
 
 	-- 새 화살을 얻은 그 순간에는 나오지 않는다(떠날 사람이므로)
 	local leaving = Profile.new()
@@ -600,9 +600,9 @@ test("황금 보스: 첫 번째는 여섯 마리째, 그 뒤로는 30마리 안�
 	local s3 = Rules.newSession(leaving)
 	s3.charge = -1e9
 	s3.goldenStreak = 50
-	local got, arrowLoot = Rules.resolveShot(leaving, s3, 1, dice({ 0.9, 0.5, 0.0 }), 0)
+	local got, arrowLoot = Rules.resolveShot(leaving, s3, 1, dice({ 0.9, 0.5, 0.0, 0.99 }), 0)
 	t.eq({ arrowLoot.arrow, got.golden }, { 2, false }, "새 화살과 겹치지 않는다")
-	t.eq(Rules.resolveShot(leaving, s3, 1, dice({ 0.9, 0.5 }), 0).golden, true, "남아서 더 잡으면 다음에 나온다")
+	t.eq(Rules.resolveShot(leaving, s3, 1, dice({ 0.9, 0.5, 0.99 }), 0).golden, true, "남아서 더 잡으면 다음에 나온다")
 end)
 
 test("세션 복사본을 고쳐도 원본은 그대로다", function(t)

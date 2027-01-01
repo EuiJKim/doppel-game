@@ -21,7 +21,7 @@ local function world(stage, options)
 	sim.engine:requirePath(server, "ServerScriptService.Server.WorldBuilder").build()
 	local client = sim:addClient({ scripts = false, position = Vector3.new(0, 3, 0) })
 	local m = {}
-	for _, name in { "ArrowFx", "StageView", "ClientState", "Rubble", "DebrisPool", "Bodies", "Aura", "Rebirth", "FieldView" } do
+	for _, name in { "ArrowFx", "StageView", "ClientState", "Rubble", "DebrisPool", "Bodies", "Aura", "Rebirth", "FieldView", "GiantView" } do
 		m[name] = client:require("ReplicatedStorage.Client." .. name)
 	end
 	for _, name in { "Config", "Layout", "Formulas", "Theme" } do
@@ -195,7 +195,7 @@ local function beams(m, parts, eye)
 			end
 			return list[#list].Value, list[#list].Value, 0
 		end
-		local pieces = 14
+		local pieces = beam.Segments
 		for n = 1, pieces do
 			local from, to = spot((n - 1) / pieces), spot(n / pieces)
 			local t = (n - 0.5) / pieces
@@ -538,6 +538,29 @@ function scenes.walk()
 	end
 end
 
+-- 6~10번 앞마당: 시작할 때의 화면(a)과 길에서 비스듬히 본 모습(b, c), 길 남쪽 풀밭
+function scenes.yards()
+	for stage = 6, 10 do
+		local m = world(stage, { start = true })
+		dump(m, "yard" .. stage .. "a")
+		for _, side in { -1, 1 } do
+			m.eye = Vector3.new(m.x - side * 6, 10, 20)
+			m.look = Vector3.new(m.x + side * 42, 5, -20)
+			dump(m, "yard" .. stage .. (if side < 0 then "b" else "c"))
+		end
+	end
+end
+
+function scenes.meadow()
+	for n, x in { 769, 913, 1207 } do
+		local m = world(n * 2 + 4, {})
+		m.client:moveTo(x - 10, 24)
+		m.eye = Vector3.new(x - 30, 13, 14)
+		m.look = Vector3.new(x + 8, 3, 50)
+		dump(m, "meadow" .. n)
+	end
+end
+
 -- 부서진 벽의 가까이.
 function scenes.wall()
 	for stage = 1, 5 do
@@ -686,10 +709,163 @@ function scenes.storms()
 		run(m, 0.12)
 		dump(m, "light" .. light)
 	end
+	-- 폭풍이 아닌 보통 때: 꼬리와 발밑 고리만으로 갈린다
+	for light = 8, 12 do
+		local m = world(5, { start = true, light = light, tier = 3 })
+		pour(m, 2, 9, 6, false, 1, 0.7)
+		for _ = 1, 5 do
+			m.ArrowFx.volley(m.bow, m.StageView.aimPoint(5, 1), 3, "default", 5, false, 5)
+			run(m, 0.1)
+		end
+		dump(m, "calm" .. light)
+	end
 	local m = world(5, { start = true, light = 12, tier = 3 })
 	m.StageView.collapse(5)
 	run(m, 1.3)
 	dump(m, "sunrise")
+end
+
+-- 함께 잡는 거인. 사람 스무 명이 함께 쏘는 것으로 꾸민다. 다른 사람은 그린 사람이 넣은 블록이다.
+local function giant(options)
+	local m = world(1, { light = options.light or 1, tier = options.tier or 7 })
+	m.place = "giant"
+	m.Theme.FieldSky.giant = m.Theme.Day
+	m.sim.engine:requirePath(m.sim.server, "ServerScriptService.Server.GiantWorld").build(m.client.world.dm:GetService("Workspace"))
+	local x, z = m.Layout.giantStart(1)
+	m.client:moveTo(x, z)
+	m.x = x
+	local pitch = m.Layout.giantPitch()
+	local y, far = m.Layout.startCamera(z, pitch)
+	m.eye = Vector3.new(x + (options.ex or 0), y + (options.ey or 0), far + (options.ez or 0))
+	m.look = m.eye + Vector3.new(0, math.sin(pitch), -math.cos(pitch)) * 100
+	if options.look then
+		m.look = options.look + Vector3.new(x, 0, 0)
+	end
+	m.client.world.dm:GetService("Workspace").CurrentCamera.CFrame = CFrame.lookAt(m.eye, m.look)
+	m.bow = m.client:position() + Vector3.new(1, 1.5, -1.5)
+	m.giant = { id = 1, startsAt = 0, folks = 20, gone = options.gone or 0, storm = options.storm == true, result = "fight", resultAt = 0 }
+	m.giant.startsAt = 1798500000 + m.sim.engine.sched.now - (options.at or 20)
+	m.GiantView.start()
+	m.GiantView.set(m.giant)
+	m.crowd = {}
+	for n = 2, 20 do
+		local cx, cz = m.Layout.giantStart(n)
+		table.insert(m.crowd, { cx, 3, cz })
+	end
+	return m
+end
+
+-- seconds 동안 모두가 쏘아 조각이 each 개씩 떨어진다.
+local function rally(m, seconds, each)
+	for _ = 1, math.floor(seconds * 4) do
+		m.giant = table.clone(m.giant)
+		m.giant.gone += each
+		m.GiantView.set(m.giant)
+		m.GiantView.pulse(40)
+		for _ = 1, 2 do
+			local aim = m.GiantView.aimPoint(1)
+			m.ArrowFx.volley(m.bow, aim, 7, "default", 6, m.giant.storm, nil, nil, "giant")
+			run(m, 0.125)
+			m.GiantView.hit(aim)
+		end
+	end
+end
+
+local function giantDump(m, name)
+	local sky = m.GiantView.sky() or m.Theme.Day
+	dump(m, name, { crowd = m.crowd, haze = { sky.haze.R, sky.haze.G, sky.haze.B }, density = sky.density, far = true })
+	local s = m.GiantView.stats()
+	print(string.format("  층 %d 바깥 %d 몸 %d 조각 %d 화살 %d 비 %d", s.layer, s.outer, s.body, s.fly, s.bolts, s.rain))
+end
+
+function scenes.giantrise()
+	local m = giant({ at = -6.2 })
+	run(m, 0.2)
+	giantDump(m, "giant_rise0")
+	run(m, 2.1)
+	giantDump(m, "giant_rise")
+end
+
+function scenes.giantfight()
+	local m = giant({ gone = 12 })
+	rally(m, 1, 1)
+	giantDump(m, "giant_first")
+	m = giant({ gone = 76 })
+	rally(m, 1, 1)
+	run(m, 0.5)
+	giantDump(m, "giant_peel")
+	m = giant({ gone = 133 })
+	rally(m, 3, 1)
+	giantDump(m, "giant_mid")
+end
+
+function scenes.giantlayers()
+	for n = 1, 6 do
+		local m = giant({ gone = (n - 1) * 40 })
+		run(m, 0.5)
+		giantDump(m, "giant_layer" .. n)
+	end
+end
+
+function scenes.giantlast()
+	local m = giant({ gone = 208, storm = true })
+	run(m, 1)
+	rally(m, 3, 1)
+	giantDump(m, "giant_last")
+end
+
+function scenes.giantdown()
+	local m = giant({ gone = 230, storm = true })
+	run(m, 0.5)
+	m.giant = table.clone(m.giant)
+	m.giant.result, m.giant.resultAt, m.giant.gone = "down", 1798500000 + m.sim.engine.sched.now, 240
+	m.GiantView.set(m.giant)
+	run(m, 0.8)
+	giantDump(m, "giant_swell")
+	run(m, 0.7)
+	giantDump(m, "giant_smile")
+	run(m, 0.65)
+	giantDump(m, "giant_down")
+	run(m, 1.5)
+	giantDump(m, "giant_rain")
+end
+
+function scenes.giantleave()
+	local m = giant({ gone = 96 })
+	m.giant = table.clone(m.giant)
+	m.giant.result, m.giant.resultAt = "leave", 1798500000 + m.sim.engine.sched.now
+	m.GiantView.set(m.giant)
+	run(m, 1.8)
+	giantDump(m, "giant_wave")
+	run(m, 4.6)
+	giantDump(m, "giant_leave")
+end
+
+-- 성에서 쏘는 사람의 시작 화면. 성벽 너머로 거인의 머리가 올라온다.
+function scenes.giantpeek()
+	for _, shot in { { 3, 44, "a" }, { 3, 17.5, "b" }, { 3, 12.6, "c" }, { 3, 12.6, "up" }, { 9, 12.6, "c" }, { 9, 43.6, "a" } } do
+		local stage = shot[1]
+		local m = world(stage, { start = true, light = 3, tier = stage })
+		m.GiantView.start()
+		m.GiantView.set({
+			id = 1,
+			startsAt = 1798500000 + m.sim.engine.sched.now + shot[2] + 4,
+			folks = 5,
+			gone = 0,
+			storm = false,
+			result = "fight",
+			resultAt = 0,
+		})
+		run(m, 3)
+		pour(m, 1, 6, 3, false, 1, 0.8)
+		if shot[3] == "up" then
+			-- 플레이어가 고개를 든 모습
+			m.look = m.eye + Vector3.new(0, 0.52, -1) * 100
+			m.client.world.dm:GetService("Workspace").CurrentCamera.CFrame = CFrame.lookAt(m.eye, m.look)
+			run(m, 0.05)
+		end
+		dump(m, "giant_peek" .. stage .. shot[3], { far = true })
+	end
 end
 
 for name, play in scenes do

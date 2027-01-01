@@ -19,6 +19,7 @@ local Types = require(Shared:WaitForChild("Types"))
 
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local FieldInfo = require(script.Parent:WaitForChild("FieldInfo"))
+local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
@@ -43,11 +44,23 @@ type Row = {
 	secondary: TextButton?,
 }
 
+local WIDTH = 640 -- 강화 창
+local FINGER = 46 -- 손가락으로 누르는 단추의 실제 높이(픽셀). 44보다 작아지면 안 된다
+
+-- 창마다 다시 놓는 법. 화면 크기나 조작 장치가 바뀌면 부른다. tall 은 손가락 단추의 높이(PC 면 nil), high 는 화면의 높이.
+type Arrange = (tall: number?, high: number) -> ()
+local arranges: { Arrange } = {}
+local rowHeight = ROW_HEIGHT
+local visibleRows = VISIBLE_ROWS
+
 local upgradePanel: Frame
 local upgradeGold: TextLabel
 local upgradeList: ScrollingFrame
 local buyAllButton: TextButton
+local toSkins: TextButton
 local skinPanel: Frame
+local skinList: ScrollingFrame
+local calmButton: TextButton
 local arrowRows: { Row } = {}
 local goldRows: { [string]: Row } = {}
 local windows: { Frame } = {}
@@ -277,12 +290,39 @@ local function makeWindow(parent: Instance, name: string, title: string, width: 
 	Ui.corner(close, 6)
 	closeButtons[window] = close
 	table.insert(windows, window)
+	table.insert(arranges, function(tall: number?)
+		close.Size = if tall then UDim2.fromOffset(tall, tall) else UDim2.fromOffset(34, 30)
+		close.Position = if tall then UDim2.new(1, -6, 0, 6) else UDim2.new(1, -12, 0, 10)
+	end)
 	close.Activated:Connect(function()
 		Sfx.play("click")
 		setOpen(window, false)
 		Panels.changed:Fire(Panels.isOpen())
 	end)
 	return window
+end
+
+-- 줄 하나를 지금의 손가락 크기에 맞춘다. 돌려주는 값은 줄의 높이.
+local function fitRow(row: Row, tall: number?): number
+	local height = if tall then math.max(ROW_HEIGHT, tall + 6) else ROW_HEIGHT
+	local wide = if tall then math.max(84, tall) else 84
+	local two = row.secondary ~= nil
+	row.frame.Size = UDim2.new(1, -14, 0, height)
+	row.name.Position = UDim2.fromOffset(24, (height - 44) / 2)
+	row.info.Position = UDim2.fromOffset(24, (height - 44) / 2 + 23)
+	local bar = row.frame:FindFirstChild("Bar")
+	if bar and bar:IsA("Frame") then
+		bar.Size = UDim2.fromOffset(6, height - 16)
+	end
+	row.primary.Size = UDim2.fromOffset(wide, tall or 36)
+	row.primary.Position = UDim2.new(1, if two then -18 - wide else -12, 0.5, 0)
+	local second = row.secondary
+	if second then
+		second.Size = UDim2.fromOffset(if tall then wide else 82, tall or 36)
+	end
+	row.cost.Position = UDim2.new(1, if two then -28 - wide * 2 else -24 - wide, 0, if two then (height - 44) / 2 else 0)
+	row.cost.Size = if two then UDim2.fromOffset(174, 22) else UDim2.fromOffset(130, height)
+	return height
 end
 
 local function makeRow(parent: Instance, name: string, order: number, barColor: Color3, primaryText: string, withSecondary: boolean): Row
@@ -295,6 +335,7 @@ local function makeRow(parent: Instance, name: string, order: number, barColor: 
 	})
 	Ui.corner(frame, 8)
 	local bar = Ui.frame({
+		Name = "Bar",
 		Position = UDim2.fromOffset(8, 8),
 		Size = UDim2.fromOffset(6, ROW_HEIGHT - 16),
 		BackgroundColor3 = barColor,
@@ -362,7 +403,7 @@ end
 -- 화면 배율(UIScale)이 굴림 길이에 함께 걸리는지 엔진에서 확인하지 못했다.
 -- 그래서 실제로 그려진 길이를 재서, 모자라면 마지막 줄까지 굴러가게 늘린다.
 local function fitCanvas()
-	local wanted = upgradeList.AbsoluteSize.Y * ROWS / VISIBLE_ROWS
+	local wanted = upgradeList.AbsoluteSize.Y * ROWS / visibleRows
 	local drawn = upgradeList.AbsoluteCanvasSize.Y
 	if wanted > 0 and drawn > 0 and drawn < wanted - 1 then
 		upgradeList.CanvasSize = UDim2.fromOffset(0, math.ceil(upgradeList.CanvasSize.Y.Offset * wanted / drawn))
@@ -438,6 +479,22 @@ local function buildUpgradePanel(parent: Instance)
 		end
 	end)
 
+	-- 휴대전화에서는 화살 카드에 강화 단추만 두고, 스킨과 설정은 여기서 연다.
+	toSkins = Ui.button({
+		Name = "ToSkins",
+		BackgroundColor3 = Theme.Ui.panelLight,
+		TextColor3 = Theme.Ui.text,
+		TextSize = 20,
+		Text = "스킨·설정",
+		Visible = false,
+		Parent = upgradePanel,
+	})
+	Ui.corner(toSkins, 8)
+	toSkins.Activated:Connect(function()
+		Sfx.play("click")
+		Panels.toggleSkins()
+	end)
+
 	-- 줄의 화살 번호. 마지막 줄은 10번을 넘긴 지금 화살이라 번호가 바뀐다.
 	local function numberOf(index: number): number
 		local state = ClientState.get()
@@ -477,15 +534,28 @@ local function buildUpgradePanel(parent: Instance)
 end
 
 local function buildSkinPanel(parent: Instance)
-	skinPanel = makeWindow(parent, "SkinPanel", "스킨", 560, 50 + #Config.Skins * (ROW_HEIGHT + 4) + 40)
+	skinPanel = makeWindow(parent, "SkinPanel", "스킨·설정", 560, 500)
+	skinList = Ui.apply(Instance.new("ScrollingFrame"), {
+		Name = "List",
+		Position = UDim2.fromOffset(14, 50),
+		Size = UDim2.new(1, -28, 1, -90),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 8,
+		ScrollBarImageColor3 = Theme.Ui.textDim,
+		Active = true,
+		Parent = skinPanel,
+	})
+	Ui.list(skinList, Enum.FillDirection.Vertical, 4)
 
 	for order, def in Config.Skins do
 		local frame = Ui.frame({
 			Name = "Skin_" .. def.id,
-			Position = UDim2.fromOffset(14, 50 + (order - 1) * (ROW_HEIGHT + 4)),
-			Size = UDim2.new(1, -28, 0, ROW_HEIGHT),
+			Size = UDim2.new(1, -14, 0, ROW_HEIGHT),
 			BackgroundColor3 = Theme.Ui.panelLight,
-			Parent = skinPanel,
+			LayoutOrder = order,
+			Parent = skinList,
 		})
 		Ui.corner(frame, 8)
 
@@ -542,6 +612,73 @@ local function buildSkinPanel(parent: Instance)
 			end
 		end)
 	end
+
+	-- 번쩍임과 화면 흔들림을 끄는 단추. 기기에서 움직임 줄이기를 켠 사람은 누르지 않아도 줄어 있다.
+	local setting = Ui.frame({
+		Name = "Setting_Calm",
+		Size = UDim2.new(1, -14, 0, ROW_HEIGHT),
+		BackgroundColor3 = Theme.Ui.panelLight,
+		LayoutOrder = #Config.Skins + 1,
+		Parent = skinList,
+	})
+	Ui.corner(setting, 8)
+	Ui.label({
+		Position = UDim2.fromOffset(16, 7),
+		Size = UDim2.fromOffset(330, 22),
+		Font = Ui.FONT_BOLD,
+		TextSize = 17,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "번쩍임과 흔들림",
+		Parent = setting,
+	})
+	Ui.label({
+		Position = UDim2.fromOffset(16, 30),
+		Size = UDim2.fromOffset(330, 20),
+		TextSize = 14,
+		TextColor3 = Theme.Ui.textDim,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "눈이 피곤하면 끄세요. 세기는 같습니다",
+		Parent = setting,
+	})
+	calmButton = Ui.button({
+		Name = "EffectsButton",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(110, 36),
+		Text = "번쩍임 켬",
+		Parent = setting,
+	})
+	Ui.corner(calmButton, 8)
+	calmButton.Activated:Connect(function()
+		Sfx.play("click")
+		ClientState.setCalm(not ClientState.calm())
+		Net.Action:FireServer("Calm", ClientState.calm()) -- 다음에 접속해도 그대로이게
+	end)
+	ClientState.calmChanged:Connect(function(calm: boolean)
+		calmButton.Text = if calm then "번쩍임 끔" else "번쩍임 켬"
+	end)
+
+	table.insert(arranges, function(tall: number?, high: number)
+		local height = if tall then math.max(ROW_HEIGHT, tall + 6) else ROW_HEIGHT
+		local head = if tall then tall + 12 else 50
+		local count = #Config.Skins + 1
+		for _, item in skinList:GetChildren() do
+			if item:IsA("Frame") then
+				item.Size = UDim2.new(1, -14, 0, height)
+				for _, button in item:GetChildren() do
+					if button:IsA("TextButton") then
+						button.Size = UDim2.fromOffset(if tall then 130 else 110, tall or 36)
+					end
+				end
+			end
+		end
+		local rows = math.min(count, math.floor((high - head - 50) / (height + 4)))
+		skinList.Position = UDim2.fromOffset(14, head)
+		skinList.Size = UDim2.new(1, -28, 0, rows * (height + 4))
+		skinList.CanvasSize = UDim2.fromOffset(0, count * (height + 4))
+		skinPanel.Size = UDim2.fromOffset(560, head + rows * (height + 4) + 40)
+		skinPanel.Position = UDim2.fromScale(0.5, if tall then 0.5 else 0.47)
+	end)
 
 	Ui.label({
 		AnchorPoint = Vector2.new(0, 1),
@@ -700,8 +837,56 @@ local function fetchPrices()
 	end
 end
 
+-- 강화 창을 지금의 화면에 맞춘다.
+local function arrangeUpgrade(tall: number?, high: number)
+	local head = if tall then tall + 12 else 50
+	for _, row in arrowRows do
+		rowHeight = fitRow(row, tall)
+	end
+	for _, row in goldRows do
+		fitRow(row, tall)
+	end
+	local step = rowHeight + 4
+	visibleRows = math.clamp(math.floor((high - head - 12) / step), 2, VISIBLE_ROWS)
+	upgradePanel.Size = UDim2.fromOffset(if tall then 760 else WIDTH, head + visibleRows * step + 12)
+	upgradePanel.Position = UDim2.fromScale(0.5, if tall then 0.5 else 0.47)
+	upgradeList.Position = UDim2.fromOffset(14, head)
+	upgradeList.Size = UDim2.new(1, -28, 0, visibleRows * step)
+	upgradeList.CanvasSize = UDim2.fromOffset(0, ROWS * step)
+	buyAllButton.Position = UDim2.fromOffset(96, if tall then 6 else 9)
+	buyAllButton.Size = UDim2.fromOffset(if tall then 150 else 130, tall or 32)
+	buyAllButton.TextSize = if tall then 20 else 16
+	toSkins.Visible = tall ~= nil
+	toSkins.Position = UDim2.fromOffset(256, 6)
+	toSkins.Size = UDim2.fromOffset(150, tall or 32)
+	upgradeGold.Position = UDim2.new(1, if tall then -tall - 20 else -58, 0, if tall then (tall - 18) / 2 else 10)
+	upgradeGold.Size = UDim2.fromOffset(if tall then 230 else 260, 30)
+end
+
+-- 모든 창을 지금의 화면 크기와 조작 장치에 맞춘다.
+local function arrange(parent: Instance)
+	local scale = parent:FindFirstChildOfClass("UIScale")
+	local gui = parent:FindFirstAncestorOfClass("ScreenGui")
+	local factor = if scale then scale.Scale else 1
+	local high = if gui then gui.AbsoluteSize.Y / factor else 720
+	local tall = if InputMode.get() == "touch" then math.max(48, math.ceil(FINGER / factor)) else nil
+	for _, run in arranges do
+		run(tall, high - 8)
+	end
+end
+
+-- 창을 만든 쪽이 자기 것을 놓는 법을 맡긴다. 바로 한 번 부르고, 화면이 바뀔 때마다 다시 부른다.
+local home: Instance? = nil
+function Panels.onArrange(run: Arrange)
+	table.insert(arranges, run)
+	if home then
+		arrange(home)
+	end
+end
+
 Panels.makeWindow = makeWindow
 Panels.makeRow = makeRow
+Panels.fitRow = fitRow
 
 function Panels.toggleUpgrade()
 	local state = ClientState.get()
@@ -725,6 +910,18 @@ end
 function Panels.start(parent: Instance)
 	buildUpgradePanel(parent)
 	buildSkinPanel(parent)
+	table.insert(arranges, arrangeUpgrade)
+	home = parent
+	arrange(parent)
+	InputMode.changed:Connect(function()
+		arrange(parent)
+	end)
+	local gui = parent:FindFirstAncestorOfClass("ScreenGui")
+	if gui then
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			task.defer(arrange, parent) -- 배율이 먼저 바뀐 뒤에
+		end)
+	end
 
 	ClientState.changed:Connect(refresh)
 	local state = ClientState.get()

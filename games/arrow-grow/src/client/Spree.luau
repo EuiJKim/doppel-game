@@ -25,6 +25,7 @@ local label: TextLabel? = nil
 
 local function bought(profile: Types.Profile): number
 	local sum = profile.speedLv + profile.critLv + profile.stormLv + profile.powerLv + profile.magnetLv + profile.tierEnh
+	sum += profile.blastLv + profile.eyeLv + profile.finaleLv
 	for _, level in profile.enh do
 		sum += level
 	end
@@ -45,6 +46,11 @@ function Spree.text(before: Types.Profile, after: Types.Profile): (string?, numb
 		return string.format("힘 +%d%%", math.max(1, math.floor(gain * 100 + 0.5))), count
 	elseif after.magnetLv > before.magnetLv then
 		return string.format("골드 +%d%%", math.floor((after.magnetLv - before.magnetLv) * Config.Magnet.perLevel * 100 + 0.5)), count
+	elseif after.eyeLv > before.eyeLv then
+		return string.format("재료·수정 +%d%%", math.floor((after.eyeLv - before.eyeLv) * Config.Eye.perLevel * 100 + 0.5)), count
+	elseif after.finaleLv > before.finaleLv then
+		return string.format("큰 한 방 +%.1f초", Formulas.finaleSeconds(after.finaleLv) - Formulas.finaleSeconds(before.finaleLv)),
+			count
 	elseif after.stormLv > before.stormLv then
 		return string.format("폭풍 +%.1f초", Formulas.stormSeconds(after.stormLv) - Formulas.stormSeconds(before.stormLv)), count
 	end

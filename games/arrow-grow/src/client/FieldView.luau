@@ -163,7 +163,7 @@ local function newPart(name: string, shape: Enum.PartType, size: Vector3, color:
 	part.Size = size
 	part.Color = color
 	part.Material = material
-	part.CastShadow = material ~= NEON
+	part.CastShadow = false
 	if round then
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.Sphere
@@ -616,7 +616,7 @@ end
 
 local function baseOf(place: string, target: Types.FieldTarget): CFrame
 	local x = Layout.fieldX(place :: Types.Place, target, Workspace:GetServerTimeNow())
-	return CFrame.new(x, 0, Layout.Fields[place].targetZ)
+	return CFrame.new(x, Layout.Fields[place].top, Layout.Fields[place].targetZ)
 end
 
 local function hide(scene: Scene)
@@ -648,8 +648,19 @@ local function roomy(): boolean
 	return DebrisPool.limits().debris >= 100
 end
 
+-- 동전은 언덕 앞으로 쏟아져 내 발 앞에 흩어진다.
 local function coins(point: Vector3, count: number, speed: number)
-	DebrisPool.shower(point, if roomy() then count else math.ceil(count / 2), 1.5, GOLD, FOIL, speed, CYLINDER)
+	for index = 1, if roomy() then count else math.ceil(count / 2) do
+		local size = 1.1 + math.random() * 0.8
+		DebrisPool.spawn(
+			CFrame.new(point) * CFrame.Angles(0, index, 1),
+			Vector3.new(size * 0.25, size, size),
+			if index % 3 == 0 then BRIGHT else GOLD,
+			FOIL,
+			Vector3.new((math.random() * 2 - 1) * speed, (0.3 + math.random() * 0.8) * speed, 11 + math.random() * 20),
+			CYLINDER
+		)
+	end
 end
 
 -- 동전이 기둥처럼 곧게 솟았다가 쏟아진다.
@@ -661,7 +672,7 @@ local function fountain(point: Vector3, count: number, height: number)
 			Vector3.new(size * 0.25, size, size),
 			if index % 3 == 0 then BRIGHT else GOLD,
 			FOIL,
-			Vector3.new((math.random() - 0.5) * 12, height * (0.5 + 0.9 * index / count), 3 + math.random() * 9),
+			Vector3.new((math.random() - 0.5) * 12, height * (0.5 + 0.9 * index / count), 9 + math.random() * 13),
 			CYLINDER
 		)
 	end
@@ -723,18 +734,22 @@ local function crumble(rig: Rig, base: CFrame)
 	table.clear(rig.falls)
 	rig.fallAge = 0
 	local _, tall = Layout.fieldSize("rock")
+	local top = base.Position.Y
 	for index, piece in rig.cells do
 		local from = piece.part.CFrame
 		local spot = from.Position
 		local out = spot - base.Position
 		local size = piece.part.Size
-		local floor = math.min(size.X, size.Y) * 0.35 + math.random() * 2
+		local toX = spot.X + out.X * 0.6 + (math.random() - 0.5) * 8
+		local toZ = spot.Z + math.random() * 14 + 1
+		-- 받침 위에 쌓이고, 바깥으로 나간 것은 땅까지 굴러 내린다.
+		local outside = Vector3.new(toX - base.X, 0, toZ - base.Z).Magnitude > 18
+		local floor = (if outside then 0 else top) + math.min(size.X, size.Y) * 0.35 + math.random() * 2
 		local gravity, land = DebrisPool.arc(math.max(spot.Y, floor), 0, floor)
 		table.insert(rig.falls, {
 			from = from,
-			to = CFrame.new(spot.X + out.X * 0.5 + (math.random() - 0.5) * 8, floor, spot.Z + math.random() * 8 + 1)
-				* CFrame.Angles(math.random() * 3, math.random() * 6, 1 + math.random()),
-			delay = 0.22 * math.clamp(spot.Y / tall, 0, 1) + (index % 3) * 0.02,
+			to = CFrame.new(toX, floor, toZ) * CFrame.Angles(math.random() * 3, math.random() * 6, 1 + math.random()),
+			delay = 0.22 * math.clamp((spot.Y - top) / tall, 0, 1) + (index % 3) * 0.02,
 			land = math.max(0.15, land),
 			gravity = gravity,
 		})
@@ -752,7 +767,7 @@ local function crumble(rig: Rig, base: CFrame)
 			Vector3.new(size, size * 2.2, size),
 			rig.cells[(index * 5) % #rig.cells + 1].color:Lerp(WHITE, 0.2),
 			if index % 3 == 0 then NEON else GLASS,
-			Vector3.new(math.cos(angle) * (18 + math.random() * 16), 14 + math.random() * 24, math.abs(math.sin(angle)) * 24 + 6)
+			Vector3.new(math.cos(angle) * (18 + math.random() * 16), 14 + math.random() * 24, math.abs(math.sin(angle)) * 24 + 14)
 		)
 	end
 end
@@ -899,7 +914,7 @@ local function stepLine(dt: number, train: boolean)
 			-- 부딪쳐 들썩인다. 뒤로 갈수록 늦다.
 			local bumpAge = shove - SHOVE_SECONDS * (1 + 0.2 * math.abs(waiting.spot))
 			local bump = if bumpAge > 0 and bumpAge < 0.12 and not ClientState.reduced() then math.sin(bumpAge / 0.12 * math.pi) else 0
-			local base = CFrame.new(area.x + (waiting.spot - slide) * LINE_GAP, bump * 0.9, area.targetZ)
+			local base = CFrame.new(area.x + (waiting.spot - slide) * LINE_GAP, area.top + bump * 0.9, area.targetZ)
 				* CFrame.Angles(0, 0, -bump * 0.05)
 			for n, part in waiting.parts do
 				push(part, base * waiting.homes[n])
@@ -935,7 +950,7 @@ function FieldView.endRush()
 	local area = Layout.Fields.wagon
 	for _, waiting in line do
 		if waiting.up and active == "wagon" then
-			local base = CFrame.new(area.x + waiting.spot * LINE_GAP, 0, area.targetZ)
+			local base = CFrame.new(area.x + waiting.spot * LINE_GAP, area.top, area.targetZ)
 			fountain(base.Position + Vector3.new(-3.5, 9, 2), 14, 62)
 			for index = 1, 4 do
 				local part = waiting.parts[index]
@@ -1037,7 +1052,7 @@ function FieldView.aimPoint(place: Types.Place, spread: number): Vector3
 	end
 	return Vector3.new(
 		x + w * 0.3 * spread * (math.random() * 2 - 1),
-		h * (0.45 + 0.25 * spread * (math.random() * 2 - 1)),
+		area.top + h * (0.45 + 0.25 * spread * (math.random() * 2 - 1)),
 		area.targetZ + d * 0.36
 	)
 end
@@ -1118,7 +1133,7 @@ end
 
 local function placeRock(scene: Scene, rig: Rig, base: CFrame)
 	local grow = math.min(1, scene.age / GROW_SECONDS)
-	local sink = (1 - grow) ^ 3 * 36
+	local sink = (1 - grow) ^ 3 * 46
 	local shake = if ClientState.reduced() then 0 else scene.jolt * 0.16 * math.sin(clock * 70)
 	local root = base * CFrame.new(shake, -sink, 0)
 	local strip = 0
@@ -1187,8 +1202,8 @@ local function stepHorses(dt: number, base: CFrame?)
 			else
 				local x = horse.x + FLEE_SPEED * horse.age * (0.5 + 0.5 * math.min(1, horse.age * 2))
 				-- 밀린 줄이 앞을 막고 있으면 앞쪽(+Z)으로 비켜 달아난다.
-				local z = horse.z + (if rushing() then 9 * math.min(1, horse.age * 4) else 0)
-				placeHorse(horse, CFrame.new(x, 0, z), horse.age * 24)
+				local z = horse.z + (if rushing() then 5 * math.min(1, horse.age * 4) else 0)
+				placeHorse(horse, CFrame.new(x, Layout.Fields.wagon.top, z), horse.age * 24)
 			end
 		end
 	end

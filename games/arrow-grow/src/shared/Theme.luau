@@ -197,16 +197,16 @@ Theme.Stages = {
 		bodyTransparency = 0,
 	},
 	{
-		wall = rgb(240, 244, 252),
+		wall = rgb(164, 198, 238),
 		wallMaterial = Enum.Material.Marble,
-		dark = rgb(92, 118, 166),
-		trim = rgb(250, 210, 96),
-		roof = rgb(104, 176, 244),
+		dark = rgb(66, 86, 146),
+		trim = rgb(255, 214, 110),
+		roof = rgb(255, 158, 118),
 		flag = rgb(255, 214, 70),
-		plaza = rgb(220, 232, 248),
+		plaza = rgb(166, 194, 224),
 		door = rgb(250, 216, 120),
 		doorMaterial = Enum.Material.Foil,
-		band = rgb(120, 160, 220),
+		band = rgb(70, 92, 150),
 		body = rgb(92, 104, 150),
 		bodyMaterial = Enum.Material.SmoothPlastic,
 		accent = rgb(255, 212, 60),
@@ -270,7 +270,7 @@ Theme.Sky = {
 	[5] = { ambient = rgb(94, 108, 92), outdoor = rgb(152, 170, 146), brightness = 2.2, haze = rgb(190, 220, 180), density = 0.32 },
 	[6] = { ambient = rgb(112, 98, 88), outdoor = rgb(176, 156, 136), brightness = 2.2, haze = rgb(236, 206, 168), density = 0.32 },
 	[7] = { ambient = rgb(70, 116, 130), outdoor = rgb(110, 176, 190), brightness = 2.0, haze = rgb(96, 190, 206), density = 0.4 },
-	[8] = { ambient = rgb(120, 130, 154), outdoor = rgb(186, 200, 226), brightness = 2.7, haze = rgb(236, 244, 255), density = 0.3 },
+	[8] = { ambient = rgb(112, 120, 146), outdoor = rgb(170, 184, 214), brightness = 2.4, haze = rgb(206, 224, 250), density = 0.25 },
 	[9] = { ambient = rgb(116, 74, 62), outdoor = rgb(160, 96, 76), brightness = 1.7, haze = rgb(214, 104, 62), density = 0.4 },
 	[10] = {
 		clock = 0.5,
@@ -582,33 +582,36 @@ export type LightLook = {
 	wide: number, -- 꼬리 폭(화살 굵기의 몇 배)
 	many: boolean?, -- 화살마다 꼬리 색이 다르다(무지개)
 	mark: string?, -- 맞은 자국: "scorch" 그을음, "bolt" 번개, "frost" 얼음 가시, "meteor" 별똥 줄
-	feet: string?, -- 발밑: "petals" 도는 꽃잎, "halo" 얇은 고리 둘
-	sky: string?, -- 폭풍 때의 하늘: "aurora" 초록 장막, "galaxy" 도는 은하, "dawn" 떠오른 해
+	feet: string?, -- 발밑: "petals" 도는 꽃잎, "halo" 얇은 고리(8, 9단계는 하나, 그 뒤는 둘)
+	sky: string?, -- 폭풍 때의 하늘: "aurora" 장막, "galaxy" 발밑에서 도는 은하, "dawn" 금빛 장막과 성이 무너질 때 뜨는 해
 	spark: Color3?, -- 꼬리와 자국에서 흩날리는 것
 }
 
-local EMBER = ColorSequence.new(rgb(255, 214, 110), rgb(255, 84, 20))
-local BLAZE = ColorSequence.new(rgb(255, 150, 50), rgb(226, 30, 16))
+local EMBER = ColorSequence.new(rgb(255, 240, 170), rgb(255, 196, 70)) -- 가는 금빛
+local BLAZE = ColorSequence.new(rgb(255, 64, 28), rgb(168, 0, 18)) -- 굵고 진한 빨강
 local SPARK = ColorSequence.new(rgb(255, 255, 220), rgb(255, 232, 40))
 local BLOOM = ColorSequence.new(rgb(255, 226, 240), rgb(255, 104, 170))
 local RAINBOW = Theme.Skins.rainbow.trail
 local SILVER = ColorSequence.new(rgb(255, 255, 255), rgb(150, 172, 226))
 local DAWN = ColorSequence.new(rgb(255, 250, 214), rgb(255, 186, 40))
+local AURORA = ColorSequence.new(rgb(90, 255, 160), rgb(150, 70, 255)) -- 초록에서 보라로
+local STARFALL = ColorSequence.new(rgb(214, 230, 255), rgb(44, 74, 255)) -- 짙은 파랑
+local GALAXY = ColorSequence.new(rgb(255, 170, 250), rgb(126, 40, 255)) -- 분홍에서 보라로
 local FROST = ColorSequence.new(rgb(232, 252, 255), rgb(70, 176, 255))
 
 Theme.Light = {
 	{ color = rgb(255, 255, 255), wide = 0 },
-	{ color = rgb(255, 160, 40), trail = EMBER, wide = 1.8, spark = rgb(255, 170, 70) },
-	{ color = rgb(255, 84, 24), trail = BLAZE, wide = 3, mark = "scorch", spark = rgb(255, 130, 40) },
+	{ color = rgb(255, 210, 90), trail = EMBER, wide = 1.2, spark = rgb(255, 222, 110) },
+	{ color = rgb(255, 48, 24), trail = BLAZE, wide = 4.2, mark = "scorch", spark = rgb(255, 72, 30) },
 	{ color = rgb(255, 240, 90), trail = SPARK, wide = 2, mark = "bolt", spark = rgb(255, 250, 170) },
 	{ color = rgb(130, 220, 255), trail = FROST, wide = 2.8, mark = "frost", spark = rgb(226, 250, 255) },
 	{ color = rgb(255, 140, 190), trail = BLOOM, wide = 2.8, feet = "petals", spark = rgb(255, 176, 210) },
 	{ color = rgb(255, 255, 255), trail = RAINBOW, many = true, wide = 3, feet = "petals", spark = rgb(255, 255, 255) },
-	{ color = rgb(90, 255, 170), trail = RAINBOW, many = true, wide = 3, sky = "aurora", spark = rgb(170, 255, 214) },
-	{ color = rgb(150, 214, 255), trail = RAINBOW, many = true, wide = 3, mark = "meteor", sky = "aurora", spark = rgb(206, 236, 255) },
-	{ color = rgb(226, 234, 255), trail = SILVER, wide = 3, mark = "meteor", feet = "halo", sky = "aurora", spark = rgb(236, 242, 255) },
-	{ color = rgb(190, 150, 255), trail = SILVER, wide = 3, mark = "meteor", feet = "halo", sky = "galaxy", spark = rgb(222, 206, 255) },
-	{ color = rgb(255, 206, 84), trail = DAWN, wide = 3.4, mark = "meteor", feet = "halo", sky = "dawn", spark = rgb(255, 232, 150) },
+	{ color = rgb(90, 255, 170), trail = AURORA, wide = 3.2, feet = "halo", sky = "aurora", spark = rgb(170, 255, 214) },
+	{ color = rgb(84, 140, 255), trail = STARFALL, wide = 3.2, mark = "meteor", feet = "halo", sky = "aurora", spark = rgb(170, 200, 255) },
+	{ color = rgb(226, 234, 255), trail = SILVER, wide = 3.2, mark = "meteor", feet = "halo", sky = "aurora", spark = rgb(236, 242, 255) },
+	{ color = rgb(190, 110, 255), trail = GALAXY, wide = 3.4, mark = "meteor", feet = "halo", sky = "galaxy", spark = rgb(232, 180, 255) },
+	{ color = rgb(255, 196, 60), trail = DAWN, wide = 3.8, mark = "meteor", feet = "halo", sky = "dawn", spark = rgb(255, 232, 150) },
 } :: { LightLook }
 
 function Theme.light(level: number): LightLook

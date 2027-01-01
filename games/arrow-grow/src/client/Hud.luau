@@ -18,6 +18,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
 local Rain = require(Shared:WaitForChild("Rain"))
 local Rules = require(Shared:WaitForChild("Rules"))
+local Signal = require(Shared:WaitForChild("Signal"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
@@ -31,6 +32,14 @@ local Ui = require(script.Parent:WaitForChild("Ui"))
 
 local Hud = {}
 
+-- 화면의 자리를 새로 잡았을 때 알린다(화면 크기나 조작 장치가 바뀌면). 오른쪽 위의 단추들이 따라 옮긴다.
+Hud.placed = Signal.new() :: Signal.Signal<boolean>
+
+local FINGER = 46 -- 손가락으로 누르는 단추의 실제 높이(픽셀). 44보다 작아지면 안 된다
+local CELL_WIDTH = 90 -- 그 단추의 실제 너비
+local REBIRTH_FROM = 5 -- 처음 하는 사람에게 환생 단추를 보이기 시작하는 화살 번호
+local SLOW_LOAD = 5 -- 이만큼 기다려도 진행이 안 오면 까닭을 적는다(초)
+local LIGHT_NEWS = 4 -- 빛의 단계가 올랐다고 카드에 적어 두는 시간(초)
 local TOAST_SECONDS = 3.2
 local MAX_TOASTS = 5
 local TOAST_WIDTH = 330
@@ -59,7 +68,6 @@ local crystalChip: Frame
 local crystalLabel: TextLabel
 local saveLabel: TextLabel
 local gainLabel: TextLabel
-local effectsButton: TextButton
 
 local stormFrame: Frame
 local stormFill: Frame
@@ -82,6 +90,8 @@ local arrowCard: Frame
 local arrowName: TextLabel
 local arrowStats: TextLabel
 local upgradeButton: TextButton
+local lightNews = "" -- 방금 오른 빛의 단계
+local lightNewsUntil = -math.huge
 local skinButton: TextButton
 
 local autoButton: TextButton
@@ -114,7 +124,6 @@ local gainFrag = 0
 local gainUntil = 0
 local countFrom, countTo, countAt = -1, -1, 0 -- 화면의 골드가 세어 오르는 처음과 끝, 시작한 때
 local jumpedAt = -math.huge -- 골드 글자가 마지막으로 튄 때
-local wornOut: boolean? = nil -- 조금 전에 활시위가 다 닳아 있었는가
 local shownGold = -1 -- 지금 화면에 적힌 골드
 local shownCrystals = -1
 local shownMats = -1
@@ -129,7 +138,7 @@ end
 
 -- 키보드를 쓰고 있을 때만 단축키를 글에 붙인다(휴대전화나 게임패드에서는 "(E)" 같은 표시가 뜻이 없다).
 function Hud.keyHint(key: string): string
-	if InputMode.get() == "mouse" then
+	if key ~= "" and InputMode.get() == "mouse" then
 		return "(" .. key .. ")"
 	end
 	return ""
@@ -160,29 +169,54 @@ local function toastHeight(text: string): number
 	return math.max(34, math.ceil(textHeight) + 14)
 end
 
--- 알림 한 줄을 화면 왼쪽에 잠깐 띄운다.
-function Hud.toast(text: string, color: Color3?)
-	local toasts: { Instance } = {}
-	for _, child in toastList:GetChildren() do
-		if child.Name == "Toast" then
-			table.insert(toasts, child)
-		end
-	end
-	if #toasts >= MAX_TOASTS then
-		-- 가장 오래된 것부터 지운다.
-		local oldest = toasts[1]
-		for _, child in toasts do
-			if child:IsA("TextLabel") and oldest:IsA("TextLabel") and child.LayoutOrder < oldest.LayoutOrder then
-				oldest = child
+local toastLeft: { [Instance]: number } = {} -- 알림마다 남은 시간
+local toastRoom = math.huge -- 알림이 쓸 수 있는 높이
+
+-- 알림을 늙힌다. 휴대전화에서는 큰 글씨와 같은 자리를 쓰므로, 큰 글씨가 떠 있는 동안에는 숨어서 기다린다.
+local function stepToasts(dt: number)
+	local show = InputMode.get() ~= "touch" or bannerTitle.TextTransparency >= 0.95
+	toastList.Visible = show
+	for toast, left in toastLeft do
+		if toast.Parent == nil then
+			toastLeft[toast] = nil
+		elseif show then
+			toastLeft[toast] = left - dt
+			if left <= dt then
+				toastLeft[toast] = nil
+				toast:Destroy()
 			end
 		end
+	end
+end
+
+-- 오래된 것부터 지워서 자리에 들어가게 한다. need 는 새 알림의 높이.
+local function trimToasts(need: number)
+	local list: { TextLabel } = {}
+	local tall = need + (if saveLabel.Visible then 40 else 0)
+	for _, child in toastList:GetChildren() do
+		if child.Name == "Toast" and child:IsA("TextLabel") then
+			table.insert(list, child)
+			tall += child.Size.Y.Offset + 6
+		end
+	end
+	table.sort(list, function(a: TextLabel, b: TextLabel): boolean
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	while list[1] and (#list >= MAX_TOASTS or tall > toastRoom) do
+		local oldest = table.remove(list, 1) :: TextLabel
+		tall -= oldest.Size.Y.Offset + 6
 		oldest:Destroy()
 	end
+end
 
+-- 알림 한 줄을 화면 왼쪽에 잠깐 띄운다.
+function Hud.toast(text: string, color: Color3?)
+	local height = toastHeight(text)
+	trimToasts(height)
 	toastOrder += 1
 	local label = Ui.label({
 		Name = "Toast",
-		Size = UDim2.new(1, 0, 0, toastHeight(text)),
+		Size = UDim2.new(1, 0, 0, height),
 		BackgroundTransparency = 0.2,
 		BackgroundColor3 = Theme.Ui.panel,
 		Font = Ui.FONT_BOLD,
@@ -195,11 +229,7 @@ function Hud.toast(text: string, color: Color3?)
 	})
 	Ui.corner(label, 8)
 	Ui.padding(label, TOAST_PADDING, 0)
-	task.delay(TOAST_SECONDS, function()
-		if label.Parent then
-			label:Destroy()
-		end
-	end)
+	toastLeft[label] = TOAST_SECONDS
 end
 
 -- 조각과 보스에게서 얻은 골드와 재료. 알림이 쏟아지지 않게 한 줄에 모아서 보여 준다.
@@ -245,7 +275,8 @@ function Hud.buyPopAt(): UDim2
 	if panelOpen then
 		return UDim2.new(0.5, 0, 0, 64)
 	end
-	return UDim2.new(0.5, arrowCard.Size.X.Offset / 2 - 84, 1, -CARD_HEIGHT - 14)
+	local at = arrowCard.Position.X
+	return UDim2.new(at.Scale, at.Offset + arrowCard.Size.X.Offset / 2 - 84, 1, -arrowCard.Size.Y.Offset - 14)
 end
 
 -- 가진 골드를 적는다. 늘면 세어 오르고, 한꺼번에 많이 늘면 한 번 튄다. 줄면 바로 적는다.
@@ -342,27 +373,6 @@ local function buildResources()
 	end
 	matChips[1].Visible = true
 	crystalChip, crystalLabel = makeChip("Crystals", 3 + DEEP, FieldInfo.CRYSTAL)
-
-	-- 번쩍임과 화면 흔들림을 끄는 단추. 가진 것 막대의 오른쪽 끝에 겹쳐 둔다.
-	effectsButton = Ui.button({
-		Name = "EffectsButton",
-		Size = UDim2.fromOffset(104, 28),
-		BackgroundColor3 = Theme.Ui.panelLight,
-		TextColor3 = Theme.Ui.text,
-		TextSize = 14,
-		Text = "번쩍임 켬",
-		ZIndex = 2,
-		Parent = root,
-	})
-	Ui.corner(effectsButton, 6)
-	effectsButton.Activated:Connect(function()
-		Sfx.play("click")
-		ClientState.setCalm(not ClientState.calm())
-		Net.Action:FireServer("Calm", ClientState.calm()) -- 다음에 접속해도 그대로이게
-	end)
-	ClientState.calmChanged:Connect(function(calm: boolean)
-		effectsButton.Text = if calm then "번쩍임 끔" else "번쩍임 켬"
-	end)
 
 	gainLabel = Ui.label({
 		Name = "Gain",
@@ -531,7 +541,7 @@ local function buildArrowCard()
 		Size = UDim2.fromOffset(140, 30),
 		BackgroundColor3 = Theme.Ui.panelLight,
 		TextColor3 = Theme.Ui.text,
-		Text = withKey("스킨", "K"),
+		Text = withKey("스킨·설정", "K"),
 		Parent = card,
 	})
 	Ui.corner(skinButton, 8)
@@ -749,7 +759,7 @@ local function buildOverlays()
 		Name = "StudioTools",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -16, 0.5, 0),
-		Size = UDim2.fromOffset(150, 166),
+		Size = UDim2.fromOffset(150, 202),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = root,
@@ -769,6 +779,7 @@ local function buildOverlays()
 			{ "골드·재료 받기", "DebugGold" },
 			{ "다음 화살 받기", "DebugArrow" },
 			{ "폭풍·황금 보스", "DebugStorm" },
+			{ "거인 부르기", "DebugGiant" },
 			{ "처음부터 다시", "DebugReset" },
 		}
 	do
@@ -789,50 +800,119 @@ local function buildOverlays()
 	end
 end
 
+-- 지금의 배율.
+local function factorOf(): number
+	local drawn = root:FindFirstChildOfClass("UIScale")
+	return if drawn then drawn.Scale else 1
+end
+
+-- 손가락으로 누르는 단추의 높이와 사이(배율을 나눈 값).
+function Hud.finger(): (number, number)
+	local factor = factorOf()
+	return math.max(48, math.ceil(FINGER / factor)), math.max(6, math.ceil(6 / factor))
+end
+
+-- 휴대전화 단추의 글자 크기. 작은 화면에서도 실제로 11픽셀은 넘는다.
+local function touchText(): number
+	return math.max(16, math.ceil(11.5 / factorOf()))
+end
+Hud.touchText = touchText
+
+-- 휴대전화의 오른쪽 위에는 단추를 세 칸씩 세 줄로 놓는다. column 1 이 맨 오른쪽이다.
+local GRID_TOP = 8
+local function cellWidth(): number
+	return math.max(150, math.ceil(CELL_WIDTH / factorOf()))
+end
+
+function Hud.cell(button: GuiObject, column: number, row: number)
+	local tall, gap = Hud.finger()
+	local wide = cellWidth()
+	button.AnchorPoint = Vector2.new(1, 0)
+	button.Size = UDim2.fromOffset(wide, tall)
+	button.Position = UDim2.new(1, -16 - (column - 1) * (wide + gap), 0, GRID_TOP + (row - 1) * (tall + gap))
+end
+
+-- 휴대전화. 위에서부터: 가진 것, 목표 체력, 성을 옮기는 단추, 얻은 것 한 줄, 알림과 큰 글씨가 번갈아 쓰는 자리.
+-- 오른쪽 위는 단추 아홉 칸, 오른쪽 아래는 점프와 발사, 아래 가운데는 화살 카드와 폭풍 게이지와 안내 글이다.
+local function placeTouch()
+	local factor = factorOf()
+	local width, height = gui.AbsoluteSize.X / factor, gui.AbsoluteSize.Y / factor
+	local tall, gap = Hud.finger()
+	local right = width - 16 - 3 * cellWidth() - 3 * gap -- 단추 아홉 칸의 왼쪽 끝
+	local room = right - 16
+
+	Hud.cell(autoButton, 1, 2)
+	Hud.cell(rebirthButton, 2, 2)
+	Hud.cell(buyAllButton, 1, 3)
+
+	resourceBar.AnchorPoint = Vector2.new(0, 0)
+	resourceBar.Position = UDim2.fromOffset(16, GRID_TOP)
+	resourceBar.Size = UDim2.fromOffset(math.min(RESOURCE_WIDTH, room), RESOURCE_HEIGHT)
+	local targetTop = GRID_TOP + RESOURCE_HEIGHT + 6
+	local targetWidth = math.min(520, room)
+	local middle = math.min(width / 2, right - targetWidth / 2)
+	targetFrame.Size = UDim2.fromOffset(targetWidth, TARGET_HEIGHT)
+	targetFrame.Position = UDim2.fromOffset(middle, targetTop)
+	local travelTop = targetTop + TARGET_HEIGHT + 6
+	local nextWide, backWide = math.max(170, math.ceil(84 / factor)), math.max(130, math.ceil(64 / factor))
+	local apart = math.ceil(12 / factor)
+	local from = math.max(16, middle - (nextWide + backWide + apart) / 2)
+	backButton.Position = UDim2.fromOffset(from + backWide, travelTop)
+	backButton.Size = UDim2.fromOffset(backWide, tall)
+	nextButton.Position = UDim2.fromOffset(from + backWide + apart + nextWide / 2, travelTop)
+	nextButton.Size = UDim2.fromOffset(nextWide, tall)
+	gainLabel.Position = UDim2.fromOffset(20, travelTop + tall + 2)
+
+	-- 아래. 카드와 안내 글은 발사 단추의 왼쪽에 둔다.
+	local limit = fireButton.Position.X.Offset / factor - 12
+	local cardHeight = math.max(CARD_HEIGHT, tall + 12)
+	local center = math.min(width / 2, limit - 215)
+	arrowCard.Size = UDim2.fromOffset(430, cardHeight)
+	arrowCard.Position = UDim2.new(0, center, 1, -14)
+	upgradeButton.Size = UDim2.fromOffset(150, tall)
+	upgradeButton.Position = UDim2.new(1, -8, 0, (cardHeight - tall) / 2)
+	lightLabel.Size = UDim2.fromOffset(246, 15);
+	(lightFill.Parent :: Frame).Size = UDim2.fromOffset(246, 4)
+	local stormTop = 14 + cardHeight + 6
+	stormFrame.Position = UDim2.new(0, center, 1, -stormTop)
+	stormFrame.Size = UDim2.fromOffset(430, STORM_HEIGHT)
+	local hintTall = touchText() + 10
+	local hintWide = math.min(if width / 2 + 360 <= limit then 720 else 620, limit - 16)
+	hintLabel.TextSize = math.max(20, touchText() - 1)
+	hintLabel.Size = UDim2.fromOffset(hintWide, hintTall)
+	hintLabel.Position = UDim2.new(0, math.min(width / 2, limit - hintWide / 2), 1, -(stormTop + STORM_HEIGHT + 6))
+
+	-- 남은 가운데 왼쪽: 알림과 큰 글씨.
+	local top = travelTop + tall + 28
+	toastRoom = math.max(40, height - stormTop - STORM_HEIGHT - 6 - hintTall - 4 - top)
+	toastList.Position = UDim2.fromOffset(16, top)
+	toastList.Size = UDim2.fromOffset(math.min(TOAST_WIDTH, room), toastRoom)
+	local wide = math.min(700, room)
+	local size = math.min(1, wide / 700, toastRoom / 100)
+	local x = math.min(width / 2, right - wide / 2)
+	Banner.size = size
+	bannerTitle.Size = UDim2.fromOffset(wide, 62 * size)
+	bannerTitle.Position = UDim2.fromOffset(x, top + 31 * size)
+	bannerSub.Size = UDim2.fromOffset(wide, 30 * size)
+	bannerSub.TextSize = math.floor(24 * size)
+	bannerSub.Position = UDim2.fromOffset(x, top + 79 * size)
+end
+
 -- 조작 장치에 맞춰 화면 요소의 자리를 잡는다.
 --  · 휴대전화·태블릿: 로블록스 채팅 창이 평소에 닫혀 있으므로 왼쪽 위를 쓴다(아래쪽은 조작에 쓰인다).
 --  · PC·게임패드: 왼쪽 위에는 채팅 창, 오른쪽 위에는 접속자 목록이 뜬다. 그 자리를 비워 두고
 --    가진 것은 아래 화살 카드 위에, 알림은 채팅 창보다 아래(왼쪽 가운데)에 둔다.
 local function placeHud()
-	if InputMode.get() == "touch" then
-		resourceBar.AnchorPoint = Vector2.new(0, 0)
-		resourceBar.Position = UDim2.fromOffset(16, 12)
-		gainLabel.Position = UDim2.fromOffset(20, 60)
-		-- 오른쪽 아래는 점프와 발사 단추, 왼쪽 아래는 걷기에 쓰이므로 오른쪽 위에 세로로 쌓는다.
-		for index, button in { rebirthButton, autoButton, buyAllButton } do
-			button.AnchorPoint = Vector2.new(1, 0)
-			button.Size = UDim2.fromOffset(150, 52)
-			button.Position = UDim2.new(1, -16, 0, 72 + (index - 1) * 58)
-		end
-		-- 손가락으로 누를 수 있게 실제 크기로 높이 46, 사이 12 픽셀이 넘게. 왼쪽의 알림과 겹치지 않게 모자라면 오른쪽으로 민다.
-		local drawn = root:FindFirstChildOfClass("UIScale")
-		local factor = if drawn then drawn.Scale else 1
-		local tall, apart = math.max(48, math.ceil(46 / factor)), math.ceil(12 / factor)
-		local top, left = 66 + TARGET_HEIGHT + 8, 16 + TOAST_WIDTH + 8
-		local shift = math.max(0, left - (gui.AbsoluteSize.X / factor / 2 - 85 - apart - 120))
-		nextButton.Position = UDim2.new(0.5, shift, 0, top)
-		nextButton.Size = UDim2.fromOffset(170, tall)
-		backButton.Position = UDim2.new(0.5, shift - 85 - apart, 0, top)
-		backButton.Size = UDim2.fromOffset(120, tall)
-		-- 큰 글씨는 그 아래에.
-		bannerTitle.Position = UDim2.new(0.5, 0, 0, top + tall + 40)
-		bannerSub.Position = UDim2.new(0.5, 0, 0, top + tall + 84)
-		toastList.Position = UDim2.fromOffset(16, 92)
-		targetFrame.Position = UDim2.new(0.5, 0, 0, 66)
-		arrowCard.Size = UDim2.fromOffset(430, CARD_HEIGHT)
-		local stormTop = 14 + CARD_HEIGHT + 6
-		stormFrame.Position = UDim2.new(0.5, 0, 1, -stormTop)
-		stormFrame.Size = UDim2.fromOffset(430, STORM_HEIGHT)
-		-- 손가락으로 누르기 쉽게 크게, 가진 것 막대의 오른쪽에 따로 둔다.
-		effectsButton.Size = UDim2.fromOffset(160, 62)
-		effectsButton.TextSize = 20
-		effectsButton.AnchorPoint = Vector2.new(0, 0)
-		effectsButton.Position = UDim2.fromOffset(16 + RESOURCE_WIDTH + 8, 2)
-		-- 안내 글은 폭풍 게이지 위, 그리고 오른쪽 아래의 발사 버튼보다 위에 둔다(작은 화면일수록 버튼이 크게 보인다).
-		local uiScale = root:FindFirstChildOfClass("UIScale")
-		local buttonTop = (gui.AbsoluteSize.Y - fireButton.Position.Y.Offset) / (if uiScale then uiScale.Scale else 1)
-		hintLabel.Size = UDim2.fromOffset(720, 30)
-		hintLabel.Position = UDim2.new(0.5, 0, 1, -math.max(stormTop + STORM_HEIGHT + 6, math.ceil(buttonTop) + 6))
+	local touch = InputMode.get() == "touch"
+	skinButton.Visible = not touch
+	for _, button in { autoButton, buyAllButton, nextButton, backButton, upgradeButton } do
+		button.TextSize = if touch then touchText() elseif button == backButton then 14 else 16
+		button.TextWrapped = touch
+	end
+	wearLabel.TextSize = if touch then touchText() else 15
+	wearLabel.TextWrapped = touch
+	if touch then
+		placeTouch()
 	else
 		local cardTop = 14 + CARD_HEIGHT
 		resourceBar.AnchorPoint = Vector2.new(0.5, 1)
@@ -857,14 +937,24 @@ local function placeHud()
 		bannerSub.Position = UDim2.new(0.5, 0, 0.3, 50)
 		toastList.Position = UDim2.new(0, 16, LEFT_COLUMN_SCALE, 30)
 		targetFrame.Position = UDim2.new(0.5, 0, 0, 12)
+		targetFrame.Size = UDim2.fromOffset(520, TARGET_HEIGHT)
+		resourceBar.Size = UDim2.fromOffset(RESOURCE_WIDTH, RESOURCE_HEIGHT)
 		arrowCard.Size = UDim2.fromOffset(RESOURCE_WIDTH, CARD_HEIGHT)
+		arrowCard.Position = UDim2.new(0.5, 0, 1, -14)
+		upgradeButton.Size = UDim2.fromOffset(140, 32)
+		upgradeButton.Position = UDim2.new(1, -14, 0, 10)
+		lightLabel.Size = UDim2.new(1, -32, 0, 15);
+		(lightFill.Parent :: Frame).Size = UDim2.new(1, -28, 0, 4)
+		toastRoom = math.huge
+		toastList.Size = UDim2.fromOffset(TOAST_WIDTH, 200)
+		Banner.size = 1
+		bannerTitle.Size = UDim2.fromOffset(900, 64)
+		bannerSub.Size = UDim2.fromOffset(900, 32)
+		bannerSub.TextSize = 24
+		hintLabel.TextSize = 20
 		local stormTop = cardTop + 6 + RESOURCE_HEIGHT + 6
 		stormFrame.Position = UDim2.new(0.5, 0, 1, -stormTop)
 		stormFrame.Size = UDim2.fromOffset(RESOURCE_WIDTH, STORM_HEIGHT)
-		effectsButton.Size = UDim2.fromOffset(104, 28)
-		effectsButton.TextSize = 14
-		effectsButton.AnchorPoint = Vector2.new(1, 0.5)
-		effectsButton.Position = UDim2.new(0.5, RESOURCE_WIDTH / 2 - 8, 1, -(cardTop + 6 + RESOURCE_HEIGHT / 2))
 		hintLabel.Size = UDim2.fromOffset(820, 30)
 		hintLabel.Position = UDim2.new(0.5, 0, 1, -(stormTop + STORM_HEIGHT + 6))
 	end
@@ -874,7 +964,8 @@ local function placeHud()
 	buyAllButton.Text = withKey("모두 사기", "F")
 	nextButton.Text = withKey("다음 성으로", "G")
 	upgradeButton.Text = withKey("강화", "E")
-	skinButton.Text = withKey("스킨", "K")
+	skinButton.Text = withKey("스킨·설정", "K")
+	Hud.placed:Fire(touch)
 end
 
 local watchedJump: GuiObject? = nil
@@ -973,7 +1064,7 @@ local function hintFor(profile: Types.Profile): string
 
 	local best = Profile.bestOwned(profile)
 	if profile.rebirths == 0 and Rules.canRebirth(profile) then
-		return "활시위가 다 닳았습니다. 환생하면 별을 받고 더 빨리 세집니다"
+		return "환생하면 별을 받고 더 빨리 세집니다"
 	end
 	local broken = if best <= Config.TIERS then profile.gates[best] else profile.tierGate >= best
 	if not broken then
@@ -1052,6 +1143,8 @@ local function refresh(state: Types.PublicState)
 		Formulas.formatPercent(Formulas.critChance(profile.critLv))
 	)
 
+	arrowStats.Visible = not neverUpgraded(profile) -- 숫자는 강화를 한 번 사 본 뒤에 보인다
+
 	local affordable = Rules.canBuyAny(profile)
 	upgradeButton.Text = withKey(if affordable then "강화 가능!" else "강화", "E")
 	upgradeButton.BackgroundColor3 = if affordable then Theme.Ui.good else Theme.Ui.accent
@@ -1075,18 +1168,34 @@ local function breathe(): number
 	return if ClientState.reduced() then 0.5 else 0.5 + 0.5 * math.sin(os.clock() * math.pi * 2)
 end
 
+-- 빛의 단계가 올랐다. 큰 글씨 대신 화살 카드에 적는다.
+function Hud.lightUp(level: number)
+	lightNews = string.format("빛의 단계 %d · %s!", level, Config.Light[level].name)
+	lightNewsUntil = os.clock() + LIGHT_NEWS
+end
+
 -- 다음 빛까지: 지금 단계의 힘과 다음 단계의 힘 사이를 배수로 잰다.
 local function refreshLight()
 	local state = ClientState.get()
 	if not state then
 		return
 	end
+	local track = lightFill.Parent :: Frame
+	if os.clock() < lightNewsUntil then
+		lightLabel.Visible, track.Visible = true, true
+		lightLabel.Text = lightNews
+		lightLabel.TextColor3 = Theme.Ui.accent
+		lightFill.Size = UDim2.fromScale(1, 1)
+		lightFill.BackgroundColor3 = Theme.Ui.accent:Lerp(Color3.new(1, 1, 1), breathe() * 0.5)
+		return
+	end
+	lightLabel.TextColor3 = Theme.Ui.textDim
 	local peak = state.profile.peak
 	local level = Formulas.lightLevel(peak)
 	local coming = if level < Config.LIGHT_MAX then Config.Light[level + 1] else nil
-	lightLabel.Visible = coming ~= nil
-	local track = lightFill.Parent :: Frame
-	track.Visible = coming ~= nil
+	local show = coming ~= nil and not neverUpgraded(state.profile)
+	lightLabel.Visible = show
+	track.Visible = show
 	if not coming then
 		return
 	end
@@ -1101,11 +1210,13 @@ end
 -- 활시위가 닳은 정도와 환생 단추.
 local function refreshRebirth()
 	local state = ClientState.get()
-	rebirthButton.Visible = state ~= nil and not panelOpen
+	rebirthButton.Visible = false
 	if not state then
 		return
 	end
 	local profile = state.profile
+	-- 처음 하는 사람에게는 환생이 가까워진 뒤에 보인다.
+	rebirthButton.Visible = not panelOpen and (profile.rebirths > 0 or Profile.bestOwned(profile) >= REBIRTH_FROM)
 	local worn = math.clamp(profile.wear / Formulas.wearNeed(profile.rebirths), 0, 1)
 	local ready = Rules.canRebirth(profile)
 	wearFill.Size = UDim2.fromScale(worn, 1)
@@ -1117,12 +1228,9 @@ local function refreshRebirth()
 	elseif worn >= 1 then
 		-- 시위는 다 닳았고 화살만 모자라다.
 		local need = Formulas.arrowDef(Config.Rebirth.tier).name
-		wearLabel.Text = Korean.object(need) .. " 얻으면 환생"
+		wearLabel.Text = Korean.object(need) .. " 얻으면 환생!"
 		wearLabel.TextColor3 = Theme.Gold
 		wearFill.BackgroundColor3 = Theme.Gold
-		if wornOut == false then
-			Hud.toast(string.format("활시위가 다 닳았습니다. %s 얻으면 환생합니다", Korean.object(need)), Theme.Gold)
-		end
 	else
 		wearLabel.Text = string.format("활시위 %d%% 닳음", math.floor(worn * 100))
 		wearLabel.TextColor3 = Theme.Ui.textDim
@@ -1131,7 +1239,6 @@ local function refreshRebirth()
 		shine()
 	end
 	wearFill.BackgroundTransparency = if worn >= 1 and not ready then 0.4 else 0
-	wornOut = worn >= 1
 	couldRebirth = ready
 end
 
@@ -1143,6 +1250,15 @@ local function refreshTravel()
 	nextButton.Visible = state ~= nil and not panelOpen and at ~= best
 	nextButton.Text = withKey(if FieldInfo.here() == "castle" then "다음 성으로" else "성으로", "G")
 	backButton.Visible = state ~= nil and not panelOpen and at > 1
+	-- 두고 온 황금 보스는 달아나지 않고 기다린다. 그리로 가는 단추가 금빛이 된다.
+	local here = FieldInfo.here() == "castle"
+	local behind, ahead = here and at > 1 and ClientState.golden(at - 1), at ~= best and best > 0 and ClientState.golden(best)
+	backButton.Text = if behind then "황금 보스!" else "앞 성으로"
+	backButton.BackgroundColor3 = if behind then Theme.Gold else Theme.Ui.panelLight
+	backButton.TextColor3 = if behind then Color3.fromRGB(30, 24, 10) else Theme.Ui.text
+	if ahead then
+		nextButton.Text = withKey("황금 보스!", "G")
+	end
 end
 
 -- 폭풍 게이지를 그린다.
@@ -1238,7 +1354,9 @@ local function refreshTarget()
 	end
 
 	if golden then
-		targetSub.Text = string.format("%d초 뒤 달아납니다 · 골드 %d배", math.ceil(goldenLeft), Config.Golden.goldScale)
+		targetSub.Text = if goldenLeft > Config.Golden.seconds
+			then string.format("기다리고 있습니다 · 골드 %d배", Config.Golden.goldScale)
+			else string.format("%d초 뒤 달아납니다 · 골드 %d배", math.ceil(goldenLeft), Config.Golden.goldScale)
 		targetSub.TextColor3 = Theme.Gold
 		return
 	end
@@ -1281,7 +1399,6 @@ function Hud.setPanelOpen(open: boolean)
 	panelOpen = open
 	hintLabel.Visible = not open
 	resourceBar.Visible = not open
-	effectsButton.Visible = not open
 	autoButton.Visible = not open
 	local state = ClientState.get()
 	buyAllButton.Visible = not open and state ~= nil and Rules.canBuyAny(state.profile)
@@ -1363,9 +1480,16 @@ function Hud.start()
 		end
 	end)
 
+	task.delay(SLOW_LOAD, function()
+		if not ClientState.get() then
+			hintLabel.Text = "앞 서버의 저장을 기다리는 중입니다. 잠시만요…"
+		end
+	end)
+
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt: number)
 		stepGold()
+		stepToasts(dt)
 		elapsed += dt
 		if elapsed >= TARGET_REFRESH then
 			elapsed = 0

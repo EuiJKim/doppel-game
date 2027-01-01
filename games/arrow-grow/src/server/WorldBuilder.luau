@@ -16,6 +16,9 @@ local Types = require(Shared:WaitForChild("Types"))
 
 local CastleDetail = require(script.Parent:WaitForChild("CastleDetail"))
 local FieldWorld = require(script.Parent:WaitForChild("FieldWorld"))
+local GiantWorld = require(script.Parent:WaitForChild("GiantWorld"))
+local Shade = require(script.Parent:WaitForChild("Shade"))
+local Yards = require(script.Parent:WaitForChild("Yards"))
 
 local WorldBuilder = {}
 
@@ -946,9 +949,12 @@ function WorldBuilder.build()
 		buildCastle(world, i)
 	end
 	FieldWorld.build(world)
+	GiantWorld.build(world)
 	buildSpawn(world)
 	buildDecor(world)
 	CastleDetail.island(world)
+	Yards.build(world)
+	Shade.apply(world)
 
 	world.Parent = Workspace
 	setupLighting()

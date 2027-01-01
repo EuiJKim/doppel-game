@@ -6,13 +6,16 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Codex = require(Shared:WaitForChild("Codex"))
 local Config = require(Shared:WaitForChild("Config"))
+local Daily = require(Shared:WaitForChild("Daily"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Korean = require(Shared:WaitForChild("Korean"))
 local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
 local Rules = require(Shared:WaitForChild("Rules"))
 
+local GiantService = require(script.Parent:WaitForChild("GiantService"))
 local PlayerService = require(script.Parent:WaitForChild("PlayerService"))
 local ShopService = require(script.Parent:WaitForChild("ShopService"))
 
@@ -41,6 +44,9 @@ local function debugAction(entry: PlayerService.Entry, name: string): boolean
 		entry.session.charge = 1
 		entry.session.goldenStreak = Config.Golden.pity
 		return true
+	elseif name == "DebugGiant" then
+		GiantService.summon() -- 정각을 기다리지 않고 부른다
+		return false
 	elseif name == "DebugReset" then
 		local calm = entry.profile.calm
 		entry.profile = Profile.new()
@@ -100,21 +106,25 @@ local function onAction(player: Player, name: any, arg: any)
 		if now - entry.goAt < GO_COOLDOWN then
 			return
 		end
-		ok, message = Rules.goStage(profile, entry.session, arg)
+		ok, message = Rules.goStage(profile, entry.session, arg, Workspace:GetServerTimeNow())
 		if ok then
 			entry.goAt = now
 			Rules.enterPlace(profile, entry.session, "castle", Workspace:GetServerTimeNow())
 			PlayerService.bring(entry, arg, false)
 		end
 	elseif name == "Place" then
-		-- 마차 길이나 채석장으로. 성으로 돌아오는 것은 Go 다.
+		-- 마차 길, 채석장, 거인의 섬으로. 성으로 돌아오는 것은 Go 다.
 		if now - entry.goAt < GO_COOLDOWN then
 			return
 		end
-		if (arg ~= "wagon" and arg ~= "rock") or not PlayerService.canMove(entry) then
+		if (arg ~= "wagon" and arg ~= "rock" and arg ~= "giant") or not PlayerService.canMove(entry) then
 			return
 		end
-		ok, message = Rules.enterPlace(profile, entry.session, arg, Workspace:GetServerTimeNow())
+		if arg == "giant" then
+			ok, message = GiantService.join(entry)
+		else
+			ok, message = Rules.enterPlace(profile, entry.session, arg, Workspace:GetServerTimeNow())
+		end
 		if ok then
 			entry.goAt = now
 			PlayerService.bringField(entry, arg)
@@ -153,6 +163,10 @@ local function onAction(player: Player, name: any, arg: any)
 		ok, message = Rules.equipArrow(profile, arg)
 	elseif name == "Skin" then
 		ok, message = Rules.equipSkin(profile, entry.paidSkins, arg)
+	elseif Codex.SLOTS[name] then
+		ok = Codex.wear(profile, name, arg) -- 도감의 상을 켜고 끈다
+	elseif name == "Flame" then
+		ok = Daily.pickFlame(profile, arg)
 	elseif name == "Calm" then
 		-- 번쩍임 끄기. 화면은 이미 바뀌어 있으므로 저장할 것만 적어 둔다.
 		if type(arg) == "boolean" and profile.calm ~= arg then

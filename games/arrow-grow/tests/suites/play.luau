@@ -55,7 +55,7 @@ test("접속하면 맵, 활, 화면이 준비된다", function(t)
 			end
 		end
 	end
-	t.between(partCount, 300, 1700, "맵 조각 수(두 섬까지)")
+	t.between(partCount, 300, 2050, "맵 조각 수(세 섬까지)")
 	t.eq(torches, Config.TIERS * 2, "횃불은 성문 양옆에 하나씩")
 
 	-- 순위표, 다른 사람에게 보이는 표시, 활
@@ -467,7 +467,7 @@ test("강화 창과 스킨 창", function(t)
 	t.eq(client:find(HUD .. "UpgradePanel").Visible, false, "닫힌다")
 	t.eq(client:click(HUD .. "ArrowCard.SkinButton"), true, "스킨 버튼")
 	t.eq(client:find(HUD .. "SkinPanel").Visible, true, "스킨 창이 열린다")
-	local skins = HUD .. "SkinPanel."
+	local skins = HUD .. "SkinPanel.List."
 	t.eq(client:text(skins .. "Skin_default.Button"), "사용 중", "기본 스킨")
 	t.eq(client:text(skins .. "Skin_ember.Button"), "보스 보상", "보스 스킨")
 	t.eq(client:text(skins .. "Skin_sky.Button"), "준비 중", "아직 팔지 않는 스킨")
@@ -511,6 +511,9 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 	local _, Config = layoutOf(client)
 	local Profile = client:require("ReplicatedStorage.Shared.Profile")
 	local entry = entryOf(sim, client)
+	for _, world in { sim.server, client.world } do
+		sim.engine:requirePath(world, "ReplicatedStorage.Shared.Codex").PER_LINE = 0 -- 받을 골드를 손으로 셀 수 있게 도감의 배수는 뺀다
+	end
 	t.eq(entry.session.gateHp[1], 8, "줄인 체력이 서버에 적용됐다")
 
 	-- 얻어야 할 특별한 것: 성마다 다음 화살, 5번 성에서는 이어서 불씨 꼬리, 마지막은 별똥별 꼬리.
@@ -529,7 +532,7 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 
 	-- 서버가 보내는 소식에서 특별한 것과 골드를 모아 둔다.
 	local special = {}
-	local lootCount, earned, finales, fledGold = 0, 0, 0, 0
+	local lootCount, earned, finales, fledGold, daily = 0, 0, 0, 0, 0
 	local standing, goldenUp = {}, {}
 	local function normalHp(stage)
 		return client:require("ReplicatedStorage.Shared.Formulas").bossHp(stage, false)
@@ -549,6 +552,7 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 	end)
 	sim.engine:signalFor(client.world.remotes.Hit, "OnClientEvent"):Connect(function(result)
 		earned += result.gold
+		daily += result.daily or 0
 		if result.finale then
 			finales += 1
 		end
@@ -684,17 +688,18 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 	end
 	should -= entry.session.rain.gold -- 조각 비 주머니에 모아 둔 몫
 	t.eq(earned, should, "조각과 전리품으로 받은 골드의 합")
-	t.eq(profile.gold, should - spent, "남은 골드 = 번 것 - 쓴 것")
+	t.eq(daily, 0, "첫 환생 전에는 오늘의 일이 없다")
+	t.eq(profile.gold, should + daily - spent, "남은 골드 = 번 것 - 쓴 것")
 	t.ok(goldenKills.total >= 1, "황금 보스도 잡았다")
 	t.ok(finales >= 1, "큰 한 방도 나갔다")
 
 	-- 얻은 스킨을 써 본다
 	client:keyPress(Enum.KeyCode.K)
-	t.eq(client:text(HUD .. "SkinPanel.Skin_ember.Button"), "사용", "얻은 스킨은 쓸 수 있다")
-	t.eq(client:click(HUD .. "SkinPanel.Skin_ember.Button"), true, "스킨 사용 버튼")
+	t.eq(client:text(HUD .. "SkinPanel.List.Skin_ember.Button"), "사용", "얻은 스킨은 쓸 수 있다")
+	t.eq(client:click(HUD .. "SkinPanel.List.Skin_ember.Button"), true, "스킨 사용 버튼")
 	sim:run(0.3)
 	t.eq(entry.profile.skin, "ember", "서버에서 스킨이 바뀜")
-	t.eq(client:text(HUD .. "SkinPanel.Skin_ember.Button"), "사용 중", "화면 반영")
+	t.eq(client:text(HUD .. "SkinPanel.List.Skin_ember.Button"), "사용 중", "화면 반영")
 	t.eq(client.serverPlayer:GetAttribute("ArrowSkin"), "ember", "다른 사람에게 보이는 스킨")
 
 	-- 다섯 성 모두 보스가 서 있고 문짝은 없다
@@ -740,7 +745,7 @@ test("터치: 발사 버튼을 누르고 있으면 서 있는 성의 목표를 �
 	t.eq(fire.Visible, true, "터치 기기에서는 발사 버튼이 보인다")
 	t.eq(client:text(HUD .. "Hint"), "1번 성문 앞에서 발사 버튼을 누르고 있으세요", "터치용 안내")
 	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화", "키보드가 없으면 단축키를 적지 않는다")
-	t.eq(client:text(HUD .. "ArrowCard.SkinButton"), "스킨", "키보드가 없으면 단축키를 적지 않는다")
+	t.eq(client:text(HUD .. "ArrowCard.SkinButton"), "스킨·설정", "키보드가 없으면 단축키를 적지 않는다")
 	-- 작은 화면에서는 기준(1280x720)보다 조금 크게 그린다: 글자가 너무 작아지지 않게
 	local scale = client:find("ArrowHud.Root"):FindFirstChildOfClass("UIScale").Scale
 	t.near(scale, math.min(844 / 900, guiHeight / 540), 1e-6, "작은 화면의 배율")
@@ -930,7 +935,7 @@ test("조작 장치가 바뀌면 발사 버튼, 안내 글, 화면 배치가 따
 	checkDesktop("PC")
 	t.eq(client:text(HUD .. "Hint"), "1번 성문을 겨누고 마우스 왼쪽 버튼을 누르고 있으세요", "마우스용 안내")
 	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화 (E)", "단축키를 적는다")
-	t.eq(client:text(HUD .. "ArrowCard.SkinButton"), "스킨 (K)", "단축키를 적는다")
+	t.eq(client:text(HUD .. "ArrowCard.SkinButton"), "스킨·설정 (K)", "단축키를 적는다")
 
 	-- 터치로 바뀐다(터치 화면이 달린 노트북에서 화면을 만졌을 때 등)
 	client:setPreferredInput(Enum.PreferredInput.Touch)
@@ -938,9 +943,9 @@ test("조작 장치가 바뀌면 발사 버튼, 안내 글, 화면 배치가 따
 	t.eq(client:text(HUD .. "Hint"), "1번 성문 앞에서 발사 버튼을 누르고 있으세요", "터치용 안내")
 	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화", "터치: 단축키를 적지 않는다")
 	t.eq(resources.AnchorPoint, R.Vector2.new(0, 0), "터치: 가진 것은 왼쪽 위")
-	t.eq(resources.Position, R.UDim2.fromOffset(16, 12), "터치: 가진 것은 왼쪽 위")
-	t.eq(toasts.Position, R.UDim2.fromOffset(16, 92), "터치: 알림은 그 아래")
-	t.eq(target.Position, R.UDim2.new(0.5, 0, 0, 66), "터치: 목표 체력은 가진 것 아래 줄")
+	t.eq(resources.Position, R.UDim2.fromOffset(16, 8), "터치: 가진 것은 왼쪽 위")
+	t.eq(target.Position.Y, R.UDim.new(0, 58), "터치: 목표 체력은 가진 것 아래 줄")
+	t.ok(toasts.Position.Y.Offset > 58 + target.Size.Y.Offset, "터치: 알림은 그 아래")
 	t.eq(card.Size.X.Offset, 430, "터치: 화살 카드는 좁게(조작할 자리를 남긴다)")
 
 	-- 게임패드로 바뀐다
@@ -1479,14 +1484,29 @@ test("화면 요소가 서로, 그리고 로블록스 기본 화면과 겹치지
 		-- 단추가 가장 많이 보이는 때로 만든다: 앞뒤로 갈 성이 있고, 살 것이 있다
 		local strong = makeStrong(sim, client, 6)
 		strong.profile.gold, strong.profile.best = 1e6, 6
+		strong.profile.rebirths, strong.profile.codex.rare[1] = 1, 1 -- 도감과 오늘의 일 단추까지
 		resync(sim, strong)
 		faceStage(client, 3)
+		serverModule(sim, "GiantService").summon() -- 거인의 단추까지 떠 있는 때
 		sim:run(0.5)
 		local scale = client:find("ArrowHud.Root"):FindFirstChildOfClass("UIScale").Scale
 		local width, height = case.size.X / scale, (case.size.Y - Sim.Engine.TOPBAR_INSET) / scale
 		local rects = {}
 		local shown = { "Target", "Storm", "ArrowCard", "Resources", "Hint" }
-		for _, name in { "AutoButton", "BuyAllButton", "NextButton", "BackButton", "RebirthButton", "WagonButton", "RockButton" } do
+		for _, name in
+			{
+				"AutoButton",
+				"BuyAllButton",
+				"NextButton",
+				"BackButton",
+				"RebirthButton",
+				"WagonButton",
+				"RockButton",
+				"CodexButton",
+				"DailyButton",
+				"GiantButton",
+			}
+		do
 			table.insert(shown, name)
 		end
 		for _, name in shown do
@@ -1497,7 +1517,6 @@ test("화면 요소가 서로, 그리고 로블록스 기본 화면과 겹치지
 		if case.touch then
 			local fire = client:find("ArrowHud.FireButton")
 			local x, y = fire.Position.X.Offset / scale, fire.Position.Y.Offset / scale
-			rects.Effects = rectOf(client:find(HUD .. "EffectsButton"), width, height)
 			rects.FireButton = { x, y, x + fire.Size.X.Offset / scale, y + fire.Size.Y.Offset / scale }
 			-- 점프 버튼(로블록스 기본 자리: 오른쪽 아래 70x70)
 			rects.Jump = { width - 95 / scale, height - 90 / scale, width - 25 / scale, height - 20 / scale }
@@ -1518,18 +1537,6 @@ test("화면 요소가 서로, 그리고 로블록스 기본 화면과 겹치지
 				t.ok(apart, string.format("%s: %s 와 %s 가 겹친다", case.name, a, names[j]))
 			end
 		end
-		-- 번쩍임 단추: PC 에서는 가진 것 막대 안에 있고, 휴대전화에서는 손가락으로 누를 만한 크기다(위에서 겹침도 본다)
-		local button = rectOf(client:find(HUD .. "EffectsButton"), width, height)
-		local bar = rects.Resources
-		if case.touch then
-			t.ok((button[4] - button[2]) * scale >= 35, case.name .. ": 단추 높이 " .. (button[4] - button[2]) * scale)
-			t.ok((button[3] - button[1]) * scale >= 80, case.name .. ": 단추 너비")
-		else
-			t.ok(
-				button[1] >= bar[1] and button[3] <= bar[3] and button[2] >= bar[2] and button[4] <= bar[4],
-				case.name .. ": 단추는 막대 안"
-			)
-		end
 		local used = 0
 		for _, chip in client:find(HUD .. "Resources"):GetChildren() do
 			if chip:IsA("GuiObject") and string.find(chip.Name, "^Mat%d") then
@@ -1546,17 +1553,17 @@ test("화면 요소가 서로, 그리고 로블록스 기본 화면과 겹치지
 	end
 end)
 
-test("번쩍임을 끄면 켜고 끌 수 있고, 창이 열려 있으면 단추가 없다", function(t)
+test("번쩍임은 스킨·설정 창에서 끄고 켠다. 화면에는 단추가 없다", function(t)
 	local sim, client = start(t)
 	local ClientState = client:require("ReplicatedStorage.Client.ClientState")
-	t.eq(client:text(HUD .. "EffectsButton"), "번쩍임 켬", "처음에는 켜져 있다")
-	t.eq(client:click(HUD .. "EffectsButton"), true, "누른다")
-	t.eq(client:text(HUD .. "EffectsButton"), "번쩍임 끔", "꺼졌다")
+	local calm = HUD .. "SkinPanel.List.Setting_Calm.EffectsButton"
+	t.eq(client:find(HUD .. "EffectsButton"), nil, "화면에는 없다")
+	client:keyPress(Enum.KeyCode.K)
+	t.eq(client:text(calm), "번쩍임 켬", "처음에는 켜져 있다")
+	t.eq(client:click(calm), true, "누른다")
+	t.eq(client:text(calm), "번쩍임 끔", "꺼졌다")
 	t.eq(ClientState.calm(), true, "그리는 쪽도 안다")
-	client:keyPress(Enum.KeyCode.E)
-	t.eq(client:find(HUD .. "EffectsButton").Visible, false, "창이 열리면 감춘다")
-	client:keyPress(Enum.KeyCode.E)
-	t.eq(client:click(HUD .. "EffectsButton"), true, "다시 켠다")
+	t.eq(client:click(calm), true, "다시 켠다")
 	t.eq(ClientState.calm(), false, "켜졌다")
 	sim:run(0.2)
 end)
