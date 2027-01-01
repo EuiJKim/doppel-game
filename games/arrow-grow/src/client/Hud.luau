@@ -14,6 +14,7 @@ local Korean = require(Shared:WaitForChild("Korean"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
+local Rules = require(Shared:WaitForChild("Rules"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
@@ -33,6 +34,8 @@ local LEFT_COLUMN_SCALE = 0.38 -- PC에서 알림이 시작하는 높이(화면 
 local RESOURCE_WIDTH = 560
 local RESOURCE_HEIGHT = 44
 local CARD_HEIGHT = 88
+local STORM_HEIGHT = 20
+local MAX_MATS = 3 -- 한꺼번에 보여 주는 재료 종류 수
 local TARGET_REFRESH = 0.1
 local GAIN_SECONDS = 2.5 -- 얻은 것을 한 줄로 모아 보여 주는 시간
 
@@ -45,6 +48,11 @@ local matLabels: { TextLabel } = {}
 local matChips: { Frame } = {}
 local saveLabel: TextLabel
 local gainLabel: TextLabel
+local effectsButton: TextButton
+
+local stormFrame: Frame
+local stormFill: Frame
+local stormLabel: TextLabel
 
 local targetFrame: Frame
 local targetName: TextLabel
@@ -74,9 +82,12 @@ local gainGold = 0
 local gainMats = 0
 local gainMatName = ""
 local gainUntil = 0
+local shownGold = -1 -- 지금 화면에 적힌 골드
+local shownStorm = false -- 지금 화면이 폭풍 중으로 그려져 있는가
+local shownZone = 0 -- 지금 서 있는 성(없으면 0)
 
-local function bossSkinName(): string
-	local def = Profile.skinDef(Config.BOSS_SKIN)
+local function skinName(id: string): string
+	local def = Profile.skinDef(id)
 	return if def then def.name else "스킨"
 end
 
@@ -155,7 +166,7 @@ function Hud.toast(text: string, color: Color3?)
 	end)
 end
 
--- 보스에게서 얻은 골드와 재료. 보스를 빨리 잡을 때 알림이 쏟아지지 않게 한 줄에 모아서 보여 준다.
+-- 조각과 보스에게서 얻은 골드와 재료. 알림이 쏟아지지 않게 한 줄에 모아서 보여 준다.
 function Hud.gain(gold: number, matName: string, mats: number)
 	local now = os.clock()
 	if now > gainUntil or matName ~= gainMatName then
@@ -166,7 +177,11 @@ function Hud.gain(gold: number, matName: string, mats: number)
 	gainGold += gold
 	gainMats += mats
 	gainUntil = now + GAIN_SECONDS
-	gainLabel.Text = string.format("골드 +%s · %s +%s", Formulas.formatNumber(gainGold), matName, Formulas.formatNumber(gainMats))
+	local text = "골드 +" .. Formulas.formatNumber(gainGold)
+	if gainMats > 0 then
+		text ..= string.format(" · %s +%s", matName, Formulas.formatNumber(gainMats))
+	end
+	gainLabel.Text = text
 	gainLabel.Visible = true
 end
 
@@ -238,6 +253,27 @@ local function buildResources()
 		matChips[tier] = chip
 	end
 
+	-- 번쩍임과 화면 흔들림을 끄는 단추. 가진 것 막대의 오른쪽 끝에 겹쳐 둔다.
+	effectsButton = Ui.button({
+		Name = "EffectsButton",
+		Size = UDim2.fromOffset(104, 28),
+		BackgroundColor3 = Theme.Ui.panelLight,
+		TextColor3 = Theme.Ui.text,
+		TextSize = 14,
+		Text = "번쩍임 켬",
+		ZIndex = 2,
+		Parent = root,
+	})
+	Ui.corner(effectsButton, 6)
+	effectsButton.Activated:Connect(function()
+		Sfx.play("click")
+		ClientState.setCalm(not ClientState.calm())
+		Net.Action:FireServer("Calm", ClientState.calm()) -- 다음에 접속해도 그대로이게
+	end)
+	ClientState.calmChanged:Connect(function(calm: boolean)
+		effectsButton.Text = if calm then "번쩍임 끔" else "번쩍임 켬"
+	end)
+
 	gainLabel = Ui.label({
 		Name = "Gain",
 		Size = UDim2.fromOffset(420, 24),
@@ -302,6 +338,35 @@ local function buildTarget()
 		TextSize = 15,
 		TextColor3 = Theme.Ui.textDim,
 		Parent = targetFrame,
+	})
+end
+
+-- 폭풍 게이지: 맞힐수록 차오르고, 폭풍 동안에는 남은 시간만큼 줄어든다.
+local function buildStorm()
+	stormFrame = Ui.frame({
+		Name = "Storm",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.fromOffset(RESOURCE_WIDTH, STORM_HEIGHT),
+		BackgroundColor3 = Theme.Ui.panelLight,
+		BackgroundTransparency = 0.15,
+		Parent = root,
+	})
+	Ui.corner(stormFrame, 8)
+	stormFill = Ui.frame({
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Theme.Ui.accent,
+		Parent = stormFrame,
+	})
+	Ui.corner(stormFill, 8)
+	stormLabel = Ui.label({
+		Name = "Label",
+		Size = UDim2.fromScale(1, 1),
+		Font = Ui.FONT_BOLD,
+		TextSize = 14,
+		TextStrokeTransparency = 0.5,
+		ZIndex = 2,
+		Parent = stormFrame,
 	})
 end
 
@@ -438,7 +503,7 @@ local function buildOverlays()
 		Name = "StudioTools",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -16, 0.5, 0),
-		Size = UDim2.fromOffset(150, 130),
+		Size = UDim2.fromOffset(150, 166),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = root,
@@ -454,7 +519,12 @@ local function buildOverlays()
 		Parent = studioTools,
 	})
 	for order, item in
-		{ { "골드·재료 받기", "DebugGold" }, { "다음 화살 받기", "DebugArrow" }, { "처음부터 다시", "DebugReset" } }
+		{
+			{ "골드·재료 받기", "DebugGold" },
+			{ "다음 화살 받기", "DebugArrow" },
+			{ "폭풍·황금 보스", "DebugStorm" },
+			{ "처음부터 다시", "DebugReset" },
+		}
 	do
 		local button = Ui.button({
 			Name = item[2],
@@ -485,7 +555,19 @@ local function placeHud()
 		toastList.Position = UDim2.fromOffset(16, 92)
 		targetFrame.Position = UDim2.new(0.5, 0, 0, 66)
 		arrowCard.Size = UDim2.fromOffset(430, CARD_HEIGHT)
-		hintLabel.Position = UDim2.new(0.5, 0, 1, -(14 + CARD_HEIGHT + 10))
+		local stormTop = 14 + CARD_HEIGHT + 6
+		stormFrame.Position = UDim2.new(0.5, 0, 1, -stormTop)
+		stormFrame.Size = UDim2.fromOffset(430, STORM_HEIGHT)
+		-- 손가락으로 누르기 쉽게 크게, 가진 것 막대의 오른쪽에 따로 둔다.
+		effectsButton.Size = UDim2.fromOffset(160, 62)
+		effectsButton.TextSize = 20
+		effectsButton.AnchorPoint = Vector2.new(0, 0)
+		effectsButton.Position = UDim2.fromOffset(16 + RESOURCE_WIDTH + 8, 2)
+		-- 안내 글은 폭풍 게이지 위, 그리고 오른쪽 아래의 발사 버튼보다 위에 둔다(작은 화면일수록 버튼이 크게 보인다).
+		local uiScale = root:FindFirstChildOfClass("UIScale")
+		local buttonTop = (gui.AbsoluteSize.Y - fireButton.Position.Y.Offset) / (if uiScale then uiScale.Scale else 1)
+		hintLabel.Size = UDim2.fromOffset(720, 30)
+		hintLabel.Position = UDim2.new(0.5, 0, 1, -math.max(stormTop + STORM_HEIGHT + 6, math.ceil(buttonTop) + 6))
 	else
 		local cardTop = 14 + CARD_HEIGHT
 		resourceBar.AnchorPoint = Vector2.new(0.5, 1)
@@ -494,7 +576,15 @@ local function placeHud()
 		toastList.Position = UDim2.new(0, 16, LEFT_COLUMN_SCALE, 30)
 		targetFrame.Position = UDim2.new(0.5, 0, 0, 12)
 		arrowCard.Size = UDim2.fromOffset(RESOURCE_WIDTH, CARD_HEIGHT)
-		hintLabel.Position = UDim2.new(0.5, 0, 1, -(cardTop + 6 + RESOURCE_HEIGHT + 8))
+		local stormTop = cardTop + 6 + RESOURCE_HEIGHT + 6
+		stormFrame.Position = UDim2.new(0.5, 0, 1, -stormTop)
+		stormFrame.Size = UDim2.fromOffset(RESOURCE_WIDTH, STORM_HEIGHT)
+		effectsButton.Size = UDim2.fromOffset(104, 28)
+		effectsButton.TextSize = 14
+		effectsButton.AnchorPoint = Vector2.new(1, 0.5)
+		effectsButton.Position = UDim2.new(0.5, RESOURCE_WIDTH / 2 - 8, 1, -(cardTop + 6 + RESOURCE_HEIGHT / 2))
+		hintLabel.Size = UDim2.fromOffset(820, 30)
+		hintLabel.Position = UDim2.new(0.5, 0, 1, -(stormTop + STORM_HEIGHT + 6))
 	end
 	upgradeButton.Text = withKey("강화", "E")
 	skinButton.Text = withKey("스킨", "K")
@@ -518,6 +608,7 @@ local function placeFireButton()
 		local offset = jump.AbsolutePosition - gui.AbsolutePosition
 		fireButton.Size = UDim2.fromOffset(size, size)
 		fireButton.Position = UDim2.fromOffset(offset.X - size - 18, offset.Y)
+		placeHud()
 		return
 	end
 	-- 점프 버튼을 찾지 못하면 로블록스 기본 배치와 같은 식으로 자리를 잡는다.
@@ -528,6 +619,7 @@ local function placeFireButton()
 	local jumpY = if small then view.Y - size - 20 else view.Y - size * 1.75
 	fireButton.Size = UDim2.fromOffset(size, size)
 	fireButton.Position = UDim2.fromOffset(jumpX - size - 18, jumpY)
+	placeHud()
 end
 
 local function buildFireButton()
@@ -572,11 +664,15 @@ local function canAffordSomething(profile: Types.Profile): boolean
 		return true
 	end
 	local crit = Formulas.critCost(profile.critLv)
-	return crit ~= nil and profile.gold >= crit
+	if crit and profile.gold >= crit then
+		return true
+	end
+	local storm = Formulas.stormCost(profile.stormLv)
+	return storm ~= nil and Rules.stormUnlocked(profile) and profile.gold >= storm
 end
 
 local function neverUpgraded(profile: Types.Profile): boolean
-	if profile.speedLv > 0 or profile.critLv > 0 then
+	if profile.speedLv > 0 or profile.critLv > 0 or profile.stormLv > 0 then
 		return false
 	end
 	for tier = 1, Config.TIERS do
@@ -617,22 +713,41 @@ local function hintFor(profile: Types.Profile): string
 			Korean.subject(Config.Arrows[best + 1].name)
 		)
 	end
-	if not Profile.hasEarnedSkin(profile, Config.BOSS_SKIN) then
-		return string.format(
-			"%s 낮은 확률로 %s 스킨을 떨어뜨립니다",
-			Korean.subject(Config.Stages[best].bossName),
-			bossSkinName()
-		)
+	for _, def in Config.BossSkins do
+		if not Profile.hasEarnedSkin(profile, def.id) then
+			return string.format(
+				"%d번 성의 %s 낮은 확률로 %s 스킨을 떨어뜨립니다",
+				def.stage,
+				Korean.subject(Config.Stages[def.stage].bossName),
+				skinName(def.id)
+			)
+		end
 	end
 	return "모든 화살을 모았습니다!"
 end
 
+-- 재료 열 가지를 다 늘어놓을 자리가 없으므로 지금 쓰는 것만 보여 준다:
+-- 든 화살을 강화하는 재료, 서 있는 성에서 나오는 재료, 가장 좋은 화살의 재료. (모두 보려면 강화 창)
+local function matsToShow(profile: Types.Profile): { [number]: boolean }
+	local show: { [number]: boolean } = {}
+	local count = 0
+	for _, tier in { profile.equipped, shownZone, Profile.bestOwned(profile) } do
+		if tier >= 1 and not show[tier] and count < MAX_MATS and (profile.owned[tier] or profile.mats[tier] > 0) then
+			show[tier] = true
+			count += 1
+		end
+	end
+	return show
+end
+
 local function refresh(state: Types.PublicState)
 	local profile = state.profile
+	shownGold = profile.gold
 	goldLabel.Text = Formulas.formatNumber(profile.gold)
+	local show = matsToShow(profile)
 	for tier = 1, Config.TIERS do
 		matLabels[tier].Text = Formulas.formatNumber(profile.mats[tier])
-		matChips[tier].Visible = profile.owned[tier] or profile.mats[tier] > 0
+		matChips[tier].Visible = show[tier] == true
 	end
 	saveLabel.Visible = not state.saveOk
 
@@ -641,8 +756,9 @@ local function refresh(state: Types.PublicState)
 	arrowName.Text = if level > 0 then string.format("%s +%d", Config.Arrows[tier].name, level) else Config.Arrows[tier].name
 	arrowName.TextColor3 = Theme.Arrows[tier].shaft:Lerp(Color3.new(1, 1, 1), 0.45)
 	arrowStats.Text = string.format(
-		"피해 %s · 1초에 %s발\n치명타 %s",
+		"피해 %s × %d갈래\n1초에 %s번 · 치명타 %s",
 		Formulas.formatNumber(Formulas.arrowDamage(tier, level)),
+		Formulas.forks(tier, shownStorm),
 		string.format("%.2f", Formulas.attackSpeed(profile.speedLv)),
 		Formulas.formatPercent(Formulas.critChance(profile.critLv))
 	)
@@ -655,6 +771,32 @@ local function refresh(state: Types.PublicState)
 	studioTools.Visible = state.studio
 end
 
+-- 폭풍 게이지를 그린다.
+local function refreshStorm()
+	local charge, left = ClientState.storm()
+	local state = ClientState.get()
+	stormFrame.Visible = state ~= nil and not panelOpen
+	if not state then
+		return
+	end
+	if left > 0 then
+		local total = Formulas.stormSeconds(state.profile.stormLv)
+		stormFill.Size = UDim2.fromScale(math.clamp(left / total, 0, 1), 1)
+		-- 번쩍임을 껐으면 색이 오가지 않는다.
+		local bright = not ClientState.calm() and math.floor(left * 2) % 2 == 0 -- 1초에 한 번만 오간다
+		stormFill.BackgroundColor3 = if bright then Theme.Ui.accent else Theme.Ui.crit
+		stormLabel.Text = string.format("화살 폭풍! %.1f초", left)
+	elseif ClientState.finaleReady() then
+		stormFill.Size = UDim2.fromScale(1, 1)
+		stormFill.BackgroundColor3 = Theme.Ui.crit
+		stormLabel.Text = "큰 한 방!"
+	else
+		stormFill.Size = UDim2.fromScale(math.clamp(charge, 0, 1), 1)
+		stormFill.BackgroundColor3 = Theme.Ui.accent
+		stormLabel.Text = string.format("폭풍 %d%%", math.floor(charge * 100))
+	end
+end
+
 -- 서 있는 성 구역의 목표 체력을 보여 준다.
 local function refreshTarget()
 	local state = ClientState.get()
@@ -665,6 +807,7 @@ local function refreshTarget()
 		return
 	end
 	local stage = Layout.zoneOf(rootPart.Position.X, rootPart.Position.Z)
+	shownZone = stage or 0
 	if not stage or panelOpen then
 		targetFrame.Visible = false
 		return
@@ -674,10 +817,14 @@ local function refreshTarget()
 	local def = Config.Stages[stage]
 	local hp, maxHp, isBoss = ClientState.target(stage)
 	targetFrame.Visible = true
-	targetName.Text = if isBoss then def.bossName else string.format("%d. %s", stage, def.gateName)
+	local golden, goldenLeft = ClientState.golden(stage)
+	targetName.Text = if golden and isBoss
+		then "황금 보스! " .. def.bossName
+		elseif isBoss then def.bossName
+		else string.format("%d. %s", stage, def.gateName)
 	targetHp.Text = string.format("%s / %s", Formulas.formatNumber(hp), Formulas.formatNumber(maxHp))
 	targetFill.Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1)
-	targetFill.BackgroundColor3 = if isBoss then Theme.Ui.hpBoss else Theme.Ui.hpGate
+	targetFill.BackgroundColor3 = if golden and isBoss then Theme.Gold elseif isBoss then Theme.Ui.hpBoss else Theme.Ui.hpGate
 
 	if not Formulas.canDamageStage(profile.equipped, stage) then
 		targetSub.Text = string.format("%s 이상이 있어야 피해를 줄 수 있습니다", Config.Arrows[stage].name)
@@ -690,19 +837,18 @@ local function refreshTarget()
 		return
 	end
 
-	local nextArrow = stage + 1
-	local rewardName: string? = nil
-	if nextArrow <= Config.TIERS then
-		if not profile.owned[nextArrow] then
-			rewardName = Config.Arrows[nextArrow].name
-		end
-	elseif not Profile.hasEarnedSkin(profile, Config.BOSS_SKIN) then
-		rewardName = bossSkinName() .. " 스킨"
+	if golden then
+		targetSub.Text = string.format("%d초 뒤 달아납니다 · 골드 %d배", math.ceil(goldenLeft), Config.Golden.goldScale)
+		targetSub.TextColor3 = Theme.Gold
+		return
 	end
-	if rewardName then
-		local text = string.format("%s 확률 %s", rewardName, Formulas.formatPercent(def.dropChance))
-		if def.pity > 0 then
-			text ..= string.format(" · 앞으로 %d마리 안에는 반드시", math.max(1, def.pity - profile.pity[stage]))
+
+	local special = Rules.specialDrop(profile, stage)
+	if special then
+		local rewardName = if special.arrow > 0 then Config.Arrows[special.arrow].name else skinName(special.skin) .. " 스킨"
+		local text = string.format("%s 확률 %s", rewardName, Formulas.formatPercent(special.chance))
+		if special.pity > 0 then
+			text ..= string.format(" · 앞으로 %d마리 안에는 반드시", math.max(1, special.pity - profile.pity[stage]))
 		end
 		targetSub.Text = text
 	else
@@ -722,6 +868,8 @@ function Hud.setPanelOpen(open: boolean)
 	panelOpen = open
 	hintLabel.Visible = not open
 	resourceBar.Visible = not open
+	effectsButton.Visible = not open
+	refreshStorm()
 	refreshTarget()
 end
 
@@ -746,6 +894,7 @@ function Hud.start()
 	root = Ui.scaledRoot(gui)
 	buildResources()
 	buildTarget()
+	buildStorm()
 	buildArrowCard()
 	buildOverlays()
 	buildFireButton()
@@ -773,7 +922,16 @@ function Hud.start()
 		elapsed += dt
 		if elapsed >= TARGET_REFRESH then
 			elapsed = 0
+			local zone = shownZone
 			refreshTarget()
+			refreshStorm()
+			-- 골드, 폭풍, 서 있는 성은 전체 상태가 오지 않아도 바뀐다.
+			local _, left = ClientState.storm()
+			local now = ClientState.get()
+			if now and (now.profile.gold ~= shownGold or (left > 0) ~= shownStorm or zone ~= shownZone) then
+				shownStorm = left > 0
+				refresh(now)
+			end
 			if gainLabel.Visible and os.clock() > gainUntil then
 				gainLabel.Visible = false
 			end

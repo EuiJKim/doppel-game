@@ -28,6 +28,9 @@ local EYE_HEIGHT = 1.5
 local REMEMBER_SHOTS = 64 -- 맞은 자리를 기억해 두는 화살 수
 local PARAMS_REFRESH = 0.5 -- 조준할 때 건너뛸 캐릭터 목록을 다시 만드는 간격(초)
 
+-- 쏜 화살 하나: 닿을 자리와 닿을 때(os.clock).
+export type Shot = { point: Vector3, at: number }
+
 local holdingMouse = false
 local holdingPad = false -- 게임패드 트리거(누름 신호로 알았거나, 매 프레임 물어봐서 알았거나)
 local padEvent = false -- 누름 신호로 안 트리거 상태
@@ -40,7 +43,8 @@ local cachedAt = 0
 
 local nextShotAt = 0
 local shotId = 0
-local shotPoints: { [number]: Vector3 } = {}
+local shots: { [number]: Shot } = {}
+local lastLand = 0 -- 마지막으로 쏜 화살이 닿는 때
 local turnedOffAutoRotate = false
 
 local function aliveCharacter(): (Model?, BasePart?, Humanoid?)
@@ -154,6 +158,27 @@ local function bowPosition(character: Model, root: BasePart): Vector3
 	return root.Position + Vector3.new(0, EYE_HEIGHT, 0)
 end
 
+-- 겨눈 곳이 어느 성의 목표인지(서버와 같은 계산). 빗나갔으면 서 있는 성(쏜 자리의 성벽이 부서진다).
+-- 피해를 줄 수 없는 성이면 nil. 그림에만 쓴다.
+local function targetStage(root: BasePart, aim: Vector3, gates: { boolean }, tier: number): number?
+	local from = root.Position
+	local stage = Layout.pickStage(
+		from.X,
+		from.Y + EYE_HEIGHT,
+		from.Z,
+		aim.X,
+		aim.Y,
+		aim.Z,
+		gates,
+		Config.Combat.range,
+		Config.Combat.hitPadding
+	) or Layout.zoneOf(from.X, from.Z)
+	if stage and Formulas.canDamageStage(tier, stage) then
+		return stage
+	end
+	return nil
+end
+
 local function restoreAutoRotate()
 	if not turnedOffAutoRotate then
 		return
@@ -212,15 +237,37 @@ local function step()
 
 	local origin = bowPosition(character, root)
 	local land = landPoint(character, origin, aim)
-	shotPoints[shotId] = land
-	shotPoints[shotId - REMEMBER_SHOTS] = nil
-	ArrowFx.shoot(origin, land, state.profile.equipped, state.profile.skin)
+	local _, stormLeft = ClientState.storm()
+	local storm = stormLeft > 0
+	local tier = state.profile.equipped
+	local seconds = ArrowFx.volley(
+		origin,
+		land,
+		tier,
+		state.profile.skin,
+		Formulas.forks(tier, storm),
+		storm,
+		targetStage(root, aim, state.profile.gates, tier),
+		lastLand - now -- 먼저 쏜 화살을 앞지르지 않는다
+	)
+	lastLand = now + seconds
+	shots[shotId] = { point = land, at = lastLand }
+	shots[shotId - REMEMBER_SHOTS] = nil
 	Sfx.play("shoot")
 end
 
--- 그 화살이 닿은 자리(피해 숫자를 띄울 곳). 기억이 없으면 nil.
-function FireControl.shotPoint(id: number): Vector3?
-	return shotPoints[id]
+-- 그 화살이 닿는 자리와 때(피해 숫자를 띄우고 조각을 떼어 낼 곳). 기억이 없으면 nil.
+function FireControl.shot(id: number): Shot?
+	return shots[id]
+end
+
+-- 지금 화살이 나가는 자리. 캐릭터가 없으면 nil.
+function FireControl.muzzle(): Vector3?
+	local character, root = aliveCharacter()
+	if not character or not root then
+		return nil
+	end
+	return bowPosition(character, root)
 end
 
 function FireControl.isFiring(): boolean

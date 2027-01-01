@@ -21,6 +21,23 @@ Theme.Arrows = {
 	{ shaft = rgb(245, 200, 50), head = rgb(255, 232, 120), feather = rgb(200, 60, 50), material = Enum.Material.Foil, glow = true },
 	{ shaft = rgb(110, 215, 250), head = rgb(205, 245, 255), feather = rgb(255, 255, 255), material = Enum.Material.Glass, glow = true },
 	{ shaft = rgb(124, 88, 56), head = rgb(96, 96, 106), feather = rgb(70, 140, 70), material = Enum.Material.Wood, glow = false },
+	{ shaft = rgb(196, 52, 44), head = rgb(54, 58, 66), feather = rgb(240, 200, 90), material = Enum.Material.Metal, glow = false },
+	{
+		shaft = rgb(64, 120, 186),
+		head = rgb(226, 236, 244),
+		feather = rgb(96, 190, 220),
+		material = Enum.Material.SmoothPlastic,
+		glow = false,
+	},
+	{ shaft = rgb(206, 198, 184), head = rgb(206, 72, 62), feather = rgb(250, 214, 96), material = Enum.Material.Brick, glow = false },
+	{ shaft = rgb(255, 120, 36), head = rgb(58, 48, 50), feather = rgb(255, 196, 70), material = Enum.Material.Basalt, glow = true },
+	{
+		shaft = rgb(255, 240, 180),
+		head = rgb(214, 200, 150),
+		feather = rgb(170, 200, 255),
+		material = Enum.Material.SmoothPlastic,
+		glow = true,
+	},
 } :: { ArrowLook }
 
 -- 재료 조각의 색(화면의 재료 표시와 떨어지는 조각에 쓴다).
@@ -30,6 +47,11 @@ Theme.Mats = {
 	rgb(250, 208, 60),
 	rgb(120, 222, 255),
 	rgb(96, 160, 84),
+	rgb(206, 84, 64),
+	rgb(236, 240, 250),
+	rgb(214, 204, 184),
+	rgb(255, 128, 48),
+	rgb(255, 238, 170),
 } :: { Color3 }
 
 Theme.Gold = rgb(255, 205, 60)
@@ -138,7 +160,119 @@ Theme.Stages = {
 		eye = rgb(255, 50, 50),
 		bodyTransparency = 0,
 	},
+	{
+		wall = rgb(160, 78, 60),
+		wallMaterial = Enum.Material.Brick,
+		dark = rgb(30, 28, 30),
+		trim = rgb(232, 214, 178),
+		roof = rgb(52, 70, 66),
+		flag = rgb(240, 190, 60),
+		plaza = rgb(140, 134, 130),
+		door = rgb(58, 92, 84),
+		doorMaterial = Enum.Material.DiamondPlate,
+		band = rgb(214, 164, 66),
+		body = rgb(50, 62, 70),
+		bodyMaterial = Enum.Material.Metal,
+		accent = rgb(190, 44, 42),
+		eye = rgb(255, 226, 120),
+		bodyTransparency = 0,
+	},
+	{
+		wall = rgb(44, 142, 150),
+		wallMaterial = Enum.Material.Cobblestone,
+		dark = rgb(8, 34, 52),
+		trim = rgb(244, 214, 196),
+		roof = rgb(255, 122, 112),
+		flag = rgb(255, 168, 120),
+		plaza = rgb(228, 208, 160),
+		door = rgb(30, 104, 128),
+		doorMaterial = Enum.Material.SmoothPlastic,
+		band = rgb(238, 200, 130),
+		body = rgb(112, 62, 150),
+		bodyMaterial = Enum.Material.SmoothPlastic,
+		accent = rgb(255, 138, 120),
+		eye = rgb(140, 255, 232),
+		bodyTransparency = 0,
+	},
+	{
+		wall = rgb(240, 244, 252),
+		wallMaterial = Enum.Material.Marble,
+		dark = rgb(92, 118, 166),
+		trim = rgb(250, 210, 96),
+		roof = rgb(104, 176, 244),
+		flag = rgb(255, 214, 70),
+		plaza = rgb(220, 232, 248),
+		door = rgb(250, 216, 120),
+		doorMaterial = Enum.Material.Foil,
+		band = rgb(120, 160, 220),
+		body = rgb(92, 104, 150),
+		bodyMaterial = Enum.Material.SmoothPlastic,
+		accent = rgb(255, 212, 60),
+		eye = rgb(255, 250, 150),
+		bodyTransparency = 0,
+	},
+	{
+		wall = rgb(58, 46, 48),
+		wallMaterial = Enum.Material.Basalt,
+		dark = rgb(24, 10, 8),
+		trim = rgb(92, 62, 54),
+		roof = rgb(40, 30, 34),
+		flag = rgb(255, 110, 30),
+		plaza = rgb(66, 54, 54),
+		door = rgb(84, 48, 40),
+		doorMaterial = Enum.Material.CrackedLava,
+		band = rgb(30, 24, 26),
+		body = rgb(64, 50, 52),
+		bodyMaterial = Enum.Material.Basalt,
+		accent = rgb(255, 104, 24),
+		eye = rgb(255, 214, 80),
+		bodyTransparency = 0,
+	},
+	{
+		wall = rgb(52, 54, 110),
+		wallMaterial = Enum.Material.Slate,
+		dark = rgb(12, 12, 34),
+		trim = rgb(196, 190, 236),
+		roof = rgb(88, 72, 168),
+		flag = rgb(255, 236, 160),
+		plaza = rgb(66, 68, 120),
+		door = rgb(36, 38, 92),
+		doorMaterial = Enum.Material.Marble,
+		band = rgb(226, 206, 130),
+		body = rgb(40, 42, 100),
+		bodyMaterial = Enum.Material.SmoothPlastic,
+		accent = rgb(240, 216, 140),
+		eye = rgb(255, 250, 214),
+		bodyTransparency = 0,
+	},
 } :: { StageLook }
+
+-- 성 앞에 서면 내 화면의 하늘만 이렇게 바뀐다(서버와 남의 화면은 그대로). 없으면 맑은 낮.
+export type SkyLook = {
+	clock: number?, -- 시각. 없으면 서버가 정한 낮 그대로
+	ambient: Color3,
+	outdoor: Color3,
+	brightness: number,
+	haze: Color3,
+	density: number,
+}
+
+Theme.Day =
+	{ ambient = rgb(92, 96, 110), outdoor = rgb(150, 156, 170), brightness = 2.4, haze = rgb(206, 220, 236), density = 0.26 } :: SkyLook
+Theme.Sky = {
+	[6] = { ambient = rgb(112, 98, 88), outdoor = rgb(176, 156, 136), brightness = 2.2, haze = rgb(236, 206, 168), density = 0.32 },
+	[7] = { ambient = rgb(70, 116, 130), outdoor = rgb(110, 176, 190), brightness = 2.0, haze = rgb(96, 190, 206), density = 0.4 },
+	[8] = { ambient = rgb(120, 130, 154), outdoor = rgb(186, 200, 226), brightness = 2.7, haze = rgb(236, 244, 255), density = 0.3 },
+	[9] = { ambient = rgb(116, 74, 62), outdoor = rgb(160, 96, 76), brightness = 1.7, haze = rgb(214, 104, 62), density = 0.4 },
+	[10] = {
+		clock = 0.5,
+		ambient = rgb(104, 106, 168),
+		outdoor = rgb(120, 126, 196),
+		brightness = 1.6,
+		haze = rgb(70, 68, 140),
+		density = 0.24,
+	},
+} :: { [number]: SkyLook }
 
 export type SkinLook = {
 	trail: ColorSequence,
@@ -156,6 +290,11 @@ Theme.Skins = {
 		trail = ColorSequence.new(rgb(255, 235, 120), rgb(255, 90, 30)),
 		burst = rgb(255, 150, 50),
 		width = 0.5,
+	},
+	meteor = {
+		trail = ColorSequence.new(rgb(255, 250, 214), rgb(120, 130, 255)),
+		burst = rgb(214, 220, 255),
+		width = 0.7,
 	},
 	sky = {
 		trail = ColorSequence.new(rgb(230, 250, 255), rgb(70, 170, 255)),

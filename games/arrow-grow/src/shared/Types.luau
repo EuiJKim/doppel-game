@@ -8,6 +8,8 @@ export type ArrowDef = {
 	matName: string, -- 이 화살을 강화할 때 쓰는 재료 이름
 	length: number, -- 화살 길이(스터드)
 	thickness: number, -- 화살 굵기(스터드)
+	forks: number, -- 한 번에 나가는 화살 수. 한 발마다 제 피해를 다 준다
+	body: number, -- 큰 몸통의 지름(스터드). 0이면 큰 몸통이 없다
 }
 
 export type StageDef = {
@@ -18,8 +20,10 @@ export type StageDef = {
 	gold: number, -- 보스 한 마리가 주는 골드
 	matMin: number, -- 보스 한 마리가 주는 재료 최소 개수
 	matMax: number, -- 보스 한 마리가 주는 재료 최대 개수
-	dropChance: number, -- 다음 화살(마지막 성은 스킨)이 나올 확률, 0~1
+	dropChance: number, -- 다음 화살이 나올 확률, 0~1(마지막 성은 안내용, 실제 값은 BossSkins)
 	pity: number, -- 이만큼 잡아도 안 나오면 그다음에는 반드시 나온다. 0이면 끈다
+	gateCells: number, -- 성문이 나뉘는 조각 수
+	armorCells: number, -- 보스 갑옷 조각 수
 	-- 아래는 성과 보스의 크기(스터드)
 	gateW: number,
 	gateH: number,
@@ -34,12 +38,12 @@ export type SkinDef = {
 	id: string,
 	name: string,
 	desc: string,
-	source: string, -- "free" 기본 지급, "boss" 마지막 보스가 떨어뜨림, "pass" 게임패스로 판매
+	source: string, -- "free" 기본 지급, "boss" 보스가 떨어뜨림(Config.BossSkins), "pass" 게임패스로 판매
 	passId: number, -- source가 "pass"일 때 쓰는 게임패스 번호. 0이면 아직 판매하지 않는다
 	price: number, -- 가게에 보여 줄 로벅스 값(실제 값은 로블록스에 등록한 값이 기준)
 }
 
--- 저장되는 진행 자료. 배열은 모두 화살/성 번호(1~5) 순서다.
+-- 저장되는 진행 자료. 배열은 모두 화살/성 번호(1~10) 순서다.
 export type Profile = {
 	v: number,
 	gold: number,
@@ -49,22 +53,44 @@ export type Profile = {
 	equipped: number,
 	speedLv: number,
 	critLv: number,
+	stormLv: number, -- 폭풍 길이 강화
 	gates: { boolean },
 	kills: { number },
 	pity: { number },
 	skins: { string },
 	skin: string,
 	seconds: number,
+	calm: boolean, -- 번쩍임과 화면 흔들림을 껐는가
+	goldenSeen: boolean, -- 황금 보스를 한 번이라도 만났는가(첫 번째는 일찍 나온다)
 }
 
 -- 저장하지 않는, 접속해 있는 동안만 쓰는 자료.
 export type Session = {
 	gateHp: { number },
 	bossHp: { number },
+	charge: number, -- 폭풍 게이지 0~1
+	stormEnd: number, -- 폭풍이 끝나는 서버 시각. 0이면 폭풍이 아니다. 시각이 지났는데 0이 아니면 큰 한 방이 남아 있다
+	goldenEnd: { number }, -- 성마다: 황금 보스가 달아나는 서버 시각. 0이면 보통 보스
+	goldenStreak: number, -- 황금 보스 없이 연달아 잡은 보스 수
+	finale: Finale?, -- 날아가고 있는 큰 한 방
 }
 
--- 화살 한 발의 결과. kind: 0 빗나감, 1 성문, 2 보스, 3 튕김(화살 등급 부족)
+-- 떨어지고 있는 큰 한 방. 서버가 이 시각이 되면 그 성의 목표에 피해를 준다.
+export type Finale = { at: number, stage: number, damage: number, shotId: number }
+
+-- 한 번 쏜 것(갈래 모두)의 결과. 서버가 Hit으로 그대로 보낸다. kind: 0 빗나감, 1 성문, 2 보스, 3 튕김(화살 등급 부족)
 export type ShotResult = {
+	shotId: number,
+	forks: number, -- 이번에 나간 화살 수(폭풍이면 2배)
+	cells: number, -- 이번에 떨어진 성문 조각/갑옷 조각 수
+	gold: number, -- 이번에 조각이 준 골드
+	totalGold: number, -- 지금 가진 골드
+	charge: number, -- 폭풍 게이지 0~1
+	stormEnd: number, -- 폭풍이 끝나는 서버 시각(GetServerTimeNow). 폭풍이 아니면 0
+	incoming: boolean, -- 이 화살과 함께 큰 한 방이 떨어지기 시작했으면 true(닿는 것은 따로 온다)
+	finale: boolean, -- 큰 한 방이 닿은 결과면 true. shotId 는 함께 나간 화살의 번호
+	golden: boolean, -- 지금 서 있는(쓰러졌다면 새로 나온) 보스가 황금 보스면 true
+	goldenEnd: number, -- 황금 보스가 달아나는 서버 시각. 아니면 0
 	kind: number,
 	stage: number,
 	damage: number,
@@ -77,7 +103,7 @@ export type ShotResult = {
 -- 보스를 잡았을 때 받은 것.
 export type Loot = {
 	stage: number,
-	gold: number,
+	gold: number, -- 쓰러질 때 준 골드(갑옷 조각이 준 것은 Hit 에 실린다)
 	mats: number,
 	matTier: number,
 	arrow: number, -- 새로 얻은 화살 번호. 없으면 0
@@ -85,6 +111,7 @@ export type Loot = {
 	pity: number, -- 지금까지 연속으로 못 얻은 횟수
 	pityMax: number,
 	kills: number,
+	golden: boolean, -- 황금 보스였으면 true
 	guaranteed: boolean, -- 확률이 아니라 천장으로 얻었으면 true
 }
 

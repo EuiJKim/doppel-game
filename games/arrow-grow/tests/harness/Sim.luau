@@ -232,6 +232,20 @@ function Sim:addClient(options)
 	local arrowWorld = server.dm:GetService("Workspace"):FindFirstChild("ArrowWorld")
 	if arrowWorld then
 		arrowWorld:Clone().Parent = world.dm:GetService("Workspace")
+		-- 조명과 하늘도 서버 것이 전해진다
+		local from, to = server.dm:GetService("Lighting"), world.dm:GetService("Lighting")
+		to.ClockTime = from.ClockTime
+		for _, key in { "Ambient", "OutdoorAmbient", "Brightness" } do
+			local ok, value = pcall(function()
+				return from[key]
+			end)
+			if ok and value ~= nil then
+				to[key] = value
+			end
+		end
+		for _, child in from:GetChildren() do
+			child:Clone().Parent = to
+		end
 	end
 
 	-- 접속
@@ -264,7 +278,12 @@ function Sim:replicate()
 			local root = owner.character:FindFirstChild("HumanoidRootPart")
 			local serverRoot = owner.serverCharacter:FindFirstChild("HumanoidRootPart")
 			if root and serverRoot then
-				serverRoot.CFrame = root.CFrame
+				if owner.pushedCFrame and serverRoot.CFrame ~= owner.pushedCFrame then
+					root.CFrame = serverRoot.CFrame -- 서버가 캐릭터를 옮겼다(성 앞에 세워 주기). 그 자리를 따른다
+				else
+					serverRoot.CFrame = root.CFrame
+				end
+				owner.pushedCFrame = serverRoot.CFrame
 			end
 			-- 서버가 캐릭터에 쥐여 준 도구(활)가 클라이언트에도 보인다.
 			local tool = owner.serverCharacter:FindFirstChildOfClass("Tool")
@@ -416,6 +435,7 @@ function Client:spawnCharacter(position)
 
 	-- 실제 로블록스의 순서를 따른다: Character 지정 -> CharacterAdded -> (그 뒤에) Workspace 에 놓임.
 	-- 그래서 서버의 CharacterAdded 처리기가 돌 때 캐릭터는 아직 세계 밖에 있다.
+	self.pushedCFrame = nil
 	self.serverCharacter = buildCharacter(self.name, position)
 	self.serverPlayer.Character = self.serverCharacter
 	engine:fire(self.serverPlayer, "CharacterAdded", engine:wrap(self.serverCharacter))
@@ -465,6 +485,7 @@ end
 
 -- 캐릭터를 옮긴다(걸어가는 과정은 흉내 내지 않는다).
 function Client:moveTo(x, z)
+	self.sim:replicate() -- 서버가 막 옮긴 것이 있으면 먼저 받아 둔다
 	local root = self:root()
 	local cf = root.CFrame
 	root.CFrame = CFrame.new(x, 3, z) * (cf - cf.Position)

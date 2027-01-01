@@ -3,6 +3,7 @@
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -25,8 +26,12 @@ local Panels = {}
 Panels.changed = Signal.new() :: Signal.Signal<boolean>
 
 local ROW_HEIGHT = 58
+local ROW_STEP = ROW_HEIGHT + 4
+local VISIBLE_ROWS = 7 -- 강화 창에 한꺼번에 보이는 줄 수. 나머지는 굴려서 본다
+local GOLD_REFRESH = 0.25 -- 쏘는 동안 골드가 바뀔 때 창을 다시 그리는 간격(초)
 
 type Row = {
+	frame: Frame,
 	name: TextLabel,
 	info: TextLabel,
 	cost: TextLabel,
@@ -36,10 +41,12 @@ type Row = {
 
 local upgradePanel: Frame
 local upgradeGold: TextLabel
+local upgradeList: ScrollingFrame
 local skinPanel: Frame
 local arrowRows: { Row } = {}
 local speedRow: Row
 local critRow: Row
+local stormRow: Row
 local skinButtons: { [string]: TextButton } = {}
 local skinPrices: { [string]: number } = {} -- 로블록스에서 읽어 온 실제 판매 가격
 local closeButtons: { [Frame]: TextButton } = {}
@@ -102,9 +109,9 @@ end
 local function makeRow(parent: Instance, name: string, order: number, barColor: Color3, primaryText: string, withSecondary: boolean): Row
 	local frame = Ui.frame({
 		Name = name,
-		Position = UDim2.fromOffset(14, 50 + (order - 1) * (ROW_HEIGHT + 4)),
-		Size = UDim2.new(1, -28, 0, ROW_HEIGHT),
+		Size = UDim2.new(1, -14, 0, ROW_HEIGHT), -- 오른쪽은 굴림 막대 자리
 		BackgroundColor3 = Theme.Ui.panelLight,
+		LayoutOrder = order,
 		Parent = parent,
 	})
 	Ui.corner(frame, 8)
@@ -169,11 +176,52 @@ local function makeRow(parent: Instance, name: string, order: number, barColor: 
 		secondary = button
 	end
 
-	return { name = title, info = info, cost = cost, primary = primary, secondary = secondary }
+	return { frame = frame, name = title, info = info, cost = cost, primary = primary, secondary = secondary }
+end
+
+-- 화면 배율(UIScale)이 굴림 길이에 함께 걸리는지 엔진에서 확인하지 못했다.
+-- 그래서 실제로 그려진 길이를 재서, 모자라면 마지막 줄까지 굴러가게 늘린다.
+local function fitCanvas()
+	local rows = Config.TIERS + 3
+	local wanted = upgradeList.AbsoluteSize.Y * rows / VISIBLE_ROWS
+	local drawn = upgradeList.AbsoluteCanvasSize.Y
+	if wanted > 0 and drawn > 0 and drawn < wanted - 1 then
+		upgradeList.CanvasSize = UDim2.fromOffset(0, math.ceil(upgradeList.CanvasSize.Y.Offset * wanted / drawn))
+	end
+end
+
+-- 지금 쓰는 것을 위로 올린다: 든 화살, 골드로 올리는 셋, 그 아래에 나머지 화살.
+-- 누르려던 줄이 손 밑에서 움직이지 않도록 창을 열 때만 다시 정한다.
+local function orderRows()
+	local state = ClientState.get()
+	local equipped = if state then state.profile.equipped else 1
+	for tier = 1, Config.TIERS do
+		arrowRows[tier].frame.LayoutOrder = if tier == equipped then 1 else 10 + tier
+	end
+	speedRow.frame.LayoutOrder = 2
+	critRow.frame.LayoutOrder = 3
+	stormRow.frame.LayoutOrder = 4
+	upgradeList.CanvasPosition = Vector2.new(0, 0)
+	fitCanvas()
 end
 
 local function buildUpgradePanel(parent: Instance)
-	upgradePanel = makeWindow(parent, "UpgradePanel", "강화", 640, 50 + 7 * (ROW_HEIGHT + 4) + 12)
+	upgradePanel = makeWindow(parent, "UpgradePanel", "강화", 640, 50 + VISIBLE_ROWS * ROW_STEP + 12)
+	upgradeList = Ui.apply(Instance.new("ScrollingFrame"), {
+		Name = "List",
+		Position = UDim2.fromOffset(14, 50),
+		Size = UDim2.new(1, -28, 0, VISIBLE_ROWS * ROW_STEP),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.fromOffset(0, (Config.TIERS + 3) * ROW_STEP),
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 8,
+		ScrollBarImageColor3 = Theme.Ui.textDim,
+		Active = true,
+		Parent = upgradePanel,
+	})
+	Ui.list(upgradeList, Enum.FillDirection.Vertical, ROW_STEP - ROW_HEIGHT)
+	upgradeList:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCanvas)
 	-- 창이 열려 있는 동안에는 화면의 "가진 것" 표시가 가려지므로, 가진 골드를 창 머리에 보여 준다.
 	-- (재료는 줄마다 "가진 수/드는 수"로 나온다.)
 	upgradeGold = Ui.label({
@@ -190,7 +238,7 @@ local function buildUpgradePanel(parent: Instance)
 	})
 
 	for tier = 1, Config.TIERS do
-		local row = makeRow(upgradePanel, "Arrow" .. tier, tier, Theme.Arrows[tier].shaft, "강화", true)
+		local row = makeRow(upgradeList, "Arrow" .. tier, 10 + tier, Theme.Arrows[tier].shaft, "강화", true)
 		arrowRows[tier] = row
 		row.primary.Activated:Connect(function()
 			if row.primary.Active then
@@ -209,7 +257,7 @@ local function buildUpgradePanel(parent: Instance)
 		end
 	end
 
-	speedRow = makeRow(upgradePanel, "Speed", Config.TIERS + 1, Theme.Ui.good, "올리기", false)
+	speedRow = makeRow(upgradeList, "Speed", 2, Theme.Ui.good, "올리기", false)
 	speedRow.primary.Activated:Connect(function()
 		if speedRow.primary.Active then
 			Sfx.play("click")
@@ -217,11 +265,19 @@ local function buildUpgradePanel(parent: Instance)
 		end
 	end)
 
-	critRow = makeRow(upgradePanel, "Crit", Config.TIERS + 2, Theme.Ui.crit, "올리기", false)
+	critRow = makeRow(upgradeList, "Crit", 3, Theme.Ui.crit, "올리기", false)
 	critRow.primary.Activated:Connect(function()
 		if critRow.primary.Active then
 			Sfx.play("click")
 			Net.Action:FireServer("Crit")
+		end
+	end)
+
+	stormRow = makeRow(upgradeList, "Storm", 4, Theme.Ui.accent, "올리기", false)
+	stormRow.primary.Activated:Connect(function()
+		if stormRow.primary.Active then
+			Sfx.play("click")
+			Net.Action:FireServer("Storm")
 		end
 	end)
 end
@@ -319,11 +375,12 @@ local function refreshUpgrade(profile: Types.Profile)
 			row.name.TextColor3 = Theme.Ui.text
 			if cost then
 				row.info.Text = string.format(
-					"피해 %s → %s",
+					"피해 %s → %s (×%d갈래)",
 					Formulas.formatNumber(damage),
-					Formulas.formatNumber(Formulas.arrowDamage(tier, level + 1))
+					Formulas.formatNumber(Formulas.arrowDamage(tier, level + 1)),
+					Formulas.forks(tier)
 				)
-				row.cost.Text = string.format("%s %d/%d", def.matName, profile.mats[tier], cost)
+				row.cost.Text = string.format("%s %s/%d", def.matName, Formulas.formatNumber(profile.mats[tier]), cost)
 				row.cost.TextColor3 = if profile.mats[tier] >= cost then Theme.Ui.good else Theme.Ui.textDim
 				row.primary.Text = "강화"
 				Ui.setEnabled(row.primary, profile.mats[tier] >= cost)
@@ -397,6 +454,29 @@ local function refreshUpgrade(profile: Types.Profile)
 	end
 end
 
+-- 폭풍 길이 줄.
+local function refreshStormRow(profile: Types.Profile)
+	local cost = Formulas.stormCost(profile.stormLv)
+	local seconds = Formulas.stormSeconds(profile.stormLv)
+	stormRow.name.Text = string.format("폭풍 길이 Lv %d/%d", profile.stormLv, Config.Storm.maxLevel)
+	stormRow.cost.Text = ""
+	stormRow.primary.Visible = true
+	if not Rules.stormUnlocked(profile) then
+		stormRow.info.Text = string.format("%d번 성문을 부수면 열립니다 (지금 %.1f초)", Config.Storm.unlockStage, seconds)
+		stormRow.primary.Visible = false
+	elseif cost then
+		stormRow.info.Text = string.format("%.1f초 → %.1f초", seconds, Formulas.stormSeconds(profile.stormLv + 1))
+		stormRow.cost.Text = "골드 " .. Formulas.formatNumber(cost)
+		stormRow.cost.TextColor3 = if profile.gold >= cost then Theme.Ui.good else Theme.Ui.textDim
+		stormRow.primary.Text = "올리기"
+		Ui.setEnabled(stormRow.primary, profile.gold >= cost)
+	else
+		stormRow.info.Text = string.format("%.1f초 (최고)", seconds)
+		stormRow.primary.Text = "최고"
+		Ui.setEnabled(stormRow.primary, false)
+	end
+end
+
 local function refreshSkins(state: Types.PublicState)
 	for _, def in Config.Skins do
 		local button = skinButtons[def.id]
@@ -423,6 +503,7 @@ end
 
 local function refresh(state: Types.PublicState)
 	refreshUpgrade(state.profile)
+	refreshStormRow(state.profile)
 	refreshSkins(state)
 end
 
@@ -448,6 +529,9 @@ end
 
 function Panels.toggleUpgrade()
 	setOpen(skinPanel, false)
+	if not upgradePanel.Visible then
+		orderRows()
+	end
 	setOpen(upgradePanel, not upgradePanel.Visible)
 	Panels.changed:Fire(Panels.isOpen())
 end
@@ -468,6 +552,22 @@ function Panels.start(parent: Instance)
 		refresh(state)
 	end
 	fetchPrices()
+
+	-- 쏘는 동안 조각이 주는 골드는 전체 상태 없이 들어오므로, 창이 열려 있으면 가끔 다시 그린다.
+	local elapsed = 0
+	local shownGold = -1
+	RunService.Heartbeat:Connect(function(dt: number)
+		elapsed += dt
+		if elapsed < GOLD_REFRESH or not upgradePanel.Visible then
+			return
+		end
+		elapsed = 0
+		local now = ClientState.get()
+		if now and now.profile.gold ~= shownGold then
+			shownGold = now.profile.gold
+			refresh(now)
+		end
+	end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if processed then

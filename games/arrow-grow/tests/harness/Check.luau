@@ -14,8 +14,9 @@ function Check.group(name)
 	currentGroup = name
 end
 
-function Check.test(name, fn)
-	table.insert(tests, { name = name, group = currentGroup, fn = fn })
+-- seconds 는 혼자 돌 때 걸리는 어림 시간. 나란히 돌릴 때 긴 것부터 시작하려고 적는다(없으면 짧은 것).
+function Check.test(name, fn, seconds)
+	table.insert(tests, { name = name, group = currentGroup, fn = fn, seconds = seconds or 1 })
 end
 
 local function show(value, depth)
@@ -135,12 +136,38 @@ local function newContext()
 	return t
 end
 
+-- 시험 번호를 긴 것부터 한 줄에 하나씩 찍는다(tools/test.sh 가 나눠 돌린다).
+function Check.list(filter)
+	local order = {}
+	for index, case in tests do
+		if not filter or string.find(case.group .. " / " .. case.name, filter, 1, true) then
+			table.insert(order, index)
+		end
+	end
+	table.sort(order, function(a, b)
+		if tests[a].seconds ~= tests[b].seconds then
+			return tests[a].seconds > tests[b].seconds
+		end
+		return a < b
+	end)
+	for _, index in order do
+		print(index)
+	end
+end
+
 function Check.run()
 	local filter = process.args[1]
+	if process.env.ARROW_LIST == "1" then
+		return Check.list(filter)
+	end
+	local only = tonumber(process.env.ARROW_ONLY or "")
 	local passed, failed, checks = 0, 0, 0
 	local started = os.clock()
 	local lastGroup = nil
-	for _, case in tests do
+	for index, case in tests do
+		if only and index ~= only then
+			continue
+		end
 		local fullName = case.group .. " / " .. case.name
 		if filter and not string.find(fullName, filter, 1, true) then
 			continue

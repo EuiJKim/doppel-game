@@ -17,6 +17,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local StageView = require(script.Parent:WaitForChild("StageView"))
 
 local LootFx = {}
 
@@ -62,7 +63,7 @@ function LootFx.play(loot: Types.Loot)
 	local x, y, z = Layout.bossFeet(loot.stage)
 	local from = Vector3.new(x, y + stage.bossH * 0.5, z)
 
-	for _ = 1, 4 do
+	for _ = 1, if loot.golden then 16 else 4 do
 		flyPiece(from, Theme.Gold, 0.9)
 	end
 	for _ = 1, math.min(loot.mats, 6) do
@@ -72,6 +73,7 @@ function LootFx.play(loot: Types.Loot)
 	Hud.gain(loot.gold, Config.Arrows[loot.matTier].matName, loot.mats)
 
 	if loot.arrow > 0 then
+		StageView.collapse(loot.stage) -- 새 화살을 얻은 순간 그 성이 통째로 무너진다
 		local arrow = Config.Arrows[loot.arrow]
 		flyPiece(from, Theme.Arrows[loot.arrow].shaft, 2.4)
 		Hud.banner(
@@ -85,6 +87,13 @@ function LootFx.play(loot: Types.Loot)
 		local def = Profile.skinDef(loot.skin)
 		local name = if def then def.name else "새"
 		Hud.banner(name .. " 스킨 획득!", "스킨 버튼" .. Hud.keyHint("K") .. "에서 바꿀 수 있습니다", Theme.Ui.accent)
+		Sfx.fanfare()
+	elseif loot.golden then
+		Hud.banner(
+			"황금 보스 격파!",
+			string.format("골드 %d배 · 재료 +%d", Config.Golden.goldScale, Config.Golden.matBonus),
+			Theme.Gold
+		)
 		Sfx.fanfare()
 	else
 		Sfx.play("loot")

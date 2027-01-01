@@ -32,12 +32,15 @@ function Profile.new(): Profile
 		equipped = 1,
 		speedLv = 0,
 		critLv = 0,
+		stormLv = 0,
 		gates = boolArray(false),
 		kills = numberArray(0),
 		pity = numberArray(0),
 		skins = { "default" },
 		skin = "default",
 		seconds = 0,
+		calm = false,
+		goldenSeen = false,
 	}
 end
 
@@ -92,6 +95,12 @@ function Profile.hasEarnedSkin(profile: Profile, id: string): boolean
 	return table.find(profile.skins, id) ~= nil
 end
 
+-- 저장한 판이 지금 서버의 판보다 높은가. 높으면 모르는 내용이 들어 있을 수 있으므로 덮어쓰면 안 된다.
+function Profile.isNewer(raw: any): boolean
+	return type(raw) == "table" and type(raw.v) == "number" and raw.v > Config.SAVE_VERSION
+end
+
+-- 1판(v = 1) 저장도 그대로 읽힌다: 화살과 성이 늘어난 칸은 비어 있고, 없던 강화는 0이다.
 -- 저장소에서 읽은 값을 받아 올바른 자료로 돌려준다. nil이거나 모양이 이상하면 새 자료를 준다.
 function Profile.sanitize(raw: any): Profile
 	local profile = Profile.new()
@@ -106,10 +115,13 @@ function Profile.sanitize(raw: any): Profile
 	profile.enh = cleanIntArray(raw.enh, 0, Config.Enhance.maxLevel)
 	profile.speedLv = cleanInt(raw.speedLv, 0, Config.Speed.maxLevel, 0)
 	profile.critLv = cleanInt(raw.critLv, 0, Config.Crit.maxLevel, 0)
+	profile.stormLv = cleanInt(raw.stormLv, 0, Config.Storm.maxLevel, 0)
 	profile.gates = cleanBoolArray(raw.gates)
 	profile.kills = cleanIntArray(raw.kills, 0, MAX_NUMBER)
 	profile.pity = cleanIntArray(raw.pity, 0, MAX_NUMBER)
 	profile.seconds = cleanInt(raw.seconds, 0, MAX_NUMBER, 0)
+	profile.calm = raw.calm == true
+	profile.goldenSeen = raw.goldenSeen == true
 
 	local equipped = cleanInt(raw.equipped, 1, Config.TIERS, 1)
 	if not profile.owned[equipped] then
@@ -150,12 +162,15 @@ function Profile.copy(profile: Profile): Profile
 		equipped = profile.equipped,
 		speedLv = profile.speedLv,
 		critLv = profile.critLv,
+		stormLv = profile.stormLv,
 		gates = table.clone(profile.gates),
 		kills = table.clone(profile.kills),
 		pity = table.clone(profile.pity),
 		skins = table.clone(profile.skins),
 		skin = profile.skin,
 		seconds = profile.seconds,
+		calm = profile.calm,
+		goldenSeen = profile.goldenSeen,
 	}
 end
 

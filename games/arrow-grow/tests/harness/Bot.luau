@@ -88,8 +88,8 @@ function Bot.buyUpgrades(sim, client)
 	for _ = 1, 60 do
 		local clicked = false
 		local tier = client:state().profile.equipped
-		for _, path in { "Arrow" .. tier .. ".Primary", "Speed.Primary", "Crit.Primary" } do
-			if client:click(HUD .. "UpgradePanel." .. path) then
+		for _, path in { "Arrow" .. tier .. ".Primary", "Speed.Primary", "Crit.Primary", "Storm.Primary" } do
+			if client:click(HUD .. "UpgradePanel.List." .. path) then
 				clicked = true
 				bought += 1
 				sim:run(0.25)

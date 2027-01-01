@@ -119,9 +119,14 @@ test("사면 바로 쓰게 되고, 취소하면 아무 일도 없다", function(
 	client:mouseDown()
 	sim:run(0.6)
 	local fx = client.world.dm:GetService("Workspace"):FindFirstChild("ArrowFx")
-	local arrow = fx and fx:FindFirstChild("Arrow")
-	t.ok(arrow, "날아가는 화살")
-	local trail = arrow and arrow:FindFirstChildWhichIsA("Trail", true)
+	local stats = client:require("ReplicatedStorage.Client.ArrowFx").stats()
+	t.ok(stats.arrows + stats.bodies >= 1, "날아가는 화살")
+	local trail
+	for _, item in fx and fx:GetDescendants() or {} do
+		if item:IsA("Trail") and item.Enabled then
+			trail = item
+		end
+	end
 	local Theme = client:require("ReplicatedStorage.Shared.Theme")
 	t.ok(trail and trail.Color == Theme.skin("sky").trail, "하늘빛 꼬리")
 	t.eq(trail and trail.FaceCamera, true, "꼬리 빛은 늘 카메라를 본다(뒤에서 봐도 보이게)")

@@ -50,6 +50,46 @@ function Layout.stageX(stage: number): number
 	return stageX[stage]
 end
 
+-- 로블록스 기본 카메라: 시야각(세로), 캐릭터에서 떨어진 거리, 카메라가 도는 중심의 높이.
+Layout.CAMERA_FOV = 70
+Layout.CAMERA_ZOOM = 12.5
+Layout.CAMERA_FOCUS = 4.5
+local HALF_VIEW = math.tan(math.rad(Layout.CAMERA_FOV / 2))
+local BOSS_SHARE = 0.38 -- 시작 자리에서 보스가 화면 높이에서 차지하려는 비율
+
+-- n번 성을 마주 보고 서는 자리(땅 위의 x, z). 접속하면 여기에 세운다.
+-- 보스가 화면 높이의 38%쯤 되게 성 크기에 맞춰 선다. 큰 성은 길 위가 한도다.
+function Layout.startPoint(stage: number): (number, number)
+	local _, _, bossZ = Layout.bossFeet(stage)
+	local away = Config.Stages[stage].bossH / (2 * HALF_VIEW * BOSS_SHARE)
+	return stageX[stage], math.min(Layout.ROAD_Z, bossZ + away - Layout.CAMERA_ZOOM)
+end
+
+-- 시작 자리에서 위를 보는 각(라디안). 성벽 윗부분이 화면 위로 잘리지 않을 만큼만 든다.
+function Layout.startPitch(stage: number): number
+	local _, z = Layout.startPoint(stage)
+	local pitch = math.rad(-8)
+	for _ = 1, 6 do
+		local y, distance = Layout.startCamera(z, pitch)
+		local top = math.atan((Config.Stages[stage].wallH + 3 - y) / (distance - Layout.WALL_Z))
+		pitch = math.max(math.rad(-8), top - math.rad(Layout.CAMERA_FOV / 2 - 3))
+	end
+	return pitch
+end
+
+-- 그 자리에 서서 그 각으로 볼 때 카메라의 높이와 z.
+function Layout.startCamera(z: number, pitch: number): (number, number)
+	return Layout.CAMERA_FOCUS - Layout.CAMERA_ZOOM * math.sin(pitch), z + Layout.CAMERA_ZOOM * math.cos(pitch)
+end
+
+-- 시작 자리에서 보이는 높이: z 에 선 것의 높이 y 가 화면 아래(0)에서 위(1) 가운데 어디에 오는가.
+function Layout.startScreen(stage: number, y: number, z: number): number
+	local _, startZ = Layout.startPoint(stage)
+	local pitch = Layout.startPitch(stage)
+	local cameraY, cameraZ = Layout.startCamera(startZ, pitch)
+	return 0.5 + math.tan(math.atan((y - cameraY) / (cameraZ - z)) - pitch) / (2 * HALF_VIEW)
+end
+
 -- 성문(문짝)이 차지하는 상자.
 function Layout.gateBox(stage: number): Box
 	local def = Config.Stages[stage]

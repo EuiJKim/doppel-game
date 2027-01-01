@@ -9,6 +9,8 @@ require("./suites/logic")
 require("./suites/play")
 require("./suites/save")
 require("./suites/shop")
+require("./suites/fx")
+require("./suites/review")
 if process.env.ARROW_LONG == "1" then
 	require("./suites/long")
 end

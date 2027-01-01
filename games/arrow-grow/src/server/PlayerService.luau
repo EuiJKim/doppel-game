@@ -4,10 +4,12 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
+local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
 local Rules = require(Shared:WaitForChild("Rules"))
@@ -32,6 +34,8 @@ export type Entry = {
 	actionTokens: number, -- 강화 같은 요청 허용량
 	actionAt: number,
 	firing: boolean,
+	storming: boolean, -- 다른 사람에게 "폭풍 중"으로 보이고 있는가
+	starts: number, -- 성 앞에 세워 준 횟수(화면이 시점을 맞추는 데 쓴다)
 	lastShotAt: number,
 	lastAimAt: number,
 	clockAt: number, -- 플레이 시간을 마지막으로 더한 때
@@ -47,6 +51,10 @@ local entries: { [Player]: Entry } = {}
 -- 그 저장이 끝난 뒤에 불러와야 옛 자료를 읽지 않는다.
 local leaving: { [number]: number } = {}
 local REJOIN_WAIT = 15 -- 기다리는 한도(초)
+local ENTER_WAIT = 15 -- 캐릭터가 세계에 들어오기를 기다리는 한도(초)
+local START_SIDE = 5 -- 성 앞에 세울 때 가운데에서 비켜서는 거리(스터드)
+local START_SPREAD = 3 -- 거기서 더 흩어지는 폭
+local WALKED_AWAY = 20 -- 시작점에서 이보다 멀면 스스로 걸어간 것으로 본다
 local READY_COOLDOWN = 2 -- "상태를 달라"는 요청을 다시 받아 주기까지의 시간(초)
 
 -- 다른 모듈이 "자료를 불러온 뒤 할 일"을 걸어 둘 수 있다(게임패스 확인 등).
@@ -64,7 +72,14 @@ function PlayerService.all(): { [Player]: Entry }
 	return entries
 end
 
--- 순위표와 다른 사람에게 보이는 값(화살 종류, 스킨, 발사 빠르기)을 맞춘다.
+-- 다른 사람에게 보이는 폭풍 표시와 갈래 수를 맞춘다.
+function PlayerService.refreshStorm(entry: Entry)
+	entry.storming = Rules.inStorm(entry.session, Workspace:GetServerTimeNow())
+	entry.player:SetAttribute("ArrowStorm", entry.storming)
+	entry.player:SetAttribute("ArrowForks", Formulas.forks(entry.profile.equipped, entry.storming))
+end
+
+-- 순위표와 다른 사람에게 보이는 값(화살 종류, 스킨, 발사 빠르기, 갈래 수)을 맞춘다.
 function PlayerService.refresh(entry: Entry)
 	local profile = entry.profile
 	local player = entry.player
@@ -77,6 +92,7 @@ function PlayerService.refresh(entry: Entry)
 	player:SetAttribute("ArrowTier", profile.equipped)
 	player:SetAttribute("ArrowSkin", profile.skin)
 	player:SetAttribute("ArrowRate", Formulas.attackSpeed(profile.speedLv))
+	PlayerService.refreshStorm(entry)
 end
 
 function PlayerService.sync(entry: Entry)
@@ -85,10 +101,7 @@ function PlayerService.sync(entry: Entry)
 	end
 	local state: Types.PublicState = {
 		profile = Profile.copy(entry.profile),
-		session = {
-			gateHp = table.clone(entry.session.gateHp),
-			bossHp = table.clone(entry.session.bossHp),
-		},
+		session = Rules.copySession(entry.session),
 		paidSkins = table.clone(entry.paidSkins),
 		saveOk = entry.saveOk,
 		studio = RunService:IsStudio(),
@@ -153,6 +166,38 @@ local function makeLeaderstats(entry: Entry)
 	folder.Parent = entry.player
 end
 
+-- 가진 가장 좋은 화살로 부술 성 앞에 세운다(시작점에서 먼 성까지 매번 걷지 않게).
+-- late 면 자료를 불러온 뒤다: 그사이 시작점을 떠나 걷고 있던 사람은 끌어오지 않는다.
+local function placeAtFront(entry: Entry, character: Model, late: boolean)
+	local deadline = os.clock() + ENTER_WAIT
+	while not character:IsDescendantOf(Workspace) do
+		if os.clock() > deadline then
+			return
+		end
+		task.wait()
+	end
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not root or not root:IsA("BasePart") or not humanoid or not humanoid:IsA("Humanoid") then
+		return
+	end
+	task.wait() -- 로블록스가 시작점에 놓는 일이 끝난 뒤에 옮긴다
+	if entries[entry.player] ~= entry or entry.player.Character ~= character then
+		return
+	end
+	local away = Vector3.new(root.Position.X - Layout.SPAWN_X, 0, root.Position.Z - Layout.SPAWN_Z)
+	if late and away.Magnitude > WALKED_AWAY then
+		return
+	end
+	local x, z = Layout.startPoint(Profile.bestOwned(entry.profile))
+	local y = math.max(3, humanoid.HipHeight + root.Size.Y / 2) + 0.5
+	-- 정면에서 조금 비켜선다: 내 등이 보스를 가리지 않고, 여러 사람이 한 점에 겹쳐 서지 않는다.
+	x += (START_SIDE + math.random() * START_SPREAD) * (if math.random() < 0.5 then -1 else 1)
+	character:PivotTo(CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x, y, Layout.WALL_Z)))
+	entry.starts += 1
+	entry.player:SetAttribute("ArrowStart", entry.starts)
+end
+
 local function onPlayerAdded(player: Player)
 	if entries[player] then
 		return
@@ -176,6 +221,8 @@ local function onPlayerAdded(player: Player)
 		actionTokens = Config.Combat.actionsPerSecond,
 		actionAt = now,
 		firing = false,
+		storming = false,
+		starts = 0,
 		lastShotAt = 0,
 		lastAimAt = 0,
 		clockAt = now,
@@ -185,6 +232,11 @@ local function onPlayerAdded(player: Player)
 	entries[player] = entry
 	makeLeaderstats(entry)
 	PlayerService.refresh(entry)
+	player.CharacterAdded:Connect(function(character: Model)
+		if entry.loaded then
+			placeAtFront(entry, character, false) -- 다시 태어났을 때
+		end
+	end)
 
 	local waitUntil = os.clock() + REJOIN_WAIT
 	while leaving[player.UserId] and os.clock() < waitUntil do
@@ -200,7 +252,9 @@ local function onPlayerAdded(player: Player)
 	end
 	entry.profile = Profile.sanitize(raw)
 	entry.session = Rules.newSession(entry.profile)
-	entry.saveOk = ok
+	-- 더 새로운 판에서 저장한 자료는 이 서버가 모르는 내용이 있을 수 있다. 읽기만 하고 덮어쓰지 않는다.
+	local newer = ok and Profile.isNewer(raw)
+	entry.saveOk = ok and not newer
 	entry.clockAt = os.clock()
 
 	for _, hook in loadHooks do
@@ -220,7 +274,12 @@ local function onPlayerAdded(player: Player)
 	entry.loaded = true
 	PlayerService.refresh(entry)
 	PlayerService.sync(entry)
-	if not ok then
+	if player.Character then
+		task.spawn(placeAtFront, entry, player.Character, true)
+	end
+	if newer then
+		PlayerService.notice(player, "더 새로운 버전에서 저장한 진행입니다. 다시 접속해 보세요.")
+	elseif not ok then
 		if RunService:IsStudio() then
 			PlayerService.notice(player, "스튜디오에서는 게임을 게시하고 'API 서비스 접근'을 켜야 저장됩니다.")
 		else

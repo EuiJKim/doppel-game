@@ -22,14 +22,14 @@ local function clock(seconds)
 	return string.format("%d분 %02d초", seconds // 60, seconds % 60)
 end
 
-local function report(title, options)
-	local s = Balance.summary(m, runs, options)
+local function report(title, options, fewer)
+	local s = Balance.summary(m, fewer or runs, options)
 	print("\n== " .. title .. " ==")
 	print(
 		"단계  목표                걸린 시간(빠른 10% / 보통 / 느린 10%)      보스 수(보통, 최대)  성문   끝날 때 강화·속도·치명타  1초 피해"
 	)
 	for i, stage in s.stages do
-		local goal = if i < m.Config.TIERS then m.Config.Arrows[i + 1].name else "불씨 꼬리 스킨"
+		local goal = if i < m.Config.TIERS then m.Config.Arrows[i + 1].name else "별똥별 꼬리 스킨"
 		print(
 			string.format(
 				"%d     %-16s  %9s / %9s / %9s      %3d, %3d           %4.0f초  +%d · Lv%d · Lv%d            %s",
@@ -50,7 +50,7 @@ local function report(title, options)
 	end
 	print(
 		string.format(
-			"화살 5종을 모두 모으기까지: %s / %s / %s",
+			"화살 10종을 모두 모으기까지: %s / %s / %s",
 			clock(s.allArrows.p10),
 			clock(s.allArrows.p50),
 			clock(s.allArrows.p90)
@@ -71,4 +71,6 @@ end
 print(string.format("%d판씩 돌린 결과", runs))
 report("보통 사람(맞히는 비율 85%, 강화를 그때그때 산다)", { efficiency = 0.85 })
 report("서툰 사람(맞히는 비율 60%)", { efficiency = 0.6 })
-report("강화를 하나도 사지 않는 사람", { efficiency = 0.85, upgrades = false })
+-- 한 판이 아주 길어서 판 수를 줄인다
+local few = math.max(10, runs // 100)
+report(string.format("강화를 하나도 사지 않는 사람(%d판)", few), { efficiency = 0.85, upgrades = false }, few)

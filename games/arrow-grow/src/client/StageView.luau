@@ -1,10 +1,11 @@
 --!strict
 -- 성문 문짝과 보스를 내 화면에만 그린다. 진행이 사람마다 다르기 때문에 서버가 아니라 여기서 만든다.
---   성문이 남아 있으면: 문짝(널빤지)이 보이고, 맞을수록 널빤지가 떨어져 나간다.
---   성문이 부서지면: 통로 안쪽에서 보스가 걸어 나와 선다.
---   보스가 쓰러지면: 부서져 흩어지고, 곧바로 새 보스가 다시 걸어 나온다.
+--   성문: 가로세로 칸으로 나뉘어 있고, 맞은 자리에서 가장 가까운 칸부터 떨어진다.
+--   보스: 갑옷을 입고 걸어 나온다. 맞은 자리의 갑옷부터 떨어지고, 쓰러지면 온몸이 조각나 흩어진다.
+--   성벽과 성 전체가 무너지는 것은 Rubble 이 맡고, 여기서 불러 준다.
 
-local Debris = game:GetService("Debris")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -12,37 +13,70 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Rules = require(Shared:WaitForChild("Rules"))
+local Signal = require(Shared:WaitForChild("Signal"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
+local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local BossBuilder = require(script.Parent:WaitForChild("BossBuilder"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
+local Rubble = require(script.Parent:WaitForChild("Rubble"))
 
 local StageView = {}
+
+-- 부서질 때마다 알린다: 종류, 성 번호, 자리, 조각 수.
+-- 종류: "gate" 성문 칸, "armor" 갑옷 조각, "boss" 보스, "wall" 성벽 칸, "collapse" 성 전체
+StageView.broke = Signal.new() :: Signal.Signal<string, number, Vector3, number>
 
 local EMERGE_SECONDS = 0.7 -- 보스가 걸어 나오는 시간
 local IDLE_RANGE = 170 -- 이보다 먼 성의 보스는 가만히 둔다(보이지도 않는 것을 매 프레임 옮기지 않는다)
 local FLASH_FADE = 7 -- 맞았을 때 번쩍임이 사라지는 빠르기
+local FLASH_GAP = 0.5 -- 전체 번쩍임은 적어도 이만큼 띄운다(1초에 2번까지). 빛에 예민한 사람에게 위험하지 않게
+local FLASH_FILL = 0.25 -- 번쩍일 때 하얗게 덮는 정도
+local JOLT_FADE = 8 -- 맞은 문 조각이 움찔했다 돌아오는 빠르기
+local SHAKE_GAP = 1 -- 보스가 쓰러질 때의 흔들림은 이만큼 띄운다
+local SKY_CHECK = 0.5 -- 어느 성 앞인지 다시 보는 간격
+local SKY_SECONDS = 1.6 -- 하늘빛이 바뀌는 시간
+local BOSS_PIECES = 22 -- 보스가 쓰러질 때 튀는 조각 수
+local CRACK_STRIPS = 3
+
+type Cell = { part: Part, home: CFrame, cracked: boolean }
 
 type View = {
 	index: number,
 	door: Model?,
-	planks: { Part },
+	cells: { Cell },
 	bands: { Part },
-	plankCount: number,
+	strips: { Part }, -- 떨어지기 직전의 칸에 붙는 금
 	doorGlow: Highlight?,
 	boss: Model?,
+	rig: BossBuilder.Rig?,
+	golden: boolean,
 	bossGlow: Highlight?,
 	emerge: number, -- 0이면 통로 안, 1이면 다 나와 섬
 	doorFlash: number,
 	bossFlash: number,
+	recoil: number, -- 맞고 뒤로 젖혀진 정도
+	jolted: Cell?, -- 방금 맞아 움찔하는 문 조각
+	jolt: number,
 }
 
 local views: { View } = {}
 local targets: Folder? = nil
 local clock = 0
+local parts: { BasePart } = {}
+local frames: { CFrame } = {}
+
+local flashedAt = -math.huge
+local shookAt = -math.huge
+
+local skyStage = 0
+local skyTimer = 0
+local dayClock = 14.5
 
 local function targetFolder(): Folder
 	if targets and targets.Parent then
@@ -65,217 +99,440 @@ local function makeGlow(parent: Instance): Highlight
 	return glow
 end
 
--- 조각을 날려 보내며 사라지게 한다.
-local function scatter(part: Part, push: Vector3, seconds: number)
-	part.CanCollide = false
-	part.CanQuery = false
-	part.Parent = targetFolder()
-	local info = TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(part, info, {
-		Position = part.Position + push,
-		Orientation = Vector3.new(math.random(-180, 180), math.random(-180, 180), math.random(-180, 180)),
-		Transparency = 1,
-	}):Play()
-	Debris:AddItem(part, seconds + 0.1)
+-- 지금 번쩍여도 되는가. 성문과 보스, 모든 성을 통틀어 센다.
+local function mayFlash(): boolean
+	if clock - flashedAt < FLASH_GAP then
+		return false
+	end
+	flashedAt = clock
+	return true
+end
+
+-- 내가 쏜 쪽에서 맞은 자리로 가는 방향. 파편이 튀는 쪽을 정한다.
+local function shotDirection(point: Vector3): Vector3
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		return point - root.Position
+	end
+	return Vector3.new(0, 0, -1)
+end
+
+----------------------------------------------------------------------------------------------------
+-- 성문
+
+local function doorPart(model: Model, name: string, size: Vector3, position: Vector3, color: Color3, material: Enum.Material): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanTouch = false
+	part.Size = size
+	part.Position = position
+	part.Color = color
+	part.Material = material
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = model
+	return part
 end
 
 local function buildDoor(view: View)
 	local index = view.index
 	local def = Config.Stages[index]
 	local look = Theme.Stages[index]
+	local x = Layout.stageX(index)
 
 	local model = Instance.new("Model")
 	model.Name = "Door" .. index
 
-	local count = math.clamp(math.floor(def.gateW / 2 + 0.5), 6, 14)
-	local plankW = def.gateW / count
-	local left = Layout.stageX(index) - def.gateW / 2
-	local z = Layout.WALL_Z - 0.4
-
-	local planks: { Part } = {}
-	for n = 1, count do
-		local plank = Instance.new("Part")
-		plank.Name = "Plank"
-		plank.Anchored = true
-		plank.CanTouch = false
-		plank.Size = Vector3.new(plankW - 0.1, def.gateH, 1.2)
-		plank.Position = Vector3.new(left + (n - 0.5) * plankW, def.gateH / 2, z)
-		plank.Color = look.door
-		plank.Material = look.doorMaterial
-		plank.TopSurface = Enum.SurfaceType.Smooth
-		plank.BottomSurface = Enum.SurfaceType.Smooth
-		plank.Parent = model
-		planks[n] = plank
-	end
-
-	-- 떨어져 나가는 순서를 섞는다(성마다 늘 같은 순서).
-	local rng = Random.new(index * 101)
-	for n = count, 2, -1 do
-		local other = rng:NextInteger(1, n)
-		planks[n], planks[other] = planks[other], planks[n]
+	local cells: { Cell } = {}
+	for n, cell in Rubble.grid(def.gateCells, def.gateW, def.gateH) do
+		local part = doorPart(
+			model,
+			"Cell",
+			Vector3.new(cell[3] - 0.12, cell[4] - 0.12, 1.2),
+			Vector3.new(x - def.gateW / 2 + cell[1], cell[2], Layout.WALL_Z - 0.4),
+			look.door:Lerp(Color3.new(0, 0, 0), (n * 5 % 4) * 0.045),
+			look.doorMaterial
+		)
+		cells[n] = { part = part, home = part.CFrame, cracked = false }
 	end
 
 	local bands: { Part } = {}
 	for n, ratio in { 0.26, 0.74 } do
-		local band = Instance.new("Part")
-		band.Name = "Band"
-		band.Anchored = true
-		band.CanTouch = false
-		band.Size = Vector3.new(def.gateW, 0.9, 0.3)
-		band.Position = Vector3.new(Layout.stageX(index), def.gateH * ratio, Layout.WALL_Z + 0.35)
-		band.Color = look.band
-		band.Material = Enum.Material.Metal
-		band.Parent = model
-		bands[n] = band
+		bands[n] = doorPart(
+			model,
+			"Band",
+			Vector3.new(def.gateW, 0.9, 0.3),
+			Vector3.new(x, def.gateH * ratio, Layout.WALL_Z + 0.35),
+			look.band,
+			Enum.Material.Metal
+		)
+	end
+
+	local strips: { Part } = {}
+	for n = 1, CRACK_STRIPS do
+		local strip = DebrisPool.newPart("Crack")
+		strip.Color = look.dark
+		strip.Material = Enum.Material.SmoothPlastic
+		strip.Parent = model
+		strips[n] = strip
 	end
 
 	view.door = model
-	view.planks = planks
+	view.cells = cells
 	view.bands = bands
-	view.plankCount = count
+	view.strips = strips
 	view.doorGlow = makeGlow(model)
 	model.Parent = targetFolder()
 end
 
--- 남은 체력 비율에 맞게 널빤지를 떼어 낸다.
-local function setDoorFraction(view: View, fraction: number, animate: boolean)
-	if not view.door then
-		return
-	end
-	local keep = math.clamp(math.ceil(view.plankCount * fraction), 1, view.plankCount)
-	while #view.planks > keep do
-		local plank = table.remove(view.planks) :: Part
-		if animate then
-			scatter(plank, Vector3.new(math.random(-6, 6), math.random(2, 8), math.random(8, 16)), 0.55)
-		else
-			plank:Destroy()
+local function nearestCell(view: View, point: Vector3): number
+	local best, bestGap = 1, math.huge
+	for n, cell in view.cells do
+		local gap = (cell.home.Position - point).Magnitude
+		if gap < bestGap then
+			best, bestGap = n, gap
 		end
 	end
-	if fraction < 0.5 and #view.bands >= 2 then
-		local band = table.remove(view.bands) :: Part
-		if animate then
-			scatter(band, Vector3.new(0, 4, 12), 0.55)
-		else
-			band:Destroy()
-		end
+	return best
+end
+
+local function hideStrips(view: View)
+	for _, strip in view.strips do
+		strip.CFrame = DebrisPool.PARK
 	end
 end
 
-local function removeDoor(view: View, animate: boolean)
+-- 맞은 칸에 금이 간다: 어두워지며 밀려나고, 지그재그로 갈라진다.
+local function crackCell(view: View, cell: Cell)
+	local size = cell.part.Size
+	if not cell.cracked then
+		cell.cracked = true
+		cell.part.Color = cell.part.Color:Lerp(Color3.new(0, 0, 0), 0.22)
+		cell.part.CFrame = cell.home * CFrame.new(0, 0, 0.25) * CFrame.Angles(0.02, 0.03, 0.035)
+	end
+	view.jolted = cell
+	view.jolt = 1
+	local face = cell.home * CFrame.new(0, 0, size.Z / 2 + 0.3)
+	local step = size.Y / CRACK_STRIPS
+	for n, strip in view.strips do
+		strip.Size = Vector3.new(0.24, step * 1.25, 0.12)
+		strip.CFrame = face * CFrame.new(0, size.Y / 2 - step * (n - 0.5), 0) * CFrame.Angles(0, 0, if n % 2 == 0 then 0.6 else -0.6)
+	end
+end
+
+-- 맞은 자리에서 가까운 칸부터 count 개를 뗀다.
+local function popCells(view: View, point: Vector3, direction: Vector3, count: number): number
+	local popped = 0
+	for _ = 1, count do
+		if #view.cells == 0 then
+			break
+		end
+		local cell = table.remove(view.cells, nearestCell(view, point)) :: Cell
+		Rubble.shatter(cell.home, cell.part.Size, cell.part.Color, cell.part.Material, point, direction, 2)
+		cell.part:Destroy()
+		popped += 1
+	end
+	if popped > 0 then
+		hideStrips(view)
+		local total = Config.Stages[view.index].gateCells
+		if #view.cells < total / 2 and #view.bands >= 2 then
+			local band = table.remove(view.bands) :: Part
+			Rubble.shatter(band.CFrame, band.Size, band.Color, band.Material, point, direction, 3)
+			band:Destroy()
+		end
+	end
+	return popped
+end
+
+local function removeDoor(view: View)
 	local door = view.door
 	if not door then
 		return
 	end
-	if animate then
-		for _, plank in view.planks do
-			scatter(plank, Vector3.new(math.random(-10, 10), math.random(3, 12), math.random(10, 22)), 0.7)
-		end
-		for _, band in view.bands do
-			scatter(band, Vector3.new(math.random(-4, 4), 6, 16), 0.7)
-		end
-	end
 	view.door = nil
-	view.planks = {}
+	view.cells = {}
 	view.bands = {}
+	view.strips = {}
 	view.doorGlow = nil
 	door:Destroy()
 end
 
+----------------------------------------------------------------------------------------------------
+-- 보스
+
 local function placeBoss(view: View)
-	local boss = view.boss
-	if not boss then
+	local rig = view.rig
+	if not rig then
 		return
 	end
+	local height = Config.Stages[view.index].bossH
 	local x, y, standZ = Layout.bossFeet(view.index)
 	local hideZ = Layout.bossHideZ(view.index)
 	local t = math.clamp(view.emerge, 0, 1)
 	local eased = 1 - (1 - t) * (1 - t)
-	local bob = 0
-	if t >= 1 then
-		bob = math.sin(clock * 2 + view.index) * 0.012 * Config.Stages[view.index].bossH
+	local bob = if t >= 1 then math.sin(clock * 2 + view.index) * 0.012 * height else 0
+	local base = CFrame.new(x, y + bob, hideZ + (standZ - hideZ) * eased - 0.025 * height * view.recoil)
+		* CFrame.Angles(-0.09 * view.recoil, 0, 0)
+	for _, item in rig.parts do
+		local cf = item.cf
+		if item.wave > 0 then
+			cf *= CFrame.Angles(math.sin(clock * 2.6 + item.phase) * item.wave, 0, math.cos(clock * 2.1 + item.phase) * item.wave)
+		elseif item.orbit then
+			local hub = CFrame.new(0, rig.orbitY, 0)
+			cf = hub * CFrame.Angles(0, 0, clock * 0.5) * hub:Inverse() * cf
+		end
+		table.insert(parts, item.part)
+		table.insert(frames, base * cf)
 	end
-	boss:PivotTo(CFrame.new(x, y + bob, hideZ + (standZ - hideZ) * eased))
+end
+
+local function dropBoss(view: View)
+	local boss = view.boss
+	if boss then
+		boss:Destroy()
+	end
+	view.boss = nil
+	view.rig = nil
+	view.bossGlow = nil
+	view.golden = false
+end
+
+local function flush()
+	if #parts > 0 then
+		Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+		table.clear(parts)
+		table.clear(frames)
+	end
 end
 
 -- 보스를 새로 세운다. walkOut이 true면 통로 안에서 걸어 나온다.
-local function spawnBoss(view: View, walkOut: boolean)
-	if view.boss then
-		view.boss:Destroy()
-	end
-	local model = BossBuilder.build(view.index)
+local function spawnBoss(view: View, walkOut: boolean, golden: boolean)
+	dropBoss(view)
+	local model, _, rig = BossBuilder.build(view.index, golden)
 	view.boss = model
+	view.rig = rig
+	view.golden = golden
 	view.bossGlow = makeGlow(model)
 	view.emerge = if walkOut then 0 else 1
-	placeBoss(view)
+	view.recoil = 0
 	model.Parent = targetFolder()
+	placeBoss(view)
+	flush()
 end
 
-local function killBoss(view: View)
-	local boss = view.boss
-	if not boss then
-		return
+local function coins(point: Vector3, count: number, size: number)
+	DebrisPool.shower(point, count, size, Theme.Gold, Enum.Material.Foil, 24, Enum.PartType.Cylinder)
+end
+
+-- 맞은 자리에서 가까운 갑옷부터 count 조각을 뗀다.
+local function popArmor(view: View, point: Vector3, direction: Vector3, count: number): number
+	local rig = view.rig
+	if not rig then
+		return 0
 	end
-	view.boss = nil
-	view.bossGlow = nil
+	local popped = 0
+	for _ = 1, count do
+		local best, bestGap = 0, math.huge
+		for n, plate in rig.armor do
+			local gap = (plate.Position - point).Magnitude
+			if gap < bestGap then
+				best, bestGap = n, gap
+			end
+		end
+		if best == 0 then
+			break
+		end
+		local plate = table.remove(rig.armor, best) :: Part
+		Rubble.shatter(plate.CFrame, plate.Size, plate.Color, plate.Material, point, direction, 2)
+		if view.golden then
+			coins(plate.Position, 5, 1.1)
+		end
+		for n, item in rig.parts do
+			if item.part == plate then
+				table.remove(rig.parts, n)
+				break
+			end
+		end
+		plate:Destroy()
+		popped += 1
+	end
+	return popped
+end
+
+-- 보스가 쓰러진다: 몸을 이루던 조각이 그대로 흩어져 바닥에 구른다.
+local function shatterBoss(view: View): number
+	local rig = view.rig
+	if not rig then
+		return 0
+	end
 	local height = Config.Stages[view.index].bossH
-	for _, child in boss:GetChildren() do
-		if child:IsA("Part") and child.Transparency < 1 then
-			local spread = height * 0.5
-			scatter(
-				child,
-				Vector3.new(math.random(-100, 100) / 100 * spread, math.random(20, 100) / 100 * spread, math.random(0, 100) / 100 * spread),
-				0.6
-			)
+	local pieces: { Part } = {}
+	for _, item in rig.parts do
+		if item.part.Transparency < 1 then
+			table.insert(pieces, item.part)
 		end
 	end
-	boss:Destroy()
+	table.sort(pieces, function(a: Part, b: Part): boolean
+		return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z
+	end)
+	local x, _, z = Layout.bossFeet(view.index)
+	local count = math.min(#pieces, BOSS_PIECES)
+	for n = 1, count do
+		local part = pieces[n]
+		local away = part.Position - Vector3.new(x, height * 0.45, z)
+		-- 둥글게 늘인 조각은 공으로 바꿔 튀긴다(파편에는 늘이는 모양이 없다).
+		local round = part:FindFirstChildOfClass("SpecialMesh") ~= nil
+		local size = if round then Vector3.one * ((part.Size.X + part.Size.Y + part.Size.Z) / 4) else part.Size * 0.85
+		DebrisPool.spawn(
+			part.CFrame,
+			size,
+			part.Color,
+			part.Material,
+			Vector3.new(
+				away.X * 1.6 + (math.random() * 2 - 1) * height * 0.5,
+				height * (0.3 + math.random() * 0.8),
+				height * (0.15 + math.random() * 0.8)
+			),
+			if round then Enum.PartType.Ball else part.Shape
+		)
+	end
+	if view.golden then
+		coins(Vector3.new(x, height * 0.6, z), 26, 1.5)
+	end
+	ArrowFx.burst(Vector3.new(x, height * 0.5, z), Theme.Stages[view.index].eye, 30)
+	ArrowFx.dust(Vector3.new(x, 2, z + 2), 14, height * 0.25)
+	if clock - shookAt >= SHAKE_GAP then -- 한 방에 잡히는 낮은 성에서 화면이 쉬지 않고 흔들리지 않게
+		shookAt = clock
+		ArrowFx.shake(0.35)
+	end
+	dropBoss(view)
+	return count
 end
+
+----------------------------------------------------------------------------------------------------
 
 -- 서버가 보내 준 상태와 화면을 맞춘다(접속 직후, 초기화, 순서가 어긋났을 때).
 local function reconcile(state: Types.PublicState)
 	for index, view in views do
-		local broken = state.profile.gates[index] == true
-		if broken then
-			if view.door then
-				removeDoor(view, false)
+		local def = Config.Stages[index]
+		if state.profile.gates[index] == true then
+			removeDoor(view)
+			local golden = ClientState.goldenStands(index)
+			if not view.boss or view.golden ~= golden then
+				spawnBoss(view, false, golden)
 			end
-			if not view.boss then
-				spawnBoss(view, false)
+			local rig = view.rig
+			if rig then
+				-- 떨어진 갑옷은 체력이 정한다. 체력이 가득인데 벗겨져 있으면(초기화) 새로 입힌다.
+				-- 달아난 황금 보스의 옛 체력이 남아 있을 수 있으므로, 보통 보스는 화면이 아는 체력을 쓴다.
+				local hp, maxHp = ClientState.target(index)
+				if golden then
+					hp, maxHp = state.session.bossHp[index], Formulas.bossHp(index, true)
+				end
+				local keep = def.armorCells - Formulas.cellsGone(def.armorCells, hp, maxHp)
+				if #rig.armor < keep then
+					spawnBoss(view, false, golden)
+				end
+				while view.rig and #view.rig.armor > keep do
+					local plate = table.remove(view.rig.armor) :: Part
+					for n, item in view.rig.parts do
+						if item.part == plate then
+							table.remove(view.rig.parts, n)
+							break
+						end
+					end
+					plate:Destroy()
+				end
 			end
 		else
-			if view.boss then
-				view.boss:Destroy()
-				view.boss = nil
-				view.bossGlow = nil
+			dropBoss(view)
+			local keep = def.gateCells - Formulas.cellsGone(def.gateCells, state.session.gateHp[index], def.gateHp)
+			if view.door and #view.cells < keep then
+				removeDoor(view)
 			end
 			if not view.door then
 				buildDoor(view)
 			end
-			setDoorFraction(view, state.session.gateHp[index] / Config.Stages[index].gateHp, false)
+			while #view.cells > keep do
+				local cell = table.remove(view.cells) :: Cell
+				cell.part:Destroy()
+			end
 		end
 	end
 end
 
--- 화살 한 발의 결과를 화면에 반영한다.
-function StageView.onHit(stage: number, kind: number, hp: number, maxHp: number, flag: boolean)
-	local view = views[stage]
+-- 한 번 쏜 결과를 화면에 반영한다. point 는 화살이 닿은 자리.
+function StageView.onHit(result: Types.ShotResult, point: Vector3)
+	local view = views[result.stage]
 	if not view then
 		return
 	end
-	if kind == Rules.KIND_GATE then
-		view.doorFlash = 1
-		if flag then
-			removeDoor(view, true)
-			spawnBoss(view, true)
+	local def = Config.Stages[view.index]
+	local direction = shotDirection(point)
+
+	if result.kind == Rules.KIND_GATE then
+		if mayFlash() then
+			view.doorFlash = 1
+		end
+		local left = #view.cells
+		if result.flag then
+			popCells(view, point, direction, left)
+			removeDoor(view)
+			ArrowFx.dust(Vector3.new(Layout.stageX(view.index), def.gateH * 0.3, Layout.WALL_Z + 2), 20, def.gateH * 0.3)
+			ArrowFx.shake(0.5)
+			StageView.broke:Fire("gate", view.index, point, math.max(1, left))
+			spawnBoss(view, true, result.golden)
 		else
-			setDoorFraction(view, hp / math.max(1, maxHp), true)
+			-- 떨어질 수는 서버가 알려 준 수와 체력에 맞춘 수 가운데 큰 쪽(어긋나도 저절로 맞는다).
+			local keep = def.gateCells - Formulas.cellsGone(def.gateCells, result.hp, result.maxHp)
+			local popped = popCells(view, point, direction, math.min(math.max(result.cells, left - keep), left - 1))
+			if popped > 0 then
+				ArrowFx.dust(point, 4, 2.6)
+				StageView.broke:Fire("gate", view.index, point, popped)
+			end
+			if #view.cells > 0 then
+				crackCell(view, view.cells[nearestCell(view, point)])
+			end
 		end
-	elseif kind == Rules.KIND_BOSS then
-		view.bossFlash = 1
-		if flag then
-			killBoss(view)
-			spawnBoss(view, true) -- 보스는 잡히는 즉시 다시 나온다
+	elseif result.kind == Rules.KIND_BOSS then
+		if mayFlash() then
+			view.bossFlash = 1
 		end
+		view.recoil = 1
+		if result.flag then
+			local pieces = shatterBoss(view)
+			StageView.broke:Fire("boss", view.index, point, math.max(1, pieces))
+			spawnBoss(view, true, result.golden) -- 보스는 잡히는 즉시 다시 나온다
+		else
+			local late = result.golden and not ClientState.goldenStands(view.index) -- 이미 달아난 보스에게 맞은 늦은 결과
+			if view.golden ~= result.golden and not late then
+				spawnBoss(view, true, result.golden) -- 황금 보스가 달아났다
+			end
+			local rig = view.rig
+			if rig and not late then
+				local keep = def.armorCells - Formulas.cellsGone(def.armorCells, result.hp, result.maxHp)
+				local popped = popArmor(view, point, direction, math.max(result.cells, #rig.armor - keep))
+				if popped > 0 then
+					StageView.broke:Fire("armor", view.index, point, popped)
+				end
+			end
+		end
+	end
+
+	if result.finale then
+		local broken = Rubble.strike(view.index, point, direction, Config.Wall.finaleCells)
+		if broken > 0 then
+			ArrowFx.dust(point, 10, 4)
+		end
+	end
+end
+
+-- 새 화살을 얻은 순간 성 전체가 무너진다. 그 성을 떠날 때까지 폐허로 남는다.
+function StageView.collapse(stage: number)
+	if views[stage] then
+		Rubble.collapse(stage)
 	end
 end
 
@@ -294,22 +551,134 @@ function StageView.folder(): Folder
 	return targetFolder()
 end
 
+----------------------------------------------------------------------------------------------------
+-- 성마다 다른 하늘빛. 내 화면의 조명만 바꾼다.
+
+local function paintSky(stage: number)
+	local sky: Theme.SkyLook = Theme.Sky[stage] or Theme.Day
+	local info = TweenInfo.new(SKY_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	TweenService:Create(Lighting, info, {
+		ClockTime = sky.clock or dayClock,
+		Ambient = sky.ambient,
+		OutdoorAmbient = sky.outdoor,
+		Brightness = sky.brightness,
+	}):Play()
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmosphere then
+		TweenService:Create(atmosphere, info, { Color = sky.haze, Density = sky.density }):Play()
+	end
+end
+
+local function stepSky(dt: number, cameraX: number)
+	skyTimer -= dt
+	if skyTimer > 0 then
+		return
+	end
+	skyTimer = SKY_CHECK
+	local nearest, gap = 0, math.huge
+	for index = 1, Config.TIERS do
+		local away = math.abs(cameraX - Layout.stageX(index))
+		if away < gap then
+			nearest, gap = index, away
+		end
+	end
+	if Theme.Sky[nearest] == nil then
+		nearest = 0 -- 1~5번 성은 모두 맑은 낮
+	end
+	if nearest ~= skyStage then
+		skyStage = nearest
+		paintSky(nearest)
+	end
+end
+
+function StageView.step(dt: number)
+	clock += dt
+	local camera = Workspace.CurrentCamera
+	local cameraX = if camera then camera.CFrame.Position.X else 0
+	local calm = ClientState.calm()
+	for _, view in views do
+		local near = math.abs(cameraX - Layout.stageX(view.index)) < IDLE_RANGE
+		if view.boss then
+			if view.golden and near and not ClientState.goldenStands(view.index) then
+				spawnBoss(view, true, false) -- 시간이 다 되어 황금 보스가 달아난다
+			end
+			-- 걸어 나오는 중이면 늘 옮기고, 다 나온 뒤의 숨 쉬는 움직임은 가까이 있는 보스만 한다.
+			local emerging = view.emerge < 1
+			if emerging then
+				view.emerge = math.min(1, view.emerge + dt / EMERGE_SECONDS)
+			end
+			if emerging or near then
+				placeBoss(view)
+			end
+		end
+		view.recoil = math.max(0, view.recoil - dt * 6)
+		local jolted = view.jolted
+		if jolted then
+			view.jolt = math.max(0, view.jolt - dt * JOLT_FADE)
+			if jolted.part.Parent then
+				table.insert(parts, jolted.part)
+				table.insert(
+					frames,
+					jolted.home * CFrame.new(0, 0, 0.25 - 0.9 * view.jolt) * CFrame.Angles(0.02 - 0.12 * view.jolt, 0.03, 0.035)
+				)
+			end
+			if view.jolt <= 0 or not jolted.part.Parent then
+				view.jolted = nil
+			end
+		end
+		if view.bossFlash > 0 then
+			view.bossFlash = math.max(0, view.bossFlash - dt * FLASH_FADE)
+			if view.bossGlow then
+				view.bossGlow.FillTransparency = if calm then 1 else 1 - FLASH_FILL * view.bossFlash
+			end
+		end
+		if view.doorFlash > 0 then
+			view.doorFlash = math.max(0, view.doorFlash - dt * FLASH_FADE)
+			if view.doorGlow then
+				view.doorGlow.FillTransparency = if calm then 1 else 1 - FLASH_FILL * view.doorFlash
+			end
+		end
+	end
+	flush()
+	Rubble.step(dt, cameraX)
+	DebrisPool.step(dt)
+	stepSky(dt, cameraX)
+end
+
 function StageView.start()
 	for index = 1, Config.TIERS do
 		views[index] = {
 			index = index,
 			door = nil,
-			planks = {},
+			cells = {},
 			bands = {},
-			plankCount = 0,
+			strips = {},
 			doorGlow = nil,
 			boss = nil,
+			rig = nil,
+			golden = false,
 			bossGlow = nil,
 			emerge = 1,
 			doorFlash = 0,
 			bossFlash = 0,
+			recoil = 0,
+			jolted = nil,
+			jolt = 0,
 		}
 	end
+	dayClock = Lighting.ClockTime
+
+	Rubble.broke:Connect(function(kind: string, stage: number, point: Vector3, pieces: number)
+		if kind == "collapse" then
+			for step = -1, 1 do
+				ArrowFx.dust(point + Vector3.new(step * Config.Stages[stage].castleW * 0.3, 0, 4), 22, 10)
+			end
+			ArrowFx.shake(1)
+		else
+			ArrowFx.dust(point + Vector3.new(0, 0, 4), 3, 3)
+		end
+		StageView.broke:Fire(kind, stage, point, pieces)
+	end)
 
 	ClientState.changed:Connect(reconcile)
 	local state = ClientState.get()
@@ -317,35 +686,7 @@ function StageView.start()
 		reconcile(state)
 	end
 
-	RunService.RenderStepped:Connect(function(dt: number)
-		clock += dt
-		local camera = Workspace.CurrentCamera
-		local cameraX = if camera then camera.CFrame.Position.X else 0
-		for _, view in views do
-			if view.boss then
-				-- 걸어 나오는 중이면 늘 옮기고, 다 나온 뒤의 숨 쉬는 움직임은 가까이 있는 보스만 한다.
-				local emerging = view.emerge < 1
-				if emerging then
-					view.emerge = math.min(1, view.emerge + dt / EMERGE_SECONDS)
-				end
-				if emerging or math.abs(cameraX - Layout.stageX(view.index)) < IDLE_RANGE then
-					placeBoss(view)
-				end
-			end
-			if view.bossFlash > 0 then
-				view.bossFlash = math.max(0, view.bossFlash - dt * FLASH_FADE)
-				if view.bossGlow then
-					view.bossGlow.FillTransparency = 1 - 0.6 * view.bossFlash
-				end
-			end
-			if view.doorFlash > 0 then
-				view.doorFlash = math.max(0, view.doorFlash - dt * FLASH_FADE)
-				if view.doorGlow then
-					view.doorGlow.FillTransparency = 1 - 0.5 * view.doorFlash
-				end
-			end
-		end
-	end)
+	RunService.RenderStepped:Connect(StageView.step)
 end
 
 return StageView

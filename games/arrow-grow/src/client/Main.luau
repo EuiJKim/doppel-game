@@ -1,11 +1,15 @@
 --!strict
 -- 클라이언트 시작점. 화면과 조작을 켜고, 서버가 보내는 소식을 각 모듈에 나눠 준다.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -24,21 +28,38 @@ local StageView = require(script.Parent:WaitForChild("StageView"))
 local Main = {}
 
 local BLOCKED_TOAST_SECONDS = 4 -- "튕김" 안내를 다시 띄우기까지의 간격
+local MAX_WAIT = 1.5 -- 화살이 닿기를 기다리는 한도(초)
 local lastBlockedToast = -100
 
-local function onHit(shotId: number, stage: number, kind: number, damage: number, crit: boolean, hp: number, maxHp: number, flag: boolean)
-	local def = Config.Stages[stage]
-	if not def then
-		return
+-- 서버의 소식은 내 화살이 닿기 전에 올 수 있다. 온 차례대로 줄을 세우고, 화살이 닿을 때 하나씩 푼다.
+-- 전체 상태(Sync)와 전리품도 같은 줄에 선다. 그래야 부서지는 모습보다 먼저 결과가 보이는 일이 없다.
+type News = { at: number, run: () -> () }
+local queue: { News } = {}
+local finaleEnds = 0 -- 떨어지고 있는 큰 한 방이 닿는 때
+
+local function enqueue(at: number, run: () -> ())
+	table.insert(queue, { at = math.min(at, os.clock() + MAX_WAIT), run = run })
+end
+
+local function drain()
+	local now = os.clock()
+	while queue[1] and queue[1].at <= now do
+		local news = table.remove(queue, 1) :: News
+		news.run()
 	end
-	ClientState.applyHit(stage, kind, hp, flag)
-	StageView.onHit(stage, kind, hp, maxHp, flag)
+end
+
+-- 결과 하나를 화면에 보여 준다.
+local function showHit(result: Types.ShotResult, point: Vector3)
+	local stage = result.stage
+	local def = Config.Stages[stage]
+	local news = ClientState.applyHit(result)
+	StageView.onHit(result, point)
 
 	local state = ClientState.get()
 	local skin = if state then state.profile.skin else "default"
-	local point = FireControl.shotPoint(shotId) or StageView.aimPoint(stage, 0.5)
 
-	if kind == Rules.KIND_BLOCKED then
+	if result.kind == Rules.KIND_BLOCKED then
 		ArrowFx.showHit(point, 0, false, true, skin)
 		Sfx.play("blocked")
 		local now = os.clock()
@@ -49,16 +70,80 @@ local function onHit(shotId: number, stage: number, kind: number, damage: number
 		return
 	end
 
-	ArrowFx.showHit(point, damage, crit, false, skin)
-	Sfx.play(if crit then "crit" else "hit")
-	if flag then
-		if kind == Rules.KIND_GATE then
+	ArrowFx.showHit(point, result.damage, result.crit, false, skin)
+	if result.finale then
+		Sfx.play("finale")
+	else
+		Sfx.play(if result.crit then "crit" else "hit")
+	end
+	if result.gold > 0 then
+		Hud.gain(result.gold, Config.Arrows[stage].matName, 0)
+	end
+	if result.flag then
+		if result.kind == Rules.KIND_GATE then
 			Sfx.play("gateBreak")
 			Hud.banner(def.gateName .. " 돌파!", def.bossName .. " 등장", Theme.Ui.accent)
 		else
 			Sfx.play("bossDown")
 		end
 	end
+	if news.stormBegan then
+		Sfx.play("stormStart")
+	end
+	if news.goldenCame then
+		Sfx.play("golden")
+		Hud.toast(string.format("황금 보스가 나왔습니다! %d초 안에 잡으세요", Config.Golden.seconds), Theme.Gold)
+	elseif news.goldenFled then
+		Sfx.play("goldenFled")
+		Hud.toast("황금 보스가 달아났습니다", Theme.Ui.textDim)
+	end
+end
+
+local function onHit(result: Types.ShotResult)
+	if not Config.Stages[result.stage] then
+		return
+	end
+	local now = os.clock()
+	local shot = FireControl.shot(result.shotId)
+	local point = if shot then shot.point else StageView.aimPoint(result.stage, 0.5)
+	local at = if shot then shot.at else now
+	if result.finale then
+		-- 큰 한 방이 닿은 결과. 떨어지는 그림이 끝나는 때에 맞춘다.
+		at = finaleEnds
+	elseif result.incoming then
+		-- 큰 한 방은 서버가 정한 뒤에야 알 수 있으므로 여기서 떨어뜨리기 시작한다. 닿은 결과는 서버가 그때 따로 보낸다.
+		-- 그동안 보통 화살의 결과는 막히지 않는다.
+		local from = FireControl.muzzle()
+		local state = ClientState.get()
+		finaleEnds = math.max(at, now) + Config.Storm.finaleDelay
+		if from and state then
+			ArrowFx.finale(from, point, state.profile.equipped, state.profile.skin, result.stage, finaleEnds - now)
+		end
+	end
+	enqueue(at, function()
+		showHit(result, point)
+	end)
+end
+
+-- 서버가 나를 성 앞에 세워 주면 시점도 성 쪽으로 돌린다(카메라는 이 방향을 이어받는다).
+local seenStarts = 0
+local function followStart()
+	local player = Players.LocalPlayer
+	local starts = player:GetAttribute("ArrowStart")
+	if type(starts) ~= "number" or starts == seenStarts then
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local camera = Workspace.CurrentCamera
+	if not root or not root:IsA("BasePart") or not camera then
+		return
+	end
+	seenStarts = starts
+	local focus = Vector3.new(root.Position.X, Layout.CAMERA_FOCUS, root.Position.Z)
+	local stage = Layout.zoneOf(root.Position.X, root.Position.Z) or 1
+	local pitch = Layout.startPitch(stage)
+	local look = Vector3.new(0, math.sin(pitch), -math.cos(pitch))
+	camera.CFrame = CFrame.lookAt(focus - look * Layout.CAMERA_ZOOM, focus)
 end
 
 function Main.start()
@@ -73,11 +158,26 @@ function Main.start()
 	FireControl.bindButton(Hud.fireButton())
 
 	Net.Sync.OnClientEvent:Connect(function(state: Types.PublicState)
-		ClientState.set(state)
+		enqueue(0, function()
+			ClientState.set(state)
+		end)
 	end)
 	Net.Hit.OnClientEvent:Connect(onHit)
 	Net.Loot.OnClientEvent:Connect(function(loot: Types.Loot)
-		LootFx.play(loot)
+		enqueue(0, function()
+			LootFx.play(loot)
+		end)
+	end)
+	StageView.broke:Connect(function(kind: string)
+		if kind == "collapse" then
+			Sfx.play("collapse")
+		else
+			Sfx.breaking()
+		end
+	end)
+	RunService.Heartbeat:Connect(function()
+		drain()
+		followStart()
 	end)
 	Net.Notice.OnClientEvent:Connect(function(text: string)
 		Hud.toast(text, Theme.Ui.accent)

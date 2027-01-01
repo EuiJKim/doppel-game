@@ -1,9 +1,11 @@
 --!strict
 -- 화살 판정. 클라이언트는 "어디를 겨누고 쐈다"만 보내고, 맞았는지와 피해는 서버가 정한다.
+-- 갈래, 폭풍, 큰 한 방, 황금 보스도 모두 여기(Rules)에서 세고 시작한다. 클라이언트는 아무것도 주장하지 않는다.
 -- 성문과 보스의 체력은 플레이어마다 따로 있다(다른 사람이 내 보스를 대신 잡아 줄 수 없다).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -11,6 +13,7 @@ local Formulas = require(Shared:WaitForChild("Formulas"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
 local Rules = require(Shared:WaitForChild("Rules"))
+local Types = require(Shared:WaitForChild("Types"))
 
 local PlayerService = require(script.Parent:WaitForChild("PlayerService"))
 
@@ -37,6 +40,21 @@ local function validAim(aim: any): boolean
 		return false
 	end
 	return math.abs(x) < AIM_LIMIT and math.abs(y) < AIM_LIMIT and math.abs(z) < AIM_LIMIT
+end
+
+-- 결과를 쏜 사람에게 보낸다.
+-- 조각 골드, 폭풍 게이지, 황금 보스는 결과 표에 실려 간다. 전체 상태(Sync)는 성문이 부서지거나 보스가 쓰러질 때만 보낸다.
+local function deliver(player: Player, entry: PlayerService.Entry, result: Types.ShotResult, loot: Types.Loot?)
+	Net.Hit:FireClient(player, result)
+	if result.gold > 0 then
+		entry.dirty = true
+	end
+	if result.flag then
+		if loot then
+			Net.Loot:FireClient(player, loot)
+		end
+		PlayerService.changed(entry)
+	end
 end
 
 local function onShoot(player: Player, shotId: any, aim: any)
@@ -96,28 +114,39 @@ local function onShoot(player: Player, shotId: any, aim: any)
 		return
 	end
 
-	local result, loot = Rules.resolveShot(profile, entry.session, stage, roll)
-	Net.Hit:FireClient(player, shotId, result.stage, result.kind, result.damage, result.crit, result.hp, result.maxHp, result.flag)
-
-	if result.flag then
-		if loot then
-			Net.Loot:FireClient(player, loot)
-		end
-		PlayerService.changed(entry)
+	local result, loot = Rules.resolveShot(profile, entry.session, stage, roll, Workspace:GetServerTimeNow())
+	result.shotId = shotId
+	local finale = entry.session.finale
+	if result.incoming and finale then
+		finale.shotId = shotId
+	end
+	deliver(player, entry, result, loot)
+	if Rules.inStorm(entry.session, Workspace:GetServerTimeNow()) ~= entry.storming then
+		PlayerService.refreshStorm(entry)
 	end
 end
 
 function CombatService.start()
 	Net.Shoot.OnServerEvent:Connect(onShoot)
 
-	-- 화살이 끊기면 "쏘는 중" 표시를 끈다.
+	-- 화살이 끊기면 "쏘는 중" 표시를, 시간이 다 되면 "폭풍" 표시를 끈다.
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
+		local serverNow = Workspace:GetServerTimeNow()
 		for player, entry in PlayerService.all() do
 			local timeout = math.max(FIRING_TIMEOUT, FIRING_SHOTS / Formulas.attackSpeed(entry.profile.speedLv))
 			if entry.firing and now - entry.lastShotAt > timeout then
 				entry.firing = false
 				player:SetAttribute("ArrowFiring", false)
+			end
+			if entry.session.finale then
+				local result, loot = Rules.landFinale(entry.profile, entry.session, roll, serverNow)
+				if result then
+					deliver(player, entry, result, loot)
+				end
+			end
+			if entry.storming and not Rules.inStorm(entry.session, serverNow) then
+				PlayerService.refreshStorm(entry)
 			end
 		end
 	end)

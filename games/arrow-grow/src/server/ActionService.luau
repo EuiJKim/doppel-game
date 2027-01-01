@@ -31,8 +31,15 @@ local function debugAction(entry: PlayerService.Entry, name: string): boolean
 			profile.equipped = nextArrow
 		end
 		return true
+	elseif name == "DebugStorm" then
+		-- 다음에 맞히면 폭풍이 시작하고, 다음에 나오는 보스는 황금 보스다.
+		entry.session.charge = 1
+		entry.session.goldenStreak = Config.Golden.pity
+		return true
 	elseif name == "DebugReset" then
+		local calm = entry.profile.calm
 		entry.profile = Profile.new()
+		entry.profile.calm = calm -- 눈을 위한 설정은 진행이 아니다
 		entry.session = Rules.newSession(entry.profile)
 		return true
 	end
@@ -66,10 +73,19 @@ local function onAction(player: Player, name: any, arg: any)
 		ok, message = Rules.upgradeSpeed(profile)
 	elseif name == "Crit" then
 		ok, message = Rules.upgradeCrit(profile)
+	elseif name == "Storm" then
+		ok, message = Rules.upgradeStorm(profile)
 	elseif name == "Equip" then
 		ok, message = Rules.equipArrow(profile, arg)
 	elseif name == "Skin" then
 		ok, message = Rules.equipSkin(profile, entry.paidSkins, arg)
+	elseif name == "Calm" then
+		-- 번쩍임 끄기. 화면은 이미 바뀌어 있으므로 저장할 것만 적어 둔다.
+		if type(arg) == "boolean" and profile.calm ~= arg then
+			profile.calm = arg
+			entry.dirty = true
+		end
+		return
 	elseif name == "BuySkin" then
 		ShopService.prompt(player, arg)
 		return

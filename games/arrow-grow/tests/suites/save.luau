@@ -102,8 +102,12 @@ test("나가면 저장되고, 새 서버에서 그대로 이어진다", function
 	t.ok(targets:FindFirstChild("Boss1"), "1번 보스가 서 있다")
 	t.ok(targets:FindFirstChild("Door2"), "2번 문짝은 닫혀 있다")
 	local session = entryOf(sim2, again).session
-	t.eq(session.bossHp[1], 30, "보스 체력은 가득 찬 채로 시작")
-	t.eq(session.gateHp[2], 250, "다음 성문도 가득 찬 채로")
+	t.eq(session.bossHp[1], 36, "보스 체력은 가득 찬 채로 시작")
+	local Layout = Bot.layoutOf(again)
+	t.near(again:position().X, Layout.stageX(2), 9, "가장 높은 화살의 성 앞에서 시작한다")
+	t.near(again.serverCharacter.HumanoidRootPart.CFrame.Position.X, again:position().X, 0.5, "서버가 아는 자리도 같다")
+	t.ok(again.world.dm:GetService("Workspace").CurrentCamera.CFrame.LookVector.Z < -0.9, "시점이 성 쪽을 본다")
+	t.eq(session.gateHp[2], 650, "다음 성문도 가득 찬 채로")
 
 	-- 이어서 플레이가 된다
 	faceStage(again, 2)
@@ -144,10 +148,11 @@ test("자동 저장: 1분마다, 바뀐 것이 있을 때만", function(t)
 	local entry = entryOf(sim, client)
 	faceStage(client, 1)
 	client:mouseDown()
-	sim:run(8)
-	t.eq(entry.dirty, false, "성문을 깎는 중에는 아직 저장할 것이 없다(성문 체력은 저장하지 않는다)")
+	sim:run(0.3)
+	t.eq(entry.dirty, false, "첫 조각이 떨어지기 전에는 저장할 것이 없다(성문 체력은 저장하지 않는다)")
+	sim:run(7.3)
+	t.eq(entry.dirty, true, "조각이 떨어져 골드를 받으면 저장할 것이 생긴다")
 	sim:run(12)
-	t.eq(entry.dirty, true, "성문을 부수면 저장할 것이 생긴다")
 	t.eq(store.sets, 0, "아직 쓰지 않았다")
 	sim:runUntil(function()
 		return store.sets >= 1
@@ -174,7 +179,7 @@ test("자동 저장: 1분마다, 바뀐 것이 있을 때만", function(t)
 	sim:run(180)
 	t.eq(store.sets, sets, "바뀐 것이 없으면 더 쓰지 않는다")
 	t.eq(withoutTime(stored(store, client.userId)), withoutTime(entry.profile), "마지막 저장 = 지금 자료")
-end)
+end, 65)
 
 test(
 	"저장소를 쓸 수 없는 곳(게시하지 않은 스튜디오)에서는 경고를 보여 주고 게임은 계속된다",
@@ -207,6 +212,83 @@ test(
 		t.eq(#sim.engine.warnings, 1, "경고를 되풀이하지 않는다")
 	end
 )
+
+-- 1판에서 저장한 자료(성 다섯 개, 폭풍 없음)
+local function v1Profile()
+	return {
+		v = 1,
+		gold = 123456,
+		mats = { 50, 40, 30, 20, 10 },
+		owned = { true, true, true, true, false },
+		enh = { 10, 10, 5, 2, 0 },
+		equipped = 4,
+		speedLv = 12,
+		critLv = 9,
+		gates = { true, true, true, true, false },
+		kills = { 8, 25, 31, 12, 0 },
+		pity = { 0, 0, 0, 12, 0 },
+		skins = { "default", "ember" },
+		skin = "ember",
+		seconds = 5000,
+	}
+end
+
+test("1판에서 하던 사람은 그대로 이어서 한다(성 다섯 → 열)", function(t)
+	local store = Sim.newStore("ok")
+	store.data["u_1001"] = serde.encode("json", v1Profile())
+	local sim, client = start(t, { store = store, client = { userId = 1001 } })
+	local entry = entryOf(sim, client)
+	sim:run(1)
+	local p = entry.profile
+	t.eq(entry.saveOk, true, "저장할 수 있는 접속")
+	t.eq(p.v, 2, "새 저장 버전")
+	t.eq({ p.gold, p.equipped, p.speedLv, p.critLv, p.stormLv, p.seconds >= 5000 }, { 123456, 4, 12, 9, 0, true }, "진행")
+	t.eq(p.mats, { 50, 40, 30, 20, 10, 0, 0, 0, 0, 0 }, "재료")
+	t.eq(p.owned, { true, true, true, true, false, false, false, false, false, false }, "화살")
+	t.eq(p.enh, { 10, 10, 5, 2, 0, 0, 0, 0, 0, 0 }, "강화")
+	t.eq(p.gates, { true, true, true, true, false, false, false, false, false, false }, "성문")
+	t.eq(p.kills, { 8, 25, 31, 12, 0, 0, 0, 0, 0, 0 }, "잡은 수")
+	t.eq(p.pity, { 0, 0, 0, 12, 0, 0, 0, 0, 0, 0 }, "천장까지 쌓은 수")
+	t.eq({ p.skins, p.skin }, { { "default", "ember" }, "ember" }, "보스에게서 얻은 꼬리")
+	t.near(client:position().X, Bot.layoutOf(client).stageX(4), 9, "4번 성 앞에서 시작한다")
+	t.eq(store.sets, 0, "읽기만 해서는 쓰지 않는다")
+
+	-- 이어서 하고 나가면 새 버전으로 쓴다
+	faceStage(client, 4)
+	client:mouseDown()
+	sim:run(10)
+	client:mouseUp()
+	sim:run(1)
+	t.ok(p.gold > 123456, "조각 골드를 받는다")
+	sim:removeClient(client)
+	sim:run(1)
+	local saved = stored(store, 1001)
+	t.eq({ saved.v, #saved.owned, saved.kills[2], saved.stormLv }, { 2, 10, 25, 0 }, "새 버전으로 저장")
+end)
+
+test("더 새로운 버전이 저장한 자료는 이 서버가 덮어쓰지 않는다", function(t)
+	t.allowWarnings = true
+	local store = Sim.newStore("ok")
+	local future = v1Profile()
+	future.v = 3
+	future.rebirths = 7 -- 이 버전이 모르는 진행
+	store.data["u_1001"] = serde.encode("json", future)
+	local original = store.data["u_1001"]
+	local sim, client = start(t, { store = store, client = { userId = 1001 } })
+	local entry = entryOf(sim, client)
+	sim:run(1)
+	t.eq(entry.saveOk, false, "저장하지 않는 접속")
+	t.ok(client:sees("더 새로운 버전에서 저장한 진행입니다. 다시 접속해 보세요."), "까닭을 알린다")
+	t.eq(client:find(HUD .. "Toasts.SaveWarning").Visible, true, "경고가 보인다")
+	playABit(t, sim, client, 9) -- 이미 여덟 마리를 잡은 자료다
+	t.eq(entry.dirty, true, "바뀐 것은 있다")
+	sim:run(130)
+	sim:removeClient(client)
+	sim:run(2)
+	t.eq(sim:shutdownServer(), true, "서버 닫기")
+	t.eq(store.sets, 0, "한 번도 쓰지 않는다")
+	t.eq(store.data["u_1001"], original, "새 버전의 자료가 그대로다")
+end)
 
 test("불러오기에 실패한 접속은 기존 자료를 덮어쓰지 않는다", function(t)
 	t.allowWarnings = true
@@ -273,7 +355,16 @@ test("불러오기에 실패한 접속은 기존 자료를 덮어쓰지 않는�
 		end, 20),
 		"다시 접속"
 	)
-	t.eq(again:state().profile, rich, "예전 진행 그대로")
+	local moved = table.clone(rich) -- 1판 자료는 성이 다섯이었다. 나머지 칸만 채워진다
+	moved.v, moved.stormLv = 2, 0
+	moved.calm, moved.goldenSeen = false, false
+	for _, key in { "mats", "enh", "kills", "pity", "owned", "gates" } do
+		moved[key] = table.clone(rich[key])
+		for i = 6, 10 do
+			moved[key][i] = if type(rich[key][1]) == "boolean" then false else 0
+		end
+	end
+	t.eq(again:state().profile, moved, "예전 진행 그대로")
 	t.eq(again:text(HUD .. "Resources.Gold"), "12.3만", "화면의 골드")
 	t.eq(again:text(HUD .. "ArrowCard.ArrowName"), "다이아몬드 화살 +2", "화면의 화살")
 end)

@@ -774,6 +774,16 @@ function Engine:installOverrides()
 		return position
 	end)
 
+	-- 굴림 창 안쪽의 길이. 배율(UIScale)이 여기에 걸리는지는 모르므로 걸리지 않는 쪽(AbsoluteSize 와 같은 기준)으로 둔다.
+	self:getter("ScrollingFrame", "AbsoluteCanvasSize", function(_proxy, real)
+		local size = engine:absolute(real)
+		local canvas = real.CanvasSize
+		return R.Vector2.new(
+			math.max(size.X, canvas.X.Scale * size.X + canvas.X.Offset),
+			math.max(size.Y, canvas.Y.Scale * size.Y + canvas.Y.Offset)
+		)
+	end)
+
 	for _, name in { "TouchEnabled", "MouseEnabled", "KeyboardEnabled", "GamepadEnabled" } do
 		self:getter("UserInputService", name, function(_proxy, real)
 			local world = engine:worldOf(real)
@@ -963,6 +973,26 @@ function Engine:installOverrides()
 		local world = engine:worldOf(real)
 		world.stats.raycasts += 1
 		return engine:raycast(world, real, origin, direction, params)
+	end)
+
+	-- 서버와 클라이언트가 같은 값을 보는 시계. 실제로는 몇 밀리초 어긋날 수 있다.
+	self:method("Workspace", "GetServerTimeNow", function(_proxy)
+		return 1798500000 + sched.now
+	end)
+
+	self:method("WorldRoot", "BulkMoveTo", function(proxy, parts, cframes, mode)
+		assert(type(parts) == "table" and type(cframes) == "table", "BulkMoveTo(파트들, CFrame들, 방식)")
+		assert(#parts == #cframes, "BulkMoveTo: 두 배열의 길이가 같아야 한다")
+		assert(mode == nil or (typeof(mode) == "EnumItem" and mode.EnumType == R.Enum.BulkMoveMode), "BulkMoveTo: BulkMoveMode")
+		local world = engine:worldOf(engine.realOf[proxy])
+		world.stats.bulkMoves = (world.stats.bulkMoves or 0) + 1
+		world.stats.bulkMoved = (world.stats.bulkMoved or 0) + #parts
+		for index, part in parts do
+			local real = engine.realOf[part]
+			assert(real and isA(real.ClassName, "BasePart"), "BulkMoveTo 에는 파트만 넣는다")
+			assert(typeof(cframes[index]) == "CFrame", "BulkMoveTo 에는 CFrame 을 넣는다")
+			real.CFrame = cframes[index]
+		end
 	end)
 
 	self:method("Camera", "ViewportPointToRay", function(proxy, x, y)
@@ -1159,6 +1189,7 @@ function Engine:createWorld(kind, placeBytes)
 		remotes = {},
 		connected = true,
 	}
+	dm:GetService("Lighting").ClockTime = 14 -- 새 장소의 기본값
 	self.worldOfDm[dm] = world
 	table.insert(self.worlds, world)
 
