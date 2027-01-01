@@ -72,6 +72,7 @@ function Profile.new(): Profile
 		loadAt = 0,
 		codex = Codex.new(),
 		daily = Daily.new(),
+		giant = { stones = 0, id = 0, paid = 0, done = false },
 	}
 	profile.peak = Formulas.dps(profile)
 	return profile
@@ -197,6 +198,12 @@ function Profile.sanitize(raw: any): Profile
 	profile.tailPity = cleanInt(raw.tailPity, 0, MAX_COUNT, 0)
 	profile.codex = Codex.clean(raw.codex, profile.deepKills)
 	profile.daily = Daily.clean(raw.daily)
+	if type(raw.giant) == "table" then
+		profile.giant.stones = cleanInt(raw.giant.stones, 0, MAX_COUNT, 0)
+		profile.giant.id = cleanReal(raw.giant.id, MAX_COUNT, 0)
+		profile.giant.paid = cleanReal(raw.giant.paid, 1, 0)
+		profile.giant.done = raw.giant.done == true
+	end
 	profile.powerLv = cleanInt(raw.powerLv, 0, MAX_LEVEL, 0)
 	profile.magnetLv = cleanInt(raw.magnetLv, 0, MAX_LEVEL, 0)
 	profile.rebirths = cleanInt(raw.rebirths, 0, MAX_COUNT, 0)
@@ -307,6 +314,7 @@ function Profile.copy(profile: Profile): Profile
 		loadAt = profile.loadAt,
 		codex = Codex.copy(profile.codex),
 		daily = Daily.copy(profile.daily),
+		giant = table.clone(profile.giant),
 	}
 end
 

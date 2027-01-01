@@ -23,6 +23,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local FieldView = require(script.Parent:WaitForChild("FieldView"))
+local GiantView = require(script.Parent:WaitForChild("GiantView"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
 
@@ -47,6 +48,9 @@ local lastInput = 0 -- 마지막으로 조작한 때
 
 -- 계속 쏘기가 켜지거나 꺼질 때 알린다. 값: 켜졌는지, 조작이 없어 저절로 꺼졌는지.
 FireControl.autoChanged = Signal.new() :: Signal.Signal<boolean, boolean>
+
+-- 거인의 섬에서 쏜 화살: 닿을 자리와 닿을 때.
+FireControl.giantShot = Signal.new() :: Signal.Signal<Vector3, number>
 
 local cachedParams: RaycastParams? = nil
 local cachedFor: Model? = nil
@@ -140,7 +144,9 @@ end
 local function autoAim(root: BasePart): Vector3
 	local position = root.Position
 	local place: Types.Place = Layout.placeOf(position.X, position.Z)
-	if place ~= "castle" then
+	if place == "giant" then
+		return GiantView.aimPoint(1)
+	elseif place ~= "castle" then
 		return FieldView.aimPoint(place, 1)
 	end
 	local stage = Layout.zoneOf(position.X, position.Z)
@@ -265,9 +271,10 @@ local function step()
 	local origin = bowPosition(character, root)
 	local land = landPoint(character, origin, aim)
 	local _, stormLeft = ClientState.storm()
-	local storm = stormLeft > 0
 	local tier = state.profile.equipped
 	local place: Types.Place = Layout.placeOf(position.X, position.Z)
+	local giant = if place == "giant" then ClientState.giant() else nil
+	local storm = stormLeft > 0 or (giant ~= nil and giant.storm and giant.result == "fight") -- 모두의 폭풍에서는 내 것도 폭풍이다
 	local seconds = ArrowFx.volley(
 		origin,
 		land,
@@ -282,6 +289,9 @@ local function step()
 	lastLand = now + seconds
 	shots[shotId] = { point = land, at = lastLand }
 	shots[shotId - REMEMBER_SHOTS] = nil
+	if place == "giant" then
+		FireControl.giantShot:Fire(land, lastLand)
+	end
 	Sfx.play("shoot")
 end
 
@@ -305,14 +315,18 @@ function FireControl.zone(): number?
 	return if root then Layout.zoneOf(root.Position.X, root.Position.Z) else nil
 end
 
--- 쏠 것이 있는 곳에 서 있는가(성 앞, 마차 길, 채석장).
+-- 쏠 것이 있는 곳에 서 있는가(성 앞, 마차 길, 채석장, 일어선 거인 앞).
 function FireControl.atTarget(): boolean
 	local _, root = aliveCharacter()
 	if not root then
 		return false
 	end
 	local x, z = root.Position.X, root.Position.Z
-	return Layout.placeOf(x, z) ~= "castle" or Layout.zoneOf(x, z) ~= nil
+	local place = Layout.placeOf(x, z)
+	if place == "giant" then
+		return ClientState.giantFight()
+	end
+	return place ~= "castle" or Layout.zoneOf(x, z) ~= nil
 end
 
 function FireControl.isFiring(): boolean

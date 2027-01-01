@@ -780,6 +780,56 @@ local function refreshHeads(profile: Types.Profile)
 	end
 end
 
+-- 작은 거인상: 거인의 돌을 모은 만큼 자란다. 보스 머리들의 오른쪽 끝, 지금 싸우는 성 앞에 선다.
+-- 발을 벌리고 두 팔을 든 통통한 몸. 네 번째는 금빛 아이다.
+local STATUE: { { at: Vector3, size: Vector3, tint: number } } = {
+	{ at = Vector3.new(0, 0.3, 0), size = Vector3.new(4.4, 0.6, 4), tint = -0.35 },
+	{ at = Vector3.new(-0.9, 1.2, 0), size = Vector3.new(1.3, 1.6, 1.5), tint = -0.12 },
+	{ at = Vector3.new(0.9, 1.2, 0), size = Vector3.new(1.3, 1.6, 1.5), tint = -0.12 },
+	{ at = Vector3.new(0, 3, 0), size = Vector3.new(3.4, 2.5, 2.4), tint = 0 },
+	{ at = Vector3.new(0, 5, 0.2), size = Vector3.new(2.5, 2, 2.2), tint = 0.14 },
+	{ at = Vector3.new(-2.2, 4.5, 0), size = Vector3.new(1, 2.4, 1.2), tint = -0.06 },
+	{ at = Vector3.new(2.2, 4.5, 0), size = Vector3.new(1, 2.4, 1.2), tint = -0.06 },
+	{ at = Vector3.new(-0.55, 5.1, 1.35), size = Vector3.new(0.5, 0.5, 0.15), tint = 1 },
+	{ at = Vector3.new(0.55, 5.1, 1.35), size = Vector3.new(0.5, 0.5, 0.15), tint = 1 },
+}
+local STATUE_LOOKS = {
+	{ color = rgb(128, 176, 98), material = Enum.Material.Grass, scale = 0.6 },
+	{ color = rgb(176, 170, 156), material = STONE, scale = 0.85 },
+	{ color = rgb(126, 214, 246), material = Enum.Material.Glass, scale = 1.1 },
+	{ color = rgb(255, 206, 74), material = Enum.Material.Foil, scale = 1.4 },
+}
+local statue: { Part } = {}
+local statueKey = ""
+
+local function refreshStatue(profile: Types.Profile)
+	local grown = if Codex.shown(profile, "statue") > 0 then Codex.statue(profile) else 0
+	local key = if headSlot > 0 then headSlot .. ":" .. grown else ""
+	if key == statueKey then
+		return
+	end
+	statueKey = key
+	destroy(statue)
+	local look = STATUE_LOOKS[grown]
+	if not look or headSlot == 0 then
+		return
+	end
+	local last, size = RareFx.headSpot(headSlot, Config.TIERS)
+	local scale = look.scale * size
+	local origin = CFrame.new(last + Vector3.new(2.6 * size + 2.2 * scale, 0, 0))
+	for _, piece in STATUE do
+		local part = glowPart("GiantStatue", look.color, piece.size * scale)
+		if piece.tint == 1 then
+			part.Color = rgb(255, 250, 220) -- 눈
+		else
+			part.Material = look.material
+			part.Color = look.color:Lerp(if piece.tint < 0 then rgb(40, 36, 44) else WHITE, math.abs(piece.tint))
+		end
+		part.CFrame = origin * CFrame.new(piece.at * scale)
+		table.insert(statue, part)
+	end
+end
+
 ----------------------------------------------------------------------------------------------------
 -- 섬의 하늘
 
@@ -1022,6 +1072,7 @@ function RareFx.step(dt: number)
 		local state = ClientState.get()
 		if state then
 			refreshHeads(state.profile)
+			refreshStatue(state.profile)
 			local kind = Codex.shown(state.profile, "sky")
 			if kind ~= skyKind or (kind > 0 and (skyTouch ~= touch() or skySlot ~= headSlot)) then
 				buildSky(kind, headSlot)

@@ -42,7 +42,9 @@ function Journey.new(m, seed, options)
 		-- 가는 곳: "all"(셋 다), "castle", "wagon"(성과 마차 길), "rock"(성과 채석장)
 		mode = options.mode or "all",
 		stay = nil, -- 마차 길이나 채석장에 있으면 떠날 때
-		spent = { castle = 0, wagon = 0, rock = 0 },
+		spent = { castle = 0, wagon = 0, rock = 0, giant = 0 },
+		skipGiant = options.giant == false, -- 거인에게 가지 않는 사람
+		giants = {}, -- 거인을 도운 때와 받은 골드
 		visits = {}, -- 옮긴 때
 		profile = profile,
 		session = m.Rules.newSession(profile),
@@ -252,9 +254,58 @@ local function field(me)
 	took(me, result, nil, profile.best)
 end
 
+-- 단추가 떠 있으면 거인에게 간다. 혼자 있는 서버로 친다: 떠나는 12초 전부터 쓰러진 뒤 13초까지.
+local function giant(me)
+	local G, now = me.m.Giant, clock(me)
+	if not G or me.skipGiant then
+		return false
+	end
+	local start = G.startFor(now)
+	if me.lastGiant == start or now < start - G.LEAD or now > start + G.FIGHT - G.GO_LEFT then
+		return false
+	end
+	me.lastGiant = start
+	if me.stay then
+		move(me, "castle")
+	end
+	move(me, "giant")
+	me.stay = nil
+	local raid = G.new(start)
+	local every = 1 / me.m.Formulas.attackSpeed(me.profile.speedLv)
+	local from = me.time
+	me.time += math.max(0, start - clock(me))
+	while raid.result == "fight" do
+		me.time += every
+		me.m.Rules.wear(me.profile, every)
+		if me.aim() < me.efficiency then
+			G.hit(raid, 1, every, clock(me))
+		end
+		G.expire(raid, clock(me))
+	end
+	me.time += if raid.result == "down" then G.DOWN_STAY else G.LEAVE_STAY
+	local gold, _, stone = 0, false, false
+	if raid.people[1] then
+		gold, _, stone = G.pay(raid, raid.people[1], me.profile)
+	end
+	if stone then
+		for _, job in me.m.Rules.noteGiant(me.profile) do
+			table.insert(me.daily, { time = me.time, all = job.all })
+		end
+	end
+	me.spent.giant += me.time - from
+	table.insert(me.giants, { time = me.time, gold = gold, result = raid.result })
+	me.buys += me.m.Rules.buyAll(me.profile)
+	light(me)
+	move(me, "castle")
+	return true
+end
+
 -- 성문 하나나 보스 하나(exact 면 화살 한 번).
 local function step(me)
 	local m, profile, session = me.m, me.profile, me.session
+	if not me.exact and giant(me) then
+		return
+	end
 	if me.moved then
 		me.moved = false
 		me.time += if profile.rebirths == 0 then WALK else HOP

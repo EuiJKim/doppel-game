@@ -1,7 +1,7 @@
 --!strict
--- 도감: 네 판, 98칸, 열네 줄. 한 줄을 채우면 작은 영구 힘과, 눈에 보이는 상 하나를 준다.
+-- 도감: 다섯 판, 102칸, 열다섯 줄. 한 줄을 채우면 작은 영구 힘과, 눈에 보이는 상 하나를 준다.
 --   재질 여섯 줄(그 재질의 화살 여섯) / 별난 화살 세 줄(반짝·무지개·은하 × 몸통 열)
---   / 보스 두 줄(만남, 50마리 × 몸통 열) / 빛 세 줄(네 단계씩)
+--   / 보스 두 줄(만남, 50마리 × 몸통 열) / 빛 세 줄(네 단계씩) / 거인 한 줄(거인의 돌)
 -- 재질·보스·빛은 이미 적혀 있는 기록에서 셈하므로 저장하지 않는다. 팔지 않는다. 놀이로만 채운다.
 -- Formulas 가 이 모듈을 쓰므로 여기서는 Formulas 를 부르지 않는다.
 
@@ -10,11 +10,12 @@ local Types = require(script.Parent:WaitForChild("Types"))
 
 local Codex = {}
 
-Codex.PER_LINE = 0.03 -- 한 줄이 주는 힘과 골드. 열네 줄이면 저마다 +42%
+Codex.PER_LINE = 0.03 -- 한 줄이 주는 힘과 골드. 열다섯 줄이면 저마다 +45%
 Codex.FINISHES = #Config.Deep.finishes
 Codex.BOSS_MANY = 50 -- 보스 판의 둘째 줄: 이만큼 잡는다
 Codex.LIGHTS = 4 -- 빛 한 줄의 칸 수
 Codex.LIGHT_LINES = Config.LIGHT_MAX // Codex.LIGHTS
+Codex.STONES = { 1, 5, 15, 40 } -- 거인 줄: 거인의 돌을 이만큼 모은다. 작은 거인상이 그때마다 자란다
 Codex.OFF = -1 -- 상을 꺼 둔 것. 0은 "가장 좋은 것을 저절로"
 
 -- 별난 화살. chance 는 보스 한 마리마다의 확률, most 는 "많아야 이만큼 안에"다. 둘 다 도감에 그대로 적는다.
@@ -32,6 +33,7 @@ Codex.SLOTS = {
 	sky = #Codex.Rare, -- 섬의 하늘
 	heads = 1, -- 보스 머리 조각상
 	floor = Codex.LIGHT_LINES, -- 발밑 무늬
+	statue = 1, -- 작은 거인상
 } :: { [string]: number }
 
 local FIRST, BODIES = Config.Deep.firstBody, Config.TIERS
@@ -41,8 +43,8 @@ local MAX_COUNT = 9007199254740991
 
 export type Cell = { name: string, done: boolean }
 export type Line = {
-	id: number, -- 1~14
-	board: string, -- "finish" | "rare" | "boss" | "light"
+	id: number, -- 1~15
+	board: string, -- "finish" | "rare" | "boss" | "light" | "giant"
 	index: number, -- 그 판에서 몇 번째 줄인가
 	title: string,
 	cells: { Cell },
@@ -144,7 +146,18 @@ function Codex.lightFull(profile: Types.Profile, index: number): boolean
 	return profile.peak >= Config.Light[index * Codex.LIGHTS].need
 end
 
--- 다 채운 줄의 수(0~14).
+-- 작은 거인상이 얼마나 자랐는가(0~4).
+function Codex.statue(profile: Types.Profile): number
+	local size = 0
+	for index, need in Codex.STONES do
+		if profile.giant.stones >= need then
+			size = index
+		end
+	end
+	return size
+end
+
+-- 다 채운 줄의 수(0~15).
 function Codex.full(profile: Types.Profile): number
 	local count = 0
 	for finish = 1, Codex.FINISHES do
@@ -159,10 +172,11 @@ function Codex.full(profile: Types.Profile): number
 	for index = 1, Codex.LIGHT_LINES do
 		count += if Codex.lightFull(profile, index) then 1 else 0
 	end
+	count += if Codex.statue(profile) == #Codex.STONES then 1 else 0
 	return count
 end
 
--- 도감이 힘과 골드에 곱하는 배수. 어림없이 1.5배 아래다(모두 채워도 1.42).
+-- 도감이 힘과 골드에 곱하는 배수. 어림없이 1.5배 아래다(모두 채워도 1.45).
 function Codex.scale(profile: Types.Profile): number
 	return 1 + Codex.PER_LINE * Codex.full(profile)
 end
@@ -171,7 +185,7 @@ local function reward(text: string): string
 	return string.format("%s · 힘과 골드 +%d%%", text, Codex.PER_LINE * 100 + 0.5)
 end
 
--- 도감 창에 그릴 열네 줄.
+-- 도감 창에 그릴 열다섯 줄.
 function Codex.lines(profile: Types.Profile): { Line }
 	local lines: { Line } = {}
 	local function add(board: string, index: number, title: string, slot: string, prize: string, cells: { Cell })
@@ -228,6 +242,11 @@ function Codex.lines(profile: Types.Profile): { Line }
 			cells
 		)
 	end
+	local stones: { Cell } = {}
+	for index, need in Codex.STONES do
+		stones[index] = { name = string.format("돌 %d개", need), done = profile.giant.stones >= need }
+	end
+	add("giant", 1, "거인의 돌", "statue", "작은 거인상", stones)
 	return lines
 end
 
@@ -315,6 +334,8 @@ function Codex.earned(profile: Types.Profile, slot: string, value: number): bool
 		return Codex.rareFull(profile, value)
 	elseif slot == "floor" then
 		return Codex.lightFull(profile, value)
+	elseif slot == "statue" then
+		return profile.giant.stones > 0
 	end
 	return slot == "heads"
 end

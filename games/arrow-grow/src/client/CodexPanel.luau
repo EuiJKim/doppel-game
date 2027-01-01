@@ -57,6 +57,8 @@ local function colorOf(line: Codex.Line): Color3
 		return RareFx.COLORS[line.index]
 	elseif line.board == "boss" then
 		return if line.index == 1 then Color3.fromRGB(170, 172, 180) else Theme.Gold
+	elseif line.board == "giant" then
+		return Color3.fromRGB(150, 196, 120)
 	end
 	return LIGHT_COLORS[line.index]
 end
@@ -72,6 +74,8 @@ local function infoOf(profile: Types.Profile, line: Codex.Line): string
 			Formulas.formatNumber(math.floor(1 / def.chance + 0.5)),
 			Formulas.formatNumber(profile.codex.left[line.index])
 		)
+	elseif line.board == "giant" then
+		return string.format("거인의 돌 %d개 · 정각과 30분에 오는 거인을 도우면 하나씩", profile.giant.stones)
 	end
 	local names: { string } = {}
 	for _, cell in line.cells do
@@ -157,6 +161,9 @@ local function refresh()
 			else
 				setButton(row, 1, nil, false, nil)
 			end
+			setButton(row, 2, nil, false, nil)
+		elseif line.board == "giant" then
+			wearButton(row, 1, profile, "statue", 1, "거인상")
 			setButton(row, 2, nil, false, nil)
 		else
 			wearButton(row, 1, profile, line.slot, line.index, if line.slot == "bow" then "활" else "발밑")

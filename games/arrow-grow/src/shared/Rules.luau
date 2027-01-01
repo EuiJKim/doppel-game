@@ -407,8 +407,8 @@ end
 
 -- 그곳이 열렸는가. 한 번 연 곳은 환생해도 열려 있다(환생한 사람은 모두 그 너머까지 갔던 사람이다).
 function Rules.placeOpen(profile: Profile, place: Types.Place): boolean
-	if place == "castle" then
-		return true
+	if place == "castle" or place == "giant" then
+		return true -- 거인은 첫날 온 사람도 똑같이 돕는다
 	end
 	local stage = if place == "wagon" then Config.Field.wagon.unlockStage else Config.Field.rock.unlockStage
 	return profile.gates[stage] == true or profile.best > stage
@@ -494,7 +494,7 @@ end
 
 -- 그곳으로 옮긴다(성으로 돌아가는 것도). 부수다 만 것은 부서진 그대로 기다리고 있다.
 function Rules.enterPlace(profile: Profile, session: Session, place: Types.Place, now: number): (boolean, string)
-	if place ~= "castle" and place ~= "wagon" and place ~= "rock" then
+	if place ~= "castle" and place ~= "wagon" and place ~= "rock" and place ~= "giant" then
 		return false, "없는 곳입니다"
 	end
 	if not Rules.placeOpen(profile, place) then
@@ -516,7 +516,7 @@ function Rules.enterPlace(profile: Profile, session: Session, place: Types.Place
 		session.wagons = Config.Field.wagon.trainEvery - Config.Field.wagon.rushTrain
 		session.fields.wagon = nil
 	end
-	if place ~= "castle" then
+	if place == "wagon" or place == "rock" then
 		local target = if place == "wagon" then session.fields.wagon else session.fields.rock
 		if target and target.loaded and target.hp < target.maxHp then
 			target.bornAt = now
@@ -936,18 +936,32 @@ local function cheapest(profile: Profile, list: { Upgrade }): (Upgrade?, number)
 	return best, bestCost
 end
 
+-- 끝난 일의 수만큼 골드를 주고, 준 골드를 돌려준다.
+local function payDaily(profile: Profile, count: number): number
+	local _, cost = cheapest(profile, GOLD_UPGRADES)
+	if count == 0 or cost == math.huge then
+		return 0
+	end
+	local gold = math.ceil(cost / 2) * count
+	addGold(profile, gold)
+	return gold
+end
+
 -- 쏜 결과를 오늘의 일에 더한다. 일 하나가 끝나면 다음에 살 가장 싼 강화 반 번어치의 골드를 준다.
 function Rules.noteDaily(profile: Profile, result: ShotResult, loot: Loot?): { Daily.Done }
 	local done = Daily.note(profile, result, loot)
-	if #done > 0 then
-		local _, cost = cheapest(profile, GOLD_UPGRADES)
-		if cost < math.huge then
-			local gold = math.ceil(cost / 2) * #done
-			addGold(profile, gold)
-			result.daily = gold
-			result.totalGold = profile.gold
-		end
+	local gold = payDaily(profile, #done)
+	if gold > 0 then
+		result.daily = gold
+		result.totalGold = profile.gold
 	end
+	return done
+end
+
+-- 거인을 도운 것을 오늘의 일에 더한다.
+function Rules.noteGiant(profile: Profile): { Daily.Done }
+	local done = Daily.noteGiant(profile)
+	payDaily(profile, #done)
 	return done
 end
 

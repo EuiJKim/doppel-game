@@ -15,6 +15,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Types = require(Shared:WaitForChild("Types"))
 
+local GiantService = require(script.Parent:WaitForChild("GiantService"))
 local PlayerService = require(script.Parent:WaitForChild("PlayerService"))
 
 local CombatService = {}
@@ -42,23 +43,17 @@ local function validAim(aim: any): boolean
 	return math.abs(x) < AIM_LIMIT and math.abs(y) < AIM_LIMIT and math.abs(z) < AIM_LIMIT
 end
 
--- 모두의 화면에서 터질 일을 알린다. 같은 값이 이어져도 바뀐 것으로 보이게 앞자리에 차례를 센다(RareFx 가 읽는다).
-local function show(player: Player, name: string, value: number)
-	local last = player:GetAttribute(name)
-	player:SetAttribute(name, ((if type(last) == "number" then last else 0) // 1000 + 1) * 1000 + value)
-end
-
 -- 결과를 쏜 사람에게 보낸다.
 -- 조각 골드, 폭풍 게이지, 황금 보스는 결과 표에 실려 간다. 전체 상태(Sync)는 성문이 부서지거나 보스가 쓰러질 때만 보낸다.
 local function deliver(player: Player, entry: PlayerService.Entry, result: Types.ShotResult, loot: Types.Loot?)
 	local done = Rules.noteDaily(entry.profile, result, loot)
 	for _, job in done do
 		if job.all then
-			show(player, "FlameShow", job.color) -- 오늘의 불꽃은 모두가 본다
+			PlayerService.show(player, "FlameShow", job.color) -- 오늘의 불꽃은 모두가 본다
 		end
 	end
 	if loot and loot.rare >= 2 then
-		show(player, "RareShow", loot.rare * 100 + loot.rareBody) -- 반짝은 나만 본다
+		PlayerService.show(player, "RareShow", loot.rare * 100 + loot.rareBody) -- 반짝은 나만 본다
 	end
 	Net.Hit:FireClient(player, result)
 	if result.gold > 0 then
@@ -139,7 +134,7 @@ local function onShoot(player: Player, shotId: any, aim: any)
 
 	-- 다른 사람 화면에 내 화살이 보이도록 표시해 둔다.
 	entry.lastShotAt = now
-	if not entry.firing then
+	if not entry.firing and entry.session.place ~= "giant" then -- 거인에게 가는 화살은 모두 GiantView 가 그린다
 		entry.firing = true
 		player:SetAttribute("ArrowFiring", true)
 	end
@@ -160,6 +155,10 @@ local function onShoot(player: Player, shotId: any, aim: any)
 			return
 		end
 		PlayerService.changed(entry)
+	end
+	if place == "giant" then
+		GiantService.shoot(entry, origin + Vector3.new(0, EYE_HEIGHT, 0), aim, serverNow)
+		return
 	end
 	if place ~= "castle" then
 		local target = if place == "wagon" then entry.session.fields.wagon else entry.session.fields.rock

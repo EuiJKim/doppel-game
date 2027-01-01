@@ -205,6 +205,9 @@ function Layout.placeOf(x: number, z: number): Types.Place
 			return place :: Types.Place
 		end
 	end
+	if Layout.inGiant(x, z) then
+		return "giant"
+	end
 	return "castle"
 end
 

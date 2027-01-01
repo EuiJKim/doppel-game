@@ -55,7 +55,7 @@ test("접속하면 맵, 활, 화면이 준비된다", function(t)
 			end
 		end
 	end
-	t.between(partCount, 300, 1500, "맵 조각 수")
+	t.between(partCount, 300, 1800, "맵 조각 수")
 	t.eq(torches, Config.TIERS * 2, "횃불은 성문 양옆에 하나씩")
 
 	-- 순위표, 다른 사람에게 보이는 표시, 활
@@ -1485,6 +1485,7 @@ test("화면 요소가 서로, 그리고 로블록스 기본 화면과 겹치지
 		strong.profile.gold, strong.profile.best = 1e6, 6
 		resync(sim, strong)
 		faceStage(client, 3)
+		serverModule(sim, "GiantService").summon() -- 거인의 단추까지 떠 있는 때
 		sim:run(0.5)
 		local scale = client:find("ArrowHud.Root"):FindFirstChildOfClass("UIScale").Scale
 		local width, height = case.size.X / scale, (case.size.Y - Sim.Engine.TOPBAR_INSET) / scale
@@ -1501,6 +1502,7 @@ test("화면 요소가 서로, 그리고 로블록스 기본 화면과 겹치지
 				"RockButton",
 				"CodexButton",
 				"DailyButton",
+				"GiantButton",
 			}
 		do
 			table.insert(shown, name)

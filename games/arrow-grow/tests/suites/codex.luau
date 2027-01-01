@@ -16,7 +16,7 @@ local function modules(t)
 	local sim = t.sim({})
 	local world = sim.engine:createWorld("server", sim.placeBytes)
 	local m = {}
-	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Codex", "Daily" } do
+	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Codex", "Daily", "Giant" } do
 		m[name] = sim.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
 	end
 	return m
@@ -155,12 +155,12 @@ test(
 	3
 )
 
-test("도감: 98칸 열네 줄, 이미 한 것은 바로 차고, 다 모아도 힘과 골드가 1.5배를 넘지 않는다", function(t)
+test("도감: 102칸 열다섯 줄, 이미 한 것은 바로 차고, 다 모아도 힘과 골드가 1.5배를 넘지 않는다", function(t)
 	local m = modules(t)
 	local Codex, F = m.Codex, m.Formulas
 	local none = m.Profile.new()
 	local have, all = Codex.count(Codex.lines(none))
-	t.eq(all, 98, "모든 칸")
+	t.eq(all, 102, "모든 칸")
 	t.eq(have, 1, "처음에는 빛 하나")
 	t.eq(Codex.full(none), 0, "찬 줄 없음")
 	t.eq(Codex.scale(none), 1, "힘 그대로")
@@ -178,7 +178,7 @@ test("도감: 98칸 열네 줄, 이미 한 것은 바로 차고, 다 모아도 �
 	end
 	local sorted = Codex.order(lines)
 	t.eq(sorted[1].id, 11, "거의 찬 줄이 맨 위")
-	t.eq(sorted[14].have, #sorted[14].cells, "다 찬 줄은 맨 아래")
+	t.eq(sorted[15].have, #sorted[15].cells, "다 찬 줄은 맨 아래")
 	local power, gold = F.powerScale(old), F.goldScale(old)
 	old.codex.rare[1] = 1023
 	t.near(F.powerScale(old) / power, 1.15 / 1.12, 1e-9, "한 줄에 힘 3%")
@@ -190,11 +190,12 @@ test("도감: 98칸 열네 줄, 이미 한 것은 바로 차고, 다 모아도 �
 	for i = 1, 10 do
 		full.kills[i] = 50
 	end
-	t.eq(Codex.full(full), 14, "모두 찼다")
-	t.near(Codex.scale(full), 1.42, 1e-9, "다 모아도 1.42배")
+	full.giant.stones = 40
+	t.eq(Codex.full(full), 15, "모두 찼다")
+	t.near(Codex.scale(full), 1.45, 1e-9, "다 모아도 1.45배")
 	t.ok(Codex.scale(full) <= 1.5, "1.5배를 넘지 않는다")
 	local _, every = Codex.count(Codex.lines(full))
-	t.eq((Codex.count(Codex.lines(full))), every, "98칸 모두")
+	t.eq((Codex.count(Codex.lines(full))), every, "102칸 모두")
 
 	-- 상 고르기: 못 얻은 것과 이상한 값은 거절한다
 	t.eq(Codex.shown(old, "bow"), 2, "저절로 가장 좋은 활")
@@ -284,7 +285,7 @@ test("도감과 일의 저장: 저장하고 읽어도 그대로고, 망가진 �
 			assert(left >= 1 and left <= def.most and left % 1 == 0, "남은 수")
 		end
 		Codex.kill(clean, 7, true, true, roll)
-		assert(Codex.full(clean) <= 14)
+		assert(Codex.full(clean) <= 15)
 		for slot in Codex.SLOTS do
 			assert(Codex.shown(clean, slot) <= Codex.SLOTS[slot])
 		end
@@ -710,7 +711,7 @@ test("30일 모의: 칸이 차는 날, 힘의 합, 오늘의 일이 걸리는 �
 	local P = Journey.percentile
 	for _, minutes in { 30, 60 } do
 		local people = 8
-		local out = { scale = {}, cells = {}, best = {}, rebirths = {}, week = {}, castle = {} }
+		local out = { scale = {}, cells = {}, best = {}, rebirths = {}, week = {}, castle = {}, stones = {} }
 		local first, full, daily = { {}, {}, {} }, { {}, {}, {} }, {}
 		for seed = 1, people do
 			local me = Journey.new(m, seed)
@@ -756,11 +757,12 @@ test("30일 모의: 칸이 차는 날, 힘의 합, 오늘의 일이 걸리는 �
 			table.insert(out.cells, (m.Codex.count(m.Codex.lines(me.profile))))
 			table.insert(out.best, me.profile.best)
 			table.insert(out.rebirths, me.profile.rebirths)
-			table.insert(out.castle, me.spent.castle / (me.spent.castle + me.spent.wagon + me.spent.rock))
+			table.insert(out.castle, me.spent.castle / (me.spent.castle + me.spent.wagon + me.spent.rock + me.spent.giant))
+			table.insert(out.stones, me.profile.giant.stones)
 		end
 		print(
 			string.format(
-				"        하루 %d분: 7일 %d칸, 30일 %d칸, 힘과 골드 %.2f배(가장 클 때 %.2f), 최고 화살 %d, 환생 %d, 성에 있는 시간 %.0f%%",
+				"        하루 %d분: 7일 %d칸, 30일 %d칸, 힘과 골드 %.2f배(가장 클 때 %.2f), 최고 화살 %d, 환생 %d, 성에 있는 시간 %.0f%%, 거인의 돌 %d",
 				minutes,
 				P(out.week, 0.5),
 				P(out.cells, 0.5),
@@ -768,7 +770,8 @@ test("30일 모의: 칸이 차는 날, 힘의 합, 오늘의 일이 걸리는 �
 				P(out.scale, 1),
 				P(out.best, 0.5),
 				P(out.rebirths, 0.5),
-				P(out.castle, 0.5) * 100
+				P(out.castle, 0.5) * 100,
+				P(out.stones, 0.5)
 			)
 		)
 		for kind, def in m.Codex.Rare do

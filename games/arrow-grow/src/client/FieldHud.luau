@@ -172,7 +172,11 @@ local function refresh()
 	local state = ClientState.get()
 	local here: Types.Place = FieldInfo.here()
 	for _, button in buttons do
-		local show = state ~= nil and not Hud.panelOpen() and here ~= button.place and Rules.placeOpen(state.profile, button.place)
+		local show = state ~= nil
+			and not Hud.panelOpen()
+			and here ~= button.place
+			and here ~= "giant"
+			and Rules.placeOpen(state.profile, button.place)
 		button.frame.Visible = show
 		if show then
 			local title, sub, full = FieldInfo.button(button.place)

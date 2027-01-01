@@ -96,6 +96,32 @@ export type Profile = {
 	loadAt: number, -- 짐을 마지막으로 센 서버 시각
 	codex: Codex,
 	daily: Daily,
+	giant: GiantRecord,
+}
+
+-- 함께 잡는 거인에게서 받은 것.
+export type GiantRecord = {
+	stones: number, -- 거인의 돌
+	id: number, -- 마지막으로 상을 받은 거인
+	paid: number, -- 그 거인의 골드 가운데 이미 받은 몫(0~1)
+	done: boolean, -- 끝의 상까지 받았는가
+}
+
+-- 서버가 보내는 거인의 소식. 앞의 일곱은 GiantView.State 와 같다.
+export type GiantNews = {
+	id: number,
+	startsAt: number,
+	folks: number,
+	gone: number,
+	storm: boolean,
+	result: "fight" | "down" | "leave",
+	resultAt: number,
+	hits: number, -- 그사이 남들이 맞힌 수
+	cells: number, -- 내 화살이 부순 조각
+	gold: number, -- 그사이 받은 골드
+	totalGold: number, -- 지금 가진 골드(금화 비가 내릴 때까지는 0: 아직 말하지 않는다)
+	prize: boolean, -- 끝의 상을 이번에 받았다
+	stone: boolean, -- 거인의 돌도 받았다
 }
 
 -- 도감에서 따로 적는 것. 재질·빛은 best 와 peak, 1~10번 성의 보스는 kills 에서 셈한다.
@@ -117,8 +143,8 @@ export type Daily = {
 	flame: number, -- 큰 한 방에 켠 색. -1 이면 끔
 }
 
--- 사람이 있는 곳: 성, 마차 길, 채석장.
-export type Place = "castle" | "wagon" | "rock"
+-- 사람이 있는 곳: 성, 마차 길, 채석장, 거인의 섬.
+export type Place = "castle" | "wagon" | "rock" | "giant"
 
 -- 마차 길이나 채석장에서 지금 부수고 있는 것. 그 사람에게만 있다.
 -- 줄 것은 나올 때 정해 두고 조각마다 나눠 준다. 자리는 Layout.fieldX 가 bornAt 으로 셈한다.

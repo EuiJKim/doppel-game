@@ -14,6 +14,7 @@ require("./suites/field")
 require("./suites/codex")
 require("./suites/shop")
 require("./suites/fx")
+require("./suites/giant")
 require("./suites/giant_fx")
 require("./suites/review")
 if process.env.ARROW_LONG == "1" then

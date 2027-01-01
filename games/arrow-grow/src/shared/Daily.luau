@@ -29,6 +29,8 @@ Daily.Jobs = {
 	{ id = "gate", text = "성문 %d개", need = 5, long = true },
 	{ id = "arrow", text = "새 화살 %d개", need = 5, long = true },
 	{ id = "boss", text = "보스 %d마리", need = 50, long = true },
+	-- 거인은 시각에 묶이므로 보스로도 채울 수 있다. 거인을 한 번 도우면 한꺼번에 찬다.
+	{ id = "giant", text = "거인 돕기, 또는 보스 %d마리", need = 50, long = true },
 } :: { JobDef }
 
 local HUES = { "빨강", "주황", "노랑", "초록", "하늘", "파랑", "보라" }
@@ -141,7 +143,8 @@ local function makeCard(day: number, count: number, open: (string) -> boolean): 
 	add(short[pick(day, 2, #short)], 1)
 	local big = long[pick(day, 3, #long)]
 	local id = Daily.Jobs[big].id
-	if id == Daily.Jobs[jobs[1].kind].id or id == Daily.Jobs[jobs[2].kind].id then
+	local a, b = Daily.Jobs[jobs[1].kind].id, Daily.Jobs[jobs[2].kind].id
+	if id == a or id == b or (id == "giant" and (a == "boss" or b == "boss")) then
 		big = long[big % #long + 1] -- 같은 일이 한 카드에 둘 있지 않게
 	end
 	add(big, if count > Daily.EASY_FROM then Daily.EASY else 1)
@@ -191,12 +194,30 @@ local function counts(result: Types.ShotResult, loot: Types.Loot?): { [string]: 
 		end
 	elseif loot then
 		out.boss = 1
+		out.giant = 1
 		out.golden = if loot.golden then 1 else 0
 		out.arrow = if loot.arrow > 0 then 1 else 0
 	else
 		out.gate = 1
 	end
 	return out
+end
+
+-- 일 하나에 보탠다. 이번에 끝났으면 done 에 적는다.
+local function add(daily: Types.Daily, card: Types.DailyCard, job: Types.DailyJob, amount: number, done: { Done })
+	job.have = math.min(job.need, job.have + amount)
+	if job.have < job.need then
+		return
+	end
+	local all = Daily.finished(card)
+	local color = Daily.colorOf(card.day)
+	if all then
+		daily.colors = bit32.bor(daily.colors, 2 ^ (color - 1))
+		if daily.flame ~= Daily.OFF then
+			daily.flame = color
+		end
+	end
+	table.insert(done, { text = Daily.text(job), all = all, color = color })
 end
 
 -- 쏜 결과를 일에 더하고, 이번에 끝난 일들을 돌려준다. 같은 일이 여러 카드에 있으면 오래된 카드부터 채운다.
@@ -213,21 +234,24 @@ function Daily.note(profile: Types.Profile, result: Types.ShotResult, loot: Type
 			end
 			for _, job in card.jobs do
 				if Daily.Jobs[job.kind].id == id and job.have < job.need then
-					job.have += 1
 					amount -= 1
-					if job.have >= job.need then
-						local all = Daily.finished(card)
-						local color = Daily.colorOf(card.day)
-						if all then
-							daily.colors = bit32.bor(daily.colors, 2 ^ (color - 1))
-							if daily.flame ~= Daily.OFF then
-								daily.flame = color
-							end
-						end
-						table.insert(done, { text = Daily.text(job), all = all, color = color })
-					end
+					add(daily, card, job, 1, done)
 					break
 				end
+			end
+		end
+	end
+	return done
+end
+
+-- 거인을 도왔다. 가장 오래된 "거인 돕기" 하나가 한꺼번에 찬다.
+function Daily.noteGiant(profile: Types.Profile): { Done }
+	local done: { Done } = {}
+	for _, card in profile.daily.cards do
+		for _, job in card.jobs do
+			if Daily.Jobs[job.kind].id == "giant" and job.have < job.need then
+				add(profile.daily, card, job, job.need, done)
+				return done
 			end
 		end
 	end

@@ -25,6 +25,8 @@ local DailyPanel = require(script.Parent:WaitForChild("DailyPanel"))
 local FieldHud = require(script.Parent:WaitForChild("FieldHud"))
 local FieldView = require(script.Parent:WaitForChild("FieldView"))
 local FireControl = require(script.Parent:WaitForChild("FireControl"))
+local GiantHud = require(script.Parent:WaitForChild("GiantHud"))
+local GiantView = require(script.Parent:WaitForChild("GiantView"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local LootFx = require(script.Parent:WaitForChild("LootFx"))
@@ -199,6 +201,7 @@ local function onSync(state: Types.PublicState)
 	FieldHud.onSync(state)
 	CodexPanel.onSync(before, state)
 	DailyPanel.onSync(before, state)
+	GiantHud.onSync(before, state)
 	if not before then
 		FireControl.setAuto(state.profile.autoFire) -- 저장해 둔 설정은 처음 한 번만 읽는다
 	end
@@ -234,12 +237,18 @@ local function followStart()
 	local place: Types.Place = Layout.placeOf(root.Position.X, root.Position.Z)
 	local pitch = if place == "castle"
 		then Layout.startPitch(Layout.zoneOf(root.Position.X, root.Position.Z) or 1)
+		elseif place == "giant" then Layout.giantPitch()
 		else Layout.fieldPitch(place)
 	if place ~= lastPlace then
 		lastPlace = place
 		FieldView.travel(place)
 	end
-	local look = Vector3.new(0, math.sin(pitch), -math.cos(pitch))
+	local flat = Vector3.new(0, 0, -1)
+	if place == "giant" then
+		-- 옆자리에 선 사람도 거인의 가운데를 본다
+		flat = Vector3.new(Layout.Giant.x - focus.X, 0, Layout.Giant.targetZ - focus.Z).Unit
+	end
+	local look = flat * math.cos(pitch) + Vector3.new(0, math.sin(pitch), 0)
 	camera.CFrame = CFrame.lookAt(focus - look * Layout.CAMERA_ZOOM, focus)
 end
 
@@ -254,9 +263,11 @@ function Main.start()
 	FieldHud.start()
 	CodexPanel.start()
 	DailyPanel.start()
+	GiantHud.start()
 	StageView.start()
 	FieldView.start()
 	ArrowFx.start()
+	GiantView.start()
 	Aura.start()
 	RareFx.start()
 	FireControl.start()
@@ -268,6 +279,7 @@ function Main.start()
 		end)
 	end)
 	Net.Hit.OnClientEvent:Connect(onHit)
+	Net.Giant.OnClientEvent:Connect(GiantHud.onNews)
 	Net.Loot.OnClientEvent:Connect(function(loot: Types.Loot)
 		enqueue(0, function()
 			LootFx.add(loot)

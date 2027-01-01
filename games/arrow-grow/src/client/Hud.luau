@@ -652,7 +652,7 @@ local function buildOverlays()
 		Name = "StudioTools",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -16, 0.5, 0),
-		Size = UDim2.fromOffset(150, 166),
+		Size = UDim2.fromOffset(150, 202),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = root,
@@ -672,6 +672,7 @@ local function buildOverlays()
 			{ "골드·재료 받기", "DebugGold" },
 			{ "다음 화살 받기", "DebugArrow" },
 			{ "폭풍·황금 보스", "DebugStorm" },
+			{ "거인 부르기", "DebugGiant" },
 			{ "처음부터 다시", "DebugReset" },
 		}
 	do

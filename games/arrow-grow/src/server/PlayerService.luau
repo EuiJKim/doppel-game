@@ -41,6 +41,7 @@ export type Entry = {
 	lastShotAt: number,
 	lastAimAt: number,
 	clockAt: number, -- 플레이 시간을 마지막으로 더한 때
+	seat: number, -- 거인의 섬에서 서는 자리
 	goAt: number, -- 성을 마지막으로 옮긴 때
 	movingUntil: number, -- 이때까지는 몸이 앞의 자리에 있어도 옮기는 중으로 본다
 	syncAt: number, -- 상태 전체를 마지막으로 보낸 때
@@ -171,6 +172,12 @@ function PlayerService.tellRecord(entry: Entry, before: number)
 	end
 end
 
+-- 모두의 화면에서 터질 일을 알린다. 같은 값이 이어져도 바뀐 것으로 보이게 앞자리에 차례를 센다(RareFx 가 읽는다).
+function PlayerService.show(player: Player, name: string, value: number)
+	local last = player:GetAttribute(name)
+	player:SetAttribute(name, ((if type(last) == "number" then last else 0) // 1000 + 1) * 1000 + value)
+end
+
 function PlayerService.notice(player: Player, text: string)
 	Net.Notice:FireClient(player, text)
 end
@@ -250,15 +257,22 @@ local function placeAtFront(entry: Entry, character: Model, late: boolean, stage
 		return -- 기다리는 사이에 다른 곳으로 가기로 했다
 	end
 	local x, z
-	if place then
+	if place == "giant" then
+		-- 거인을 둘러싸고 저마다의 자리에 서서 거인을 본다.
+		x, z = Layout.giantStart(entry.seat)
+	elseif place then
 		x, z = Layout.fieldStart(place)
 	else
 		x, z = Layout.startPoint(stage or Profile.bestOwned(entry.profile))
 	end
 	local y = math.max(3, humanoid.HipHeight + root.Size.Y / 2) + 0.5
 	-- 정면에서 조금 비켜선다: 내 등이 보스를 가리지 않고, 여러 사람이 한 점에 겹쳐 서지 않는다.
-	x += (START_SIDE + math.random() * START_SPREAD) * (if math.random() < 0.5 then -1 else 1)
-	character:PivotTo(CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x, y, Layout.WALL_Z)))
+	local look = Vector3.new(Layout.Giant.x, y, Layout.Giant.targetZ)
+	if place ~= "giant" then
+		x += (START_SIDE + math.random() * START_SPREAD) * (if math.random() < 0.5 then -1 else 1)
+		look = Vector3.new(x, y, Layout.WALL_Z)
+	end
+	character:PivotTo(CFrame.lookAt(Vector3.new(x, y, z), look))
 	entry.starts += 1
 	entry.player:SetAttribute("ArrowStart", entry.starts)
 end
@@ -270,7 +284,7 @@ function PlayerService.canMove(entry: Entry): boolean
 	return humanoid ~= nil and humanoid.Health > 0 and character ~= nil and character:FindFirstChild("HumanoidRootPart") ~= nil
 end
 
--- 마차 길이나 채석장의 시작 자리로 옮긴다.
+-- 마차 길, 채석장, 거인의 섬의 시작 자리로 옮긴다.
 function PlayerService.bringField(entry: Entry, place: Types.Place)
 	local character = entry.player.Character
 	if character then
@@ -321,6 +335,7 @@ local function onPlayerAdded(player: Player)
 		lastShotAt = 0,
 		lastAimAt = 0,
 		clockAt = now,
+		seat = 1,
 		goAt = -100,
 		movingUntil = -100,
 		syncAt = -100,
