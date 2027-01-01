@@ -87,6 +87,7 @@ local lastRun = 1 -- 바로 앞 판에서 든 가장 높은 화살
 local runArrow = 1 -- 이번 판에 든 가장 높은 화살. 환생 연출에서 하늘로 올라간다
 
 local skyStage = 0
+local skyField: string? = nil -- 지금 칠한 하늘이 마차 길이나 채석장의 것이면 그곳
 local skyTimer = 0
 local dayClock = 14.5
 
@@ -577,6 +578,7 @@ function StageView.collapse(stage: number)
 	local view = views[Layout.slot(stage)]
 	if view and view.number == stage then
 		Rubble.collapse(view.index)
+		Aura.sunrise()
 	end
 end
 
@@ -693,8 +695,7 @@ end
 ----------------------------------------------------------------------------------------------------
 -- 성마다 다른 하늘빛. 내 화면의 조명만 바꾼다.
 
-local function paintSky(stage: number)
-	local sky: Theme.SkyLook = Theme.skyLook(stage) or Theme.Day
+local function paintSky(sky: Theme.SkyLook)
 	local info = TweenInfo.new(SKY_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	TweenService:Create(Lighting, info, {
 		ClockTime = sky.clock or dayClock,
@@ -714,6 +715,19 @@ local function stepSky(dt: number, cameraX: number)
 		return
 	end
 	skyTimer = SKY_CHECK
+	for place, area in Layout.Fields do
+		if cameraX > area.minX - 20 and cameraX < area.maxX + 20 then
+			if skyField ~= place then
+				skyField = place
+				paintSky(Theme.FieldSky[place])
+			end
+			return
+		end
+	end
+	if skyField then
+		skyField = nil
+		skyStage = -1 -- 성으로 돌아왔으니 다시 칠한다
+	end
 	local nearest, gap = 0, math.huge
 	for index = 1, Config.TIERS do
 		local away = math.abs(cameraX - Layout.stageX(index))
@@ -727,7 +741,7 @@ local function stepSky(dt: number, cameraX: number)
 	end
 	if nearest ~= skyStage then
 		skyStage = nearest
-		paintSky(nearest)
+		paintSky(Theme.skyLook(nearest) or Theme.Day)
 	end
 end
 
@@ -834,7 +848,10 @@ function StageView.start()
 		else
 			ArrowFx.dust(point + Vector3.new(0, 0, 4), 3, 3)
 		end
-		StageView.broke:Fire(kind, SlotSkin.stage(stage), point, pieces)
+		if stage <= Config.TIERS then
+			stage = SlotSkin.stage(stage)
+		end
+		StageView.broke:Fire(kind, stage, point, pieces)
 	end)
 
 	ClientState.changed:Connect(reconcile)

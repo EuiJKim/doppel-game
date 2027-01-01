@@ -3,6 +3,7 @@
 -- 좌표: 땅 윗면이 y = 0, 성은 모두 +Z(남쪽)를 보고 X축을 따라 한 줄로 서 있다.
 
 local Config = require(script.Parent:WaitForChild("Config"))
+local Types = require(script.Parent:WaitForChild("Types"))
 
 export type Box = {
 	minX: number,
@@ -173,6 +174,90 @@ function Layout.zoneOf(x: number, z: number): number?
 	return nil
 end
 
+----------------------------------------------------------------------------------------------------
+-- 마차 길과 채석장. 성이 있는 섬의 서쪽에 따로 떨어진 두 섬이고, 단추로만 오간다.
+-- 성과 같이 남쪽에 서서 북쪽(-Z)을 본다.
+
+export type FieldArea = {
+	x: number, -- 가운데
+	startZ: number, -- 사람이 서는 자리
+	targetZ: number, -- 부술 것이 서는 줄
+	minX: number,
+	maxX: number,
+	minZ: number,
+	maxZ: number,
+}
+
+Layout.Fields = {
+	wagon = { x = -340, startZ = 2, targetZ = -32, minX = -415, maxX = -265, minZ = -90, maxZ = 50 },
+	rock = { x = -640, startZ = 14, targetZ = -34, minX = -715, maxX = -565, minZ = -90, maxZ = 50 },
+} :: { [string]: FieldArea }
+
+Layout.WAGON_RUN = 26 -- 마차가 가운데에서 양쪽으로 가는 거리
+Layout.TRAIN_ENTER = 1 -- 황금 기차가 들어오는 시간(초)
+Layout.FIELD_PAD = 3 -- 통신이 늦는 동안 마차가 움직인 만큼 더 넓게 맞힌다
+
+-- 서 있는 곳. 두 섬 밖이면 모두 성이다.
+function Layout.placeOf(x: number, z: number): Types.Place
+	for place, area in Layout.Fields do
+		if x >= area.minX and x <= area.maxX and z >= area.minZ and z <= area.maxZ then
+			return place :: Types.Place
+		end
+	end
+	return "castle"
+end
+
+function Layout.fieldStart(place: Types.Place): (number, number)
+	local area = Layout.Fields[place]
+	return area.x, area.startZ
+end
+
+-- 부술 것의 폭, 키, 두께.
+function Layout.fieldSize(place: Types.Place, train: boolean?): (number, number, number)
+	if place == "rock" then
+		return 32, 34, 22
+	elseif train then
+		return 72, 16, 13
+	end
+	return 20, 14, 12
+end
+
+-- 시작 자리에서 위를 보는 각. 부술 것의 위쪽이 화면 안에 들어올 만큼만 든다.
+function Layout.fieldPitch(place: Types.Place): number
+	return if place == "rock" then math.rad(2) else math.rad(-6)
+end
+
+-- 지금 보이는가. 마차는 지나가고 나면 잠깐 비었다가 다시 온다.
+function Layout.fieldUp(place: Types.Place, target: Types.FieldTarget, now: number): boolean
+	local age = now - target.bornAt
+	if age < 0 then
+		return false
+	end
+	local wagon = Config.Field.wagon
+	return place ~= "wagon" or target.train or target.jam or age % (wagon.crossSeconds + wagon.gap) <= wagon.crossSeconds
+end
+
+-- 그 시각의 가운데 x. 서버의 판정과 화면의 그림이 모두 이것을 쓴다.
+function Layout.fieldX(place: Types.Place, target: Types.FieldTarget, now: number): number
+	local x = Layout.Fields[place].x
+	local age = math.max(0, now - target.bornAt)
+	if place == "rock" or target.jam then
+		return x
+	elseif target.train then
+		return x - 40 * (1 - math.min(1, age / Layout.TRAIN_ENTER))
+	end
+	local wagon = Config.Field.wagon
+	local along = math.min(1, age % (wagon.crossSeconds + wagon.gap) / wagon.crossSeconds)
+	return x + Layout.WAGON_RUN * (2 * along - 1)
+end
+
+function Layout.fieldBox(place: Types.Place, target: Types.FieldTarget, now: number): Box
+	local w, h, d = Layout.fieldSize(place, target.train)
+	local x = Layout.fieldX(place, target, now)
+	local z = Layout.Fields[place].targetZ
+	return { minX = x - w / 2, maxX = x + w / 2, minY = 0, maxY = h, minZ = z - d / 2, maxZ = z + d / 2 }
+end
+
 -- 광선(시작점 o, 방향 d)이 상자에 닿는 거리. 방향은 길이 1이어야 한다. 닿지 않으면 nil.
 function Layout.rayBox(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, box: Box, pad: number): number?
 	local tMin = 0
@@ -206,6 +291,29 @@ function Layout.rayBox(ox: number, oy: number, oz: number, dx: number, dy: numbe
 		return nil
 	end
 	return tMin
+end
+
+-- 시작점에서 겨눈 점 쪽으로 쏜 화살이 지금 나와 있는 것에 맞는가.
+function Layout.hitsField(
+	ox: number,
+	oy: number,
+	oz: number,
+	ax: number,
+	ay: number,
+	az: number,
+	place: Types.Place,
+	target: Types.FieldTarget,
+	now: number,
+	range: number
+): boolean
+	local dx, dy, dz = ax - ox, ay - oy, az - oz
+	local length = math.sqrt(dx * dx + dy * dy + dz * dz)
+	if length < 1e-6 or length ~= length or not Layout.fieldUp(place, target, now) then
+		return false
+	end
+	local box = Layout.fieldBox(place, target, now)
+	local t = Layout.rayBox(ox, oy, oz, dx / length, dy / length, dz / length, box, Layout.FIELD_PAD)
+	return t ~= nil and t <= range
 end
 
 -- 시작점에서 겨눈 점 쪽으로 쏜 화살이 어느 성의 목표에 맞는지 고른다.

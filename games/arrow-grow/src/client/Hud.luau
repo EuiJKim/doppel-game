@@ -20,6 +20,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local FieldInfo = require(script.Parent:WaitForChild("FieldInfo"))
 local FireControl = require(script.Parent:WaitForChild("FireControl"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
@@ -49,6 +50,8 @@ local resourceBar: Frame
 local goldLabel: TextLabel
 local matLabels: { TextLabel } = {}
 local matChips: { Frame } = {}
+local crystalChip: Frame
+local crystalLabel: TextLabel
 local saveLabel: TextLabel
 local gainLabel: TextLabel
 local effectsButton: TextButton
@@ -94,8 +97,12 @@ local toastOrder = 0
 local gainGold = 0
 local gainMats = 0
 local gainMatName = ""
+local gainCrystals = 0
+local gainFrag = 0
 local gainUntil = 0
 local shownGold = -1 -- 지금 화면에 적힌 골드
+local shownCrystals = -1
+local shownMats = -1
 local shownStorm = false -- 지금 화면이 폭풍 중으로 그려져 있는가
 local shownZone = 0 -- 지금 서 있는 성의 자리(없으면 0)
 local couldRebirth: boolean? = nil -- 조금 전에 환생할 수 있었는가(켜질 때 한 번만 빛나게)
@@ -181,21 +188,34 @@ function Hud.toast(text: string, color: Color3?)
 end
 
 -- 조각과 보스에게서 얻은 골드와 재료. 알림이 쏟아지지 않게 한 줄에 모아서 보여 준다.
-function Hud.gain(gold: number, matName: string, mats: number)
+function Hud.gain(gold: number, matName: string, mats: number, crystals: number?, frag: number?)
 	local now = os.clock()
 	if now > gainUntil or matName ~= gainMatName then
 		gainGold = 0
 		gainMats = 0
+		gainCrystals = 0
+		gainFrag = 0
 		gainMatName = matName
 	end
 	gainGold += gold
 	gainMats += mats
+	gainCrystals += crystals or 0
+	gainFrag += frag or 0
 	gainUntil = now + GAIN_SECONDS
-	local text = "골드 +" .. Formulas.formatNumber(gainGold)
-	if gainMats > 0 then
-		text ..= string.format(" · %s +%s", matName, Formulas.formatNumber(gainMats))
+	local parts = {}
+	if gainGold > 0 or gainMats + gainCrystals == 0 then
+		table.insert(parts, "골드 +" .. Formulas.formatNumber(gainGold))
 	end
-	gainLabel.Text = text
+	if gainMats > 0 then
+		table.insert(parts, string.format("%s +%s", matName, Formulas.formatNumber(gainMats)))
+	end
+	if gainCrystals > 0 then
+		table.insert(parts, "수정 +" .. Formulas.formatNumber(gainCrystals))
+	end
+	if gainFrag > 0 then
+		table.insert(parts, string.format("별 조각 +%d", gainFrag))
+	end
+	gainLabel.Text = table.concat(parts, " · ")
 	gainLabel.Visible = true
 end
 
@@ -238,24 +258,24 @@ local function buildResources()
 		Parent = bar,
 	})
 
-	for tier = 1, DEEP do
+	local function makeChip(name: string, order: number, color: Color3): (Frame, TextLabel)
 		local chip = Ui.frame({
-			Name = "Mat" .. tier,
+			Name = name,
 			Size = UDim2.fromOffset(72, 28),
 			BackgroundTransparency = 1,
-			LayoutOrder = 2 + tier,
-			Visible = tier == 1,
+			LayoutOrder = order,
+			Visible = false,
 			Parent = bar,
 		})
 		local dot = Ui.frame({
 			Position = UDim2.fromOffset(0, 7),
 			Size = UDim2.fromOffset(14, 14),
 			Name = "Dot",
-			BackgroundColor3 = Theme.Mats[tier] or Theme.Gold,
+			BackgroundColor3 = color,
 			Parent = chip,
 		})
 		Ui.corner(dot, 3)
-		matLabels[tier] = Ui.label({
+		local count = Ui.label({
 			Name = "Count",
 			Position = UDim2.fromOffset(20, 0),
 			Size = UDim2.fromOffset(52, 28),
@@ -265,8 +285,13 @@ local function buildResources()
 			Text = "0",
 			Parent = chip,
 		})
-		matChips[tier] = chip
+		return chip, count
 	end
+	for tier = 1, DEEP do
+		matChips[tier], matLabels[tier] = makeChip("Mat" .. tier, 2 + tier, Theme.Mats[tier] or Theme.Gold)
+	end
+	matChips[1].Visible = true
+	crystalChip, crystalLabel = makeChip("Crystals", 3 + DEEP, FieldInfo.CRYSTAL)
 
 	-- 번쩍임과 화면 흔들림을 끄는 단추. 가진 것 막대의 오른쪽 끝에 겹쳐 둔다.
 	effectsButton = Ui.button({
@@ -869,13 +894,13 @@ end
 
 -- 재료 열 가지를 다 늘어놓을 자리가 없으므로 지금 쓰는 것만 보여 준다:
 -- 든 화살을 강화하는 재료, 서 있는 성에서 나오는 재료, 가장 좋은 화살의 재료. (모두 보려면 강화 창)
-local function matsToShow(profile: Types.Profile): { [number]: boolean }
+local function matsToShow(profile: Types.Profile, most: number): { [number]: boolean }
 	local show: { [number]: boolean } = {}
 	local count = 0
 	for _, number in { profile.equipped, standing(), Profile.bestOwned(profile) } do
 		local tier = math.min(number, DEEP)
 		local have = if tier == DEEP then profile.tier > 0 else tier >= 1 and (profile.owned[tier] or profile.mats[tier] > 0)
-		if tier >= 1 and not show[tier] and count < MAX_MATS and have then
+		if tier >= 1 and not show[tier] and count < most and have then
 			show[tier] = true
 			count += 1
 		end
@@ -885,9 +910,14 @@ end
 
 local function refresh(state: Types.PublicState)
 	local profile = state.profile
-	shownGold = profile.gold
+	shownGold, shownCrystals = profile.gold, profile.crystals
+	shownMats = Formulas.matsOf(profile, profile.equipped)
 	goldLabel.Text = Formulas.formatNumber(profile.gold)
-	local show = matsToShow(profile)
+	-- 수정은 채석장이 열린 뒤부터 보인다. 그만큼 재료 칸을 하나 줄인다.
+	local crystals = Rules.placeOpen(profile, "rock")
+	crystalChip.Visible = crystals
+	crystalLabel.Text = Formulas.formatNumber(profile.crystals)
+	local show = matsToShow(profile, if crystals then MAX_MATS - 1 else MAX_MATS)
 	for tier = 1, Config.TIERS do
 		matLabels[tier].Text = Formulas.formatNumber(profile.mats[tier])
 		matChips[tier].Visible = show[tier] == true
@@ -918,7 +948,8 @@ local function refresh(state: Types.PublicState)
 	upgradeButton.BackgroundColor3 = if affordable then Theme.Ui.good else Theme.Ui.accent
 
 	buyAllButton.Visible = affordable and not panelOpen
-	hintLabel.Text = hintFor(profile)
+	local here: Types.Place = FieldInfo.here()
+	hintLabel.Text = if here == "castle" then hintFor(profile) else FieldInfo.hint(here)
 	studioTools.Visible = state.studio
 end
 
@@ -962,6 +993,7 @@ local function refreshTravel()
 	local best = if state then Profile.bestOwned(state.profile) else 0
 	local at = standing()
 	nextButton.Visible = state ~= nil and not panelOpen and at ~= best
+	nextButton.Text = withKey(if FieldInfo.here() == "castle" then "다음 성으로" else "성으로", "G")
 	backButton.Visible = state ~= nil and not panelOpen and at > 1
 end
 
@@ -974,7 +1006,8 @@ local function refreshStorm()
 		return
 	end
 	if left > 0 then
-		local total = Formulas.stormSeconds(state.profile.stormLv)
+		local rush = FieldInfo.rushLeft() > 0
+		local total = if rush then Config.Field.wagon.rushSeconds else Formulas.stormSeconds(state.profile.stormLv)
 		stormFill.Size = UDim2.fromScale(math.clamp(left / total, 0, 1), 1)
 		-- 번쩍임을 껐으면 색이 오가지 않는다.
 		local bright = not ClientState.reduced() and math.floor(left * 2) % 2 == 0 -- 1초에 한 번만 오간다
@@ -1002,6 +1035,17 @@ local function refreshTarget()
 	end
 	local slot = Layout.zoneOf(rootPart.Position.X, rootPart.Position.Z)
 	shownZone = slot or 0
+	local field = FieldInfo.view()
+	if field and not panelOpen then
+		targetFrame.Visible = true
+		targetName.Text = field.title
+		targetHp.Text = string.format("%s / %s", Formulas.formatNumber(field.hp), Formulas.formatNumber(field.maxHp))
+		targetFill.Size = UDim2.fromScale(math.clamp(field.hp / field.maxHp, 0, 1), 1)
+		targetFill.BackgroundColor3 = field.color
+		targetSub.Text = field.sub
+		targetSub.TextColor3 = Theme.Ui.textDim
+		return
+	end
 	if not slot or panelOpen then
 		targetFrame.Visible = false
 		return
@@ -1093,6 +1137,10 @@ function Hud.root(): Frame
 	return root
 end
 
+function Hud.panelOpen(): boolean
+	return panelOpen
+end
+
 function Hud.fireButton(): TextButton
 	return fireButton
 end
@@ -1160,7 +1208,16 @@ function Hud.start()
 			-- 골드, 폭풍, 서 있는 성은 전체 상태가 오지 않아도 바뀐다.
 			local _, left = ClientState.storm()
 			local now = ClientState.get()
-			if now and (now.profile.gold ~= shownGold or (left > 0) ~= shownStorm or zone ~= shownZone) then
+			if
+				now
+				and (
+					now.profile.gold ~= shownGold
+					or now.profile.crystals ~= shownCrystals
+					or Formulas.matsOf(now.profile, now.profile.equipped) ~= shownMats
+					or (left > 0) ~= shownStorm
+					or zone ~= shownZone
+				)
+			then
 				shownStorm = left > 0
 				refresh(now)
 			end

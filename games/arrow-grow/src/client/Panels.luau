@@ -18,6 +18,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local FieldInfo = require(script.Parent:WaitForChild("FieldInfo"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
@@ -51,13 +52,14 @@ local arrowRows: { Row } = {}
 local goldRows: { [string]: Row } = {}
 local windows: { Frame } = {}
 
--- 골드로 올리는 줄. id 는 서버에 보내는 요청 이름이기도 하다.
+-- 골드나 수정으로 올리는 줄. id 는 서버에 보내는 요청 이름이기도 하다.
 type GoldRow = {
 	id: string,
 	color: Color3,
 	cost: (Types.Profile) -> number?,
 	title: (Types.Profile) -> string,
 	info: (Types.Profile, boolean) -> string, -- 둘째 값: 더 올릴 수 있는가
+	crystal: boolean?, -- 골드가 아니라 수정으로 산다
 }
 local GOLD_ROWS: { GoldRow } = {
 	{
@@ -141,6 +143,66 @@ local GOLD_ROWS: { GoldRow } = {
 				return string.format("%.1f초 (최고)", now)
 			end
 			return string.format("%.1f초 → %.1f초", now, Formulas.stormSeconds(profile.stormLv + 1))
+		end,
+	},
+	{
+		id = "Blast",
+		color = FieldInfo.CRYSTAL,
+		crystal = true,
+		cost = function(profile)
+			return Formulas.blastCost(profile.blastLv)
+		end,
+		title = function(profile)
+			return string.format("폭발 Lv %d", profile.blastLv)
+		end,
+		info = function(profile)
+			local step = Config.Blast.perLevel * 100
+			return string.format(
+				"피해 +%d%% → +%d%% · 환생해도 남음",
+				profile.blastLv * step + 0.5,
+				(profile.blastLv + 1) * step + 0.5
+			)
+		end,
+	},
+	{
+		id = "Eye",
+		color = FieldInfo.CRYSTAL,
+		crystal = true,
+		cost = function(profile)
+			return Formulas.eyeCost(profile.eyeLv)
+		end,
+		title = function(profile)
+			return string.format("재료 눈썰미 Lv %d", profile.eyeLv)
+		end,
+		info = function(profile)
+			local step = Config.Eye.perLevel * 100
+			return string.format(
+				"재료·수정 +%d%% → +%d%% · 환생해도 남음",
+				profile.eyeLv * step + 0.5,
+				(profile.eyeLv + 1) * step + 0.5
+			)
+		end,
+	},
+	{
+		id = "Finale",
+		color = FieldInfo.CRYSTAL,
+		crystal = true,
+		cost = function(profile)
+			return Formulas.finaleCost(profile.finaleLv)
+		end,
+		title = function(profile)
+			return string.format("큰 한 방 Lv %d/%d", profile.finaleLv, Config.Finale.maxLevel)
+		end,
+		info = function(profile, more)
+			local now = Formulas.finaleSeconds(profile.finaleLv)
+			if not more then
+				return string.format("%.1f초만큼의 피해 (최고)", now)
+			end
+			return string.format(
+				"%.1f초 → %.1f초만큼의 피해 · 환생해도 남음",
+				now,
+				Formulas.finaleSeconds(profile.finaleLv + 1)
+			)
 		end,
 	},
 }
@@ -555,6 +617,8 @@ local function refreshUpgrade(profile: Types.Profile)
 	for _, def in GOLD_ROWS do
 		local row = goldRows[def.id]
 		local cost = def.cost(profile)
+		local purse = if def.crystal then profile.crystals else profile.gold
+		row.frame.Visible = not def.crystal or Rules.placeOpen(profile, "rock") -- 수정을 얻을 수 있을 때부터 보인다
 		row.name.Text = def.title(profile)
 		row.info.Text = def.info(profile, cost ~= nil)
 		row.cost.Text = ""
@@ -567,10 +631,12 @@ local function refreshUpgrade(profile: Types.Profile)
 			)
 			row.primary.Visible = false
 		elseif cost then
-			row.cost.Text = "골드 " .. Formulas.formatNumber(cost)
-			row.cost.TextColor3 = if profile.gold >= cost then Theme.Ui.good else Theme.Ui.textDim
+			row.cost.Text = if def.crystal
+				then string.format("수정 %s/%s", Formulas.formatNumber(purse), Formulas.formatNumber(cost))
+				else "골드 " .. Formulas.formatNumber(cost)
+			row.cost.TextColor3 = if purse >= cost then Theme.Ui.good else Theme.Ui.textDim
 			row.primary.Text = "올리기"
-			Ui.setEnabled(row.primary, profile.gold >= cost)
+			Ui.setEnabled(row.primary, purse >= cost)
 		else
 			row.primary.Text = "최고"
 			Ui.setEnabled(row.primary, false)

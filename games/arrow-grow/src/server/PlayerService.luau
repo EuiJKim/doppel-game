@@ -41,6 +41,7 @@ export type Entry = {
 	lastAimAt: number,
 	clockAt: number, -- 플레이 시간을 마지막으로 더한 때
 	goAt: number, -- 성을 마지막으로 옮긴 때
+	movingUntil: number, -- 이때까지는 몸이 앞의 자리에 있어도 옮기는 중으로 본다
 	syncAt: number, -- 상태 전체를 마지막으로 보낸 때
 	syncDue: boolean, -- 잠깐 모아 두었다가 보낼 상태가 있는가
 	arrowStat: IntValue?,
@@ -60,6 +61,7 @@ local START_SIDE = 5 -- 성 앞에 세울 때 가운데에서 비켜서는 거�
 local START_SPREAD = 3 -- 거기서 더 흩어지는 폭
 local WALKED_AWAY = 20 -- 시작점에서 이보다 멀면 스스로 걸어간 것으로 본다
 local RECORD_FROM = 30 -- 이 번호부터 열 번째마다, 기록을 세우면 서버 모두에게 알린다
+local MOVE_SECONDS = 1 -- 다른 곳으로 옮겨 달라고 한 뒤 몸이 옮겨지기를 기다려 주는 시간
 local READY_COOLDOWN = 2 -- "상태를 달라"는 요청을 다시 받아 주기까지의 시간(초)
 
 -- 다른 모듈이 "자료를 불러온 뒤 할 일"을 걸어 둘 수 있다(게임패스 확인 등).
@@ -94,6 +96,7 @@ function PlayerService.refresh(entry: Entry)
 	if entry.rebirthStat then
 		entry.rebirthStat.Value = profile.rebirths
 	end
+	player:SetAttribute("Place", entry.session.place)
 	player:SetAttribute("LightLevel", Rules.touchPeak(profile))
 	player:SetAttribute("Rebirths", profile.rebirths)
 	player:SetAttribute("BestArrow", profile.best)
@@ -107,6 +110,7 @@ function PlayerService.sync(entry: Entry)
 	if not (entry.loaded and entry.ready) then
 		return
 	end
+	Rules.fillLoad(entry.profile, entry.session.place, Workspace:GetServerTimeNow())
 	local state: Types.PublicState = {
 		profile = Profile.copy(entry.profile),
 		session = Rules.copySession(entry.session),
@@ -186,6 +190,8 @@ function PlayerService.save(entry: Entry): boolean
 	end
 	entry.saving = true
 	addPlayTime(entry)
+	-- 짐과 그것을 센 시각은 늘 함께 저장한다. 서 있던 곳의 짐이 "비운 동안"으로 셈해지지 않게 지금까지를 먼저 센다.
+	Rules.fillLoad(entry.profile, entry.session.place, Workspace:GetServerTimeNow())
 	entry.dirty = false
 	local ok = DataService.save(entry.player.UserId, Profile.pack(entry.profile))
 	if not ok then
@@ -214,7 +220,7 @@ end
 
 -- 성 앞에 세운다. stage 가 없으면 가진 가장 좋은 화살로 부술 성이다(시작점에서 먼 성까지 매번 걷지 않게).
 -- late 면 자료를 불러온 뒤다: 그사이 시작점을 떠나 걷고 있던 사람은 끌어오지 않는다.
-local function placeAtFront(entry: Entry, character: Model, late: boolean, stage: number?)
+local function placeAtFront(entry: Entry, character: Model, late: boolean, stage: number?, place: Types.Place?)
 	local deadline = os.clock() + ENTER_WAIT
 	while not character:IsDescendantOf(Workspace) do
 		if os.clock() > deadline then
@@ -235,13 +241,37 @@ local function placeAtFront(entry: Entry, character: Model, late: boolean, stage
 	if late and away.Magnitude > WALKED_AWAY then
 		return
 	end
-	local x, z = Layout.startPoint(stage or Profile.bestOwned(entry.profile))
+	if (place or "castle") ~= entry.session.place then
+		return -- 기다리는 사이에 다른 곳으로 가기로 했다
+	end
+	local x, z
+	if place then
+		x, z = Layout.fieldStart(place)
+	else
+		x, z = Layout.startPoint(stage or Profile.bestOwned(entry.profile))
+	end
 	local y = math.max(3, humanoid.HipHeight + root.Size.Y / 2) + 0.5
 	-- 정면에서 조금 비켜선다: 내 등이 보스를 가리지 않고, 여러 사람이 한 점에 겹쳐 서지 않는다.
 	x += (START_SIDE + math.random() * START_SPREAD) * (if math.random() < 0.5 then -1 else 1)
 	character:PivotTo(CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x, y, Layout.WALL_Z)))
 	entry.starts += 1
 	entry.player:SetAttribute("ArrowStart", entry.starts)
+end
+
+-- 지금 몸을 옮길 수 있는가(쓰러져 있거나 아직 몸이 없으면 못 옮긴다).
+function PlayerService.canMove(entry: Entry): boolean
+	local character = entry.player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.Health > 0 and character ~= nil and character:FindFirstChild("HumanoidRootPart") ~= nil
+end
+
+-- 마차 길이나 채석장의 시작 자리로 옮긴다.
+function PlayerService.bringField(entry: Entry, place: Types.Place)
+	local character = entry.player.Character
+	if character then
+		entry.movingUntil = os.clock() + MOVE_SECONDS
+		task.spawn(placeAtFront, entry, character, false, nil, place)
+	end
 end
 
 -- 그 성 앞으로 옮긴다. 이미 그 자리 앞에 서 있으면(10번을 넘는 성끼리) 걷던 자리를 그대로 둔다.
@@ -254,6 +284,7 @@ function PlayerService.bring(entry: Entry, stage: number, always: boolean)
 	if not always and Layout.zoneOf(root.Position.X, root.Position.Z) == Layout.slot(stage) then
 		return
 	end
+	entry.movingUntil = os.clock() + MOVE_SECONDS
 	task.spawn(placeAtFront, entry, character, false, stage)
 end
 
@@ -286,6 +317,7 @@ local function onPlayerAdded(player: Player)
 		lastAimAt = 0,
 		clockAt = now,
 		goAt = -100,
+		movingUntil = -100,
 		syncAt = -100,
 		syncDue = false,
 		arrowStat = nil,
@@ -296,7 +328,12 @@ local function onPlayerAdded(player: Player)
 	PlayerService.refresh(entry)
 	player.CharacterAdded:Connect(function(character: Model)
 		if entry.loaded then
-			placeAtFront(entry, character, false) -- 다시 태어났을 때
+			-- 다시 태어나면 성 앞이다. 마차 길에 있었더라도 그곳을 떠난 것으로 친다.
+			if entry.session.place ~= "castle" then
+				Rules.enterPlace(entry.profile, entry.session, "castle", Workspace:GetServerTimeNow())
+				PlayerService.changed(entry)
+			end
+			placeAtFront(entry, character, false)
 		end
 	end)
 
@@ -314,6 +351,8 @@ local function onPlayerAdded(player: Player)
 	end
 	entry.profile = Profile.sanitize(raw)
 	entry.session = Rules.newSession(entry.profile)
+	-- 접속하지 않은 동안 쌓인 짐. 다른 서버가 적은 시각과 견주므로 서버 시각으로 잰다.
+	Rules.arrive(entry.profile, entry.session, Workspace:GetServerTimeNow())
 	-- 더 새로운 판에서 저장한 자료는 이 서버가 모르는 내용이 있을 수 있다. 읽기만 하고 덮어쓰지 않는다.
 	local newer = ok and Profile.isNewer(raw)
 	entry.saveOk = ok and not newer
@@ -357,6 +396,9 @@ local function onPlayerRemoving(player: Player)
 	end
 	local userId = player.UserId
 	leaving[userId] = (leaving[userId] or 0) + 1
+	if entry.session.place ~= "castle" then
+		entry.dirty = true -- 가만히 서 있기만 했어도 짐을 센 시각은 적어야 한다
+	end
 	PlayerService.save(entry)
 	entries[player] = nil
 	local left = (leaving[userId] or 1) - 1

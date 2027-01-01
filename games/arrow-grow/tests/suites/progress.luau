@@ -93,8 +93,7 @@ test("하루 30분인 사람도 30일째까지 기록을 세우고, 새 일이 �
 	local fresh = median(pick(list, function(me)
 		return me.out[30].best - me.out[20].best
 	end))
-	-- 기준(이틀에 한 번 = 열흘에 다섯)은 마차 길과 채석장이 들어오는 3-2의 것이다. 성만 있는 3-1은 모의에서도 나흘에 한 번쯤이다.
-	t.ok(fresh >= 2, string.format("마지막 열흘의 새 기록 %d개", fresh))
+	t.ok(fresh >= 5, string.format("마지막 열흘의 새 기록 %d개", fresh))
 	local first, later = {}, {}
 	for _, me in list do
 		for _, gap in Journey.gaps(me.big, 0, 1800) do

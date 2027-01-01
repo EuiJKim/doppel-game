@@ -160,7 +160,34 @@ if section("days") then
 				)
 			)
 		end
+		local share = {}
+		for _, place in { "castle", "wagon", "rock" } do
+			table.insert(
+				share,
+				string.format("%.0f%%", 100 * median(pick(list, function(me)
+					return me.spent[place] / (me.spent.castle + me.spent.wagon + me.spent.rock)
+				end)))
+			)
+		end
+		print(
+			string.format(
+				"  시간 몫 성·마차·채석 %s, 옮기는 간격 %.1f분",
+				table.concat(share, " "),
+				minutes * 30 / median(pick(list, function(me)
+					return #me.visits
+				end))
+			)
+		)
 		print("  빛의 단계가 오르는 때 " .. table.concat(line, " "))
+	end
+end
+
+if section("choice") then
+	for _, mode in { "castle", "wagon", "rock", "all" } do
+		local list = crowd(people, { mode = mode }, function(me)
+			return Journey.days(me, 60, 30)
+		end)
+		print("가는 곳 " .. mode .. ": " .. days(list, { 1, 7, 30 }))
 	end
 end
 
@@ -185,20 +212,24 @@ end
 
 if section("flow") then
 	print(
-		"| 환생 | 초당 화살 | 분당 부서짐 | 부서짐 빈틈 중앙/90% | 보상 간격 | 보상 빈틈 중앙/90% | 분당 보스 |"
+		"| 곳 | 환생 | 초당 화살 | 분당 부서짐 | 부서짐 빈틈 중앙/90% | 보상 간격 | 보상 빈틈 중앙/90% | 분당 쓰러뜨림 |"
 	)
-	for _, rebirths in { 0, 5, 20, 60 } do
+	for index = 0, 11 do
+		local rebirths = ({ 0, 5, 20, 60 })[index % 4 + 1]
+		local place = ({ "castle", "wagon", "rock" })[index // 4 + 1]
 		local rows = {}
 		for seed = 1, people do
 			local me = Journey.new(m, seed, {})
-			while me.profile.rebirths < rebirths do
+			while me.profile.rebirths < rebirths or not m.Rules.placeOpen(me.profile, "rock") do
 				Journey.play(me, me.time + 1)
 			end
 			-- 그 힘으로 한 판을 하는 동안 2분마다 90초씩 잰다
 			local from = me.time
 			while me.time < from + 900 do
 				Journey.play(me, me.time + 120)
-				table.insert(rows, Journey.sample(me, 90))
+				if not me.stay then
+					table.insert(rows, Journey.sample(me, 90, if place ~= "castle" then place else nil))
+				end
 			end
 		end
 		local function q(key, p)
@@ -210,7 +241,8 @@ if section("flow") then
 		end
 		print(
 			string.format(
-				"| %d번 | %.1f | %.0f | %.1f / %.1f | %.2f | %.1f / %.1f | %.0f |",
+				"| %s | %d번 | %.1f | %.0f | %.1f / %.1f | %.2f | %.1f / %.1f | %.0f |",
+				place,
 				rebirths,
 				q("arrows", 0.5),
 				q("breaks", 0.5),
@@ -222,5 +254,35 @@ if section("flow") then
 				q("kills", 0.5)
 			)
 		)
+	end
+end
+
+-- 하룻밤 비우고 돌아온 아침의 밀린 마차 30초.
+if section("morning") then
+	for _, minutes in { 30, 60 } do
+		for _, day in { 1, 2, 3, 7, 14, 30 } do
+			local list = crowd(people, {}, function(me)
+				Journey.days(me, minutes, day)
+				return Journey.morning(me, 24 - minutes / 60)
+			end)
+			local function of(key)
+				return median(pick(list, function(me)
+					return me.out and me.out[key]
+				end))
+			end
+			print(
+				string.format(
+					"하루 %d분, %d일째 다음 아침: 밀린 %d대, 30초에 마차 %d대와 기차 %d대, 별 조각 %d, 골드 빈틈 %.1f초, 그 골드로 강화 %d번",
+					minutes,
+					day,
+					of("waiting"),
+					of("broken") - of("trains"),
+					of("trains"),
+					of("frag"),
+					of("gap"),
+					of("bought")
+				)
+			)
+		end
 	end
 end

@@ -18,9 +18,11 @@ local Formulas = require(Shared:WaitForChild("Formulas"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
 local Signal = require(Shared:WaitForChild("Signal"))
+local Types = require(Shared:WaitForChild("Types"))
 
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local FieldView = require(script.Parent:WaitForChild("FieldView"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
 
@@ -137,6 +139,10 @@ end
 -- 자동 조준: 서 있는 성 구역의 목표. 구역 밖이면 바라보는 쪽.
 local function autoAim(root: BasePart): Vector3
 	local position = root.Position
+	local place: Types.Place = Layout.placeOf(position.X, position.Z)
+	if place ~= "castle" then
+		return FieldView.aimPoint(place, 1)
+	end
 	local stage = Layout.zoneOf(position.X, position.Z)
 	if stage then
 		return StageView.aimPoint(stage, 1)
@@ -217,7 +223,7 @@ local function step()
 		end
 	end
 	-- 성 앞이 아닌 곳(걸어가는 길)에서는 저절로 쏘지 않는다.
-	local holding = pressing or (auto and FireControl.zone() ~= nil)
+	local holding = pressing or (auto and FireControl.atTarget())
 	if not state or paused or not holding then
 		restoreAutoRotate()
 		return
@@ -261,6 +267,7 @@ local function step()
 	local _, stormLeft = ClientState.storm()
 	local storm = stormLeft > 0
 	local tier = state.profile.equipped
+	local place: Types.Place = Layout.placeOf(position.X, position.Z)
 	local seconds = ArrowFx.volley(
 		origin,
 		land,
@@ -268,8 +275,9 @@ local function step()
 		state.profile.skin,
 		Formulas.forks(tier, storm, state.profile.rebirths),
 		storm,
-		targetStage(root, aim, state.profile.gates, tier),
-		lastLand - now -- 먼저 쏜 화살을 앞지르지 않는다
+		if place == "castle" then targetStage(root, aim, state.profile.gates, tier) else nil,
+		lastLand - now, -- 먼저 쏜 화살을 앞지르지 않는다
+		place
 	)
 	lastLand = now + seconds
 	shots[shotId] = { point = land, at = lastLand }
@@ -295,6 +303,16 @@ end
 function FireControl.zone(): number?
 	local _, root = aliveCharacter()
 	return if root then Layout.zoneOf(root.Position.X, root.Position.Z) else nil
+end
+
+-- 쏠 것이 있는 곳에 서 있는가(성 앞, 마차 길, 채석장).
+function FireControl.atTarget(): boolean
+	local _, root = aliveCharacter()
+	if not root then
+		return false
+	end
+	local x, z = root.Position.X, root.Position.Z
+	return Layout.placeOf(x, z) ~= "castle" or Layout.zoneOf(x, z) ~= nil
 end
 
 function FireControl.isFiring(): boolean

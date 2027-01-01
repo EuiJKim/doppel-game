@@ -401,14 +401,14 @@ test("강화 창과 스킨 창", function(t)
 	table.sort(rows, function(a, b)
 		return a.LayoutOrder < b.LayoutOrder
 	end)
-	t.eq(#rows, 16, "화살 열, 10번 너머 하나, 골드 강화 다섯")
+	t.eq(#rows, 19, "화살 열, 10번 너머 하나, 골드 강화 다섯, 수정 강화 셋")
 	t.eq(client:find(list .. "Arrow11").Visible, false, "10번 너머의 줄은 얻은 뒤에 보인다")
 	t.eq(
 		{ rows[1].Name, rows[2].Name, rows[3].Name, rows[4].Name, rows[5].Name },
 		{ "Arrow1", "Speed", "Crit", "Power", "Magnet" },
 		"지금 쓰는 것이 위에"
 	)
-	t.eq(client:find(panel .. "List").CanvasSize.Y.Offset, 16 * 62, "굴리면 끝까지 볼 수 있다")
+	t.eq(client:find(panel .. "List").CanvasSize.Y.Offset, 19 * 62, "굴리면 끝까지 볼 수 있다")
 	t.eq(client:text(HUD .. "ArrowCard.UpgradeButton"), "강화 (E)", "살 것이 없을 때의 버튼 글자")
 
 	-- 스튜디오 시험 도구로 골드와 재료를 받는다
@@ -1485,7 +1485,7 @@ test("화면 요소가 서로, 그리고 로블록스 기본 화면과 겹치지
 		local width, height = case.size.X / scale, (case.size.Y - Sim.Engine.TOPBAR_INSET) / scale
 		local rects = {}
 		local shown = { "Target", "Storm", "ArrowCard", "Resources", "Hint" }
-		for _, name in { "AutoButton", "BuyAllButton", "NextButton", "BackButton", "RebirthButton" } do
+		for _, name in { "AutoButton", "BuyAllButton", "NextButton", "BackButton", "RebirthButton", "WagonButton", "RockButton" } do
 			table.insert(shown, name)
 		end
 		for _, name in shown do

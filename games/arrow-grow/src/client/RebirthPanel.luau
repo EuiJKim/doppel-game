@@ -65,6 +65,10 @@ local function starInfo(profile: Types.Profile, id: string): string
 		local step = Config.Stars[2].perLevel
 		return string.format("골드 ×%.2f → ×%.2f", 1 + step * level, 1 + step * (level + 1))
 	end
+	if id == "crystal" then
+		local step = Config.Stars[3].perLevel * 100
+		return string.format("재료·수정 +%d%% → +%d%%", level * step + 0.5, (level + 1) * step + 0.5)
+	end
 	if Formulas.starCost(profile, id) then
 		return string.format("%d번 화살로 시작 → %d번", Formulas.startArrow(profile), Formulas.startArrow(profile) + 1)
 	end
@@ -81,7 +85,7 @@ local function refresh()
 	local fresh = math.max(0, best - profile.record)
 	starLabel.Text = string.format("가진 별 %s개", Formulas.formatNumber(profile.stars))
 	keepLabel.Text = string.format(
-		"남는 것: 공격 속도 Lv %d, 별 강화, 빛의 단계 %d, 꼬리, 기록",
+		"남는 것: 공격 속도 Lv %d, 수정 강화, 별 강화, 쌓인 짐, 빛의 단계 %d, 꼬리",
 		profile.speedLv,
 		Formulas.lightLevel(profile.peak)
 	)
@@ -95,6 +99,9 @@ local function refresh()
 				profile.record,
 				Config.Rebirth.recordStars
 			)
+		if profile.frag > 0 then
+			whyLabel.Text ..= string.format(" + 별 조각 %d", profile.frag)
+		end
 	else
 		gainLabel.Text = "환생하면 별을 받습니다"
 		whyLabel.Text = "별로 산 힘은 사라지지 않습니다"
@@ -131,7 +138,8 @@ local function refresh()
 end
 
 local function build(parent: Instance)
-	window = Panels.makeWindow(parent, "RebirthPanel", "환생", WIDTH, 458)
+	window = Panels.makeWindow(parent, "RebirthPanel", "환생", WIDTH, 504)
+	window.Position = UDim2.fromScale(0.5, 0.5)
 	starLabel = Ui.label({
 		Name = "Stars",
 		AnchorPoint = Vector2.new(1, 0),
@@ -151,7 +159,7 @@ local function build(parent: Instance)
 
 	goButton = Ui.button({
 		Name = "Go",
-		Position = UDim2.fromOffset(20, 152),
+		Position = UDim2.fromOffset(20, 148),
 		Size = UDim2.new(1, -40, 0, 46),
 		TextSize = 18,
 		Parent = window,
@@ -174,7 +182,7 @@ local function build(parent: Instance)
 
 	local list = Ui.frame({
 		Name = "Stars_List",
-		Position = UDim2.fromOffset(14, 208),
+		Position = UDim2.fromOffset(14, 200),
 		Size = UDim2.new(1, -14, 0, #Config.Stars * 62),
 		BackgroundTransparency = 1,
 		Parent = window,
@@ -193,7 +201,7 @@ local function build(parent: Instance)
 
 	spendButton = Ui.button({
 		Name = "Spend",
-		Position = UDim2.fromOffset(20, 404),
+		Position = UDim2.fromOffset(20, 454),
 		Size = UDim2.fromOffset(220, 40),
 		Text = "별 골고루 쓰기",
 		Parent = window,
@@ -209,7 +217,7 @@ local function build(parent: Instance)
 	local tail = Ui.button({
 		Name = "Tail",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -20, 0, 404),
+		Position = UDim2.new(1, -20, 0, 454),
 		Size = UDim2.fromOffset(150, 40),
 		BackgroundColor3 = Theme.Ui.panelLight,
 		TextColor3 = Theme.Ui.text,

@@ -1,0 +1,427 @@
+--!strict
+-- 마차 길과 채석장의 섬을 만든다. 성이 있는 섬의 서쪽에 따로 떨어져 있고, 단추로만 오간다.
+-- 마차와 수정은 사람마다 다르므로 여기서 만들지 않는다. 각자 화면(FieldView)에서 그린다.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Layout = require(Shared:WaitForChild("Layout"))
+local Theme = require(Shared:WaitForChild("Theme"))
+
+local FieldWorld = {}
+
+local NEON, PLASTIC = Enum.Material.Neon, Enum.Material.SmoothPlastic
+
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
+local function block(
+	parent: Instance,
+	name: string,
+	cx: number,
+	cy: number,
+	cz: number,
+	sx: number,
+	sy: number,
+	sz: number,
+	color: Color3,
+	material: Enum.Material
+): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = Vector3.new(sx, sy, sz)
+	part.Position = Vector3.new(cx, cy, cz)
+	part.Color = color
+	part.Material = material
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.CanTouch = false
+	part.Parent = parent
+	return part
+end
+
+local function ball(
+	parent: Instance,
+	name: string,
+	cx: number,
+	cy: number,
+	cz: number,
+	diameter: number,
+	color: Color3,
+	material: Enum.Material
+): Part
+	local part = block(parent, name, cx, cy, cz, diameter, diameter, diameter, color, material)
+	part.Shape = Enum.PartType.Ball
+	return part
+end
+
+local function egg(
+	parent: Instance,
+	name: string,
+	x: number,
+	y: number,
+	z: number,
+	sx: number,
+	sy: number,
+	sz: number,
+	color: Color3,
+	material: Enum.Material
+): Part
+	local part = block(parent, name, x, y, z, sx, sy, sz, color, material)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	return part
+end
+
+local function post(
+	parent: Instance,
+	name: string,
+	x: number,
+	y: number,
+	z: number,
+	diameter: number,
+	height: number,
+	color: Color3,
+	material: Enum.Material
+): Part
+	local part = block(parent, name, x, y, z, height, diameter, diameter, color, material)
+	part.Shape = Enum.PartType.Cylinder
+	part.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.pi / 2)
+	return part
+end
+
+local function tilt(part: Part, degrees: number): Part
+	part.CFrame *= CFrame.Angles(0, 0, -math.rad(degrees))
+	return part
+end
+
+local function folder(parent: Instance, name: string): Folder
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = parent
+	return f
+end
+
+local function label(parent: Instance, text: string, y: number, height: number, color: Color3, font: Enum.Font): TextLabel
+	local item = Instance.new("TextLabel")
+	item.BackgroundTransparency = 1
+	item.Position = UDim2.fromScale(0.04, y)
+	item.Size = UDim2.fromScale(0.92, height)
+	item.Font = font
+	item.Text = text
+	item.TextColor3 = color
+	item.TextScaled = true
+	item.TextStrokeTransparency = 0.6
+	item.Parent = parent
+	return item
+end
+
+local GOLDEN = rgb(255, 206, 74)
+
+-- 섬 하나의 땅, 물, 보이지 않는 벽, 울타리. front 는 사람이 더 못 가는 앞쪽 z.
+local function buildIsland(
+	parent: Instance,
+	area: Layout.FieldArea,
+	top: Color3,
+	topMaterial: Enum.Material,
+	cliff: Color3,
+	front: number,
+	wood: Color3
+)
+	local midZ = (area.minZ + area.maxZ) / 2
+	local width, depth = area.maxX - area.minX, area.maxZ - area.minZ
+	block(parent, "Land", area.x, -1.5, midZ, width, 3, depth, top, topMaterial)
+	block(parent, "Cliff", area.x, -9.5, midZ, width - 6, 13, depth - 6, cliff, Enum.Material.Slate)
+
+	local function barrier(cx: number, cz: number, sx: number, sz: number)
+		local wall = block(parent, "Barrier", cx, 40, cz, sx, 96, sz, rgb(255, 255, 255), PLASTIC)
+		wall.Transparency = 1
+		wall.CanQuery = false
+		wall.CastShadow = false
+	end
+	barrier(area.x, area.maxZ - 1, width, 2)
+	barrier(area.x, front, width, 2)
+	barrier(area.minX + 1, midZ, 2, depth)
+	barrier(area.maxX - 1, midZ, 2, depth)
+
+	-- 울타리: 기둥과 두 줄의 가로대
+	local sideZ, sideDepth = (front + area.maxZ) / 2, area.maxZ - front
+	local function rail(cx: number, cz: number, sx: number, sz: number)
+		for _, y in { 1.6, 3.2 } do
+			block(parent, "FenceRail", cx, y, cz, sx, 0.5, sz, wood, Enum.Material.Wood)
+		end
+	end
+	rail(area.minX + 3, sideZ, 0.4, sideDepth)
+	rail(area.maxX - 3, sideZ, 0.4, sideDepth)
+	rail(area.x, area.maxZ - 3, width - 6, 0.4)
+	for step = 0, 5 do
+		for _, x in { area.minX + 3, area.maxX - 3 } do
+			block(parent, "FencePost", x, 2, front + 2 + (sideDepth - 5) * step / 5, 1, 4, 1, wood, Enum.Material.Wood)
+		end
+		if step > 0 and step < 5 then
+			block(parent, "FencePost", area.minX + 3 + (width - 6) * step / 5, 2, area.maxZ - 3, 1, 4, 1, wood, Enum.Material.Wood)
+		end
+	end
+end
+
+-- 선로: 침목과 두 줄의 쇠
+local function buildRails(parent: Instance, x: number, z: number, half: number, gauge: number, wood: Color3)
+	local count = math.floor(half * 2 / 4)
+	for n = 0, count do
+		block(parent, "Sleeper", x - half + n * 4, 0.15, z, 1.6, 0.3, gauge + 4, wood, Enum.Material.Wood)
+	end
+	for _, side in { -1, 1 } do
+		block(parent, "Rail", x, 0.5, z + side * gauge / 2, half * 2, 0.5, 0.6, rgb(168, 160, 150), Enum.Material.Metal)
+	end
+end
+
+-- 길 양쪽 끝의 바위산. 길은 그 안의 굴로 들어간다. inner 는 굴 입구까지의 거리.
+local function buildBluffs(parent: Instance, area: Layout.FieldArea, inner: number, color: Color3, rng: Random)
+	for _, side in { -1, 1 } do
+		local edge = area.x + side * inner
+		local outer = if side < 0 then area.minX + 2 else area.maxX - 2
+		local width, middle = math.abs(outer - edge), (outer + edge) / 2
+		local z = area.targetZ
+		block(parent, "Bluff", middle, 15, z + 1, width, 30, 24, color, Enum.Material.Sandstone)
+		block(
+			parent,
+			"Bluff",
+			middle + side * 3,
+			35,
+			z - 4,
+			width * 0.8,
+			14,
+			18,
+			color:Lerp(rgb(255, 224, 176), 0.25),
+			Enum.Material.Sandstone
+		)
+		block(parent, "Bluff", middle - side * 2, 22, z + 15, width * 0.6, 7, 8, color:Lerp(rgb(0, 0, 0), 0.12), Enum.Material.Sandstone)
+		-- 굴 입구: 검은 구멍과 나무 문틀
+		block(parent, "TunnelMouth", edge - side * 0.2, 9, z, 0.8, 18, 15, rgb(28, 20, 18), PLASTIC)
+		for _, end_ in { -1, 1 } do
+			block(parent, "TunnelPost", edge - side * 1, 9.5, z + end_ * 8.2, 2.4, 19, 2, rgb(122, 84, 52), Enum.Material.Wood)
+		end
+		block(parent, "TunnelBeam", edge - side * 1, 19.6, z, 2.8, 2.4, 20, rgb(140, 98, 60), Enum.Material.Wood)
+		local lamp = ball(parent, "Lamp", edge - side * 2.8, 17, z + 9.4, 1.8, rgb(255, 214, 120), NEON)
+		lamp.CastShadow = false
+		for _ = 1, 3 do
+			local size = rng:NextNumber(3, 7)
+			ball(
+				parent,
+				"Boulder",
+				edge + side * rng:NextNumber(4, width - 6),
+				size * 0.3,
+				z + rng:NextNumber(17, 24),
+				size,
+				color,
+				Enum.Material.Sandstone
+			)
+		end
+	end
+end
+
+local function buildRockWall(parent: Instance, x: number, z: number, width: number, height: number, color: Color3, material: Enum.Material)
+	block(parent, "RockWall", x, height / 2, z, width, height, 8, color, material)
+end
+
+local function signBoard(parent: Instance, x: number, z: number, title: string, line: string, color: Color3)
+	block(parent, "SignPost", x, 4, z, 1, 8, 1, rgb(110, 80, 52), Enum.Material.Wood)
+	local face = block(parent, "SignFace", x, 9, z + 0.3, 15, 6, 0.8, rgb(66, 46, 34), Enum.Material.WoodPlanks)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back -- 사람이 서는 남쪽(+Z)
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 30
+	gui.Parent = face
+	label(gui, title, 0.08, 0.5, color, Enum.Font.GothamBlack)
+	label(gui, line, 0.62, 0.28, rgb(255, 255, 255), Enum.Font.GothamBold)
+end
+
+-- 금화 더미
+local function coinPile(parent: Instance, x: number, z: number, size: number)
+	egg(parent, "CoinPile", x, size * 0.12, z, size * 1.5, size * 0.75, size * 1.3, GOLDEN, Enum.Material.Foil)
+	for n = 1, 4 do
+		local angle = n * 1.7
+		local coin = post(
+			parent,
+			"Coin",
+			x + math.cos(angle) * size * 0.8,
+			0.25,
+			z + math.sin(angle) * size * 0.7,
+			size * 0.34,
+			0.4,
+			rgb(255, 222, 110),
+			Enum.Material.Foil
+		)
+		coin.CanCollide = false
+	end
+end
+
+local function buildWagonRoad(world: Instance)
+	local area = Layout.Fields.wagon
+	local parent = folder(world, "Field_wagon")
+	local rng = Random.new(33)
+	local wood = rgb(126, 88, 54)
+	local clay = rgb(206, 138, 82)
+	buildIsland(parent, area, rgb(226, 190, 122), Enum.Material.Sand, rgb(176, 112, 70), area.targetZ + 12, wood)
+	block(parent, "Track", area.x, 0.02, area.targetZ, 92, 0.2, 18, rgb(176, 132, 84), Enum.Material.Ground)
+	buildRails(parent, area.x, area.targetZ, 46, 9, rgb(110, 76, 48))
+	buildRockWall(parent, area.x, area.targetZ - 20, 104, 32, clay, Enum.Material.Sandstone)
+	for step = -2, 2 do
+		-- 벽 뒤로 층층이 물러나는 붉은 바위산
+		local tall = 40 + ((step * 7) % 5) * 5
+		block(
+			parent,
+			"Mesa",
+			area.x + step * 29,
+			tall / 2,
+			area.minZ + 20,
+			27,
+			tall,
+			22,
+			clay:Lerp(rgb(150, 78, 60), 0.4),
+			Enum.Material.Sandstone
+		)
+		block(parent, "MesaTop", area.x + step * 29, tall + 2, area.minZ + 20, 23, 4, 18, rgb(240, 198, 136), Enum.Material.Sandstone)
+	end
+	buildBluffs(parent, area, 46, clay, rng)
+	signBoard(parent, area.x - 34, area.targetZ + 15, "마차 길", "골드가 쏟아지는 곳", GOLDEN)
+	coinPile(parent, area.x + 30, area.targetZ + 17, 6)
+	coinPile(parent, area.x + 39, area.targetZ + 21, 4)
+	coinPile(parent, area.x - 22, area.targetZ + 16, 3.5)
+	-- 궤짝, 통, 선인장
+	for _, spot in { { 52, 2 }, { 58, 6 }, { -54, 4 }, { -60, 0 }, { 56, 30 } } do
+		block(parent, "Crate", area.x + spot[1], 2.2, spot[2], 4.4, 4.4, 4.4, rgb(168, 118, 70), Enum.Material.WoodPlanks)
+		block(parent, "CrateBand", area.x + spot[1], 2.2, spot[2], 4.6, 0.8, 4.6, rgb(104, 70, 44), Enum.Material.Wood)
+	end
+	for _ = 1, 9 do
+		local side = if rng:NextNumber() < 0.5 then -1 else 1
+		local x, z = area.x + side * rng:NextNumber(36, 66), rng:NextNumber(12, 42)
+		local tall = rng:NextNumber(6, 11)
+		local green = rgb(96, 156, 84)
+		post(parent, "Cactus", x, tall / 2, z, 2, tall, green, PLASTIC)
+		ball(parent, "Cactus", x, tall, z, 2, green, PLASTIC)
+		post(parent, "Cactus", x + side * 2, tall * 0.62, z, 1.4, tall * 0.4, green, PLASTIC)
+	end
+end
+
+local function buildQuarry(world: Instance)
+	local area = Layout.Fields.rock
+	local parent = folder(world, "Field_rock")
+	local rng = Random.new(77)
+	local wood = rgb(104, 82, 78)
+	local stone = rgb(104, 98, 138)
+	buildIsland(parent, area, rgb(112, 110, 142), Enum.Material.Slate, rgb(70, 64, 98), area.targetZ + 17, wood)
+	buildRockWall(parent, area.x, area.targetZ - 22, 132, 48, stone, Enum.Material.Slate)
+	for step = -3, 3 do
+		local tall = 58 + ((step * 5) % 7) * 5
+		block(
+			parent,
+			"Ridge",
+			area.x + step * 20,
+			tall / 2,
+			area.minZ + 13,
+			20,
+			tall,
+			18,
+			stone:Lerp(rgb(40, 34, 74), 0.45),
+			Enum.Material.Slate
+		)
+	end
+	-- 수정이 서는 둥근 자리
+	post(parent, "Dais", area.x, 0.15, area.targetZ, 42, 0.5, rgb(78, 72, 112), Enum.Material.Basalt)
+	post(parent, "DaisGlow", area.x, 0.25, area.targetZ, 37, 0.5, rgb(112, 150, 230), NEON).Transparency = 0.55
+	-- 양옆의 바위와 작은 수정
+	for _, side in { -1, 1 } do
+		for n = 1, 4 do
+			local size = rng:NextNumber(13, 20)
+			egg(
+				parent,
+				"Boulder",
+				area.x + side * (40 + n * 6),
+				size * 0.28,
+				area.targetZ + 12 - n * 9,
+				size * 1.3,
+				size,
+				size,
+				stone:Lerp(rgb(150, 142, 190), rng:NextNumber() * 0.4),
+				Enum.Material.Slate
+			)
+		end
+		for n = 1, 7 do
+			local x, z = area.x + side * rng:NextNumber(30, 64), rng:NextNumber(area.targetZ - 6, 30)
+			local tall = rng:NextNumber(3, 9)
+			local color = Theme.Gems[(n + (if side > 0 then 2 else 0)) % #Theme.Gems + 1]
+			for bend = -1, 1 do
+				local shard = block(
+					parent,
+					"Shard",
+					x + bend * 1.3,
+					tall * (0.4 - 0.12 * math.abs(bend)),
+					z + bend * 0.6,
+					1.3,
+					tall * (1 - 0.3 * math.abs(bend)),
+					1.3,
+					color,
+					if bend == 0 then NEON else Enum.Material.Glass
+				)
+				shard.CFrame *= CFrame.Angles(0, 0.6, -bend * 0.38)
+				shard.CanCollide = false
+			end
+		end
+		-- 등불 기둥과 나무 발판
+		local lampX = area.x + side * 27
+		block(parent, "LampPost", lampX, 5, area.targetZ + 20, 0.9, 10, 0.9, wood, Enum.Material.Wood)
+		block(parent, "LampArm", lampX - side * 1.4, 9.6, area.targetZ + 20, 3.6, 0.6, 0.6, wood, Enum.Material.Wood)
+		local lamp = ball(parent, "Lamp", lampX - side * 2.8, 8.4, area.targetZ + 20, 2, rgb(255, 200, 110), NEON)
+		lamp.CastShadow = false
+		local light = Instance.new("PointLight")
+		light.Color = rgb(255, 196, 110)
+		light.Range = 26
+		light.Brightness = 1.4
+		light.Parent = lamp
+		for level = 0, 2 do
+			block(
+				parent,
+				"Scaffold",
+				area.x + side * 55,
+				8 + level * 11,
+				area.targetZ - 12,
+				18,
+				0.8,
+				7,
+				rgb(140, 104, 76),
+				Enum.Material.WoodPlanks
+			)
+			block(parent, "ScaffoldPost", area.x + side * (47 + 16 * (level % 2)), 16, area.targetZ - 9, 1, 32, 1, wood, Enum.Material.Wood)
+		end
+	end
+	signBoard(parent, area.x - 42, area.targetZ + 20, "채석장", "수정이 무너지는 곳", rgb(150, 226, 255))
+	-- 곡괭이 꽂힌 돌무더기
+	local pick = block(parent, "PickHandle", area.x + 36, 4, area.targetZ + 24, 0.7, 7, 0.7, wood, Enum.Material.Wood)
+	tilt(pick, 24)
+	tilt(block(parent, "PickHead", area.x + 37.4, 7, area.targetZ + 24, 6, 0.9, 0.9, rgb(176, 180, 196), Enum.Material.Metal), 24)
+	egg(parent, "Boulder", area.x + 35, 0.6, area.targetZ + 24, 7, 4, 6, stone, Enum.Material.Slate)
+end
+
+-- 바다는 성이 있는 섬에 맞춰 깔려 있다. 두 섬의 서쪽 끝 너머까지 잇는다.
+local function buildWestSea(world: Instance)
+	local edge = (Layout.ISLAND_MIN_X + Layout.ISLAND_MAX_X) / 2 - (Layout.ISLAND_MAX_X - Layout.ISLAND_MIN_X + 1400) / 2
+	local west = Layout.Fields.rock.minX - 800
+	local midZ = (Layout.ISLAND_MIN_Z + Layout.ISLAND_MAX_Z) / 2
+	local depth = math.min(2048, Layout.ISLAND_MAX_Z - Layout.ISLAND_MIN_Z + 1400)
+	local water = block(world, "Water", (edge + west) / 2, -14, midZ, edge - west, 2, depth, rgb(58, 128, 190), PLASTIC)
+	water.Transparency = 0.15
+	water.CanCollide = false
+	water.CanQuery = false
+end
+
+function FieldWorld.build(world: Instance)
+	buildWagonRoad(world)
+	buildQuarry(world)
+	buildWestSea(world)
+end
+
+return FieldWorld

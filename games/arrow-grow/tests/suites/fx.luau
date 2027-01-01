@@ -18,7 +18,21 @@ local function setup(t, stage, gatesBroken, tier, touch)
 	sim.engine:requirePath(server, "ServerScriptService.Server.WorldBuilder").build()
 	local client = sim:addClient({ scripts = false, position = Vector3.new(0, 3, 0), touch = touch })
 	local s = { sim = sim, client = client, stage = stage, server = server }
-	for _, name in { "ArrowFx", "StageView", "ClientState", "Rubble", "DebrisPool", "Bodies", "BossBuilder", "Aura", "Rebirth", "SlotSkin" } do
+	for _, name in
+		{
+			"ArrowFx",
+			"StageView",
+			"ClientState",
+			"Rubble",
+			"DebrisPool",
+			"Bodies",
+			"BossBuilder",
+			"Aura",
+			"Rebirth",
+			"SlotSkin",
+			"FieldView",
+		}
+	do
 		s[name] = client:require("ReplicatedStorage.Client." .. name)
 	end
 	for _, name in { "Config", "Layout", "Formulas", "Rules", "Theme" } do
@@ -389,16 +403,37 @@ test("빛의 단계: 더하는 파트와 입자가 표의 상한 안이고, 단�
 			local stats = s.Aura.stats()
 			t.ok(stats.parts <= def.parts[kind], string.format("%s %d단계 파트 %d", kind, level, stats.parts))
 			t.ok(most <= def.parts[kind], "보이는 것도 상한 안")
+			if level == 8 then
+				-- 오로라는 폭풍 때만 보인다.
+				s.state.session.stormEnd = 1e12
+				s.ClientState.set(s.state)
+				s.sim:run(0.6)
+				most = 0
+				for _, item in s.Aura.folder():GetDescendants() do
+					if item.ClassName == "Beam" and item.Enabled then
+						most += 1
+					end
+				end
+				s.state.session.stormEnd = 0
+				s.ClientState.set(s.state)
+			end
 			t.ok(def.parts[kind] == 0 or most > 0, kind .. " " .. level .. "단계는 더하는 그림이 보인다")
 			t.ok((stats.sparked - from) / 2 <= def.rate[kind] + 1, string.format("초당 입자 %.1f", (stats.sparked - from) / 2))
 			local look = s.Theme.light(level)
-			local key = string.format("%s/%s/%s/%s", tostring(look.trail), tostring(look.mark), tostring(look.feet), tostring(look.color))
+			local key = string.format(
+				"%s/%s/%s/%s/%s",
+				tostring(look.trail),
+				tostring(look.mark),
+				tostring(look.feet),
+				tostring(look.sky),
+				tostring(look.color)
+			)
 			t.ok(not seen[key], "앞 단계와 다른 그림")
 			seen[key] = true
 		end
 		local parts = #s.Aura.folder():GetDescendants()
 		for round = 1, 30 do
-			s.Aura.set(round % 7 + 1)
+			s.Aura.set(round % 12 + 1)
 			s.sim:run(0.05)
 		end
 		s.Aura.set(7)
@@ -596,5 +631,230 @@ test("환생: 15초 안에 끝나고 남는 것이 없고, 끝났다는 신호�
 		t.eq(after.brightness, before.brightness, way .. ": 해의 밝기")
 		t.ok(not s.Rubble.isRuined(1), way .. ": 성이 다시 서 있다")
 		t.ok(s.StageView.folder():FindFirstChild("Door1"), way .. ": 성문도 다시 섰다")
+	end
+end)
+
+----------------------------------------------------------------------------------------------------
+
+Check.group("그림: 마차 길과 채석장")
+
+local function now(s)
+	return 1798500000 + s.sim.engine.sched.now
+end
+
+local function target(s, place, extra)
+	local cells = if place == "rock" then 36 elseif extra and extra.train then 20 else 8
+	local out = {
+		id = 1,
+		stage = 4,
+		train = false,
+		loaded = true,
+		jam = false,
+		hp = cells,
+		maxHp = cells,
+		cells = cells,
+		gold = 1,
+		mats = 0,
+		crystals = 0,
+		frag = 0,
+		bornAt = now(s),
+	}
+	for key, value in extra or {} do
+		out[key] = value
+	end
+	return out
+end
+
+-- 그 섬에 서서 부술 것을 세운다.
+local function visit(t, place, extra, touch)
+	local s = setup(t, 1, true, 4, touch)
+	local x, z = s.Layout.fieldStart(place)
+	s.client:moveTo(x, z)
+	s.client.player:SetAttribute("Place", place)
+	s.workspace.CurrentCamera.CFrame = R.CFrame.lookAt(Vector3.new(x, 7, z + 12), Vector3.new(x, 8, s.Layout.Fields[place].targetZ))
+	s.place = place
+	s.target = target(s, place, extra)
+	s.FieldView.start()
+	s.fell = {}
+	s.FieldView.broke:Connect(function(kind, _place, _point, pieces)
+		s.fell[kind] = (s.fell[kind] or 0) + pieces
+	end)
+	s.FieldView.set(place, s.target)
+	s.sim:run(0.9)
+	return s
+end
+
+local function strike(s, left, extra)
+	extra = extra or {}
+	local was = s.target
+	local next = table.clone(was)
+	next.hp = math.max(0, left)
+	if left <= 0 then
+		next.id += 1
+		next.hp = was.maxHp
+		next.bornAt = now(s) + (extra.gap or 0.5)
+	end
+	local out = result(s, {
+		kind = if s.place == "wagon" then s.Rules.KIND_WAGON else s.Rules.KIND_ROCK,
+		hp = math.max(0, left),
+		maxHp = was.maxHp,
+		flag = left <= 0,
+		finale = extra.finale == true,
+	})
+	out.field = { place = s.place, id = was.id, train = was.train, loaded = was.loaded, load = extra.load or 50, target = next }
+	s.target = next
+	s.FieldView.onHit(out, s.FieldView.aimPoint(s.place, 1))
+end
+
+test("부술 것의 파트 수: 마차 30, 황금 기차 90, 수정 50 안이고 판정 상자 안에 있다", function(t)
+	for _, case in
+		{
+			{ "wagon", { loaded = true }, 30 },
+			{ "wagon", { loaded = false }, 30 },
+			{ "wagon", { train = true }, 90 },
+			{ "rock", { loaded = true }, 50 },
+			{ "rock", { loaded = false }, 50 },
+		}
+	do
+		local s = visit(t, case[1], case[2])
+		s.sim:run(0.5)
+		local shown = s.FieldView.stats().shown
+		t.ok(shown > 10 and shown <= case[3], string.format("%s 파트 %d", case[1], shown))
+		local box = s.Layout.fieldBox(case[1], s.target, now(s))
+		for _, item in s.FieldView.folder():GetChildren() do
+			local p = item.Position
+			if p.Y > -50 and item.Transparency < 1 then
+				t.ok(
+					p.X > box.minX - 2 and p.X < box.maxX + 2 and p.Y < box.maxY + 2 and p.Z > box.minZ - 2 and p.Z < box.maxZ + 2,
+					"상자 안: " .. item.Name
+				)
+			end
+		end
+	end
+end)
+
+test("마차: 서버가 아는 자리에 있고, 맞은 만큼 떨어지고, 지나가면 부서진 그대로 다시 온다", function(t)
+	local s = visit(t, "wagon")
+	strike(s, 5)
+	t.eq(s.FieldView.stats().gone, 3, "세 조각이 떨어졌다")
+	t.eq(s.fell.cells, 3, "떨어진 수를 알린다")
+	s.sim:run(3)
+	local box = named(s.FieldView.folder(), "HitBox")[1]
+	t.near(box.Position.X, s.Layout.fieldX("wagon", s.target, now(s)), 0.1, "자리는 Layout.fieldX 그대로")
+	t.ok(box.CanQuery, "화살이 눈으로 닿는다")
+	local cross = s.Config.Field.wagon.crossSeconds
+	s.sim:run(cross - (now(s) - s.target.bornAt) + 0.2)
+	t.eq(s.FieldView.stats().shown, 0, "지나간 뒤에는 비어 있다")
+	s.sim:run(0.8)
+	t.ok(s.FieldView.stats().shown > 10, "다시 온다")
+	t.eq(s.FieldView.stats().gone, 3, "부서진 그대로")
+	strike(s, 0)
+	t.eq(s.fell.wagon, 1, "쓰러졌다고 알린다")
+	s.sim:run(1.2)
+	t.eq(s.FieldView.stats().gone, 0, "새 마차가 온다")
+end)
+
+test("수정: 금이 가다가 한꺼번에 무너지고, 다음 수정이 솟는다", function(t)
+	local s = visit(t, "rock")
+	local before = s.FieldView.stats().shown
+	strike(s, 12)
+	s.sim:run(0.3)
+	t.ok(s.FieldView.stats().shown >= before, "금만 가고 조각은 서 있다")
+	t.eq(s.FieldView.stats().gone, 24, "금이 간 조각")
+	local function tallest()
+		local y = 0
+		for _, item in named(s.FieldView.folder(), "Cell") do
+			y = math.max(y, item.Position.Y)
+		end
+		return y
+	end
+	t.ok(tallest() > 25, "키가 그대로다")
+	strike(s, 0, { gap = 1.5 })
+	s.sim:run(1.2)
+	t.ok(tallest() < 8, "한꺼번에 무너졌다: " .. tallest())
+	t.eq(s.fell.rock, 36, "무너졌다고 알린다")
+	s.sim:run(1.4)
+	t.ok(tallest() > 25, "다음 수정이 솟았다")
+	t.eq(s.FieldView.stats().gone, 0, "새것이다")
+end)
+
+test("다른 곳으로 가면 아무것도 그리지 않고, 오래 부숴도 물건이 늘지 않는다", function(t)
+	local s = visit(t, "wagon")
+	for round = 1, 3 do
+		strike(s, 0)
+		s.sim:run(0.8)
+		if round == 2 then
+			s.FieldView.set("wagon", target(s, "wagon", { id = 50, train = true }))
+			s.target = target(s, "wagon", { id = 50, train = true })
+		end
+	end
+	s.sim:run(2)
+	local made = s.FieldView.stats().made
+	for n = 1, 20 do
+		s.target = target(s, "wagon", { id = 100 + n, train = n % 5 == 0 })
+		s.FieldView.set("wagon", s.target)
+		s.sim:run(0.2)
+		strike(s, 0)
+		s.sim:run(0.6)
+	end
+	t.eq(s.FieldView.stats().made, made, "스무 대를 부숴도 새로 만드는 것이 없다")
+	s.client.player:SetAttribute("Place", "castle")
+	s.stand(1)
+	s.FieldView.travel("castle")
+	s.sim:run(1.2)
+	t.eq(s.FieldView.stats().shown, 0, "성에서는 보이는 것이 없다")
+	t.near(s.workspace.CurrentCamera.FieldOfView, 70, 0.01, "시야각이 제자리로 돌아온다")
+end)
+
+test("섬의 바위벽: 샌 화살에 구멍이 나고, 마차 뒤에 가린 칸은 고르지 않는다", function(t)
+	for _, place in { "wagon", "rock" } do
+		local s = visit(t, place, { bornAt = nil })
+		s.state.session.fields = { wagon = if place == "wagon" then s.target else nil, rock = if place == "rock" then s.target else nil }
+		local slot = s.Rubble.FIELDS[place]
+		local standing, all = s.Rubble.count(slot)
+		t.eq(all, s.Config.Wall.cells, place .. " 벽은 40칸")
+		t.eq(standing, all, "처음에는 다 서 있다")
+		for _ = 1, 30 do
+			s.ArrowFx.volley(s.bow, s.FieldView.aimPoint(place, 1), 4, "default", 10, false, nil, 0, place)
+			s.sim:run(0.2)
+		end
+		t.ok(s.Rubble.count(slot) < all, "벽에 구멍이 난다")
+		strike(s, s.target.hp - 1, { finale = true })
+		s.stand(1)
+		s.sim:run(0.5)
+		t.eq(select(2, s.Rubble.count(slot)), 0, "멀어지면 거둔다")
+	end
+end)
+
+test("밤새 밀린 30초: 줄이 막혀 있고, 연달아 쓰러져도 모아 그리고, 끝나면 줄까지 튄다", function(t)
+	for _, touch in { false, true } do
+		local s = visit(t, "wagon", { jam = true }, touch)
+		s.state.profile.load = { wagon = 100, rock = 2 }
+		s.ClientState.set(s.state)
+		s.FieldView.rush(now(s) + 4)
+		s.sim:run(0.3)
+		t.eq(s.FieldView.stats().waiting, 4, "앞뒤로 네 대가 막혀 있다")
+		t.ok(s.FieldView.stats().shown <= 90, "줄까지 쳐도 90개 안")
+		local calls = 0
+		s.FieldView.broke:Connect(function(kind)
+			calls += if kind == "wagon" then 1 else 0
+		end)
+		local most = 0
+		for _ = 1, 16 do
+			strike(s, 0, { gap = 0.05 })
+			s.sim:run(0.15)
+			most = math.max(most, s.DebrisPool.active())
+		end
+		t.eq(s.fell.wagon, 16, "쓰러진 수는 빠짐없이 알린다")
+		t.ok(calls <= 10, "그림은 모아서: " .. calls)
+		t.ok(most <= s.DebrisPool.limits().debris, "파편 한도 안: " .. most)
+		strike(s, 0, { gap = 0.05, load = 2 })
+		s.sim:run(0.4)
+		t.eq(s.FieldView.stats().waiting, 1, "남은 짐이 둘이면 뒤에는 한 대만")
+		s.sim:run(2)
+		strike(s, 4, { finale = true })
+		s.sim:run(0.1)
+		t.eq(s.FieldView.stats().waiting, 0, "큰 한 방에 줄이 튄다")
+		t.ok(s.DebrisPool.active() > 10, "동전이 솟는다")
 	end
 end)

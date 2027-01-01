@@ -3,6 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -28,6 +29,9 @@ local function debugAction(entry: PlayerService.Entry, name: string): boolean
 			profile.mats[i] += 100
 		end
 		profile.tierMats += 100
+		profile.crystals += 100
+		profile.load.wagon = Config.Field.wagon.load
+		profile.load.rock = Config.Field.rock.load
 		profile.wear = Formulas.wearNeed(profile.rebirths)
 		return true
 	elseif name == "DebugArrow" then
@@ -81,6 +85,12 @@ local function onAction(player: Player, name: any, arg: any)
 		ok, message = Rules.upgradePower(profile)
 	elseif name == "Magnet" then
 		ok, message = Rules.upgradeMagnet(profile)
+	elseif name == "Blast" then
+		ok, message = Rules.upgradeBlast(profile)
+	elseif name == "Eye" then
+		ok, message = Rules.upgradeEye(profile)
+	elseif name == "Finale" then
+		ok, message = Rules.upgradeFinale(profile)
 	elseif name == "BuyAll" then
 		local count = Rules.buyAll(profile)
 		ok = count > 0
@@ -93,13 +103,27 @@ local function onAction(player: Player, name: any, arg: any)
 		ok, message = Rules.goStage(profile, entry.session, arg)
 		if ok then
 			entry.goAt = now
+			Rules.enterPlace(profile, entry.session, "castle", Workspace:GetServerTimeNow())
 			PlayerService.bring(entry, arg, false)
+		end
+	elseif name == "Place" then
+		-- 마차 길이나 채석장으로. 성으로 돌아오는 것은 Go 다.
+		if now - entry.goAt < GO_COOLDOWN then
+			return
+		end
+		if (arg ~= "wagon" and arg ~= "rock") or not PlayerService.canMove(entry) then
+			return
+		end
+		ok, message = Rules.enterPlace(profile, entry.session, arg, Workspace:GetServerTimeNow())
+		if ok then
+			entry.goAt = now
+			PlayerService.bringField(entry, arg)
 		end
 	elseif name == "Rebirth" then
 		-- 지우기와 별 주기는 Rules 안에서 한 번에 끝난다(중간에 기다리는 곳이 없다).
 		-- 두 번 눌러도 두 번째는 활시위가 새것이라 거절된다.
 		local stars
-		ok, message, stars = Rules.rebirth(profile, entry.session)
+		ok, message, stars = Rules.rebirth(profile, entry.session, Workspace:GetServerTimeNow())
 		if ok then
 			PlayerService.bring(entry, Profile.bestOwned(profile), true)
 			PlayerService.notice(player, string.format("별 %d개를 받았습니다", stars))

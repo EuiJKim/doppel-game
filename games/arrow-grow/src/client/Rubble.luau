@@ -3,6 +3,7 @@
 --   서버가 만든 성벽은 충돌과 조준을 위해 그대로 두고, 내 화면에서만 투명하게 한 뒤 그 자리에 40칸을 놓는다.
 --   카메라 가까이에 있는 성만 칸을 갖는다. 멀어지면 칸을 거두고 서버 성벽을 다시 보인다.
 --   성 번호는 여기서는 모두 자리 번호(1~10)다. 끝없는 성의 색은 SlotSkin 이 아는 번호를 따른다.
+--   마차 길과 채석장의 바위벽도 같은 방법으로 부순다. 자리 번호는 11과 12(Rubble.FIELDS)다.
 --   새 화살을 얻으면 성 전체가 아래부터 무너지고, 그 성을 떠날 때까지 폐허로 남는다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +22,10 @@ local Rubble = {}
 
 Rubble.NEAR = 170 -- 카메라에서 이 안에 있는 성만 칸을 갖는다
 Rubble.FAR = 200 -- 이보다 멀어지면 거둔다
+
+-- 성이 아닌 두 곳의 자리 번호. 벽의 크기는 WorldBuilder 가 만든 RockWall 파트에서 읽는다.
+Rubble.FIELDS = { wagon = Config.TIERS + 1, rock = Config.TIERS + 2 } :: { [string]: number }
+local LAST = Config.TIERS + 2
 
 local FRONT = 4.5 -- 칸의 두께. 성벽의 나머지 두께는 어두운 속벽이 채운다
 local RISE_SECONDS = 0.6 -- 칸 하나가 다시 솟는 시간
@@ -173,8 +178,27 @@ function Rubble.shatter(
 	end
 end
 
+-- 그 자리 번호가 두 섬 가운데 어디인가. 성이면 nil.
+local function fieldOf(slot: number): string?
+	for place, number in Rubble.FIELDS do
+		if number == slot then
+			return place
+		end
+	end
+	return nil
+end
+
+local function slotX(slot: number): number
+	local place = fieldOf(slot)
+	return if place then Layout.Fields[place].x else Layout.stageX(slot)
+end
+
 local function castleFolder(stage: number): Instance?
 	local world = Workspace:FindFirstChild("ArrowWorld")
+	local place = fieldOf(stage)
+	if place then
+		return world and world:FindFirstChild("Field_" .. place)
+	end
 	return world and world:FindFirstChild("Castle" .. stage)
 end
 
@@ -185,10 +209,10 @@ local function change(castle: Castle, item: Instance, key: string, value: any)
 	target[key] = value
 end
 
-local function addCell(castle: Castle, position: Vector3, size: Vector3, look: Theme.StageLook)
+local function addBlock(castle: Castle, position: Vector3, size: Vector3, color: Color3, material: Enum.Material)
 	local part = takePart()
-	local shade = look.wall:Lerp(Color3.new(0, 0, 0), ((#castle.cells * 7) % 5) * 0.03)
-	dress(part, nil, size, shade, look.wallMaterial)
+	local shade = color:Lerp(Color3.new(0, 0, 0), ((#castle.cells * 7) % 5) * 0.03)
+	dress(part, nil, size, shade, material)
 	part.CFrame = CFrame.new(position)
 	table.insert(castle.cells, {
 		part = part,
@@ -202,11 +226,37 @@ local function addCell(castle: Castle, position: Vector3, size: Vector3, look: T
 	})
 end
 
+local function addCell(castle: Castle, position: Vector3, size: Vector3, look: Theme.StageLook)
+	addBlock(castle, position, size, look.wall, look.wallMaterial)
+end
+
 local function addCore(castle: Castle, x: number, y: number, w: number, h: number, look: Theme.StageLook)
 	local part = takePart()
 	dress(part, nil, Vector3.new(w, h, Layout.WALL_THICK - FRONT - 0.1), look.wall:Lerp(look.dark, 0.72), look.wallMaterial)
 	part.CFrame = CFrame.new(x, y, Layout.WALL_Z - FRONT - (Layout.WALL_THICK - FRONT) / 2)
 	table.insert(castle.cores, part)
+end
+
+-- 바위벽: 통째로 선 벽(RockWall) 앞에 울퉁불퉁한 칸을 붙인다. 벽은 어둡게 물들여 칸이 빠진 구멍이 보이게 한다.
+local function fillRock(castle: Castle, source: Instance)
+	local wall = source:FindFirstChild("RockWall")
+	if not wall or not wall:IsA("BasePart") then
+		return
+	end
+	local size, middle = wall.Size, wall.Position
+	local color, material = wall.Color, wall.Material
+	change(castle, wall, "Color", color:Lerp(Color3.new(0, 0, 0), 0.6))
+	for index, cell in Rubble.grid(Config.Wall.cells, size.X, size.Y) do
+		-- 칸마다 튀어나온 정도가 달라 바위처럼 보인다.
+		local out = ((index * 5) % 4) * 0.7
+		addBlock(
+			castle,
+			Vector3.new(middle.X - size.X / 2 + cell[1], middle.Y - size.Y / 2 + cell[2], middle.Z + size.Z / 2 + FRONT / 2 - 1 + out),
+			Vector3.new(cell[3] + 0.3, cell[4] + 0.3, FRONT),
+			color,
+			material
+		)
+	end
 end
 
 -- n번 성의 성벽을 칸으로 바꾼다. 이미 그렇게 되어 있으면 그대로 돌려준다.
@@ -233,8 +283,6 @@ function Rubble.ensure(stage: number): Castle?
 			return nil
 		end
 	end
-	local def = Config.Stages[stage]
-	local look = Theme.stageLook(SlotSkin.stage(stage))
 	local castle: Castle = {
 		stage = stage,
 		cells = {},
@@ -247,7 +295,13 @@ function Rubble.ensure(stage: number): Castle?
 		chunks = {},
 	}
 	castles[stage] = castle
+	if fieldOf(stage) then
+		fillRock(castle, source)
+		return castle
+	end
 
+	local def = Config.Stages[stage]
+	local look = Theme.stageLook(SlotSkin.stage(stage))
 	local merlons = 0
 	for _, item in source:GetChildren() do
 		if item:IsA("BasePart") and (item.Name == "Wall" or item.Name == "Lintel" or item.Name == "Merlon") then
@@ -327,6 +381,9 @@ end
 
 -- 성벽이 바닥에서부터 차례로 솟아 선다(같은 자리에 다음 번호의 성이 설 때).
 function Rubble.raise(stage: number)
+	if fieldOf(stage) then
+		return
+	end
 	local castle = Rubble.ensure(stage)
 	if not castle or castle.ruined then
 		return
@@ -367,7 +424,8 @@ local function breakCell(castle: Castle, cell: Cell, point: Vector3, direction: 
 end
 
 -- 옆 성벽에서 화살이 꽂힐 자리. 목표에 가까운 칸을 고른다. 부술 칸이 없으면 nil.
-function Rubble.strayPoint(stage: number, near: Vector3): Vector3?
+-- 부술 것이 벽 앞에 서 있는 곳에서는 box 를 준다. 그 뒤에 가려진 칸은 고르지 않는다.
+function Rubble.strayPoint(stage: number, near: Vector3, box: Layout.Box?): Vector3?
 	local castle = castles[stage]
 	if not castle or castle.ruined then
 		return nil
@@ -377,7 +435,9 @@ function Rubble.strayPoint(stage: number, near: Vector3): Vector3?
 	for _ = 1, 7 do
 		local cell = castle.cells[math.random(1, #castle.cells)]
 		local gap = (cell.home.Position - near).Magnitude
-		if cell.up and cell.rise >= 1 and gap < bestGap then
+		local spot = cell.home.Position
+		local hidden = box ~= nil and spot.Y < box.maxY + 2 and spot.X > box.minX - 4 and spot.X < box.maxX + 4
+		if cell.up and cell.rise >= 1 and gap < bestGap and not hidden then
 			best = cell
 			bestGap = gap
 		end
@@ -390,6 +450,10 @@ end
 
 -- 그 자리가 n번 성의 성벽 앞면인가(성문과 보스 자리는 빼고).
 function Rubble.onWall(stage: number, point: Vector3, gateBroken: boolean): boolean
+	local place = fieldOf(stage)
+	if place then
+		return point.Z < Layout.Fields[place].targetZ - 13
+	end
 	local def = Config.Stages[stage]
 	if math.abs(point.Z - Layout.WALL_Z) > 2 or point.Y > def.towerH then
 		return false
@@ -468,6 +532,9 @@ end
 
 -- 새 화살을 얻은 순간: 탑과 성 전체가 아래부터 무너진다.
 function Rubble.collapse(stage: number)
+	if fieldOf(stage) then
+		return -- 바위벽은 통째로 무너지지 않는다
+	end
 	local castle = Rubble.ensure(stage)
 	local source = castleFolder(stage)
 	if not castle or castle.ruined or not source then
@@ -596,8 +663,8 @@ end
 function Rubble.step(dt: number, cameraX: number)
 	clock += dt
 	local built = false
-	for stage = 1, Config.TIERS do
-		local gap = math.abs(cameraX - Layout.stageX(stage))
+	for stage = 1, LAST do
+		local gap = math.abs(cameraX - slotX(stage))
 		local castle = castles[stage]
 		if castle then
 			if gap > Rubble.FAR then

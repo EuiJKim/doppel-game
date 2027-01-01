@@ -14,6 +14,8 @@ local Layout = require(Shared:WaitForChild("Layout"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
+local FieldWorld = require(script.Parent:WaitForChild("FieldWorld"))
+
 local WorldBuilder = {}
 
 local WALL_Z = Layout.WALL_Z
@@ -948,6 +950,7 @@ function WorldBuilder.build()
 	for i = 1, Config.TIERS do
 		buildCastle(world, i)
 	end
+	FieldWorld.build(world)
 	buildSpawn(world)
 	buildDecor(world)
 

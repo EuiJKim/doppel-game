@@ -20,6 +20,8 @@ local Types = require(Shared:WaitForChild("Types"))
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local Aura = require(script.Parent:WaitForChild("Aura"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local FieldHud = require(script.Parent:WaitForChild("FieldHud"))
+local FieldView = require(script.Parent:WaitForChild("FieldView"))
 local FireControl = require(script.Parent:WaitForChild("FireControl"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
@@ -60,7 +62,13 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 	local stage = result.stage
 	local def = Formulas.stageDef(stage)
 	local news = ClientState.applyHit(result)
-	StageView.onHit(result, point)
+	local field = result.field
+	if field then
+		FieldView.onHit(result, point)
+		FieldHud.onHit(result)
+	else
+		StageView.onHit(result, point)
+	end
 
 	local state = ClientState.get()
 	local skin = if state then state.profile.skin else "default"
@@ -85,10 +93,10 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 	else
 		Sfx.play(if result.crit then "crit" else "hit")
 	end
-	if result.gold > 0 then
+	if result.gold > 0 and not field then
 		Hud.gain(result.gold, Formulas.arrowDef(stage).matName, 0)
 	end
-	if result.flag then
+	if result.flag and not field then
 		if result.kind == Rules.KIND_GATE then
 			Sfx.play("gateBreak")
 			Hud.banner(def.gateName .. " 돌파!", def.bossName .. " 등장", Theme.Ui.accent)
@@ -120,7 +128,11 @@ local function onHit(result: Types.ShotResult)
 	end
 	local now = os.clock()
 	local shot = FireControl.shot(result.shotId)
-	local point = if shot then shot.point else StageView.aimPoint(result.stage, 0.5)
+	local place: Types.Place = if result.field then result.field.place else "castle"
+	local point = if shot
+		then shot.point
+		elseif place ~= "castle" then FieldView.aimPoint(place, 0.5)
+		else StageView.aimPoint(result.stage, 0.5)
 	local at = if shot then shot.at else now
 	if result.finale then
 		-- 큰 한 방이 닿은 결과. 떨어지는 그림이 끝나는 때에 맞춘다.
@@ -132,7 +144,15 @@ local function onHit(result: Types.ShotResult)
 		local state = ClientState.get()
 		finaleEnds = math.max(at, now) + Config.Storm.finaleDelay
 		if from and state then
-			ArrowFx.finale(from, point, state.profile.equipped, state.profile.skin, result.stage, finaleEnds - now)
+			ArrowFx.finale(
+				from,
+				point,
+				state.profile.equipped,
+				state.profile.skin,
+				if result.field then nil else result.stage,
+				finaleEnds - now,
+				place
+			)
 		end
 	end
 	enqueue(at, function()
@@ -160,6 +180,12 @@ local function onSync(state: Types.PublicState)
 	local before = ClientState.get()
 	StageView.setSlotStage(Config.TIERS, state.session.deep)
 	ClientState.set(state)
+	FieldView.set("wagon", state.session.fields.wagon)
+	FieldView.set("rock", state.session.fields.rock)
+	if state.session.rushEnd > (if before then before.session.rushEnd else 0) then
+		FieldView.rush(state.session.rushEnd)
+	end
+	FieldHud.onSync(state)
 	if not before then
 		FireControl.setAuto(state.profile.autoFire) -- 저장해 둔 설정은 처음 한 번만 읽는다
 	end
@@ -178,6 +204,7 @@ end
 
 -- 서버가 나를 성 앞에 세워 주면 시점도 성 쪽으로 돌린다(카메라는 이 방향을 이어받는다).
 local seenStarts = 0
+local lastPlace: Types.Place = "castle"
 local function followStart()
 	local player = Players.LocalPlayer
 	local starts = player:GetAttribute("ArrowStart")
@@ -191,8 +218,14 @@ local function followStart()
 	end
 	seenStarts = starts
 	local focus = Vector3.new(root.Position.X, Layout.CAMERA_FOCUS, root.Position.Z)
-	local stage = Layout.zoneOf(root.Position.X, root.Position.Z) or 1
-	local pitch = Layout.startPitch(stage)
+	local place: Types.Place = Layout.placeOf(root.Position.X, root.Position.Z)
+	local pitch = if place == "castle"
+		then Layout.startPitch(Layout.zoneOf(root.Position.X, root.Position.Z) or 1)
+		else Layout.fieldPitch(place)
+	if place ~= lastPlace then
+		lastPlace = place
+		FieldView.travel(place)
+	end
 	local look = Vector3.new(0, math.sin(pitch), -math.cos(pitch))
 	camera.CFrame = CFrame.lookAt(focus - look * Layout.CAMERA_ZOOM, focus)
 end
@@ -205,7 +238,9 @@ function Main.start()
 	RebirthPanel.start(Hud.gui(), StageView.skipRebirth)
 	Hud.setHandlers(Panels.toggleUpgrade, Panels.toggleSkins, RebirthPanel.toggle)
 	Panels.changed:Connect(Hud.setPanelOpen)
+	FieldHud.start()
 	StageView.start()
+	FieldView.start()
 	ArrowFx.start()
 	Aura.start()
 	FireControl.start()
@@ -225,6 +260,19 @@ function Main.start()
 	StageView.broke:Connect(function(kind: string)
 		if kind == "collapse" then
 			Sfx.play("collapse")
+		else
+			Sfx.breaking()
+		end
+	end)
+	FieldView.broke:Connect(function(kind: string)
+		if kind == "rock" then
+			Sfx.play("collapse")
+		elseif kind == "train" then
+			Sfx.play("collapse", 0.9)
+			Sfx.play("golden")
+		elseif kind == "wagon" then
+			Sfx.play("bossDown")
+			Sfx.play("loot")
 		else
 			Sfx.breaking()
 		end

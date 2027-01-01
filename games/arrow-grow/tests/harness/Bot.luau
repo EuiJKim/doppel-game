@@ -67,6 +67,15 @@ function Bot.sameProfile(t, client, entry, label)
 	local a, b = table.clone(client:state().profile), table.clone(entry.profile)
 	t.near(a.wear, b.wear, 1, label .. ": 활시위")
 	a.wear, b.wear = 0, 0
+	-- 짐은 볼 때에야 그 시각까지 채운다. 늦게 본 쪽을 같은 시각까지 채워서 견준다.
+	a.load, b.load = table.clone(a.load), table.clone(b.load)
+	local Rules = client:require("ReplicatedStorage.Shared.Rules")
+	local now = math.max(a.loadAt, b.loadAt)
+	Rules.fillLoad(a, client:state().session.place, now)
+	Rules.fillLoad(b, entry.session.place, now)
+	t.near(a.load.wagon, b.load.wagon, 0.2, label .. ": 마차의 짐")
+	t.near(a.load.rock, b.load.rock, 0.02, label .. ": 수정의 짐")
+	a.load, b.load, a.loadAt, b.loadAt = nil, nil, 0, 0
 	a.seconds, b.seconds = 0, 0 -- 논 시간은 저장할 때만 더한다
 	a.peak, b.peak = math.floor(a.peak + 0.5), math.floor(b.peak + 0.5)
 	t.eq(a, b, label)
