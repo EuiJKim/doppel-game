@@ -303,36 +303,114 @@ test("못 쓰러뜨리면 손을 흔들고 뒤로 걸어 나간다", function(t)
 	t.eq(visible(s), 0, "다 가고 나면 비어 있다")
 end)
 
-test("성에서는 1분 전부터 성벽 너머로만 보이고, 쏘기와 보스를 가리지 않는다", function(t)
-	for stage = 1, 10 do
-		local s = setup(t, false, stage)
-		giant(s, { startsAt = now(s) + 70 })
-		s.sim:run(1)
-		t.eq(s.GiantView.stats().peek, 0, "아직 이르다")
-		change(s, { startsAt = now(s) + 8 })
-		s.sim:run(6)
-		local stats = s.GiantView.stats()
-		t.ok(stats.peek > 0 and not stats.active, "먼 머리만 보인다")
-		local wall = s.Config.Stages[stage].wallH
-		local boss, gate = s.Layout.bossBox(stage), s.Layout.gateBox(stage)
-		local eyes = 0
-		for _, item in named(s, "GiantPeek") do
-			t.ok(not item.CanQuery and not item.CanCollide, "화살이 걸리지 않는다")
-			local p, half = item.Position, item.Size / 2
-			if p.Z > s.Layout.WALL_Z - s.Layout.WALL_THICK then
-				t.ok(p.Y - half.Y > wall - 8, "손가락은 성벽 꼭대기에만 걸친다")
-				t.ok(p.X < boss.minX or p.X > boss.maxX or p.Y - half.Y > boss.maxY, "보스 앞을 비운다")
-				t.ok(p.X < gate.minX or p.X > gate.maxX or p.Y - half.Y > gate.maxY, "성문 앞을 비운다")
+test(
+	"성에서는 1분 전부터 성벽 너머로 산이 계속 일어선다. 손가락은 없고 보스와 쏘기를 가리지 않는다",
+	function(t)
+		for stage = 1, 10 do
+			local s = setup(t, false, stage)
+			local wallBack = s.Layout.WALL_Z - s.Layout.ALCOVE_DEPTH
+			local def = s.Config.Stages[stage]
+			giant(s, { startsAt = now(s) + 70 })
+			s.sim:run(1)
+			t.eq(s.GiantView.stats().peek, 0, "아직 이르다")
+			-- 화면 위쪽의 하늘에 보이는 조각들
+			local function look(left: number)
+				change(s, { startsAt = now(s) + left + 3 })
+				s.sim:run(3)
+				local house, mouth, birds, top = false, false, 0, 0
+				for _, item in named(s, "GiantPeek") do
+					t.ok(not item.CanQuery and not item.CanCollide, "화살이 걸리지 않는다")
+					local p, half = item.Position, item.Size / 2
+					t.ok(p.Z + half.Z < s.Layout.WALL_Z - s.Layout.WALL_THICK, "모두 성벽 뒤에 있다")
+					if math.abs(p.X - s.Layout.stageX(stage)) < def.gateW / 2 then
+						t.ok(p.Z + half.Z < wallBack, "성문 안의 보스 자리까지 나오지 않는다")
+					end
+					top = math.max(top, p.Y)
+					local screen = s.Layout.startScreen(stage, p.Y, p.Z)
+					local wall = s.Layout.startScreen(stage, def.wallH, s.Layout.WALL_Z)
+					local seen = screen > wall and screen < 1.01
+					local c = item.Color
+					if seen and c.R > 0.8 and c.G < 0.4 and c.B < 0.35 then
+						house = true
+					elseif seen and math.abs(c.G - 128 / 255) < 0.01 and c.R > 0.99 then
+						birds += 1
+					elseif screen > wall and c.R > 0.85 and math.abs(c.G - c.B) < 0.02 and c.G < 0.6 then
+						mouth = true
+					end
+				end
+				return house, mouth, birds, top
 			end
-			if item.Material.Name == "Neon" then
-				local screen = s.Layout.startScreen(stage, p.Y, p.Z)
-				eyes += 1
-				t.ok(screen > 0.94 and screen < 1, string.format("%d번 성: 눈이 하늘 쪽에 보인다 %.3f", stage, screen))
+			local house, mouth, birds, low = look(44)
+			t.ok(house and not mouth, stage .. "번 성: 먼저 숲과 집이 보인다")
+			t.ok(birds >= 4, "새 떼가 날아오른다 " .. birds)
+			local _, yawning, _, middle = look(12.4)
+			t.ok(yawning, stage .. "번 성: 하품하는 입이 보인다")
+			local _, _, _, high = look(0.3)
+			t.ok(middle > low + 8 and high > middle + 8, "멈추지 않고 일어선다")
+			t.ok(s.GiantView.stats().peek <= 64 and not s.GiantView.stats().active, "먼 산만 보인다 " .. s.GiantView.stats().peek)
+			s.sim:run(8)
+			t.eq(visible(s), 0, "시작하면 섬으로 가고 사라진다")
+		end
+	end
+)
+
+test("무너질 때: 씨앗 몸은 한 덩이고, 마지막 표정이 0.6초 넘게 아무것에도 가리지 않는다", function(t)
+	for _, touch in { false, true } do
+		local s = setup(t, touch)
+		giant(s, { gone = 225, storm = true })
+		for _ = 1, 10 do
+			s.GiantView.pulse(40)
+			s.sim:run(0.1)
+		end
+		-- 마디로 겹치지 않는다: 금화가 아닌 몸 조각은 몸 하나, 팔 둘, 다리 둘, 잎 받침뿐이다
+		local lumps, area = 0, s.Layout.Giant
+		for _, item in named(s, "GiantCell") do
+			if item:GetAttribute("Kind") ~= "Cylinder" then
+				lumps += 1
 			end
 		end
-		t.eq(eyes, 2, "두 눈")
-		s.sim:run(8)
-		t.eq(visible(s), 0, "시작하면 섬으로 가고 사라진다")
+		t.eq(lumps, 6, "한 덩이 여섯")
+		change(s, { gone = 240, result = "down", resultAt = now(s) })
+		local eye = s.workspace.CurrentCamera.CFrame.Position
+		local clear, best = 0, 0
+		s.sim:run(0.4) -- 이때부터 눈을 ^^ 로 감고 웃는다
+		for _ = 1, 40 do
+			s.sim:run(0.05)
+			local parts = named(s, "GiantFace")
+			local open = #parts >= 6
+			-- 카메라에서 얼굴 조각마다 줄을 긋고, 그 앞을 지나는 것이 있는지 본다
+			for _, mark in parts do
+				local ray = mark.Position - eye
+				for _, item in s.GiantView.folder():GetChildren() do
+					if
+						item.Name ~= "GiantFace"
+						and item.Name ~= "GiantCell"
+						and item.Name ~= "GiantTrim"
+						and item.Name ~= "GiantCore"
+						and item.Name ~= "GiantHit"
+						and item.Name ~= "GiantCloud"
+						and item.Position.Y > -55
+						and item.Transparency < 1
+					then
+						local off = item.Position - eye
+						local along = off:Dot(ray.Unit)
+						if along > 0 and along < ray.Magnitude - 1 then
+							local size = item.Size
+							local reach = if item.Name == "GiantBolt" then 4 else math.max(size.X, size.Y, size.Z) / 2
+							if (off - ray.Unit * along).Magnitude < reach then
+								open = false
+							end
+						end
+					end
+				end
+			end
+			clear = if open then clear + 0.05 else 0
+			best = math.max(best, clear)
+		end
+		print(string.format("        %s: 마지막 표정이 또렷한 시간 %.2f초", if touch then "전화" else "PC", best))
+		t.ok(best >= 0.6, "또렷한 시간 " .. best)
+		t.eq(#named(s, "GiantFace"), 0, "그리고 터진다")
+		t.ok(s.GiantView.stats().rain > 0 and area ~= nil, "금화 비")
 	end
 end)
 
@@ -367,22 +445,46 @@ test("움직임 줄이기: 몸이 흔들리지 않는다. 퍼지는 고리는 1�
 	t.ok(rings >= 1 and rings <= 4, "2초에 고리 " .. rings)
 end)
 
-test("장소 이름이 giant 가 되어도 내 화살과 몸의 빛이 멈추지 않는다", function(t)
-	local s = setup(t)
-	-- 서버 규칙이 붙으면 placeOf 가 이렇게 돌려준다
-	local old = s.Layout.placeOf
-	s.Layout.placeOf = function(x, z)
-		return if s.Layout.inGiant(x, z) then "giant" else old(x, z)
+test(
+	"거인의 섬에서는 하늘의 빛(8단계 장막)이 거인 둘레에 선다. 장소 이름이 giant 여도 멈추지 않는다",
+	function(t)
+		for _, renamed in { false, true } do
+			local s = setup(t)
+			local old = s.Layout.placeOf
+			if renamed then
+				-- 서버 규칙이 붙으면 placeOf 가 이렇게 돌려준다
+				s.Layout.placeOf = function(x, z)
+					return if s.Layout.inGiant(x, z) then "giant" else old(x, z)
+				end
+			end
+			local aura = s.client:require("ReplicatedStorage.Client.Aura")
+			s.ClientState.storm = function()
+				return 0, 5
+			end
+			aura.start()
+			aura.set(8, true)
+			giant(s, { gone = 60 })
+			local x, z = s.Layout.giantStart(1)
+			for _ = 1, 20 do
+				local count = s.ArrowFx.volley(Vector3.new(x, 3, z), s.GiantView.aimPoint(1), 10, "basic", 3, true, nil, 0, "giant")
+				t.ok(count > 0, "내 화살이 나간다")
+				s.sim:run(0.1)
+			end
+			t.ok(s.GiantView.stats().active, "거인을 끝까지 그린다")
+			-- Aura.stand 의 거인 자리 줄을 지나야만 장막이 여기에 선다
+			local count, area = 0, s.Layout.Giant
+			local sky = aura.folder():FindFirstChild("StormSky")
+			t.ok(sky ~= nil, "장막이 있다")
+			for _, item in sky:GetDescendants() do
+				if item:IsA("Attachment") then
+					count += 1
+					local p = item.CFrame.Position
+					t.ok(math.abs(p.X - area.x) < 130 and math.abs(p.X - area.x) > 30, "거인의 양옆 " .. p.X - area.x)
+					t.ok(p.Z < area.targetZ, "거인의 등 뒤 " .. p.Z)
+				end
+			end
+			t.ok(count >= 2, "장막의 줄기 " .. count)
+			s.Layout.placeOf = old
+		end
 	end
-	local aura = s.client:require("ReplicatedStorage.Client.Aura")
-	giant(s, { gone = 60 })
-	s.sim:run(0.5)
-	local x, z = s.Layout.giantStart(1)
-	for _ = 1, 20 do
-		local count = s.ArrowFx.volley(Vector3.new(x, 3, z), s.GiantView.aimPoint(1), 10, "basic", 3, true, nil, 0, "giant")
-		t.ok(count > 0, "내 화살이 나간다")
-		s.sim:run(0.1)
-	end
-	t.ok(aura ~= nil and s.GiantView.stats().active, "끝까지 그린다")
-	s.Layout.placeOf = old
-end)
+)

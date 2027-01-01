@@ -704,7 +704,8 @@ local faceShift = 1 -- 표정이 바뀌는 중(0~1)
 type Far = { part: Part, at: CFrame, size: Vector3, tag: string, n: number }
 local peek: { Far } = {} -- 성에서 보이는 먼 산
 local peekSlot = 0
-local peekTall, peekLow = 0, 0 -- 성벽 꼭대기 위로 보이는 하늘의 높이와 그 아래끝
+local peekTall, peekZ = 0, 0 -- 산 머리의 높이와 서 있는 z
+local peekLow, peekBand = 0, 0 -- 시작 화면에서 성벽 위로 보이는 하늘 띠의 아래끝과 폭
 local peekShown = 0
 local pulseLeft = 0
 
@@ -1604,30 +1605,46 @@ end
 
 ----------------------------------------------------------------------------------------------------
 -- 성에서 쏘는 사람에게 보이는 먼 산. 숲과 집을 인 산이 하품을 하며 일어나고, 놀란 새 떼가 날아오른다.
--- 성벽 너머 하늘의 좁은 띠에 통째로 들어오게 크기를 맞춘다. 모두 성벽 뒤에 있어 보스와 성문을 가리지 않는다.
+-- 시작 화면에서 성벽 위로 보이는 하늘은 좁은 띠다. 그래서 머리만 내밀고 멈추지 않고 계속 일어서며 지나간다:
+-- 숲과 집 -> 졸린 눈 -> 하품하는 입 -> 폭포가 흐르는 가슴. 고개를 들면 통째로 보인다.
+-- 모두 성벽 뒤에 있어 보스와 성문을 가리지 않는다.
 
-local PEEK_Z = Layout.WALL_Z - 34
-local PEEK_TOP = 0.99 -- 하늘 띠의 위끝
-local YAWNS = { -33, -13 } -- 하품하는 때(시작까지 남은 초)
-local FLOCKS = { -46, -31, -12.7 } -- 새 떼가 날아오르는 때
+local PEEK_TOP = 0.985 -- 하늘 띠의 위끝이 오는 화면 높이
+local YAWNS = { -14 } -- 하품하는 때(시작까지 남은 초)
+local FLOCKS = { -45, -13.6 } -- 새 떼가 날아오르는 때
+-- 그 시각에 성벽 꼭대기에 걸리는 산의 높이(산 머리의 높이를 1로)
+local CLIMB = { { -60, 1.1 }, { -48, 0.68 }, { -24, 0.64 }, { -19, 0.3 }, { -16, 0.27 }, { -13.6, 0 }, { -9, -0.03 }, { 0, -0.5 } }
 
--- 길이는 모두 산 머리의 높이를 1로 잰 것이다. y 0 이 성벽 꼭대기, 1 이 화면 위끝.
+local function climbOf(t: number): number
+	for index = 2, #CLIMB do
+		local from, to = CLIMB[index - 1], CLIMB[index]
+		if t < to[1] then
+			return from[2] + (to[2] - from[2]) * smooth((t - from[1]) / (to[1] - from[1]))
+		end
+	end
+	return CLIMB[#CLIMB][2]
+end
+
+-- 길이는 모두 산 머리의 높이를 1로 잰 것이다. y 0 이 턱 끝.
 local function buildPeek(slot: number)
 	peekSlot = slot
 	local _, startZ = Layout.startPoint(slot)
 	local eyeY, eyeZ = Layout.startCamera(startZ, Layout.startPitch(slot))
 	local wall = Config.Stages[slot].wallH + 2.5
-	peekLow = eyeY + (wall - eyeY) * (eyeZ - PEEK_Z) / (eyeZ - Layout.WALL_Z)
-	local low, high = 0, 300
+	peekTall = math.min(math.max(28, wall * 0.72), Config.Stages[slot].castleW * 0.36)
+	peekZ = Layout.WALL_Z - Layout.ALCOVE_DEPTH - 8 - peekTall * 0.36
+	local faceZ = peekZ + peekTall * 0.2 -- 집과 얼굴이 있는 z
+	peekLow = eyeY + (wall - eyeY) * (eyeZ - faceZ) / (eyeZ - Layout.WALL_Z)
+	local low, high = 0, 400
 	for _ = 1, 18 do
 		local middle = (low + high) / 2
-		if Layout.startScreen(slot, middle, PEEK_Z) < PEEK_TOP then
+		if Layout.startScreen(slot, middle, faceZ) < PEEK_TOP then
 			low = middle
 		else
 			high = middle
 		end
 	end
-	peekTall = math.max(8, low - peekLow)
+	peekBand = math.max(3, low - peekLow)
 
 	local function add(
 		kind: string,
@@ -1649,21 +1666,33 @@ local function buildPeek(slot: number)
 	end
 	local grass, slate, plain = Enum.Material.Grass, Enum.Material.Slate, Enum.Material.SmoothPlastic
 	local hill, rock, wood, moss = rgb(118, 172, 88), rgb(146, 136, 122), rgb(54, 122, 66), rgb(78, 122, 64)
-	-- 하늘 띠가 낮고 넓으므로 산도 옆으로 넓다. 산등성이(어깨)의 숲
+	-- 어깨와 등성이의 숲, 폭포가 흐르는 가슴
+	add("Block", 0, -0.72, -0.12, V3(2, 1, 0.7), hill, grass)
 	for _, side in { -1, 1 } do
-		add("Block", side * 1.55, -0.16, -0.2, V3(1.5, 0.7, 0.7), hill, grass, -side * 0.2)
-		add("Block", side * 2.6, -0.36, -0.25, V3(1.5, 0.7, 0.7), moss, grass, -side * 0.16)
-		for n, spot in { { 1.3, 0.4 }, { 1.66, 0.52 }, { 2.05, 0.4 } } do
-			add("Egg", side * spot[1], 0.4 - n * 0.09, -0.1, V3(0.3, spot[2], 0.3), wood, grass)
+		add("Block", side * 1, -0.42, -0.16, V3(1, 0.8, 0.7), moss, grass, -side * 0.24)
+		for n, spot in { { 0.92, 0.32 }, { 1.2, 0.4 } } do
+			add("Egg", side * spot[1], 0.14 - n * 0.09, -0.06, V3(0.24, spot[2], 0.24), wood, grass)
 		end
 	end
+	for n = -1, 1 do
+		local long = if n == 0 then 0.62 else 0.42
+		add(
+			"Block",
+			n * 0.13,
+			-0.08 - long / 2,
+			0.3,
+			V3(0.12, long, 0.06),
+			if n == 0 then rgb(214, 242, 255) else rgb(150, 212, 244),
+			plain
+		)
+	end
 	-- 머리와 바위 이마, 짝이 안 맞는 뿔
-	add("Block", 0, 0.14, 0, V3(1.9, 0.94, 0.6), hill, grass)
-	add("Block", 0.03, 0.64, 0, V3(1.66, 0.13, 0.62), rock, slate, 0.02)
-	add("Block", -1, 0.5, 0, V3(0.18, 0.3, 0.3), rock, slate, 0.6)
-	add("Block", 1.04, 0.56, 0, V3(0.18, 0.46, 0.3), rock, slate, -0.6)
+	add("Block", 0, 0.14, 0, V3(1.5, 0.94, 0.6), hill, grass)
+	add("Block", 0.03, 0.64, 0, V3(1.34, 0.13, 0.62), rock, slate, 0.02)
+	add("Block", -0.8, 0.5, 0, V3(0.18, 0.3, 0.3), rock, slate, 0.6)
+	add("Block", 0.84, 0.56, 0, V3(0.18, 0.46, 0.3), rock, slate, -0.6)
 	-- 이마 위의 숲과 작은 집
-	for _, spot in { { -0.62, 0.3 }, { -0.3, 0.24 }, { 0.58, 0.32 } } do
+	for _, spot in { { -0.5, 0.32 }, { -0.22, 0.24 }, { 0.5, 0.36 } } do
 		add("Egg", spot[1], 0.7 + spot[2] * 0.3, 0.05, V3(0.3, spot[2] * 0.8, 0.3), wood, grass)
 		add("Egg", spot[1], 0.7 + spot[2] * 0.68, 0.05, V3(0.19, spot[2] * 0.6, 0.19), wood:Lerp(rgb(150, 206, 96), 0.35), grass)
 	end
@@ -1671,16 +1700,16 @@ local function buildPeek(slot: number)
 	add("Block", 0.14, 0.86, 0.12, V3(0.2, 0.2, 0.24), rgb(222, 74, 56), plain, math.pi / 4)
 	-- 졸린 얼굴
 	for _, side in { -1, 1 } do
-		add("Egg", side * 0.52, 0.44, 0.31, V3(0.4, 0.26, 0.06), rgb(255, 224, 130), NEON, 0, "eye", side)
-		add("Egg", side * 0.5, 0.39, 0.34, V3(0.15, 0.14, 0.04), BLACK, plain, 0, "pupil", side)
-		add("Block", side * 0.52, 0.5, 0.345, V3(0.46, 0.13, 0.08), moss, grass, -side * 0.08, "lid", side)
+		add("Egg", side * 0.38, 0.44, 0.31, V3(0.3, 0.24, 0.06), rgb(255, 224, 130), NEON, 0, "eye", side)
+		add("Egg", side * 0.36, 0.39, 0.34, V3(0.13, 0.14, 0.04), BLACK, plain, 0, "pupil", side)
+		add("Block", side * 0.38, 0.5, 0.345, V3(0.36, 0.13, 0.08), moss, grass, -side * 0.08, "lid", side)
 	end
-	add("Egg", 0, 0.34, 0.34, V3(0.26, 0.15, 0.14), rock, slate)
+	add("Egg", 0, 0.34, 0.34, V3(0.22, 0.13, 0.14), rock, slate)
 	add("Egg", 0, 0.12, 0.31, V3(0.22, 0.05, 0.06), rgb(70, 34, 40), plain, 0, "mouth")
 	add("Egg", 0, 0.07, 0.34, V3(0.34, 0.09, 0.05), rgb(232, 112, 112), plain, 0, "tongue")
 	for n = 1, if InputMode.get() == "touch" then 4 else 8 do
 		for _, wing in { -1, 1 } do
-			add("Block", 0, 0, 0.4, V3(0.17, 0.045, 0.07), rgb(255, 128, 64), plain, 0, "bird", n * wing)
+			add("Block", 0, 0, 0.4, V3(0.1, 0.028, 0.05), rgb(255, 128, 64), plain, 0, "bird", n * wing)
 		end
 	end
 end
@@ -1709,7 +1738,7 @@ local function stepPeek(dt: number, s: State?, position: Vector3?)
 	end
 	local t = if s then now() - s.startsAt else math.huge
 	-- 시작하면 몸을 돌려 섬으로 간다(가라앉는다)
-	local want = if s and slot and t > -GiantView.WARN_SECONDS and t < 0 then smooth((t + GiantView.WARN_SECONDS) / 36) else 0
+	local want = if s and slot and t > -GiantView.WARN_SECONDS and t < 0 then 1 else 0
 	if want <= 0 and peekShown <= 0.01 then
 		if #peek > 0 then
 			clearPeek()
@@ -1729,10 +1758,10 @@ local function stepPeek(dt: number, s: State?, position: Vector3?)
 	local tall = peekTall
 	local yawn = yawnOf(t)
 	local breath = if calm then 0 else 0.012 * math.sin(clock * 1.3)
-	local y = peekLow + tall * (-1 * (1 - peekShown) - 0.06 * (1 - yawn) + breath)
+	local y = peekLow - tall * (climbOf(t) + 1.6 * (1 - peekShown) - breath)
 	-- 하품할 때는 고개가 옆으로 기운다
 	local tilt = if calm then 0 else 0.05 * yawn + 0.02 * math.sin(clock * 0.6)
-	local frame = CFrame.new(Layout.stageX(slot), y, PEEK_Z) * CFrame.Angles(0, 0, tilt)
+	local frame = CFrame.new(Layout.stageX(slot), y, peekZ) * CFrame.Angles(0, 0, tilt)
 	local flown = math.huge
 	for _, at in FLOCKS do
 		if t >= at then
@@ -1750,20 +1779,20 @@ local function stepPeek(dt: number, s: State?, position: Vector3?)
 			end
 			-- 숲에서 솟아 양옆으로 퍼진다. 하늘 띠를 따라 간다.
 			local side = if n % 2 == 0 then 1 else -1
-			local x = side * (0.1 + 0.12 * n + age * (0.55 + 0.07 * n))
-			local high = 0.62 + 0.3 * smooth(age / 0.9) - 0.05 * (n % 3) + 0.03 * math.sin(age * 5 + n)
+			local x = side * (0.1 + 0.1 * n + age * (0.3 + 0.04 * n)) * tall
+			local high = peekBand * (-0.3 + 0.95 * smooth(age / 0.8) + 0.12 * (n % 3) + 0.1 * math.sin(age * 5 + n)) + 3 * age
 			local wing = math.sign(item.n)
 			local flap = 0.75 * math.sin(clock * 15 + n)
-			local body = CFrame.new(Layout.stageX(slot) + x * tall, peekLow + high * tall, PEEK_Z + 0.5 * tall)
+			local body = CFrame.new(Layout.stageX(slot) + x, peekLow + high, peekZ + 0.3 * tall)
 			push(item.part, body * CFrame.Angles(0, 0, wing * flap) * CFrame.new(wing * size.X * 0.45, 0, 0))
 			continue
 		elseif item.tag == "lid" then
-			-- 반쯤 감은 눈이 하품할 때 꼭 감긴다
-			local shut = 0.15 + 0.13 * yawn
+			-- 하품할 때까지는 잠든 눈이다. 다 일어선 뒤에야 반쯤 뜬다
+			local shut = 0.27 - 0.12 * smooth((t + 9) / 2)
 			size = V3(size.X, shut * tall, size.Z)
 			at = CFrame.new(at.X, (0.585 - shut * 0.5) * tall, at.Z) * at.Rotation
 		elseif item.tag == "mouth" then
-			size = V3((0.34 + 0.3 * yawn) * tall, (0.05 + 0.25 * yawn) * tall, size.Z)
+			size = V3((0.3 + 0.2 * yawn) * tall, (0.05 + 0.29 * yawn) * tall, size.Z)
 			at = CFrame.new(0, (0.13 + 0.01 * yawn) * tall, at.Z)
 		elseif item.tag == "tongue" and yawn < 0.5 then
 			push(item.part, DebrisPool.PARK)

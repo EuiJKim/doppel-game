@@ -635,7 +635,7 @@ end
 local function stand(eye: Vector3): (number, number, number, number)
 	if Layout.inGiant(eye.X, eye.Z) then
 		-- 거인의 섬은 Layout.Fields 에 없다. 빛은 거인의 등 뒤에 둔다
-		return Layout.Giant.x, 54, 58, Layout.Giant.targetZ - 40
+		return Layout.Giant.x, 96, 58, Layout.Giant.targetZ - 66
 	end
 	local place = Layout.placeOf(eye.X, eye.Z)
 	if place ~= "castle" then

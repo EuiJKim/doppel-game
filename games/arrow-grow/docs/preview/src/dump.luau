@@ -743,25 +743,28 @@ end
 
 -- 성에서 쏘는 사람의 시작 화면. 성벽 너머로 거인의 머리가 올라온다.
 function scenes.giantpeek()
-	for _, stage in { 3, 5, 9 } do
+	for _, shot in { { 3, 44, "a" }, { 3, 17.5, "b" }, { 3, 12.6, "c" }, { 3, 12.6, "up" }, { 9, 12.6, "c" }, { 9, 43.6, "a" } } do
+		local stage = shot[1]
 		local m = world(stage, { start = true, light = 3, tier = stage })
 		m.GiantView.start()
 		m.GiantView.set({
 			id = 1,
-			startsAt = 1798500000 + m.sim.engine.sched.now + 14,
+			startsAt = 1798500000 + m.sim.engine.sched.now + shot[2] + 4,
 			folks = 5,
 			gone = 0,
 			storm = false,
 			result = "fight",
 			resultAt = 0,
 		})
-		run(m, 2)
+		run(m, 3)
 		pour(m, 1, 6, 3, false, 1, 0.8)
-		dump(m, "giant_peek" .. stage)
-		if stage == 3 then
-			run(m, 3.5)
-			dump(m, "giant_peekrest")
+		if shot[3] == "up" then
+			-- 플레이어가 고개를 든 모습
+			m.look = m.eye + Vector3.new(0, 0.52, -1) * 100
+			m.client.world.dm:GetService("Workspace").CurrentCamera.CFrame = CFrame.lookAt(m.eye, m.look)
+			run(m, 0.05)
 		end
+		dump(m, "giant_peek" .. stage .. shot[3], { far = true })
 	end
 end
 
