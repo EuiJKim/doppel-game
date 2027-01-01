@@ -42,23 +42,40 @@ local function validAim(aim: any): boolean
 	return math.abs(x) < AIM_LIMIT and math.abs(y) < AIM_LIMIT and math.abs(z) < AIM_LIMIT
 end
 
+-- 모두의 화면에서 터질 일을 알린다. 같은 값이 이어져도 바뀐 것으로 보이게 앞자리에 차례를 센다(RareFx 가 읽는다).
+local function show(player: Player, name: string, value: number)
+	local last = player:GetAttribute(name)
+	player:SetAttribute(name, ((if type(last) == "number" then last else 0) // 1000 + 1) * 1000 + value)
+end
+
 -- 결과를 쏜 사람에게 보낸다.
 -- 조각 골드, 폭풍 게이지, 황금 보스는 결과 표에 실려 간다. 전체 상태(Sync)는 성문이 부서지거나 보스가 쓰러질 때만 보낸다.
 local function deliver(player: Player, entry: PlayerService.Entry, result: Types.ShotResult, loot: Types.Loot?)
+	local done = Rules.noteDaily(entry.profile, result, loot)
+	for _, job in done do
+		if job.all then
+			show(player, "FlameShow", job.color) -- 오늘의 불꽃은 모두가 본다
+		end
+	end
+	if loot and loot.rare >= 2 then
+		show(player, "RareShow", loot.rare * 100 + loot.rareBody) -- 반짝은 나만 본다
+	end
 	Net.Hit:FireClient(player, result)
 	if result.gold > 0 then
 		entry.dirty = true
 	end
-	if not result.flag then
-		return
-	end
-	if result.field then
-		PlayerService.changedOften(entry)
+	if not result.flag and not result.finale then
 		return
 	end
 	if loot then
 		Net.Loot:FireClient(player, loot)
-		if loot.arrow == 0 and loot.skin == "" then
+	end
+	if #done == 0 then
+		if result.field or not result.flag then
+			PlayerService.changedOften(entry)
+			return
+		end
+		if loot and loot.arrow == 0 and loot.skin == "" and loot.rare == 0 then
 			PlayerService.changedOften(entry)
 			return
 		end

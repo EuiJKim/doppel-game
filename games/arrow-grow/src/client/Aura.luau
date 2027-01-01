@@ -633,6 +633,10 @@ end
 
 -- 지금 선 곳의 가운데 x, 목표의 반너비, 뒤 벽의 높이와 z.
 local function stand(eye: Vector3): (number, number, number, number)
+	if Layout.inGiant(eye.X, eye.Z) then
+		-- 거인의 섬은 Layout.Fields 에 없다. 빛은 거인의 등 뒤에 둔다
+		return Layout.Giant.x, 54, 58, Layout.Giant.targetZ - 40
+	end
 	local place = Layout.placeOf(eye.X, eye.Z)
 	if place ~= "castle" then
 		local area = Layout.Fields[place]

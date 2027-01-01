@@ -94,6 +94,27 @@ export type Profile = {
 	finaleLv: number, -- 큰 한 방
 	load: { wagon: number, rock: number }, -- 쌓인 짐(소수). 조각을 뗀 만큼 줄어든다
 	loadAt: number, -- 짐을 마지막으로 센 서버 시각
+	codex: Codex,
+	daily: Daily,
+}
+
+-- 도감에서 따로 적는 것. 재질·빛은 best 와 peak, 1~10번 성의 보스는 kills 에서 셈한다.
+export type Codex = {
+	deep: { number }, -- 11번 이상 성에서 몸통마다 잡은 보스 수
+	rare: { number }, -- 별난 화살: 종류(반짝, 무지개, 은하)마다 가진 몸통을 비트로 적는다
+	left: { number }, -- 종류마다 "많아야 이만큼 안에". 환생해도 이어진다
+	wear: { [string]: number }, -- 고른 상(Codex.SLOTS). 없으면 저절로, -1 이면 끔
+}
+
+-- 오늘의 일.
+export type DailyJob = { kind: number, need: number, have: number }
+export type DailyCard = { day: number, jobs: { DailyJob } }
+export type Daily = {
+	day: number, -- 마지막으로 카드를 놓은 날
+	count: number, -- 이제까지 받은 카드 수
+	cards: { DailyCard }, -- 오래된 것부터 셋까지
+	colors: number, -- 얻은 불꽃 색을 비트로 적는다
+	flame: number, -- 큰 한 방에 켠 색. -1 이면 끔
 }
 
 -- 사람이 있는 곳: 성, 마차 길, 채석장.
@@ -175,6 +196,7 @@ export type ShotResult = {
 	maxHp: number,
 	flag: boolean, -- 성문이 부서졌거나 보스가(마차, 수정이) 쓰러졌으면 true
 	field: FieldHit?,
+	daily: number?, -- 이 화살로 오늘의 일이 끝나서 받은 골드
 }
 
 -- 보스를 잡았을 때 받은 것.
@@ -191,6 +213,8 @@ export type Loot = {
 	kills: number,
 	golden: boolean, -- 황금 보스였으면 true
 	guaranteed: boolean, -- 확률이 아니라 천장으로 얻었으면 true
+	rare: number, -- 별난 화살의 종류(1 반짝, 2 무지개, 3 은하). 없으면 0
+	rareBody: number, -- 그 몸통(1~10)
 }
 
 -- 서버가 클라이언트에 보내는 내 상태 전체.

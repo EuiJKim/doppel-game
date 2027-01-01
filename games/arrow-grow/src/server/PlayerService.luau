@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Codex = require(Shared:WaitForChild("Codex"))
 local Config = require(Shared:WaitForChild("Config"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Korean = require(Shared:WaitForChild("Korean"))
@@ -102,6 +103,9 @@ function PlayerService.refresh(entry: Entry)
 	player:SetAttribute("BestArrow", profile.best)
 	player:SetAttribute("ArrowTier", profile.equipped)
 	player:SetAttribute("ArrowSkin", profile.skin)
+	player:SetAttribute("BowFinish", Codex.shown(profile, "bow"))
+	player:SetAttribute("FloorMark", Codex.shown(profile, "floor"))
+	player:SetAttribute("ArrowGlow", Codex.glowOf(profile, (Formulas.look(profile.equipped))))
 	player:SetAttribute("ArrowRate", Formulas.attackSpeed(profile.speedLv))
 	PlayerService.refreshStorm(entry)
 end
@@ -111,6 +115,7 @@ function PlayerService.sync(entry: Entry)
 		return
 	end
 	Rules.fillLoad(entry.profile, entry.session.place, Workspace:GetServerTimeNow())
+	Rules.turnDaily(entry.profile, Workspace:GetServerTimeNow()) -- 저장할 까닭은 아니다. 다시 접속해도 같은 카드가 놓인다
 	local state: Types.PublicState = {
 		profile = Profile.copy(entry.profile),
 		session = Rules.copySession(entry.session),

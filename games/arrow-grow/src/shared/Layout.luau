@@ -259,6 +259,68 @@ function Layout.fieldBox(place: Types.Place, target: Types.FieldTarget, now: num
 	return { minX = x - w / 2, maxX = x + w / 2, minY = top, maxY = top + h, minZ = z - d / 2, maxZ = z + d / 2 }
 end
 
+----------------------------------------------------------------------------------------------------
+-- 거인의 섬. 채석장보다 더 서쪽에 있다. 모두가 남쪽에 서서 한 거인을 본다.
+
+export type GiantArea = {
+	x: number, -- 거인이 서는 가운데
+	startZ: number, -- 사람이 서는 첫 줄
+	frontZ: number, -- 사람이 더 못 가는 줄
+	targetZ: number, -- 거인이 서는 줄
+	height: number,
+	minX: number,
+	maxX: number,
+	minZ: number,
+	maxZ: number,
+}
+
+Layout.Giant = {
+	x = -1060,
+	startZ = 54,
+	frontZ = -34,
+	targetZ = -96,
+	height = 150,
+	minX = -1215,
+	maxX = -905,
+	minZ = -280,
+	maxZ = 90,
+} :: GiantArea
+
+Layout.GIANT_ROW = 20 -- 한 줄에 서는 사람 수. 뒤에 선 사람이 앞사람의 카메라를 막지 않게 넓게 한 줄로 선다
+
+function Layout.inGiant(x: number, z: number): boolean
+	local area = Layout.Giant
+	return x >= area.minX and x <= area.maxX and z >= area.minZ and z <= area.maxZ
+end
+
+-- n번째로 온 사람이 서는 자리. 가운데부터 양옆으로, 거인을 둘러싸듯 휘어서 선다. 스무 명이 넘으면 앞에 한 줄 더.
+function Layout.giantStart(index: number): (number, number)
+	local area = Layout.Giant
+	local place = (math.max(1, index) - 1) % (Layout.GIANT_ROW * 2)
+	local row, seat = place // Layout.GIANT_ROW, place % Layout.GIANT_ROW
+	local side = if seat % 2 == 0 then 1 else -1
+	local off = side * ((seat + 1) // 2) * 6.5 + row * 3.2
+	return area.x + off, area.startZ - row * 22 - off * off / 420
+end
+
+-- 시작 자리에서 위를 보는 각. 머리 꼭대기까지 화면에 들어온다.
+function Layout.giantPitch(): number
+	return math.rad(17)
+end
+
+-- 서버가 맞았는지 볼 때 쓰는 상자. 팔을 흔들어도 바뀌지 않는다.
+function Layout.giantBox(): Box
+	local area = Layout.Giant
+	return {
+		minX = area.x - 54,
+		maxX = area.x + 54,
+		minY = 0,
+		maxY = area.height,
+		minZ = area.targetZ - 26,
+		maxZ = area.targetZ + 26,
+	}
+end
+
 -- 광선(시작점 o, 방향 d)이 상자에 닿는 거리. 방향은 길이 1이어야 한다. 닿지 않으면 nil.
 function Layout.rayBox(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, box: Box, pad: number): number?
 	local tMin = 0

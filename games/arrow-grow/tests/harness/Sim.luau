@@ -310,6 +310,7 @@ function Sim:replicate()
 					target = R.Instance.new("Player")
 					target.Name = owner.name
 					target.UserId = owner.userId
+					target.DisplayName = owner.name
 					target.Parent = viewer.world.dm:GetService("Players")
 					viewer.mirrors[owner.serverPlayer] = target
 					self.engine:fire(viewer.world.dm:GetService("Players"), "PlayerAdded", self.engine:wrap(target))
@@ -326,6 +327,10 @@ function Sim:replicate()
 					local to = mirrorCharacter:FindFirstChild("HumanoidRootPart")
 					if from and to then
 						to.CFrame = from.CFrame
+					end
+					local held = owner.serverCharacter:FindFirstChildOfClass("Tool")
+					if held and not mirrorCharacter:FindFirstChildOfClass("Tool") then
+						held:Clone().Parent = mirrorCharacter
 					end
 				end
 			end

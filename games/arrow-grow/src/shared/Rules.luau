@@ -3,7 +3,9 @@
 -- 서버가 이 함수들로 진행 자료를 바꾸고, 시험 코드도 같은 함수를 쓴다.
 -- 폭풍과 황금 보스는 시각이 필요하므로 부르는 쪽이 지금 시각(now, 초)을 준다.
 
+local Codex = require(script.Parent:WaitForChild("Codex"))
 local Config = require(script.Parent:WaitForChild("Config"))
+local Daily = require(script.Parent:WaitForChild("Daily"))
 local Formulas = require(script.Parent:WaitForChild("Formulas"))
 local Korean = require(script.Parent:WaitForChild("Korean"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
@@ -227,6 +229,8 @@ function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden
 		kills = kills,
 		golden = isGolden,
 		guaranteed = false,
+		rare = 0,
+		rareBody = 0,
 	}
 
 	local special = Rules.specialDrop(profile, stageIndex)
@@ -390,6 +394,9 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 	if loot.nextStage == 0 then
 		spawnBoss(profile, session, slot, roll, now, loot.arrow == 0)
 	end
+	-- 도감: 잡은 보스를 적고 별난 화살을 굴린다. 맨 앞의 성에서만 나온다.
+	local body = Formulas.look(stageIndex)
+	loot.rare, loot.rareBody = Codex.kill(profile, body, stageIndex > Config.TIERS, stageIndex == had, roll)
 	result.goldenEnd = session.goldenEnd[slot]
 	result.golden = result.goldenEnd > 0
 	return loot
@@ -927,6 +934,28 @@ local function cheapest(profile: Profile, list: { Upgrade }): (Upgrade?, number)
 		end
 	end
 	return best, bestCost
+end
+
+-- 쏜 결과를 오늘의 일에 더한다. 일 하나가 끝나면 다음에 살 가장 싼 강화 반 번어치의 골드를 준다.
+function Rules.noteDaily(profile: Profile, result: ShotResult, loot: Loot?): { Daily.Done }
+	local done = Daily.note(profile, result, loot)
+	if #done > 0 then
+		local _, cost = cheapest(profile, GOLD_UPGRADES)
+		if cost < math.huge then
+			local gold = math.ceil(cost / 2) * #done
+			addGold(profile, gold)
+			result.daily = gold
+			result.totalGold = profile.gold
+		end
+	end
+	return done
+end
+
+-- 날이 바뀌었으면 새 카드를 놓는다.
+function Rules.turnDaily(profile: Profile, now: number): boolean
+	return Daily.turn(profile, now, function(place: string): boolean
+		return Rules.placeOpen(profile, place :: Types.Place)
+	end)
 end
 
 -- 지금 살 수 있는 가장 싼 강화. 없으면 nil.

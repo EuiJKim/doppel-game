@@ -511,6 +511,9 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 	local _, Config = layoutOf(client)
 	local Profile = client:require("ReplicatedStorage.Shared.Profile")
 	local entry = entryOf(sim, client)
+	for _, world in { sim.server, client.world } do
+		sim.engine:requirePath(world, "ReplicatedStorage.Shared.Codex").PER_LINE = 0 -- 받을 골드를 손으로 셀 수 있게 도감의 배수는 뺀다
+	end
 	t.eq(entry.session.gateHp[1], 8, "줄인 체력이 서버에 적용됐다")
 
 	-- 얻어야 할 특별한 것: 성마다 다음 화살, 5번 성에서는 이어서 불씨 꼬리, 마지막은 별똥별 꼬리.
@@ -529,7 +532,7 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 
 	-- 서버가 보내는 소식에서 특별한 것과 골드를 모아 둔다.
 	local special = {}
-	local lootCount, earned, finales, fledGold = 0, 0, 0, 0
+	local lootCount, earned, finales, fledGold, daily = 0, 0, 0, 0, 0
 	local standing, goldenUp = {}, {}
 	local function normalHp(stage)
 		return client:require("ReplicatedStorage.Shared.Formulas").bossHp(stage, false)
@@ -549,6 +552,7 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 	end)
 	sim.engine:signalFor(client.world.remotes.Hit, "OnClientEvent"):Connect(function(result)
 		earned += result.gold
+		daily += result.daily or 0
 		if result.finale then
 			finales += 1
 		end
@@ -683,7 +687,8 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 		should += part -- 아직 서 있는 보스에게서 떼어 낸 몫
 	end
 	t.eq(earned, should, "조각과 전리품으로 받은 골드의 합")
-	t.eq(profile.gold, should - spent, "남은 골드 = 번 것 - 쓴 것")
+	t.ok(daily > 0, "오늘의 일로도 골드를 받았다")
+	t.eq(profile.gold, should + daily - spent, "남은 골드 = 번 것 - 쓴 것")
 	t.ok(goldenKills.total >= 1, "황금 보스도 잡았다")
 	t.ok(finales >= 1, "큰 한 방도 나갔다")
 
@@ -1485,7 +1490,19 @@ test("화면 요소가 서로, 그리고 로블록스 기본 화면과 겹치지
 		local width, height = case.size.X / scale, (case.size.Y - Sim.Engine.TOPBAR_INSET) / scale
 		local rects = {}
 		local shown = { "Target", "Storm", "ArrowCard", "Resources", "Hint" }
-		for _, name in { "AutoButton", "BuyAllButton", "NextButton", "BackButton", "RebirthButton", "WagonButton", "RockButton" } do
+		for _, name in
+			{
+				"AutoButton",
+				"BuyAllButton",
+				"NextButton",
+				"BackButton",
+				"RebirthButton",
+				"WagonButton",
+				"RockButton",
+				"CodexButton",
+				"DailyButton",
+			}
+		do
 			table.insert(shown, name)
 		end
 		for _, name in shown do

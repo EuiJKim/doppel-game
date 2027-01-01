@@ -6,7 +6,9 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Codex = require(Shared:WaitForChild("Codex"))
 local Config = require(Shared:WaitForChild("Config"))
+local Daily = require(Shared:WaitForChild("Daily"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Korean = require(Shared:WaitForChild("Korean"))
 local Net = require(Shared:WaitForChild("Net"))
@@ -151,6 +153,10 @@ local function onAction(player: Player, name: any, arg: any)
 		ok, message = Rules.equipArrow(profile, arg)
 	elseif name == "Skin" then
 		ok, message = Rules.equipSkin(profile, entry.paidSkins, arg)
+	elseif Codex.SLOTS[name] then
+		ok = Codex.wear(profile, name, arg) -- 도감의 상을 켜고 끈다
+	elseif name == "Flame" then
+		ok = Daily.pickFlame(profile, arg)
 	elseif name == "Calm" then
 		-- 번쩍임 끄기. 화면은 이미 바뀌어 있으므로 저장할 것만 적어 둔다.
 		if type(arg) == "boolean" and profile.calm ~= arg then

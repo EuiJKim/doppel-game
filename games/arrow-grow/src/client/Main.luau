@@ -20,6 +20,8 @@ local Types = require(Shared:WaitForChild("Types"))
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local Aura = require(script.Parent:WaitForChild("Aura"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local CodexPanel = require(script.Parent:WaitForChild("CodexPanel"))
+local DailyPanel = require(script.Parent:WaitForChild("DailyPanel"))
 local FieldHud = require(script.Parent:WaitForChild("FieldHud"))
 local FieldView = require(script.Parent:WaitForChild("FieldView"))
 local FireControl = require(script.Parent:WaitForChild("FireControl"))
@@ -27,6 +29,7 @@ local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local LootFx = require(script.Parent:WaitForChild("LootFx"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
+local RareFx = require(script.Parent:WaitForChild("RareFx"))
 local RebirthPanel = require(script.Parent:WaitForChild("RebirthPanel"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
@@ -90,8 +93,12 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 	ArrowFx.showHit(point, result.damage, result.crit, false, skin)
 	if result.finale then
 		Sfx.play("finale")
+		RareFx.finale(point)
 	else
 		Sfx.play(if result.crit then "crit" else "hit")
+	end
+	if result.daily then
+		Hud.gain(result.daily, Formulas.arrowDef(stage).matName, 0) -- 오늘의 일 하나를 끝냈다
 	end
 	if result.gold > 0 and not field then
 		Hud.gain(result.gold, Formulas.arrowDef(stage).matName, 0)
@@ -167,6 +174,7 @@ end
 local function playRebirth(state: Types.PublicState, top: number, stars: number)
 	FireControl.setPaused(true)
 	Hud.setHidden(true)
+	RareFx.clear()
 	RebirthPanel.showTitle(state.profile.rebirths, stars)
 	StageView.rebirth(function()
 		RebirthPanel.hideTitle()
@@ -189,6 +197,8 @@ local function onSync(state: Types.PublicState)
 		FieldView.rush(state.session.rushEnd)
 	end
 	FieldHud.onSync(state)
+	CodexPanel.onSync(before, state)
+	DailyPanel.onSync(before, state)
 	if not before then
 		FireControl.setAuto(state.profile.autoFire) -- 저장해 둔 설정은 처음 한 번만 읽는다
 	end
@@ -242,10 +252,13 @@ function Main.start()
 	Hud.setHandlers(Panels.toggleUpgrade, Panels.toggleSkins, RebirthPanel.toggle)
 	Panels.changed:Connect(Hud.setPanelOpen)
 	FieldHud.start()
+	CodexPanel.start()
+	DailyPanel.start()
 	StageView.start()
 	FieldView.start()
 	ArrowFx.start()
 	Aura.start()
+	RareFx.start()
 	FireControl.start()
 	FireControl.bindButton(Hud.fireButton())
 
@@ -258,6 +271,9 @@ function Main.start()
 	Net.Loot.OnClientEvent:Connect(function(loot: Types.Loot)
 		enqueue(0, function()
 			LootFx.add(loot)
+			if loot.rare > 0 then
+				RareFx.show(loot.rare, loot.rareBody, Vector3.new(Layout.bossFeet(loot.stage)))
+			end
 		end)
 	end)
 	StageView.broke:Connect(function(kind: string)

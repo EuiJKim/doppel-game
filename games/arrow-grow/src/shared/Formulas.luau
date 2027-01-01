@@ -1,6 +1,7 @@
 --!strict
 -- 숫자 계산만 모아 둔 곳. 서버와 클라이언트가 같은 식을 쓴다.
 
+local Codex = require(script.Parent:WaitForChild("Codex"))
 local Config = require(script.Parent:WaitForChild("Config"))
 local Types = require(script.Parent:WaitForChild("Types"))
 
@@ -115,16 +116,19 @@ function Formulas.starLevel(profile: Types.Profile, id: string): number
 	return profile.starLv[id] or 0
 end
 
--- 모든 화살에 곱하는 힘: 화살 힘 강화, 폭발, 별의 힘.
+-- 모든 화살에 곱하는 힘: 화살 힘 강화, 폭발, 별의 힘, 도감의 줄.
 function Formulas.powerScale(profile: Types.Profile): number
 	return Config.Power.perLevel ^ profile.powerLv
 		* (1 + Config.Blast.perLevel * profile.blastLv)
 		* Config.Stars[1].perLevel ^ Formulas.starLevel(profile, "power")
+		* Codex.scale(profile)
 end
 
--- 모든 골드에 곱하는 배수: 골드 자석과 황금 별.
+-- 모든 골드에 곱하는 배수: 골드 자석, 황금 별, 도감의 줄.
 function Formulas.goldScale(profile: Types.Profile): number
-	return (1 + Config.Magnet.perLevel * profile.magnetLv) * (1 + Config.Stars[2].perLevel * Formulas.starLevel(profile, "gold"))
+	return (1 + Config.Magnet.perLevel * profile.magnetLv)
+		* (1 + Config.Stars[2].perLevel * Formulas.starLevel(profile, "gold"))
+		* Codex.scale(profile)
 end
 
 -- 모든 재료와 수정에 곱하는 배수: 재료 눈썰미와 수정 별.

@@ -59,6 +59,8 @@ function Journey.new(m, seed, options)
 		first = {}, -- 화살마다 처음 얻은 때
 		lights = { 0 }, -- 빛의 단계마다 오른 때
 		buys = 0,
+		daily = {}, -- 오늘의 일이 끝난 때
+		rares = {}, -- 별난 화살을 얻은 때
 	}
 end
 
@@ -131,6 +133,12 @@ end
 
 -- Rules 가 돌려준 결과를 적는다.
 local function took(me, result, loot, best)
+	for _, job in me.m.Rules.noteDaily(me.profile, result, loot) do
+		table.insert(me.daily, { time = me.time, all = job.all })
+	end
+	if loot and loot.rare > 0 then
+		table.insert(me.rares, { time = me.time, kind = loot.rare, body = loot.rareBody })
+	end
 	if not loot then
 		if result.flag or (result.gold > 0 and not me.exact) then
 			me.buys += me.m.Rules.buyAll(me.profile)
@@ -310,8 +318,8 @@ function Journey.play(me, untilTime)
 	end
 end
 
--- 하루 minutes 분씩 days 일. 그날마다의 { rebirths, best } 를 돌려준다.
-function Journey.days(me, minutes, days)
+-- 하루 minutes 분씩 days 일. 하루가 끝날 때마다 each 를 부른다. 그날마다의 { rebirths, best } 를 돌려준다.
+function Journey.days(me, minutes, days, each)
 	local out = {}
 	for day = 1, days do
 		if day > 1 then
@@ -322,7 +330,11 @@ function Journey.days(me, minutes, days)
 			me.slept += 24 * 3600 - minutes * 60 -- 접속하지 않은 시간
 			me.m.Rules.arrive(me.profile, me.session, clock(me))
 		end
+		me.m.Rules.turnDaily(me.profile, clock(me))
 		Journey.play(me, day * minutes * 60)
+		if each then
+			each(day)
+		end
 		out[day] = { rebirths = me.profile.rebirths, best = me.profile.best, peak = me.profile.peak }
 	end
 	return out

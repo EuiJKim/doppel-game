@@ -365,6 +365,7 @@ test("불러오기에 실패한 접속은 기존 자료를 덮어쓰지 않는�
 		end
 	end
 	moved.v, moved.best = 3, 4
+	moved.daily = again:state().profile.daily -- 들어온 날의 카드가 온다
 	moved.loadAt = again:state().profile.loadAt -- 처음 들어온 때부터 짐을 센다
 	moved.peak = again:require("ReplicatedStorage.Shared.Formulas").dps(again:state().profile)
 	for _, key in { "mats", "enh", "kills", "pity", "owned", "gates" } do
