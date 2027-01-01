@@ -25,6 +25,7 @@ local BowPose = require(script.Parent:WaitForChild("BowPose"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local FieldView = require(script.Parent:WaitForChild("FieldView"))
 local GiantView = require(script.Parent:WaitForChild("GiantView"))
+local Look = require(script.Parent:WaitForChild("Look"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
 
@@ -286,7 +287,7 @@ local function step()
 		origin,
 		land,
 		tier,
-		state.profile.skin,
+		Look.tail(),
 		Formulas.forks(tier, storm, state.profile.rebirths),
 		storm,
 		if place == "castle" then targetStage(root, aim, state.profile.gates, tier) else nil,

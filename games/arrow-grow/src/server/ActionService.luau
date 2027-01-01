@@ -14,6 +14,7 @@ local Korean = require(Shared:WaitForChild("Korean"))
 local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
 local Rules = require(Shared:WaitForChild("Rules"))
+local Shop = require(Shared:WaitForChild("Shop"))
 
 local GiantService = require(script.Parent:WaitForChild("GiantService"))
 local PlayerService = require(script.Parent:WaitForChild("PlayerService"))
@@ -24,7 +25,7 @@ local ActionService = {}
 local GO_COOLDOWN = 0.5 -- 성을 옮기는 요청 사이의 시간(초)
 
 -- 스튜디오에서 시험할 때만 쓰는 요청. 실제 서버에서는 무시한다.
-local function debugAction(entry: PlayerService.Entry, name: string): boolean
+local function debugAction(entry: PlayerService.Entry, name: string, arg: any): boolean
 	local profile = entry.profile
 	if name == "DebugGold" then
 		profile.gold = math.min(Profile.MAX_NUMBER, math.max(100000, profile.gold * 10))
@@ -44,6 +45,8 @@ local function debugAction(entry: PlayerService.Entry, name: string): boolean
 		entry.session.charge = 1
 		entry.session.goldenStreak = Config.Golden.pity
 		return true
+	elseif name == "ShopTest" then
+		return ShopService.test(entry, arg) -- 게임 패스를 만들기 전에 꾸미기를 켜 본다
 	elseif name == "DebugGiant" then
 		GiantService.summon() -- 정각을 기다리지 않고 부른다
 		return false
@@ -163,6 +166,27 @@ local function onAction(player: Player, name: any, arg: any)
 		ok, message = Rules.equipArrow(profile, arg)
 	elseif name == "Skin" then
 		ok, message = Rules.equipSkin(profile, entry.paidSkins, arg)
+	elseif name == "Wear" then
+		ok, message = Shop.wear(profile, entry.paidSkins, arg)
+	elseif name == "TakeOff" then
+		ok = Shop.takeOff(profile, arg)
+	elseif name == "LookSave" then
+		ok, message = Shop.saveLook(profile, entry.paidSkins, arg)
+		if ok then
+			PlayerService.notice(player, string.format("%d번 칸에 담았습니다", arg))
+		end
+	elseif name == "LookWear" then
+		-- 로블록스가 답하지 않는 동안에는 모르는 것도 가진 것으로 친다. 안 가졌다는 답이 오면 그때 벗겨진다.
+		local maybe = table.clone(entry.paidSkins)
+		for id in entry.unknownSkins do
+			maybe[id] = true
+		end
+		ok, message = Shop.wearLook(profile, maybe, arg, function(id: string): boolean
+			return Rules.ownsSkin(profile, maybe, id)
+		end)
+	elseif name == "ShopOpen" then
+		ShopService.recheck(entry)
+		return
 	elseif Codex.SLOTS[name] then
 		ok = Codex.wear(profile, name, arg) -- 도감의 상을 켜고 끈다
 	elseif name == "Flame" then
@@ -178,7 +202,7 @@ local function onAction(player: Player, name: any, arg: any)
 		ShopService.prompt(player, arg)
 		return
 	elseif RunService:IsStudio() then
-		ok = debugAction(entry, name)
+		ok = debugAction(entry, name, arg)
 	end
 
 	if ok then

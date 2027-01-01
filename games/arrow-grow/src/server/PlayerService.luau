@@ -16,6 +16,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
 local Rain = require(Shared:WaitForChild("Rain"))
 local Rules = require(Shared:WaitForChild("Rules"))
+local Shop = require(Shared:WaitForChild("Shop"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
@@ -24,8 +25,10 @@ export type Entry = {
 	player: Player,
 	profile: Types.Profile,
 	session: Types.Session,
-	paidSkins: { [string]: boolean },
+	paidSkins: { [string]: boolean }, -- 가진 게임 패스(꼬리와 상점의 꾸미기). 저장하지 않는다: 로블록스가 기억한다
 	unknownSkins: { [string]: boolean }, -- 샀는지 확인하지 못한 스킨(로블록스가 답을 주지 않음)
+	pendingSkins: { [string]: boolean }, -- 샀다는데 아직 확인되지 않은 것
+	shopAt: number, -- 산 것을 마지막으로 다시 물어본 때
 	loaded: boolean, -- 자료를 다 불러왔는가
 	ready: boolean, -- 클라이언트가 상태를 달라고 했는가
 	readyAt: number, -- 마지막으로 상태를 달라고 한 때
@@ -33,6 +36,7 @@ export type Entry = {
 	dirty: boolean, -- 저장할 변화가 있는가
 	saving: boolean,
 	ticket: DataService.Ticket?, -- 저장소에 붙여 둔 내 이름표
+	leaving: boolean, -- 나가는 중이다. 이제부터의 저장은 모두 잠금을 푼다
 	released: boolean, -- 잠금을 풀었는가
 	tokens: number, -- 화살 발사 허용량
 	tokenAt: number,
@@ -54,6 +58,8 @@ export type Entry = {
 }
 
 local PlayerService = {}
+
+local LOOKS: { [string]: string } = { blast = "LookBlast", bow = "LookBow", floor = "LookFloor", cape = "LookCape" }
 
 local entries: { [Player]: Entry } = {}
 
@@ -109,6 +115,10 @@ function PlayerService.refresh(entry: Entry)
 	player:SetAttribute("BestArrow", profile.best)
 	player:SetAttribute("ArrowTier", profile.equipped)
 	player:SetAttribute("ArrowSkin", profile.skin)
+	for slot, name in LOOKS do
+		player:SetAttribute(name, profile.shop[slot] or "")
+	end
+	player:SetAttribute("LookStand", if profile.shop.stand then Shop.trophies(profile) else "") -- 무엇을 놓을지까지 적는다
 	player:SetAttribute("BowFinish", Codex.shown(profile, "bow"))
 	player:SetAttribute("FloorMark", Codex.shown(profile, "floor"))
 	player:SetAttribute("ArrowGlow", Codex.glowOf(profile, (Formulas.look(profile.equipped))))
@@ -122,10 +132,15 @@ function PlayerService.sync(entry: Entry)
 	end
 	Rules.fillLoad(entry.profile, entry.session.place, Workspace:GetServerTimeNow())
 	Rules.turnDaily(entry.profile, Workspace:GetServerTimeNow()) -- 저장할 까닭은 아니다. 다시 접속해도 같은 카드가 놓인다
+	local waiting = table.clone(entry.unknownSkins)
+	for id in entry.pendingSkins do
+		waiting[id] = true
+	end
 	local state: Types.PublicState = {
 		profile = Profile.copy(entry.profile),
 		session = Rules.copySession(entry.session),
 		paidSkins = table.clone(entry.paidSkins),
+		waitSkins = waiting,
 		saveOk = entry.saveOk,
 		studio = RunService:IsStudio(),
 	}
@@ -210,6 +225,9 @@ end
 -- 바뀐 것이 있으면 저장한다. 저장소에서 읽지 못한 접속은 기존 자료를 덮어쓰지 않도록 저장하지 않는다.
 -- leave 면(나갈 때, 서버가 닫힐 때) 다른 서버가 바로 이어받게 잠금도 푼다.
 function PlayerService.save(entry: Entry, leave: boolean?): boolean
+	if leave then
+		entry.leaving = true -- 이 저장이 실패하고 기다리던 자동 저장이 대신 쓰게 되더라도 잠금은 풀린다
+	end
 	if not entry.loaded or not entry.saveOk then
 		return false
 	end
@@ -221,7 +239,7 @@ function PlayerService.save(entry: Entry, leave: boolean?): boolean
 	if not entry.saveOk or not ticket then
 		return false -- 기다리는 사이에 다른 서버가 이어받았다
 	end
-	local release = leave == true
+	local release = entry.leaving
 	local dirty = entry.dirty
 	if not dirty and (entry.released or not (release or DataService.stale(ticket))) then
 		return true
@@ -395,6 +413,16 @@ local function letGo(userId: number)
 	end
 end
 
+-- 읽었지만 아직 시작하지 않은 사람의 잠금을 푼다. 쓸 것은 없다.
+local function unlock(entry: Entry)
+	if entry.ticket and entry.saveOk and not entry.released then
+		entry.released = true
+		DataService.save(entry.player.UserId, nil, entry.ticket, true)
+	end
+end
+
+local closing = false -- 서버가 닫히고 있다
+
 local function onPlayerAdded(player: Player)
 	if entries[player] then
 		return
@@ -407,6 +435,8 @@ local function onPlayerAdded(player: Player)
 		session = Rules.newSession(profile),
 		paidSkins = {},
 		unknownSkins = {},
+		pendingSkins = {},
+		shopAt = -100,
 		loaded = false,
 		ready = false,
 		readyAt = 0,
@@ -414,6 +444,7 @@ local function onPlayerAdded(player: Player)
 		dirty = false,
 		saving = false,
 		ticket = nil,
+		leaving = false,
 		released = false,
 		tokens = Config.Combat.bucketSize,
 		tokenAt = now,
@@ -460,7 +491,7 @@ local function onPlayerAdded(player: Player)
 	local ok, raw, ticket = DataService.load(userId, function()
 		return entries[player] == entry
 	end)
-	if entries[player] ~= entry then
+	if entries[player] ~= entry or closing then
 		if ticket then
 			DataService.save(userId, nil, ticket, true) -- 불러오는 사이에 나갔다. 붙인 잠금을 푼다
 		end
@@ -482,6 +513,8 @@ local function onPlayerAdded(player: Player)
 		hook(entry)
 		if entries[player] ~= entry then
 			return -- 잠금은 onPlayerRemoving 이 푼다
+		elseif closing then
+			return -- 잠금은 BindToClose 가 풀었다
 		end
 	end
 
@@ -491,6 +524,7 @@ local function onPlayerAdded(player: Player)
 	if not Rules.ownsSkin(entry.profile, entry.paidSkins, skin) and not entry.unknownSkins[skin] then
 		entry.profile.skin = "default"
 	end
+	Shop.tidy(entry.profile, entry.paidSkins, entry.unknownSkins)
 
 	entry.loaded = true
 	PlayerService.refresh(entry)
@@ -532,8 +566,8 @@ local function onPlayerRemoving(player: Player)
 	local userId = player.UserId
 	hold(userId)
 	settle(entry)
-	if entry.ticket and not entry.loaded and entry.saveOk then
-		DataService.save(userId, nil, entry.ticket, true) -- 읽었지만 아직 시작하지 않았다. 잠금만 푼다
+	if not entry.loaded then
+		unlock(entry)
 	else
 		PlayerService.save(entry, true)
 	end
@@ -575,12 +609,17 @@ function PlayerService.start()
 
 	-- 서버가 닫힐 때 모두 저장하고 기다린다.
 	game:BindToClose(function()
+		closing = true
 		local pending = 0
 		for _, entry in entries do
 			pending += 1
 			settle(entry)
 			task.spawn(function()
-				PlayerService.save(entry, true)
+				if entry.loaded then
+					PlayerService.save(entry, true)
+				else
+					unlock(entry)
+				end
 				pending -= 1
 			end)
 		end

@@ -24,6 +24,7 @@ local FireControl = require(script.Parent:WaitForChild("FireControl"))
 local GiantView = require(script.Parent:WaitForChild("GiantView"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
+local Look = require(script.Parent:WaitForChild("Look"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
@@ -169,7 +170,12 @@ function GiantHud.onNews(news: Types.GiantNews)
 		GiantView.pulse(news.hits)
 	end
 	if news.prize then
-		task.delay(if news.result == "down" then math.clamp(news.resultAt + RAIN - serverNow(), 0, RAIN) else 1.2, showPrize, news)
+		task.delay(if news.result == "down" then math.clamp(news.resultAt + RAIN - serverNow(), 0, RAIN) else 1.2, function()
+			while not Hud.root().Visible do
+				task.wait(0.5) -- 환생 연출 중이면 글자가 숨어 있다. 끝난 뒤에 알린다
+			end
+			showPrize(news)
+		end)
 	elseif news.gold > 0 then
 		Hud.gain(news.gold, Formulas.arrowDef(ClientState.held()).matName, 0)
 	end
@@ -198,7 +204,7 @@ local function land(point: Vector3)
 		* Formulas.forks(profile.equipped, false, profile.rebirths)
 		* (if crit then Config.Crit.multiplier else 1)
 	GiantView.hit(point)
-	ArrowFx.showHit(point, damage, crit, false, profile.skin)
+	ArrowFx.showHit(point, damage, crit, false, Look.tail())
 	Sfx.hit(profile.equipped, crit)
 end
 

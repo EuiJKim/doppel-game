@@ -6,6 +6,7 @@ local Config = require(script.Parent:WaitForChild("Config"))
 local Daily = require(script.Parent:WaitForChild("Daily"))
 local Formulas = require(script.Parent:WaitForChild("Formulas"))
 local Pace = require(script.Parent:WaitForChild("Pace"))
+local Shop = require(script.Parent:WaitForChild("Shop"))
 local Types = require(script.Parent:WaitForChild("Types"))
 
 type Profile = Types.Profile
@@ -77,6 +78,8 @@ function Profile.new(): Profile
 		codex = Codex.new(),
 		daily = Daily.new(),
 		giant = { stones = 0, id = 0, paid = 0, done = false },
+		shop = {},
+		looks = {},
 	}
 	profile.peak = Formulas.dps(profile)
 	return profile
@@ -275,6 +278,8 @@ function Profile.sanitize(raw: any): Profile
 	if type(skin) == "string" and Profile.skinDef(skin) then
 		profile.skin = skin
 	end
+	profile.shop = Shop.cleanWorn(raw.shop)
+	profile.looks = Shop.cleanLooks(raw.looks)
 	-- 지금 힘보다 낮게 적혀 있으면(옛 판에는 없다) 지금 힘으로 맞춘다.
 	profile.peak = math.max(cleanBig(raw.peak), Formulas.dps(profile))
 	profile.peak = math.max(profile.peak, Formulas.dps(profile)) -- 빛 한 줄이 이제 찼으면 그 힘까지
@@ -332,6 +337,8 @@ function Profile.copy(profile: Profile): Profile
 		codex = Codex.copy(profile.codex),
 		daily = Daily.copy(profile.daily),
 		giant = table.clone(profile.giant),
+		shop = table.clone(profile.shop),
+		looks = Shop.copyLooks(profile.looks),
 	}
 end
 

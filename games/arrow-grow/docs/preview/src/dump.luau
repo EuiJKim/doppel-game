@@ -42,6 +42,7 @@ local function world(stage, options)
 			"GiantView",
 			"Gear",
 			"BowPose",
+			"ShopFx",
 		}
 	do
 		m[name] = client:require("ReplicatedStorage.Client." .. name)
@@ -91,6 +92,7 @@ local function world(stage, options)
 	m.Aura.set(options.light or 1)
 	m.BowPose.start()
 	m.Gear.start()
+	m.ShopFx.start()
 	client.world.running = true
 	sim:run(if stage > 10 then 3 else 0.3)
 	m.sim, m.client, m.stage, m.x, m.eye, m.look = sim, client, stage, x, eye, look
@@ -197,8 +199,8 @@ local function pour(m, seconds, rate, forks, storm, from, to)
 end
 
 -- 빛줄기(Beam)를 카메라를 보는 얇은 판 여럿으로 바꾼다. 휘는 법은 공식 문서의 베지에 곡선을 따랐다.
-local function beams(m, parts, eye)
-	for _, beam in m.client.world.dm:GetService("Workspace"):GetDescendants() do
+local function beams(m, parts, eye, from)
+	for _, beam in (from or m.client.world.dm:GetService("Workspace")):GetDescendants() do
 		if beam.ClassName ~= "Beam" or not beam.Enabled then
 			continue
 		end
@@ -223,7 +225,8 @@ local function beams(m, parts, eye)
 			end
 			return list[#list].Value, list[#list].Value, 0
 		end
-		local pieces = beam.Segments
+		-- 곧은 빛줄기도 끝으로 갈수록 가늘어지는 것이 보이게 잘게 나눈다
+		local pieces = if beam.Width0 ~= beam.Width1 then math.max(8, beam.Segments) else beam.Segments
 		for n = 1, pieces do
 			local from, to = spot((n - 1) / pieces), spot(n / pieces)
 			local t = (n - 0.5) / pieces
@@ -405,6 +408,108 @@ function scenes.gear()
 	local out = { parts = parts, labels = labels, eye = { 0, 0, 56 }, look = { 0, 0, 0 }, board = true, fov = 39, stage = 0 }
 	fs.writeFile(OUT .. "/gear.json", serde.encode("json", out))
 	print("gear", #parts)
+end
+
+-- 꾸미기 상점: 몸에 입는 것을 기본과 나란히. 윗줄은 망토가 없는 빛 2단계, 가운데는 8단계, 아랫줄은 끝 단계
+local function wearShop(m, slot, value)
+	local me = m.client.world.dm:GetService("Players").LocalPlayer
+	for _, name in { "LookBow", "LookCape", "LookFloor", "LookStand" } do
+		me:SetAttribute(name, nil)
+	end
+	if slot then
+		me:SetAttribute(slot, value)
+	end
+end
+local SHOP = {
+	{ "기본" },
+	{ "날개 활", "LookBow", "bow_wing" },
+	{ "초승달 활", "LookBow", "bow_moon" },
+	{ "물결 망토", "LookCape", "cape_wave" },
+	{ "별자리 망토", "LookCape", "cape_star" },
+	{ "보물 진열대", "LookStand", "4r0,3r0,2r0" },
+}
+local STANDS = { "4r0,3r0,2r0", "4r2,7r1,8r0", "10r3,7r2,4r1" }
+function scenes.shop()
+	local m = world(1, {})
+	local parts, labels = {}, {}
+	local eye = Vector3.new(0, 0, 50)
+	for row, level in { 2, 8, 12 } do
+		m.Aura.set(level, true)
+		for index, item in SHOP do
+			wearShop(m, item[2], if item[2] == "LookStand" then STANDS[row] else item[3])
+			run(m, 1)
+			local x, y = (index - 3.5) * 8.6, 9.4 - (row - 1) * 10
+			for _, part in posed(m, CFrame.new(x, y, 0) * CFrame.Angles(0, -0.3, 0)) do
+				table.insert(parts, part)
+			end
+			for _, one in m.client.character:GetDescendants() do
+				if one:IsA("BasePart") and one.Transparency < 1 and one.Name ~= "RightHand" then
+					table.insert(parts, {
+						n = one.Name,
+						cf = { one.CFrame:GetComponents() },
+						s = { one.Size.X, one.Size.Y, one.Size.Z },
+						c = { one.Color.R, one.Color.G, one.Color.B },
+						m = one.Material.Name,
+						t = one.Transparency,
+						k = if one:FindFirstChildOfClass("SpecialMesh") then "Egg" else one.Shape.Name,
+					})
+				end
+			end
+			beams(m, parts, eye, m.client.character)
+			table.insert(labels, { x = x, y = y + 5.1, text = "빛 " .. level .. " " .. item[1] })
+		end
+	end
+	local out = { parts = parts, labels = labels, eye = { 0, 0, 50 }, look = { 0, 0, 0 }, board = true, fov = 35.5, stage = 0 }
+	fs.writeFile(OUT .. "/shop.json", serde.encode("json", out))
+	print("shop", #parts)
+end
+
+-- 상점의 세상에 놓이는 것: 발자국과 큰 한 방의 불꽃
+function scenes.shopworld()
+	for _, kind in { "floor0", "floor1", "blast0", "blast_flower", "blast_star", "blast_color" } do
+		local m = world(5, { start = true, light = if kind == "floor0" or kind == "floor1" then 2 else 5, tier = 5 })
+		if string.find(kind, "floor") then
+			wearShop(m, if kind == "floor1" then "LookFloor" else nil, "floor_petal")
+			local from = m.client:position()
+			run(m, 0.4)
+			for n = 1, 40 do
+				m.client:moveTo(from.X - 8 + n * 0.42, from.Z + math.sin(n * 0.15) * 2)
+				run(m, 1 / 20)
+			end
+			m.look = m.client:position() + Vector3.new(-4, 0, 0)
+			m.eye = m.look + Vector3.new(0, 11, 15)
+			dump(m, "shop_" .. kind)
+		else
+			local point = m.StageView.aimPoint(5, 0)
+			if kind ~= "blast0" then
+				local flame = kind == "blast_color"
+				m.ShopFx.blast(
+					point,
+					if flame then "blast_flower" else kind,
+					if flame then R.Color3.fromRGB(70, 150, 255) else R.Color3.fromRGB(236, 232, 220),
+					if flame then R.Color3.fromRGB(200, 244, 255) else R.Color3.new(1, 1, 1),
+					30
+				)
+			end
+			hit(m, point, 0.1, { finale = true })
+			run(m, 0.3)
+			dump(m, "shop_" .. kind)
+		end
+		m.client.world.running = false
+	end
+end
+
+-- 파는 꼬리 셋과 기본
+function scenes.shoptails()
+	for _, skin in { "default", "sky", "rose", "rainbow" } do
+		local m = world(5, { ex = 13, ey = 8, ez = 27, ly = 17, lx = -2, light = 1, tier = 3, skin = skin })
+		for _ = 1, 8 do
+			m.ArrowFx.volley(m.bow, m.StageView.aimPoint(5, 1), 3, skin, 6, false, 5)
+			run(m, 0.1)
+		end
+		dump(m, "shop_tail_" .. skin)
+		m.client.world.running = false
+	end
 end
 
 -- 시작할 때의 화면에서 본 몸: 빛 1, 6, 10, 12

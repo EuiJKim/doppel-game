@@ -194,7 +194,7 @@ local function skyline(x: number, z: number): number
 	return if slot then Config.Stages[slot].wallH else 30
 end
 
--- 오늘의 불꽃: 그 사람이 선 성 앞에서 다섯 번 터진다.
+-- 오늘의 불꽃: 그 사람이 선 성 앞에서 다섯 번 터진다. 성이 없는 곳(마차 길, 채석장, 거인의 섬)에서는 그 사람이 바라보는 앞에서 터진다.
 function RareFx.flames(player: Player, color: number)
 	local root = rootOf(player)
 	if not root then
@@ -203,10 +203,19 @@ function RareFx.flames(player: Player, color: number)
 	local outer, inner = RareFx.flame(color)
 	local x = root.Position.X
 	local top = skyline(x, root.Position.Z)
+	local place = player:GetAttribute("Place")
+	local field = place ~= nil and place ~= "castle"
+	local flat = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local way = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, -1)
+	local front = CFrame.lookAt(root.Position, root.Position + way)
 	for index = 1, if ClientState.reduced() then 2 else 5 do
 		task.delay((index - 1) * 0.5, function() -- 1초에 두 번까지
 			local high = top * (if index % 2 == 0 then 0.9 else 0.74)
-			firework(Vector3.new(x + (index - 3) * 13, high, Layout.WALL_Z + 9), outer, inner, 30)
+			local at = Vector3.new(x + (index - 3) * 13, high, Layout.WALL_Z + 9)
+			if field then
+				at = (front * CFrame.new((index - 3) * 9, if index % 2 == 0 then 20 else 15, -34)).Position
+			end
+			firework(at, outer, inner, 30)
 			if player == Players.LocalPlayer then
 				Sfx.play("break" .. (index % 3 + 1))
 			end
@@ -259,6 +268,7 @@ local function wear(part: Part, piece: Bodies.Piece, scale: number, kind: number
 	part.Color = if kind == 1 then piece.color:Lerp(color, 0.65) else color
 	part.Material = if kind == 1 then Enum.Material.Foil elseif index % 2 == 0 then NEON else Enum.Material.Glass
 end
+RareFx.wear = wear -- 진열대(ShopFx)의 별난 화살도 같은 빛을 입는다
 
 -- 도감에 꽂는다. 날고 있던 것도 바로 꽂는다.
 local function endPrize()

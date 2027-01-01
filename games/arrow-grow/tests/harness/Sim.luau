@@ -36,7 +36,7 @@ function Sim.new(options)
 	self.dt = 1 / 60
 	self.moveLag = 0 -- 서버가 옮긴 사람의 자리가 화면에 늦게 오는 시간(초). 소식(latency)과 차례가 뒤바뀌는 경우를 시험한다
 	self.attributeLag = 0 -- 플레이어에 붙은 표시가 화면에 늦게 오는 시간(초)
-	self.patch = options.patch -- function(Config) : 서버와 클라이언트의 Config 를 같은 식으로 고친다
+	self.patch = options.patch -- function(Config, shared) : 서버와 클라이언트의 Config 를 같은 식으로 고친다
 	local sim = self
 	self.engine.preFrame = {
 		function()
@@ -217,6 +217,20 @@ function Sim:crashServer()
 	end
 end
 
+-- 시험은 게임 패스 번호가 없는 상태에서 시작한다. 기획자가 번호를 넣어도 시험이 달라지지 않는다.
+local function patchConfig(self, world)
+	local function shared(name)
+		return self.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
+	end
+	local Config = shared("Config")
+	for id in Config.Passes do
+		Config.Passes[id] = 0
+	end
+	if self.patch then
+		self.patch(Config, shared)
+	end
+end
+
 function Sim:startServer(options)
 	options = options or {}
 	local engine = self.engine
@@ -225,9 +239,7 @@ function Sim:startServer(options)
 	if options.store then
 		self:attachStore(world, options.store)
 	end
-	if self.patch then
-		self.patch(engine:requirePath(world, "ReplicatedStorage.Shared.Config"))
-	end
+	patchConfig(self, world)
 	for _, item in world.dm:GetService("ServerScriptService"):GetDescendants() do
 		if item.ClassName == "Script" then
 			engine:runScript(world, item)
@@ -324,9 +336,7 @@ function Sim:addClient(options)
 		client:addTouchGui()
 	end
 
-	if self.patch then
-		self.patch(engine:requirePath(world, "ReplicatedStorage.Shared.Config"))
-	end
+	patchConfig(self, world)
 
 	-- 서버가 만든 맵이 클라이언트에도 보인다.
 	local arrowWorld = server.dm:GetService("Workspace"):FindFirstChild("ArrowWorld")

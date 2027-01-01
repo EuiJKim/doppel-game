@@ -240,7 +240,7 @@ test("도감과 일의 저장: 저장하고 읽어도 그대로고, 망가진 �
 	local copied = Profile.copy(p)
 	copied.codex.rare[1], copied.daily.cards[1].jobs[1].have = 0, 0
 	t.eq({ p.codex.rare[1], p.daily.cards[1].jobs[1].have }, { 1023, 1 }, "복사본을 고쳐도 원본은 그대로")
-	t.eq(m.Config.SAVE_VERSION, 3, "저장 판 번호는 그대로")
+	t.eq(m.Config.SAVE_VERSION, 4, "칸이 늘었으므로 판 번호도 올랐다(옛 서버가 새 칸을 지우지 못하게)")
 
 	-- 아무 값이나 넣어 본다. 읽은 것은 늘 바로 쓸 수 있어야 한다
 	local roll = dice(5)

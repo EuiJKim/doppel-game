@@ -112,7 +112,7 @@ test("2판 저장 열 가지를 읽어도 아무것도 줄지 않고, 기차부�
 				t.eq(p[key], value, string.format("%d번까지 가진 사람의 %s", best, key))
 			end
 		end
-		t.eq(p.v, 3, "새 판")
+		t.eq(p.v, 4, "새 판")
 		t.eq({ p.best, p.rebirths, p.stars, p.record }, { best, 0, 0, 5 }, "환생 자료의 처음 값")
 		t.near(p.peak, m.Formulas.dps(p), 1e-6, "지금 힘이 곧 가장 높은 힘")
 		t.eq(m.Rules.canRebirth(p), best >= 6, "기차부터 바로 환생할 수 있다 " .. best)

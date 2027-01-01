@@ -5,7 +5,8 @@ local Types = require(script.Parent:WaitForChild("Types"))
 
 local Config = {}
 
-Config.SAVE_VERSION = 3
+-- 저장 칸을 늘려 게시할 때마다 올린다. 옛 서버는 번호가 더 큰 저장을 덮어쓰지 않으므로, 모르는 칸을 지우지 못한다.
+Config.SAVE_VERSION = 4
 Config.STORE_NAME = "ArrowGrow_v1" -- 저장소 이름. 바꾸면 기존 저장 자료와 끊어진다
 Config.AUTOSAVE_SECONDS = 60
 
@@ -528,27 +529,30 @@ Config.Draw = {
 
 -- 스킨. 화살의 꼬리 빛과 맞았을 때 튀는 빛만 바꾼다. 세기는 바꾸지 않는다.
 Config.Skins = {
-	{ id = "default", name = "기본", desc = "처음부터 쓰는 꼬리", source = "free", passId = 0, price = 0 },
-	{
-		id = "ember",
-		name = "불씨 꼬리",
-		desc = "성의 왕이 낮은 확률로 떨어뜨린다",
-		source = "boss",
-		passId = 0,
-		price = 0,
-	},
-	{
-		id = "meteor",
-		name = "별똥별 꼬리",
-		desc = "별지기가 낮은 확률로 떨어뜨린다",
-		source = "boss",
-		passId = 0,
-		price = 0,
-	},
-	{ id = "sky", name = "하늘빛 꼬리", desc = "맑은 하늘색 빛", source = "pass", passId = 0, price = 49 },
-	{ id = "rose", name = "장미 꼬리", desc = "분홍빛 꽃잎", source = "pass", passId = 0, price = 49 },
-	{ id = "rainbow", name = "무지개 꼬리", desc = "일곱 빛깔", source = "pass", passId = 0, price = 99 },
+	{ id = "default", name = "기본", desc = "처음부터 쓰는 꼬리", source = "free" },
+	{ id = "ember", name = "불씨 꼬리", desc = "성의 왕이 낮은 확률로 떨어뜨린다", source = "boss" },
+	{ id = "meteor", name = "별똥별 꼬리", desc = "별지기가 낮은 확률로 떨어뜨린다", source = "boss" },
+	{ id = "sky", name = "하늘빛 꼬리", desc = "맑은 하늘색 빛", source = "pass" },
+	{ id = "rose", name = "장미 꼬리", desc = "분홍빛 꽃잎", source = "pass" },
+	{ id = "rainbow", name = "색동 꼬리", desc = "여러 빛깔", source = "pass" },
 } :: { Types.SkinDef }
+
+-- 꾸미기 상점의 게임 패스 번호. 게시한 뒤 만들어서 적는다(README "꾸미기 팔기"). 0이면 "준비 중"이다.
+-- 물건의 이름과 설명은 Shop.luau 에 있다. 값은 여기 적지 않는다: 로블록스에 등록한 값을 읽어 보인다.
+Config.Passes = {
+	sky = 0, -- 하늘빛 꼬리
+	rose = 0, -- 장미 꼬리
+	rainbow = 0, -- 색동 꼬리
+	blast_flower = 0, -- 꽃 불꽃
+	blast_star = 0, -- 별 불꽃
+	floor_petal = 0, -- 꽃잎 발자국
+	bow_wing = 0, -- 날개 활
+	bow_moon = 0, -- 초승달 활
+	cape_wave = 0, -- 물결 망토
+	cape_star = 0, -- 별자리 망토
+	stand = 0, -- 보물 진열대
+	slots = 0, -- 꾸미기 저장 칸
+} :: { [string]: number }
 
 -- 보스가 떨어뜨리는 스킨. 그 성의 다음 화살을 가진 뒤에 굴린다.
 -- apart 면 화살과 따로 굴린다: 화살을 먼저 얻게 하면 환생할 때마다 꼬리를 굴려 보지 못한다.

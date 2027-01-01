@@ -9,7 +9,7 @@ local BossCast = require(script.Parent:WaitForChild("BossCast"))
 
 local BossGarb = {}
 
-BossGarb.MORE = 10
+BossGarb.MORE = 15
 
 type Spec = BossCast.Spec
 export type Garb = {
@@ -107,12 +107,12 @@ BossGarb.All = {
 
 -- 1. 고드름 턱: 길고 여윈 얼굴, 실처럼 가는 눈, 턱에 매달린 고드름
 local icicle: { Spec } = {
-	one("Skull", { 0, 0.02, 0 }, { 0.2, 0.28, 0.2 }, "body"),
+	one("Skull", { 0, 0.02, 0 }, { 0.2, 0.28, 0.2 }, "dark"),
 	one("Bridge", { 0, -0.01, 0.11 }, { 0.03, 0.13, 0.04 }, "shine"),
 	one("JawMid", { 0, -0.2, 0.09 }, { 0.055, 0.26, 0.055 }, "shine", nil, { 0, 45, 0 }),
 }
-pair(icicle, "Eye", { 0.056, 0.035, 0.104 }, { 0.085, 0.016, 0.014 }, "eye", nil, { 0, 0, 10 })
-pair(icicle, "Brow", { 0.06, 0.075, 0.11 }, { 0.13, 0.035, 0.05 }, "shine", nil, { 0, 0, 16 })
+pair(icicle, "Eye", { 0.056, 0.035, 0.104 }, { 0.09, 0.028, 0.014 }, "eye", nil, { 0, 0, 10 })
+pair(icicle, "Brow", { 0.06, 0.085, 0.11 }, { 0.13, 0.035, 0.05 }, "shine", nil, { 0, 0, 16 })
 pair(icicle, "JawIn", { 0.045, -0.165, 0.09 }, { 0.045, 0.18, 0.045 }, "glow", nil, { 0, 45, 0 })
 pair(icicle, "JawOut", { 0.085, -0.135, 0.08 }, { 0.04, 0.12, 0.04 }, "shine", nil, { 0, 45, 0 })
 
@@ -132,7 +132,6 @@ pair(maw, "JawFang", { 0.105, -0.045, 0.165 }, { 0.036, 0.12, 0.036 }, "white", 
 local cyclops: { Spec } = {
 	one("Skull", { 0, 0.02, 0 }, { 0.19, 0.27, 0.19 }, "shine", nil, { 0, 45, 0 }),
 	one("FacetTop", { 0, 0.14, 0 }, { 0.14, 0.14, 0.14 }, "body", nil, { 45, 0, 45 }),
-	one("FacetLow", { 0, -0.11, 0.01 }, { 0.13, 0.13, 0.13 }, "body", nil, { 45, 0, 45 }),
 	one("Socket", { 0, 0.02, 0.1 }, { 0.17, 0.17, 0.08 }, "ink", "egg"),
 	one("Eye", { 0, 0.02, 0.13 }, { 0.12, 0.12, 0.05 }, "eye", "egg"),
 	one("Pupil", { 0, 0.02, 0.157 }, { 0.03, 0.085, 0.014 }, "ink"),
@@ -157,12 +156,10 @@ pair(mask, "CrownSide", { 0.09, 0.215, 0.05 }, { 0.045, 0.1, 0.04 }, "gold")
 local wideEyed: { Spec } = {
 	one("Skull", { 0, 0.01, 0 }, { 0.32, 0.29, 0.24 }, "white", "egg"),
 	one("JawMouth", { 0, -0.085, 0.112 }, { 0.045, 0.035, 0.02 }, "ink", "egg"),
-	one("Tuft", { 0, 0.16, 0.01 }, { 0.07, 0.1, 0.07 }, "glow", "egg"),
 }
 pair(wideEyed, "Eye", { 0.075, 0.015, 0.095 }, { 0.115, 0.15, 0.06 }, "ink", "egg")
 pair(wideEyed, "Iris", { 0.072, -0.002, 0.118 }, { 0.075, 0.095, 0.03 }, "tint5", "egg")
 pair(wideEyed, "Glint", { 0.053, 0.045, 0.138 }, { 0.032, 0.038, 0.012 }, "eye", "egg")
-pair(wideEyed, "Blush", { 0.123, -0.065, 0.075 }, { 0.05, 0.03, 0.03 }, "tint1", "egg")
 
 -- 6. 얼굴 없는 두건: 두건 속은 캄캄하고 별만 떠 있다
 local void: { Spec } = {

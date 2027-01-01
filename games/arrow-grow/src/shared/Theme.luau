@@ -316,12 +316,12 @@ Theme.Skins = {
 	},
 	rainbow = {
 		trail = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, rgb(255, 70, 70)),
-			ColorSequenceKeypoint.new(0.2, rgb(255, 170, 50)),
-			ColorSequenceKeypoint.new(0.4, rgb(250, 235, 70)),
-			ColorSequenceKeypoint.new(0.6, rgb(80, 210, 110)),
-			ColorSequenceKeypoint.new(0.8, rgb(70, 150, 255)),
-			ColorSequenceKeypoint.new(1, rgb(170, 90, 240)),
+			-- 색동저고리의 부드러운 빛깔. 놀이로 얻는 무지개 빛(빛의 단계 7, 무지개 화살)보다 옅다.
+			ColorSequenceKeypoint.new(0, rgb(240, 138, 138)),
+			ColorSequenceKeypoint.new(0.25, rgb(250, 222, 158)),
+			ColorSequenceKeypoint.new(0.5, rgb(150, 206, 168)),
+			ColorSequenceKeypoint.new(0.75, rgb(146, 186, 232)),
+			ColorSequenceKeypoint.new(1, rgb(232, 168, 206)),
 		}),
 		burst = rgb(255, 255, 255),
 		width = 0.6,
@@ -591,7 +591,14 @@ local EMBER = ColorSequence.new(rgb(255, 240, 170), rgb(255, 196, 70)) -- 가는
 local BLAZE = ColorSequence.new(rgb(255, 64, 28), rgb(168, 0, 18)) -- 굵고 진한 빨강
 local SPARK = ColorSequence.new(rgb(255, 255, 220), rgb(255, 232, 40))
 local BLOOM = ColorSequence.new(rgb(255, 226, 240), rgb(255, 104, 170))
-local RAINBOW = Theme.Skins.rainbow.trail
+local RAINBOW = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, rgb(255, 70, 70)),
+	ColorSequenceKeypoint.new(0.2, rgb(255, 170, 50)),
+	ColorSequenceKeypoint.new(0.4, rgb(250, 235, 70)),
+	ColorSequenceKeypoint.new(0.6, rgb(80, 210, 110)),
+	ColorSequenceKeypoint.new(0.8, rgb(70, 150, 255)),
+	ColorSequenceKeypoint.new(1, rgb(170, 90, 240)),
+})
 local SILVER = ColorSequence.new(rgb(255, 255, 255), rgb(150, 172, 226))
 local DAWN = ColorSequence.new(rgb(255, 250, 214), rgb(255, 186, 40))
 local AURORA = ColorSequence.new(rgb(90, 255, 160), rgb(150, 70, 255)) -- 초록에서 보라로

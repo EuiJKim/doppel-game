@@ -262,6 +262,9 @@ function CombatService.start()
 				local result, loot = Rules.landFinale(entry.profile, entry.session, roll, serverNow)
 				if result then
 					deliver(player, entry, result, loot)
+					if entry.profile.shop.blast and entry.session.place == "castle" then
+						PlayerService.show(player, "BlastShow", math.max(0, entry.profile.daily.flame)) -- 산 불꽃 모양은 옆 사람에게도 보인다
+					end
 					PlayerService.tellRecord(entry, best)
 				end
 			end

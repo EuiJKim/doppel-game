@@ -143,7 +143,7 @@ test("바뀐 것이 없으면 저장하지 않는다", function(t)
 	sim:run(2)
 	t.eq(sim:shutdownServer(), true, "서버 닫기")
 	t.eq(store.sets, 0, "나갈 때도 쓰지 않는다")
-	t.eq(stored(store, client.userId), { v = 3 }, "저장소에는 잠그느라 만든 빈 자료뿐이다")
+	t.eq(stored(store, client.userId), { v = 4 }, "저장소에는 잠그느라 만든 빈 자료뿐이다")
 end)
 
 test("자동 저장: 1분마다, 바뀐 것이 있을 때만", function(t)
@@ -242,7 +242,7 @@ test("1판에서 하던 사람은 그대로 이어서 한다(성 다섯 → 열)
 	sim:run(1)
 	local p = entry.profile
 	t.eq(entry.saveOk, true, "저장할 수 있는 접속")
-	t.eq(p.v, 3, "새 저장 버전")
+	t.eq(p.v, 4, "새 저장 버전")
 	t.eq({ p.best, p.rebirths, p.stars, p.wear }, { 4, 0, 0, 0 }, "환생 자료는 처음부터")
 	t.eq({ p.gold, p.equipped, p.speedLv, p.critLv, p.stormLv, p.seconds >= 5000 }, { 123456, 4, 12, 9, 0, true }, "진행")
 	t.eq(p.mats, { 50, 40, 30, 20, 10, 0, 0, 0, 0, 0 }, "재료")
@@ -265,14 +265,14 @@ test("1판에서 하던 사람은 그대로 이어서 한다(성 다섯 → 열)
 	sim:removeClient(client)
 	sim:run(1)
 	local saved = stored(store, 1001)
-	t.eq({ saved.v, #saved.owned, saved.kills[2], saved.stormLv }, { 3, 10, 25, 0 }, "새 버전으로 저장")
+	t.eq({ saved.v, #saved.owned, saved.kills[2], saved.stormLv }, { 4, 10, 25, 0 }, "새 버전으로 저장")
 end)
 
 test("더 새로운 버전이 저장한 자료는 이 서버가 덮어쓰지 않는다", function(t)
 	t.allowWarnings = true
 	local store = Sim.newStore("ok")
 	local future = v1Profile()
-	future.v = 4
+	future.v = 5
 	future.pets = 7 -- 이 버전이 모르는 진행
 	store.data["u_1001"] = serde.encode("json", future)
 	local original = store.data["u_1001"]
@@ -364,7 +364,7 @@ test("불러오기에 실패한 접속은 기존 자료를 덮어쓰지 않는�
 			moved[key] = value -- 1판에 없던 것은 모두 처음 값이다
 		end
 	end
-	moved.v, moved.best = 3, 4
+	moved.v, moved.best = 4, 4
 	moved.daily = again:state().profile.daily -- 들어온 날의 카드가 온다
 	moved.loadAt = again:state().profile.loadAt -- 처음 들어온 때부터 짐을 센다
 	moved.peak = again:require("ReplicatedStorage.Shared.Formulas").dps(again:state().profile)
@@ -411,7 +411,7 @@ test("저장이 끝내 실패하면 다음 자동 저장 때 다시 쓴다", fun
 		return store.sets >= 3
 	end, 70)
 	sim:run(1)
-	t.eq(stored(store, client.userId), { v = 3 }, "세 번 다 실패")
+	t.eq(stored(store, client.userId), { v = 4 }, "세 번 다 실패")
 	t.eq(entry.dirty, true, "저장할 것이 남아 있다고 기억한다")
 	t.eq(entry.saving, false, "저장 중 표시는 풀린다")
 	sim:run(62)

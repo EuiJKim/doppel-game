@@ -15,6 +15,7 @@ local Aura = require(script.Parent:WaitForChild("Aura"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
+local Look = require(script.Parent:WaitForChild("Look"))
 
 local Gear = {}
 
@@ -24,6 +25,7 @@ Gear.OTHERS = { desktop = 6, touch = 3 } -- 나 말고 몇 사람까지 그리�
 local RANGE = 130 -- 카메라에서 이보다 먼 사람은 그리지 않는다
 local CHECK = 0.3
 local PRINTS = 3
+local SHORT_CAPE = 1.35
 local PRINT_GAP = 3.2 -- 발자국 사이
 local PRINT_SECONDS = 1.3
 local PRINT_LOW = 2.85 -- 몸 가운데에서 땅까지
@@ -179,6 +181,8 @@ type Outfit = {
 	torso: BasePart,
 	root: BasePart,
 	level: number,
+	cape: boolean, -- 산 망토 무늬를 입었는가
+	stand: boolean, -- 진열대를 입었는가
 	folder: Folder,
 	moving: { Moving },
 	prints: { Print },
@@ -214,7 +218,7 @@ local function takeOff(player: Player)
 	end
 end
 
-local function wear(player: Player, character: Model, torso: BasePart, root: BasePart, level: number)
+local function wear(player: Player, character: Model, torso: BasePart, root: BasePart, level: number, cape: boolean, stand: boolean)
 	takeOff(player)
 	local def = Gear.LEVELS[level]
 	local bow = Gear.bow(level)
@@ -227,6 +231,8 @@ local function wear(player: Player, character: Model, torso: BasePart, root: Bas
 		torso = torso,
 		root = root,
 		level = level,
+		cape = cape,
+		stand = stand,
 		folder = folder,
 		moving = {},
 		prints = {},
@@ -262,14 +268,16 @@ local function wear(player: Player, character: Model, torso: BasePart, root: Bas
 	end
 
 	local back = d / 2 -- 등의 z
-	if def.cape then
+	-- 망토가 아직 없는 단계에서 망토 무늬를 입으면 짧은 등받이 천을 댄다.
+	local drop = def.cape or (if cape then SHORT_CAPE else nil)
+	if drop then
 		-- 어깨에서 늘어져 걸으면 뒤로 날린다. 아래로 갈수록 넓은 쐐기가 아니라 얇은 천 한 장이다.
-		local long = def.cape
 		local rest = CFrame.new(0, h / 2, back + 0.14 * unit)
-		local _, weld = put("Cape", Vector3.new(2 + long * 0.08, long, 0.14), rest, cloth, CLOTH)
-		table.insert(outfit.moving, { weld = weld, rest = rest, kind = "cape", side = 0, hang = long * unit })
+		local _, weld = put("Cape", Vector3.new(2 + drop * 0.08, drop, 0.14), rest, cloth, CLOTH)
+		table.insert(outfit.moving, { weld = weld, rest = rest, kind = "cape", side = 0, hang = drop * unit })
 	end
-	if def.quiver then
+	-- 진열대를 입으면 화살통의 자리에 얻은 화살 셋이 뜬다.
+	if def.quiver and not stand then
 		-- 등에 비스듬히 멘 화살통과, 위로 나온 화살 깃
 		local at = CFrame.new(0.2 * unit, h * 0.02, back + 0.5 * unit) * CFrame.Angles(0, 0, math.rad(-28))
 		local tube =
@@ -305,7 +313,8 @@ local function wear(player: Player, character: Model, torso: BasePart, root: Bas
 		end
 	end
 	if def.prints then
-		for index = 1, PRINTS do
+		-- 파트를 다 쓴 단계(날개)에서는 진열대의 화살 셋이 화살통 둘과 발자국 하나의 몫을 쓴다.
+		for index = 1, if stand and def.wings then PRINTS - 1 else PRINTS do
 			local part = DebrisPool.newPart("Footprint")
 			part.Size = Vector3.new(0.85, 0.1, 1.5) * unit
 			part.Color = if level == 7 then Theme.Rainbow[index * 2 - 1] else glow
@@ -398,17 +407,20 @@ local function choose()
 		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart
 		local outfit = outfits[player]
 		local level = Gear.levelOf(player)
+		local cape, stand = Look.of(player, "cape") ~= "", Look.of(player, "stand") ~= ""
 		if not torso then
 			continue
 		end
 		if
 			not outfit
 			or outfit.level ~= level
+			or outfit.cape ~= cape
+			or outfit.stand ~= stand
 			or outfit.character ~= character
 			or outfit.torso ~= torso
 			or outfit.folder.Parent ~= character
 		then
-			wear(player, character, torso, root, level)
+			wear(player, character, torso, root, level, cape, stand)
 		end
 	end
 	for player in outfits do

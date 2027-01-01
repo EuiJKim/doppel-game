@@ -35,11 +35,14 @@ local GiantHud = require(script.Parent:WaitForChild("GiantHud"))
 local GiantView = require(script.Parent:WaitForChild("GiantView"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
+local Look = require(script.Parent:WaitForChild("Look"))
+local LookShow = require(script.Parent:WaitForChild("LookShow"))
 local LootFx = require(script.Parent:WaitForChild("LootFx"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
 local RareFx = require(script.Parent:WaitForChild("RareFx"))
 local RebirthPanel = require(script.Parent:WaitForChild("RebirthPanel"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local ShopPanel = require(script.Parent:WaitForChild("ShopPanel"))
 local Spree = require(script.Parent:WaitForChild("Spree"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
 local StormFx = require(script.Parent:WaitForChild("StormFx"))
@@ -87,7 +90,7 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 	end
 
 	local state = ClientState.get()
-	local skin = if state then state.profile.skin else "default"
+	local skin = Look.tail()
 
 	if result.kind == Rules.KIND_BLOCKED then
 		ArrowFx.showHit(point, 0, false, true, skin)
@@ -107,6 +110,7 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 	if result.finale then
 		Sfx.play("finale")
 		RareFx.finale(point)
+		LookShow.finale(point)
 	else
 		Sfx.hit(if state then state.profile.equipped else 1, result.crit)
 	end
@@ -179,7 +183,7 @@ local function onHit(result: Types.ShotResult)
 				from,
 				point,
 				state.profile.equipped,
-				state.profile.skin,
+				Look.tail(),
 				if result.field then nil else result.stage,
 				finaleEnds - now,
 				place
@@ -272,6 +276,7 @@ local function onSync(state: Types.PublicState)
 		Spree.check(before.profile, state.profile)
 	end
 	if before and state.profile.rebirths > before.profile.rebirths then
+		Look.stop()
 		lightTurn += 1 -- 미뤄 둔 빛은 버린다. 단계만 맞춘다
 		lightWaits = 0
 		Aura.set(level)
@@ -349,6 +354,8 @@ function Main.start()
 	BowPose.start()
 	Gear.start()
 	RareFx.start()
+	LookShow.start()
+	ShopPanel.start()
 	FireControl.start()
 	FirstHand.start()
 	Together.start()

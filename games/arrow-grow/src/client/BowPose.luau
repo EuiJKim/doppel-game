@@ -189,8 +189,8 @@ local function dressBow(dress: Dress, handle: BasePart, bow: Gear.Bow, finish: n
 			local strip = DebrisPool.newPart("BowCloth")
 			strip.Color = if n == 1 then cloth else cloth:Lerp(Color3.new(1, 1, 1), 0.25)
 			strip.Material = Enum.Material.Fabric
-			strip.Size = Vector3.new(0.34, 1.5 - n * 0.3, 0.1)
-			weldTo(handle, strip, dress.tool).C0 = CFrame.new(side * 0.24, -1.2, 0.34) * CFrame.Angles(-0.22, 0, side * 0.2)
+			strip.Size = Vector3.new(0.5, 2 - n * 0.35, 0.1)
+			weldTo(handle, strip, dress.tool).C0 = CFrame.new(side * 0.3, -1.4, 0.4) * CFrame.Angles(-0.22, 0, side * 0.2)
 			table.insert(dress.crests, strip)
 		end
 	end
@@ -206,7 +206,7 @@ local function dressBow(dress: Dress, handle: BasePart, bow: Gear.Bow, finish: n
 		local at = CFrame.new(0, side * 2.45 * bow.long, 0.84) * CFrame.Angles(side * math.rad(40), 0, 0)
 		if kind == "ember" then
 			crest.Shape = Enum.PartType.Ball
-			crest.Size = Vector3.one * 0.5
+			crest.Size = Vector3.one * 0.62
 			crest.Material = Enum.Material.Neon
 			crest.Color = Color3.fromRGB(255, 138, 40)
 		elseif kind == "blade" then

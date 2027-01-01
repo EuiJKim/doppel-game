@@ -118,6 +118,7 @@ local fireButton: TextButton
 
 local onUpgrade: (() -> ())? = nil
 local onSkins: (() -> ())? = nil
+local saying: string? = nil -- 안내 글 대신 적을 글(입어 보는 중)
 local onRebirth: (() -> ())? = nil
 
 local panelOpen = false
@@ -1211,7 +1212,7 @@ local function refresh(state: Types.PublicState)
 
 	buyAllButton.Visible = affordable and not panelOpen
 	local here: Types.Place = FieldInfo.here()
-	hintLabel.Text = if here == "castle" then hintFor(profile) else FieldInfo.hint(here)
+	hintLabel.Text = saying or (if here == "castle" then hintFor(profile) else FieldInfo.hint(here))
 	hintLabel.Visible = not panelOpen and hintLabel.Text ~= ""
 	studioTools.Visible = state.studio
 end
@@ -1499,6 +1500,15 @@ function Hud.setPanelOpen(open: boolean)
 	refreshTarget()
 	refreshRebirth()
 	refreshTravel()
+end
+
+-- 안내 글 자리에 이 글을 적어 둔다. nil 이면 원래의 안내 글로 돌아간다.
+function Hud.say(text: string?)
+	saying = text
+	local state = ClientState.get()
+	if state then
+		refresh(state)
+	end
 end
 
 -- 환생 연출이 나오는 동안에는 글자와 단추를 모두 치운다.

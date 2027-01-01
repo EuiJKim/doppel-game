@@ -70,14 +70,19 @@ local function gearOf(character)
 end
 
 -- 활과 함께 덧붙은 것 모두(활 끝 장식까지)
-local function added(s, player, character)
+local function added(s, character)
 	local crests = 0
 	for _, item in character:FindFirstChildOfClass("Tool"):GetDescendants() do
 		if item.Name == "CrestTip" or item.Name == "BowCloth" then
 			crests += 1
 		end
 	end
-	return s.Gear.count(player) + crests
+	local prints = 0
+	for _, item in s.Aura.folder():GetChildren() do
+		prints += if item.Name == "Footprint" then 1 else 0
+	end
+	local worn = #gearOf(character) + prints
+	return worn + crests
 end
 
 test(
@@ -85,7 +90,6 @@ test(
 	function(t)
 		local s = setup(t, 5)
 		local character = s.client.character
-		local player = s.client.player
 		local shirt = R.Instance.new("Part")
 		shirt.Name = "MyHat"
 		shirt.Parent = character
@@ -94,9 +98,9 @@ test(
 			s.Aura.set(level, true)
 			s.sim:run(0.8)
 			local parts = gearOf(character)
-			local count = added(s, player, character)
+			local count = added(s, character)
 			t.ok(count <= s.Gear.PARTS, level .. "단계 파트 " .. count)
-			t.ok(count >= last, level .. "단계가 앞 단계보다 줄지 않는다")
+			t.ok(count >= last, level .. "단계가 앞 단계보다 줄지 않는다: " .. count .. " < " .. last)
 			last = count
 			local sign = {}
 			for _, part in parts do
@@ -115,12 +119,13 @@ test(
 			looks[look] = true
 			t.eq(shirt.Parent, character, "입은 옷은 그대로 있다")
 		end
+		t.eq(last, s.Gear.PARTS, "끝 단계는 상한을 꽉 채운다")
 		t.eq(s.Gear.bow(1).material, Enum.Material.Wood, "처음은 나무 활")
 		t.eq(s.Gear.bow(12).name, "별", "끝은 별 활")
 		-- 단계가 내려가도 남는 것이 없다.
 		s.Aura.set(1, true)
 		s.sim:run(0.8)
-		t.eq(added(s, player, character), 0, "1단계는 아무것도 안 붙는다")
+		t.eq(added(s, character), 0, "1단계는 아무것도 안 붙는다")
 		t.ok(math.abs(character:FindFirstChildOfClass("Tool").UpperLimb.Size.X - 0.26) < 0.01, "활도 나무 활로 돌아온다")
 	end
 )
@@ -152,7 +157,11 @@ test(
 
 		local tool = s.client.character:FindFirstChildOfClass("Tool")
 		local before = tool.UpperLimb.Color
-		s.client.player:SetAttribute("BowFinish", 3)
+		-- 재질 활을 든 동안에는 여기서 색을 입히지 않는다: 다른 색을 칠해 두어도 그대로 남는다.
+		s.client.world.dm:GetService("Players").LocalPlayer:SetAttribute("BowFinish", 3)
+		s.sim:run(0.6)
+		tool.UpperLimb.Color = s.Theme.finishes[3].base
+		before = tool.UpperLimb.Color
 		s.sim:run(0.6)
 		t.eq(tool.UpperLimb.Color, before, "색은 이 파일이 아니라 RareFx 가 바꾼다")
 		t.ok(tool.UpperLimb.Size.X > 0.45, "굵기는 별 활 그대로")

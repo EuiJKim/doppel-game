@@ -6,6 +6,7 @@ local Bot = require("../harness/Bot")
 local Check = require("../harness/Check")
 local Sim = Check.Sim
 local test = Check.test
+local serverModule = Bot.serverModule
 local entryOf, start, faceStage = Bot.entryOf, Bot.start, Bot.faceStage
 local Enum, Vector3, CFrame = Sim.R.Enum, Sim.R.Vector3, Sim.R.CFrame
 local HUD = Bot.HUD
@@ -458,6 +459,81 @@ test("서버 닫기: 모두의 잠금을 풀고, 곧바로 다른 서버에서 �
 	t.ok(waited < 1, "바로")
 	t.eq(again:state().profile.gold, 42, "그대로")
 end)
+
+test("불러오는 중에 서버가 닫혀도 잠금이 풀린다", function(t)
+	for _, when in { 0.05, 1 } do -- 저장소를 읽는 중, 읽고 나서 게임 패스 답을 기다리는 중
+		local store = Sim.newStore("ok")
+		store.data["u_1001"] = serde.encode("json", { gold = 9 })
+		local sim = t.sim({
+			studio = false,
+			patch = function(Config)
+				Config.Passes.sky = 801
+			end,
+		})
+		sim.engine.passSlow = 2.5
+		sim:startServer({ store = store })
+		sim:addClient({ userId = 1001 })
+		sim:run(when)
+		t.eq(sim:shutdownServer(), true, "닫힌다")
+		sim:run(5)
+		t.ok(lockOf(store, 1001).open ~= false, when .. "초에 닫힘: 잠겨 있지 않다")
+		t.eq(stored(store, 1001).gold, 9, "자료는 그대로")
+		local _, waited = joinAnother(t, sim, store, 1001)
+		t.ok(waited < 4, string.format("다음 서버가 잠금을 기다리지 않는다 %.1f초", waited))
+	end
+end)
+
+test("나갈 때의 저장이 실패하고 기다리던 자동 저장이 대신 써도 잠금은 풀린다", function(t)
+	t.allowWarnings = true
+	local sim, client, store = start(t, { studio = false })
+	local entry = earn(sim, client, 700)
+	local service = serverModule(sim, "PlayerService")
+	entry.saving = true -- 앞선 저장이 아직 끝나지 않았다
+	sim.engine:fire(sim.server.dm:GetService("Players"), "PlayerRemoving", sim.engine:wrap(client.serverPlayer))
+	sim:run(0.05)
+	local auto
+	sim.sched:spawn(function()
+		auto = service.save(entry)
+	end)
+	sim:run(0.3)
+	store.failNext = 3 -- 먼저 쓰는 쪽은 끝내 실패한다
+	entry.saving = false
+	sim:run(30)
+	t.eq(tonumber(stored(store, client.userId).gold), 700, "저장됐다")
+	t.eq(lockOf(store, client.userId).open, true, "잠금도 풀렸다")
+	t.ok(auto ~= nil, "자동 저장도 끝났다")
+end)
+
+test(
+	"3-1이나 3-2의 서버는 지금 판의 저장을 덮어쓰지 못한다(도감, 거인, 상점 칸이 지워지지 않는다)",
+	function(t)
+		local store = Sim.newStore("ok")
+		local sim, client = start(t, { store = store, client = { userId = 1001 } })
+		local entry = earn(sim, client, 50)
+		entry.profile.giant.stones = 7
+		sim:removeClient(client)
+		sim:run(2)
+		local before = store.data["u_1001"]
+		t.eq(stored(store, 1001).v, 4, "판 번호")
+		-- 판 번호가 3인 서버: 같은 저장 규칙이고 번호만 낮다
+		local old, visitor = start(t, {
+			store = store,
+			client = { userId = 1001 },
+			patch = function(Config)
+				Config.SAVE_VERSION = 3
+			end,
+		})
+		t.eq(visitor:state().saveOk, false, "읽기만 한다")
+		earn(old, visitor, 999)
+		old:run(70)
+		old:removeClient(visitor)
+		old:run(2)
+		t.eq(store.data["u_1001"], before, "그대로 남았다")
+		local again = start(t, { store = store, client = { userId = 1001 } })
+		t.eq(stored(store, 1001).giant.stones, 7, "거인의 돌")
+		t.ok(again ~= nil, "다시 이어서 한다")
+	end
+)
 
 -- 낮음
 test("앞 성에 갔다 와도 깎던 성문과 보스의 체력이 그대로다", function(t)

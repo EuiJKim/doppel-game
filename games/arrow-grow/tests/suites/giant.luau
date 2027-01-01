@@ -40,7 +40,7 @@ local function fight(m, people)
 				person.shot = (person.shot or 0) + 1
 				local aim = person.aim or 1
 				if math.floor(person.shot * aim) > math.floor((person.shot - 1) * aim) then
-					m.Giant.hit(raid, id, every, 1800 + time)
+					m.Giant.hit(raid, id, person.interval or every, 1800 + time)
 				end
 			end
 		end
@@ -99,7 +99,10 @@ test("몇 명이 와도 같은 빠르기로 쓰러지고, 강한 사람과 첫�
 		t.eq(m.Giant.gone(raid), 240, "모두 떨어졌다")
 	end
 	local raid, at = fight(m, { { aim = 0.6 } })
-	t.ok(raid.result == "down" and at > 125 and at < 160, string.format("60%%: %.0f초", at))
+	t.ok(
+		raid.result == "down" and at > 95 and at < 115,
+		string.format("60%%만 맞혀도 1초 안에 다시 맞히면 이어서 쏜 것이다: %.0f초", at)
+	)
 
 	-- 느린 활과 빠른 활이 함께 쏘면 부순 조각이 같다
 	raid = fight(m, { { rate = 1.5 }, { rate = 8 } })
@@ -135,9 +138,102 @@ test("도중에 온 사람, 나간 사람, 쉬는 사람이 남을 막지 않는
 	end
 	local raid, at = fight(m, { { from = 0, to = 30 } })
 	t.eq({ raid.result, at }, { "leave", 180 }, "모두 떠나면 시간이 다 되어 걸어 나간다")
-	t.ok(m.Giant.gone(raid) > 70 and m.Giant.gone(raid) < 90, "부순 만큼 남는다")
+	t.ok(m.Giant.gone(raid) > 60 and m.Giant.gone(raid) < 75, "부순 만큼 남는다")
 	t.eq(m.Giant.hit(raid, 9, 0.25, 1800 + 181), false, "끝난 뒤에는 안 맞는다")
 	t.eq(m.Giant.hit(m.Giant.new(1800), 1, 0.25, 1799), false, "시작 전에는 안 맞는다")
+end)
+
+-- 느린 사람이 섞일 때. 빠른 사람은 1초에 4발, 느린 사람은 slow 초에 한 발.
+local function mixed(m, fast, slow, every)
+	return fight(
+		m,
+		repeated(fast + slow, function(i)
+			return if i <= fast then {} else { rate = 1 / every, interval = 0.25 }
+		end)
+	)
+end
+
+test("누가 끼어도 혼자보다 늦어지지 않고, 느리게 누르는 사람도 상을 온전히 받는다", function(t)
+	local m = modules(t)
+	local G = m.Giant
+	local _, alone = mixed(m, 1, 0, 1)
+	for _, case in
+		{
+			{ 1, 0, 1 },
+			{ 1, 1, 5 },
+			{ 1, 2, 5 },
+			{ 1, 1, 1 },
+			{ 4, 4, 5 },
+			{ 10, 5, 5 },
+			{ 1, 19, 5 },
+			{ 0, 1, 1 },
+			{ 0, 1, 2 },
+			{ 0, 1, 5 },
+			{ 0, 5, 1 },
+			{ 0, 5, 2 },
+			{ 0, 5, 5 },
+		}
+	do
+		local fast, slow, every = case[1], case[2], case[3]
+		local raid, at = mixed(m, fast, slow, every)
+		local label = string.format("빠른 %d + %g초에 한 발 %d", fast, every, slow)
+		print(string.format("        %s: %s %.0f%% %.0f초", label, raid.result, raid.progress * 100, at))
+		if fast > 0 then
+			t.ok(raid.result == "down" and at <= alone + 0.3, label .. " 혼자보다 늦지 않다")
+		end
+		if slow > 1 or every <= 1 then
+			t.eq(raid.result, "down", label)
+		end
+		local cells = 0
+		for id, person in raid.people do
+			cells += person.cells
+			t.near(G.earned(raid, person), if raid.result == "down" then 1 else G.gone(raid) / 240, 1e-6, label .. " 상 " .. id)
+		end
+		t.near(cells, raid.progress * 240, 0.01, label .. " 조각을 나눠 센다")
+	end
+end)
+
+test("아무렇게나 섞여도 그 가운데 한 사람이 혼자 쏠 때보다 덜 부서지지 않는다", function(t)
+	local m = modules(t)
+	local G = m.Giant
+	math.randomseed(7)
+	local function between(low, high)
+		return low + math.random() * (high - low)
+	end
+	for round = 1, 60 do
+		local team, count = G.new(1800), math.random(2, 6)
+		local alone, nexts = {}, {}
+		for id = 1, count do
+			alone[id], nexts[id] = G.new(1800), 1800 + between(0, 60)
+		end
+		local now = 1800
+		while now < 1979 and team.result == "fight" do
+			now += 1 / 20
+			for id = 1, count do
+				if now >= nexts[id] then
+					G.hit(team, id, 0.25, now)
+					G.hit(alone[id], id, 0.25, now)
+					nexts[id] = now + between(0.1, if id % 2 == 0 then 8 else 1.5)
+				end
+			end
+			for id = 1, count do
+				if alone[id].progress > team.progress + 0.012 then
+					t.ok(
+						false,
+						string.format(
+							"%d번째 묶음 %.0f초: 혼자 %.3f, 함께 %.3f",
+							round,
+							now - 1800,
+							alone[id].progress,
+							team.progress
+						)
+					)
+					return
+				end
+			end
+		end
+	end
+	t.ok(true, "60번")
 end)
 
 test("쏜 시간은 진짜 시간을 넘지 못한다", function(t)
@@ -193,7 +289,12 @@ test("상: 다 쓰러뜨리면 마차 길 3분, 아니면 부순 만큼. 한 거
 	end
 	sum += (G.pay(two, two.people[7], s))
 	t.eq(two.result, "down", "둘째 서버에서 쓰러뜨렸다")
-	t.near(sum / G.wage(m.Profile.new()), two.people[7].seconds / G.FULL, 0.01, "합쳐서 둘째 서버에서 쏜 만큼: 한 사람 몫")
+	t.near(
+		sum / G.wage(m.Profile.new()),
+		math.min(1, two.people[7].seconds / G.FULL),
+		0.01,
+		"합쳐서 둘째 서버에서 쏜 만큼: 한 사람 몫"
+	)
 	s = m.Profile.sanitize(m.Profile.pack(s))
 	one.result, one.resultAt = "down", 1900
 	t.eq({ G.pay(one, one.people[7], s) }, { 0, false, false }, "첫 서버로 돌아가도 또 받지 않는다")
@@ -584,3 +685,79 @@ test("첫 환생 뒤에 가까운 거인의 때를 알려 준다. 거인 단추�
 	end
 	t.ok(pieces >= 8, "성 앞에 작은 거인상이 선다 " .. pieces)
 end, 20)
+
+test("환생 연출로 글자가 숨은 동안 거인이 끝나면, 받은 것은 연출 뒤에 알린다", function(t)
+	local sim, client = start(t, { studio = false })
+	local GiantHud = client:require("ReplicatedStorage.Client.GiantHud")
+	local root = client:require("ReplicatedStorage.Client.Hud").root()
+	local now = EPOCH + sim.sched.now
+	root.Visible = false
+	GiantHud.onNews({
+		id = 1,
+		startsAt = now - 100,
+		folks = 1,
+		gone = 240,
+		storm = false,
+		result = "down",
+		resultAt = now,
+		hits = 0,
+		cells = 77,
+		gold = 5,
+		totalGold = 5,
+		prize = true,
+		stone = true,
+	})
+	sim:run(6)
+	t.ok(not client:sees("거인 격파!"), "숨어 있는 동안은 기다린다")
+	root.Visible = true
+	sim:run(1)
+	t.ok(client:sees("거인 격파!"), "연출 뒤에 알린다")
+	t.ok(client:sees("거인의 돌 +1"), "받은 것도")
+end)
+
+test("오늘의 불꽃: 성 앞에서는 성벽 위, 마차 길에서는 내 앞에서 터진다", function(t)
+	local sim, client = start(t, { studio = false })
+	local entry = entryOf(sim, client)
+	local p = entry.profile
+	for i = 1, 10 do
+		p.owned[i], p.gates[i] = true, true
+	end
+	p.best, p.equipped = 10, 10
+	serverModule(sim, "PlayerService").changed(entry)
+	local RareFx = client:require("ReplicatedStorage.Client.RareFx")
+	local Layout = client:require("ReplicatedStorage.Shared.Layout")
+	local me = sim.engine:wrap(client.world.dm:GetService("Players")).LocalPlayer
+	local function sparks()
+		local list = {}
+		for _, item in client.world.dm:GetService("Workspace"):GetDescendants() do
+			if item.Name == "Firework" and item.CFrame.Position.Y > 0 and item.CFrame.Position.Y < 400 then
+				table.insert(list, item.CFrame.Position)
+			end
+		end
+		return list
+	end
+	sim:run(1)
+	RareFx.flames(me, 3)
+	sim:run(0.2)
+	local castle = sparks()
+	t.ok(#castle >= 10, "불꽃 " .. #castle)
+	for _, at in castle do
+		t.ok(math.abs(at.Z - Layout.WALL_Z - 9) < 20, "성벽 자리")
+	end
+	sim:run(6)
+	netOf(client).Action:FireServer("Place", "wagon")
+	t.ok(
+		sim:runUntil(function()
+			return me:GetAttribute("Place") == "wagon" and Layout.zoneOf(client:position().X, client:position().Z) == nil
+		end, 10),
+		"마차 길"
+	)
+	sim:run(1)
+	RareFx.flames(me, 3)
+	sim:run(0.2)
+	local field = sparks()
+	t.ok(#field >= 10, "불꽃 " .. #field)
+	for _, at in field do
+		t.ok((at - client:position()).Magnitude < 75, "내 앞")
+	end
+end)

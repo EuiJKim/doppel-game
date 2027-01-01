@@ -1078,7 +1078,8 @@ function Engine:installOverrides()
 
 	self:method("MarketplaceService", "UserOwnsGamePassAsync", function(_proxy, userId, passId)
 		assert(type(userId) == "number" and type(passId) == "number", "UserOwnsGamePassAsync(userId, passId)")
-		sched:wait(0.05)
+		local slow = engine.passSlow -- 답이 늦는 로블록스
+		sched:wait(if type(slow) == "table" then slow[passId] or 0.05 else slow or 0.05)
 		engine.passChecks += 1
 		if engine.marketFailCount > 0 then
 			engine.marketFailCount -= 1

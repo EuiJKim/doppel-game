@@ -1,7 +1,6 @@
 --!strict
 -- 강화 창과 스킨 창. 버튼을 누르면 서버에 요청만 보내고, 결과는 서버가 보내 주는 상태로 다시 그린다.
 
-local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -20,6 +19,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local FieldInfo = require(script.Parent:WaitForChild("FieldInfo"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
+local Prices = require(script.Parent:WaitForChild("Prices"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
@@ -61,6 +61,8 @@ local toSkins: TextButton
 local skinPanel: Frame
 local skinList: ScrollingFrame
 local calmButton: TextButton
+local toShop: TextButton
+local onShop: (() -> ())? = nil
 local arrowRows: { Row } = {}
 local goldRows: { [string]: Row } = {}
 local windows: { Frame } = {}
@@ -221,7 +223,6 @@ local GOLD_ROWS: { GoldRow } = {
 }
 local ROWS = Config.TIERS + 1 + #GOLD_ROWS -- 화살 열, 10번을 넘긴 지금 화살, 골드 줄
 local skinButtons: { [string]: TextButton } = {}
-local skinPrices: { [string]: number } = {} -- 로블록스에서 읽어 온 실제 판매 가격
 local closeButtons: { [Frame]: TextButton } = {}
 
 function Panels.isOpen(): boolean
@@ -535,6 +536,22 @@ end
 
 local function buildSkinPanel(parent: Instance)
 	skinPanel = makeWindow(parent, "SkinPanel", "스킨·설정", 560, 500)
+	toShop = Ui.button({
+		Name = "ToShop",
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundColor3 = Theme.Ui.panelLight,
+		TextColor3 = Theme.Ui.text,
+		TextSize = 16,
+		Text = "꾸미기 상점",
+		Parent = skinPanel,
+	})
+	Ui.corner(toShop, 8)
+	toShop.Activated:Connect(function()
+		Sfx.play("click")
+		if onShop then
+			onShop()
+		end
+	end)
 	skinList = Ui.apply(Instance.new("ScrollingFrame"), {
 		Name = "List",
 		Position = UDim2.fromOffset(14, 50),
@@ -676,6 +693,8 @@ local function buildSkinPanel(parent: Instance)
 		skinList.Position = UDim2.fromOffset(14, head)
 		skinList.Size = UDim2.new(1, -28, 0, rows * (height + 4))
 		skinList.CanvasSize = UDim2.fromOffset(0, count * (height + 4))
+		toShop.Size = UDim2.fromOffset(140, tall or 30)
+		toShop.Position = UDim2.new(1, if tall then -tall - 18 else -58, 0, if tall then 6 else 10)
 		skinPanel.Size = UDim2.fromOffset(560, head + rows * (height + 4) + 40)
 		skinPanel.Position = UDim2.fromScale(0.5, if tall then 0.5 else 0.47)
 	end)
@@ -794,14 +813,12 @@ local function refreshSkins(state: Types.PublicState)
 		elseif Rules.ownsSkin(state.profile, state.paidSkins, def.id) then
 			button.Text = "사용"
 			Ui.setEnabled(button, true, Theme.Ui.good)
+		elseif state.waitSkins[def.id] then
+			button.Text = "확인하는 중"
+			Ui.setEnabled(button, false)
 		elseif def.source == "pass" then
-			if def.passId > 0 then
-				button.Text = string.format("R$ %d", skinPrices[def.id] or def.price)
-				Ui.setEnabled(button, true)
-			else
-				button.Text = "준비 중"
-				Ui.setEnabled(button, false)
-			end
+			button.Text = Prices.text(def.id)
+			Ui.setEnabled(button, Prices.onSale(def.id))
 		else
 			button.Text = "보스 보상"
 			Ui.setEnabled(button, false)
@@ -816,26 +833,6 @@ local function refresh(state: Types.PublicState)
 	end
 	if skinPanel.Visible then
 		refreshSkins(state)
-	end
-end
-
--- 게임패스의 실제 가격을 읽어 와서 버튼에 쓴다. 읽기 전이나 읽지 못했을 때는 설정의 price 를 보여 준다.
-local function fetchPrices()
-	for _, def in Config.Skins do
-		if def.source == "pass" and def.passId > 0 then
-			task.spawn(function()
-				local ok, info = pcall(function()
-					return MarketplaceService:GetProductInfoAsync(def.passId, Enum.InfoType.GamePass)
-				end)
-				if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
-					skinPrices[def.id] = info.PriceInRobux
-					local state = ClientState.get()
-					if state then
-						refreshSkins(state)
-					end
-				end
-			end)
-		end
 	end
 end
 
@@ -890,6 +887,11 @@ Panels.makeWindow = makeWindow
 Panels.makeRow = makeRow
 Panels.fitRow = fitRow
 
+-- 상점은 ShopPanel 이 만든다. 스킨·설정 창의 단추가 그것을 연다.
+function Panels.setShop(open: () -> ())
+	onShop = open
+end
+
 function Panels.toggleUpgrade()
 	local state = ClientState.get()
 	if not upgradePanel.Visible then
@@ -930,7 +932,13 @@ function Panels.start(parent: Instance)
 	if state then
 		refresh(state)
 	end
-	fetchPrices()
+	Prices.changed:Connect(function()
+		local now = ClientState.get()
+		if now then
+			refreshSkins(now)
+		end
+	end)
+	Prices.ask()
 
 	-- 쏘는 동안 조각이 주는 골드는 전체 상태 없이 들어오므로, 창이 열려 있으면 가끔 다시 그린다.
 	local elapsed = 0

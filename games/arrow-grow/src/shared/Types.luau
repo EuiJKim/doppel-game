@@ -42,8 +42,14 @@ export type SkinDef = {
 	name: string,
 	desc: string,
 	source: string, -- "free" 기본 지급, "boss" 보스가 떨어뜨림(Config.BossSkins), "pass" 게임패스로 판매
-	passId: number, -- source가 "pass"일 때 쓰는 게임패스 번호. 0이면 아직 판매하지 않는다
-	price: number, -- 가게에 보여 줄 로벅스 값(실제 값은 로블록스에 등록한 값이 기준)
+}
+
+-- 꾸미기 한 벌(저장 칸 하나).
+export type Look = {
+	skin: string, -- 화살 꼬리
+	shop: { [string]: string }, -- 상점에서 산 것. 자리 -> 물건
+	wear: { [string]: number }, -- 도감의 상
+	flame: number, -- 불꽃 색
 }
 
 -- 저장되는 진행 자료. 배열은 모두 화살/성 번호(1~10) 순서다.
@@ -100,6 +106,8 @@ export type Profile = {
 	codex: Codex,
 	daily: Daily,
 	giant: GiantRecord,
+	shop: { [string]: string }, -- 상점에서 산 것 가운데 입은 것. 자리 -> 물건
+	looks: { [string]: Look }, -- 꾸미기 저장 칸. "L1" ~ "L5"
 }
 
 -- 함께 잡는 거인에게서 받은 것.
@@ -267,6 +275,7 @@ export type PublicState = {
 	profile: Profile,
 	session: Session,
 	paidSkins: { [string]: boolean },
+	waitSkins: { [string]: boolean }, -- 가졌는지 로블록스에 묻고 있는 것. 그동안은 팔지 않는다
 	saveOk: boolean,
 	studio: boolean,
 }
