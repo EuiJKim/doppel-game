@@ -85,6 +85,9 @@ test("더한 파트: 성마다 40까지, 섬 전체 260까지", function(t)
 		t.ok(now > before and now <= before + 40, index .. "번 성: " .. before .. " → " .. now)
 	end
 	local all = #partsOf(world)
+	for _, place in { "wagon", "rock" } do
+		all -= #partsOf(world["Field_" .. place]) -- 마차 길과 채석장은 따로 센다(field 묶음)
+	end
 	t.ok(all <= ISLAND_BEFORE + 260, "섬 전체: " .. ISLAND_BEFORE .. " → " .. all)
 	print("        섬 전체 파트: " .. ISLAND_BEFORE .. " → " .. all)
 end)

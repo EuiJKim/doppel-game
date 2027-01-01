@@ -5,12 +5,12 @@ local Journey = require("./Journey")
 local First = {}
 
 -- 로봇(tests/timeline.luau)과 같은 사람: 새 화살을 얻고 3초 더 쏘고 옮기는 데 1.5초, 살 것이 있으면 2초 뒤에 산다.
-function First.life(m, seed)
+function First.life(m, seed, castleOnly)
 	local me = Journey.new(m, seed, {})
 	local profile, session = me.profile, me.session
-	local out = { news = { 0 }, first = {}, gate = {}, gold = 0, mats = 0, rains = 0, golden = 0, fled = 0 }
+	local out = { news = { 0 }, first = {}, gate = {}, gold = 0, mats = 0, rains = 0, golden = 0, fled = 0, field = 0, trips = 0 }
 	local at, leave, cameAt = 1, nil, 0
-	local buyAt = nil
+	local buyAt, wentAt = nil, 0
 	local light = m.Rules.touchPeak(profile)
 	local function news()
 		table.insert(out.news, me.time)
@@ -50,9 +50,47 @@ function First.life(m, seed)
 				end
 			end
 		end
-		took(m.Rules.landFinale(profile, session, me.roll, me.time))
+		local now = Journey.clock(me)
+		local place = session.place
+		local function hit(result, loot)
+			if result and result.field then
+				out.gold += result.gold
+				out.mats += result.field.mats
+				out.field += result.gold
+				if result.flag and (result.field.train or place == "rock") then
+					news()
+				end
+				return
+			end
+			took(result, loot)
+		end
+		hit(m.Rules.landFinale(profile, session, me.roll, now))
 		if me.aim() < me.efficiency then
-			took(m.Rules.resolveShot(profile, session, at, me.roll, me.time))
+			if place == "castle" then
+				hit(m.Rules.resolveShot(profile, session, at, me.roll, now))
+			elseif m.Layout.fieldUp(place, session.fields[place], now) then
+				hit(m.Rules.resolveShot(profile, session, 0, me.roll, now, place))
+			end
+		end
+		-- 마차 길과 채석장: 막 열렸거나 짐이 찼으면 갔다가, 짐이 떨어지면 돌아온다.
+		local to = nil
+		if place == "castle" then
+			to = if leave or castleOnly then nil else Journey.choose(me)
+		elseif not session.fields[place].loaded or me.time >= me.stay then
+			to = "castle"
+		end
+		if to then
+			me.time += 3
+			assert(m.Rules.enterPlace(profile, session, to, Journey.clock(me)))
+			me.stay = if to == "castle" then nil else me.time + (if me.seen[to] then 150 else 60)
+			Journey.note(me, to)
+			if to == "castle" then
+				cameAt += me.time - wentAt -- 다른 곳에 있던 시간은 성의 것이 아니다
+				leave = leave and me.time
+			end
+			out.trips += if to == "castle" then 0 else 1
+			out.out = (out.out or 0) + (if to == "castle" then me.time - wentAt else 0)
+			wentAt = me.time
 		end
 		if m.Rules.canBuyAny(profile) then
 			buyAt = buyAt or me.time + 2

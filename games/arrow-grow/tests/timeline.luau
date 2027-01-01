@@ -96,11 +96,23 @@ wrap(StageView, "onHit", function(r)
 		log("crit")
 	end
 end)
+local FieldView = C("FieldView")
+FieldView.broke:Connect(function(kind, place, _, n)
+	log("broke", kind, n)
+	if kind ~= "cells" then
+		log("down", place, kind == "train")
+	end
+end)
 local entry = Bot.entryOf(sim, client)
 local action = S("Net").Action
 local wasPower, lastSec, started = nil, -1, false
 local stormOn, goldenOn, couldBuy = false, false, nil
 local function aim(stage)
+	local place = entry.session.place
+	if place ~= "castle" then
+		client:aimAt(FieldView.aimPoint(place, if math.random() < 0.85 then 1 else 3))
+		return
+	end
 	local state = client:state()
 	local slot = Layout.slot(stage)
 	local x, y, z = Layout.targetCenter(slot, state.profile.gates[slot] == true)
@@ -140,8 +152,10 @@ local function sec()
 	)
 end
 local best, moveAt = 0, nil
+local seen = {}
 local function play(untilTime, stopAtRebirth)
 	local aimAt, lastBuys = 0, 0
+	local trip, backAt = nil, -1000
 	while sched.now < untilTime do
 		if stopAtRebirth and Rules.canRebirth(entry.profile) then
 			return true
@@ -163,6 +177,43 @@ local function play(untilTime, stopAtRebirth)
 				client:moveTo(Layout.stageX(Layout.slot(best)), 0)
 				client:mouseDown()
 				aimAt = 0
+			end
+		end
+		-- 마차 길과 채석장: 막 열렸거나 짐이 찼으면 갔다가, 짐이 떨어지거나 시간이 되면 돌아온다.
+		local place = entry.session.place
+		if trip then
+			if sched.now >= trip or place == "castle" or not entry.session.fields[place].loaded then
+				client:mouseUp()
+				client:keyPress(Enum.KeyCode.G)
+				log("go", "castle")
+				sim:run(1.5)
+				trip, backAt, aimAt = nil, sched.now, 0
+				client:mouseDown()
+			end
+		elseif not moveAt and best > 0 then
+			for _, spot in { { "wagon", "Z", 15 }, { "rock", "C", 2 } } do
+				local id = spot[1]
+				if
+					Rules.placeOpen(entry.profile, id)
+					and (not seen[id] or (sched.now - backAt > 90 and entry.profile.load[id] >= spot[3]))
+				then
+					if not seen[id] then
+						sim:run(3) -- 열렸다는 글씨를 읽는다
+					end
+					client:mouseUp()
+					client:keyPress(Enum.KeyCode[spot[2]])
+					sim:run(1.5)
+					client:mouseDown()
+					log("go", id)
+					if entry.session.place == id then
+						trip = sched.now + (if seen[id] then 150 else 60)
+					else
+						log("stuck", id)
+						backAt = sched.now
+					end
+					seen[id], aimAt = true, 0
+					break
+				end
 			end
 		end
 		if sched.now >= aimAt then

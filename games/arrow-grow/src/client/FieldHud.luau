@@ -1,0 +1,345 @@
+--!strict
+-- 마차 길과 채석장의 글자 화면: 가는 단추, 접속했을 때 "밤새 밀린 마차" 카드, 30초가 끝난 뒤의 결과.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
+local Net = require(Shared:WaitForChild("Net"))
+local Rules = require(Shared:WaitForChild("Rules"))
+local Theme = require(Shared:WaitForChild("Theme"))
+local Types = require(Shared:WaitForChild("Types"))
+
+local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
+local Banner = require(script.Parent:WaitForChild("Banner"))
+local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local FieldInfo = require(script.Parent:WaitForChild("FieldInfo"))
+local Hud = require(script.Parent:WaitForChild("Hud"))
+local InputMode = require(script.Parent:WaitForChild("InputMode"))
+local Pulse = require(script.Parent:WaitForChild("Pulse"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local StormFx = require(script.Parent:WaitForChild("StormFx"))
+local Ui = require(script.Parent:WaitForChild("Ui"))
+
+local FieldHud = {}
+
+local PLACES: { Types.Place } = { "wagon", "rock" }
+local REFRESH = 0.25
+local NIGHT = 6 * 3600 -- 이보다 오래 비웠으면 "밤새"
+local OPEN_DELAY = 1.6 -- 성문 돌파 글씨를 읽은 뒤에 "열렸습니다"를 띄운다
+local FIELD_TOP = 160 -- 휴대전화에서 단추가 시작하는 높이(목표 체력 막대 바로 아래)
+local RESULT_DELAY = 1.2 -- 큰 한 방까지 세고 나서 결과를 보인다
+
+type Button = { place: Types.Place, key: string, frame: TextButton, title: TextLabel, sub: TextLabel, edge: UIStroke, scale: UIScale }
+
+local buttons: { Button } = {}
+local card: Frame
+local cardTitle: TextLabel
+local cardDone = false -- 이번 접속에서 카드를 이미 보였는가
+local opened: { [string]: boolean }? = nil -- 조금 전에 열려 있던 곳
+local fresh: { [string]: boolean } = {} -- 막 열려 아직 가 보지 않은 곳. 단추 테두리가 숨 쉰다
+local turn = 0 -- 환생하면 오른다. 그 전에 걸어 둔 글씨는 버린다
+
+-- 밀린 마차를 부수는 동안 센 것
+local rushEnd = 0
+local broken = 0
+local gold = 0
+local frag = 0
+
+local function go(place: Types.Place)
+	card.Visible = false
+	if FieldInfo.here() ~= place then
+		Net.Action:FireServer("Place", place)
+	end
+end
+
+local function makeButton(place: Types.Place, key: string, color: Color3): Button
+	local frame = Ui.button({
+		Name = if place == "wagon" then "WagonButton" else "RockButton",
+		BackgroundColor3 = Theme.Ui.panel,
+		Visible = false,
+		Parent = Hud.root(),
+	})
+	Ui.corner(frame, 8)
+	local edge = Ui.stroke(frame, color, 1.5)
+	local title = Ui.label({
+		Name = "Title",
+		Position = UDim2.fromOffset(6, 4),
+		Size = UDim2.new(1, -12, 0, 22),
+		Font = Ui.FONT_BOLD,
+		TextSize = 16,
+		TextColor3 = color,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Parent = frame,
+	})
+	local sub = Ui.label({
+		Name = "Sub",
+		Position = UDim2.fromOffset(6, 25),
+		Size = UDim2.new(1, -12, 0, 18),
+		TextSize = 13,
+		TextColor3 = Theme.Ui.textDim,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Parent = frame,
+	})
+	frame.Activated:Connect(function()
+		Sfx.play("click")
+		go(place)
+	end)
+	local scale = Instance.new("UIScale")
+	scale.Parent = frame
+	return { place = place, key = key, frame = frame, title = title, sub = sub, edge = edge, scale = scale }
+end
+
+local function buildCard()
+	card = Ui.panel({
+		Name = "AwayCard",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.42),
+		Size = UDim2.fromOffset(460, 176),
+		Visible = false,
+		Active = true,
+		ZIndex = 5,
+		Parent = Hud.root(),
+	})
+	Ui.stroke(card, Theme.Gold, 3)
+	cardTitle = Ui.label({
+		Name = "Title",
+		Position = UDim2.fromOffset(16, 16),
+		Size = UDim2.new(1, -32, 0, 36),
+		Font = Ui.FONT_BLACK,
+		TextSize = 27,
+		TextColor3 = Theme.Gold,
+		ZIndex = 5,
+		Parent = card,
+	})
+	Ui.label({
+		Name = "Sub",
+		Position = UDim2.fromOffset(16, 56),
+		Size = UDim2.new(1, -32, 0, 40),
+		TextSize = 16,
+		TextWrapped = true,
+		Text = string.format(
+			"%d초 동안 폭풍이 꺼지지 않습니다.\n황금 기차도 사이에 끼어 있습니다.",
+			Config.Field.wagon.rushSeconds
+		),
+		ZIndex = 5,
+		Parent = card,
+	})
+	local start = Ui.button({
+		Name = "Go",
+		Position = UDim2.new(0, 16, 1, -64),
+		Size = UDim2.new(1, -146, 0, 50),
+		Font = Ui.FONT_BLACK,
+		TextSize = 21,
+		Text = "부수러 가기",
+		ZIndex = 5,
+		Parent = card,
+	})
+	Ui.corner(start, 8)
+	start.Activated:Connect(function()
+		Sfx.play("golden")
+		go("wagon")
+	end)
+	local later = Ui.button({
+		Name = "Later",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -16, 1, -64),
+		Size = UDim2.fromOffset(104, 50),
+		BackgroundColor3 = Theme.Ui.panelLight,
+		TextColor3 = Theme.Ui.text,
+		Text = "나중에",
+		ZIndex = 5,
+		Parent = card,
+	})
+	Ui.corner(later, 8)
+	later.Activated:Connect(function()
+		Sfx.play("click")
+		card.Visible = false
+	end)
+end
+
+-- 막 열린 순간: 팡파르와 큰 글씨, 발밑의 고리, 튀어나오는 단추.
+local function celebrate(place: string)
+	local wagon = place == "wagon"
+	local color = if wagon then Theme.Gold else FieldInfo.CRYSTAL
+	Sfx.fanfare(true)
+	Hud.banner(
+		(if wagon then Config.Field.wagon.name else Config.Field.rock.name) .. "이 열렸습니다!",
+		if wagon
+			then "첫 차는 황금 기차입니다. 지금 기다리고 있습니다"
+			else "집채만 한 수정이 서 있습니다. 가면 폭풍이 터집니다",
+		color,
+		Banner.LIGHT
+	)
+	Pulse.ring(color, 4, 26, 0.6)
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		ArrowFx.burst(root.Position + Vector3.new(0, 3, 0), color, 40)
+	end
+	for _, button in buttons do
+		if button.place == place and not ClientState.reduced() then
+			button.scale.Scale = 1.35
+			TweenService:Create(button.scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		end
+	end
+end
+
+local function arrange()
+	-- 손가락으로 누를 수 있게 실제 크기로 높이 46, 사이 12 픽셀이 넘게.
+	local drawn = Hud.root():FindFirstChildOfClass("UIScale")
+	local factor = if drawn then drawn.Scale else 1
+	local tall, apart = math.max(48, math.ceil(46 / factor)), math.ceil(12 / factor)
+	for index, button in buttons do
+		local frame = button.frame
+		if InputMode.get() == "touch" then
+			-- 오른쪽 위 단추들의 왼쪽, 목표 체력 막대보다 아래.
+			frame.AnchorPoint = Vector2.new(1, 0)
+			frame.Size = UDim2.fromOffset(186, tall)
+			frame.Position = UDim2.new(1, -166 - apart, 0, FIELD_TOP + (index - 1) * (tall + apart))
+		else
+			frame.AnchorPoint = Vector2.new(1, 1)
+			frame.Size = UDim2.fromOffset(196, 48)
+			frame.Position = UDim2.new(0.5, -288, 1, -66 - (#buttons - index) * 54)
+		end
+	end
+end
+
+-- 환생 연출을 시작할 때: 걸어 둔 글씨와 카드를 치운다.
+function FieldHud.clear()
+	turn += 1
+	rushEnd = 0
+	card.Visible = false
+end
+
+local function refresh()
+	local state = ClientState.get()
+	local here: Types.Place = FieldInfo.here()
+	fresh[here] = nil
+	for _, button in buttons do
+		local show = state ~= nil and not Hud.panelOpen() and here ~= button.place and Rules.placeOpen(state.profile, button.place)
+		button.frame.Visible = show
+		if show then
+			local title, sub, full = FieldInfo.button(button.place)
+			local hint = Hud.keyHint(button.key)
+			button.title.Text = if hint == "" then title else title .. " " .. hint
+			button.sub.Text = sub
+			button.edge.Thickness = if full then 4 else 1.5
+			button.edge.Transparency = if fresh[button.place] and not ClientState.reduced()
+				then 0.35 + 0.35 * math.sin(os.clock() * math.pi * 2)
+				else 0
+			button.frame.BackgroundColor3 = if full then Theme.Ui.panelLight else Theme.Ui.panel
+		end
+	end
+	if card.Visible and (here ~= "castle" or Hud.panelOpen()) then
+		card.Visible = false
+	end
+	if rushEnd > 0 and FieldInfo.rushLeft() <= 0 then
+		rushEnd = 0
+		local mine = turn
+		task.delay(Config.Storm.finaleDelay + RESULT_DELAY, function()
+			if broken == 0 or mine ~= turn then
+				return
+			end
+			local text = "골드 +" .. Formulas.formatNumber(gold)
+			if frag > 0 then
+				text ..= string.format(" · 별 조각 +%d", frag)
+			end
+			Hud.banner(string.format("마차 %d대 격파!", broken), text, Theme.Gold)
+			Sfx.fanfare(true)
+		end)
+	end
+end
+
+-- 상태 전체가 왔을 때. before 는 그 전의 상태(처음이면 nil).
+function FieldHud.onSync(state: Types.PublicState)
+	local profile, session = state.profile, state.session
+	local now: { [string]: boolean } = { wagon = Rules.placeOpen(profile, "wagon"), rock = Rules.placeOpen(profile, "rock") }
+	local was = opened
+	opened = now
+	if was then
+		for _, place in PLACES do
+			if now[place] and not was[place] then
+				fresh[place] = true
+				local mine = turn
+				task.delay(OPEN_DELAY, function()
+					if mine == turn then
+						celebrate(place)
+					end
+				end)
+			end
+		end
+	end
+
+	if session.away > 0 and not cardDone then
+		cardDone = true
+		cardTitle.Text = string.format(
+			"%s 마차 %s가 밀렸습니다!",
+			if session.away >= NIGHT then "밤새" else "비운 동안",
+			FieldInfo.count("wagon", profile.load.wagon)
+		)
+		card.Visible = not Hud.panelOpen()
+	end
+	if session.rushEnd > 0 and session.rushEnd ~= rushEnd and FieldInfo.rushLeft() > 0 then
+		rushEnd = session.rushEnd
+		broken, gold, frag = 0, 0, 0
+		Hud.banner(
+			"밀린 마차를 부숴라!",
+			string.format("%d초 동안 폭풍이 꺼지지 않습니다", Config.Field.wagon.rushSeconds),
+			Theme.Gold
+		)
+		StormFx.began() -- 여기서는 명중이 아니라 도착이 폭풍을 연다. 소리와 짙은 색은 같다
+	end
+	refresh()
+end
+
+-- 마차 길이나 채석장에서 맞은 결과.
+function FieldHud.onHit(result: Types.ShotResult)
+	local hit = result.field
+	if not hit then
+		return
+	end
+	Hud.gain(result.gold, Formulas.arrowDef(hit.matTier).matName, hit.mats, hit.crystals, hit.frag)
+	if hit.place == "wagon" then
+		gold += result.gold
+		frag += hit.frag
+		if result.flag then
+			broken += 1
+		end
+	end
+end
+
+function FieldHud.start()
+	buttons = { makeButton("wagon", "Z", Theme.Gold), makeButton("rock", "C", FieldInfo.CRYSTAL) }
+	buildCard()
+	arrange()
+	InputMode.changed:Connect(arrange)
+	Hud.gui():GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		task.defer(arrange) -- 배율이 먼저 바뀐 뒤에
+	end)
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed or not Hud.root().Visible then
+			return
+		end
+		for _, button in buttons do
+			if button.frame.Visible and input.KeyCode.Name == button.key then
+				go(button.place)
+			end
+		end
+	end)
+	local elapsed = 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		elapsed += dt
+		if elapsed >= REFRESH then
+			elapsed = 0
+			refresh()
+		end
+	end)
+end
+
+return FieldHud

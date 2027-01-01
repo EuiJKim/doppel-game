@@ -13,7 +13,6 @@ local Profile = {}
 Profile.MAX_NUMBER = 1e200 -- 골드와 힘의 끝. 무한대가 되지 않게 여기서 멈춘다
 local MAX_COUNT = 9007199254740991 -- 횟수의 끝(2^53 - 1). 이 안에서는 1씩 정확히 센다
 local MAX_LEVEL = 1000 -- 끝이 없는 강화의 끝
-local WAGON_LOAD, ROCK_LOAD = 30, 2 -- 3-2에서 쓸 짐. 처음에는 가득 차 있다
 
 local function numberArray(value: number): { number }
 	local list = table.create(Config.TIERS, value)
@@ -70,7 +69,7 @@ function Profile.new(): Profile
 		blastLv = 0,
 		eyeLv = 0,
 		finaleLv = 0,
-		load = { wagon = WAGON_LOAD, rock = ROCK_LOAD },
+		load = { wagon = Config.Field.wagon.load, rock = Config.Field.rock.load }, -- 처음에는 가득 차 있다
 		loadAt = 0,
 	}
 	profile.peak = Formulas.dps(profile)
@@ -91,6 +90,13 @@ local function cleanInt(value: any, min: number, max: number, fallback: number):
 		return fallback
 	end
 	return math.clamp(math.floor(value), min, max)
+end
+
+local function cleanReal(value: any, max: number, fallback: number): number
+	if type(value) ~= "number" or value ~= value then
+		return fallback
+	end
+	return math.clamp(value, 0, max)
 end
 
 local function cleanIntArray(value: any, min: number, max: number): { number }
@@ -209,12 +215,12 @@ function Profile.sanitize(raw: any): Profile
 	profile.crystals = cleanInt(raw.crystals, 0, MAX_COUNT, 0)
 	profile.blastLv = cleanInt(raw.blastLv, 0, MAX_LEVEL, 0)
 	profile.eyeLv = cleanInt(raw.eyeLv, 0, MAX_LEVEL, 0)
-	profile.finaleLv = cleanInt(raw.finaleLv, 0, MAX_LEVEL, 0)
+	profile.finaleLv = cleanInt(raw.finaleLv, 0, Config.Finale.maxLevel, 0)
 	if type(raw.load) == "table" then
-		profile.load.wagon = cleanInt(raw.load.wagon, 0, MAX_COUNT, WAGON_LOAD)
-		profile.load.rock = cleanInt(raw.load.rock, 0, MAX_COUNT, ROCK_LOAD)
+		profile.load.wagon = cleanReal(raw.load.wagon, Config.Field.wagon.awayLoad, Config.Field.wagon.load)
+		profile.load.rock = cleanReal(raw.load.rock, Config.Field.rock.load, Config.Field.rock.load)
 	end
-	profile.loadAt = cleanInt(raw.loadAt, 0, MAX_COUNT, 0)
+	profile.loadAt = cleanReal(raw.loadAt, MAX_COUNT, 0)
 
 	local old = type(raw.v) ~= "number" or raw.v < 3
 	if old then

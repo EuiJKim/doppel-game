@@ -52,6 +52,10 @@ local function deliver(player: Player, entry: PlayerService.Entry, result: Types
 	if not result.flag then
 		return
 	end
+	if result.field then
+		PlayerService.changedOften(entry)
+		return
+	end
 	if loot then
 		Net.Loot:FireClient(player, loot)
 		if loot.arrow == 0 and loot.skin == "" then
@@ -60,6 +64,22 @@ local function deliver(player: Player, entry: PlayerService.Entry, result: Types
 		end
 	end
 	PlayerService.changed(entry) -- 성문, 새 화살, 꼬리는 바로 알린다
+end
+
+-- 맞은 화살 하나를 셈하고 결과를 보낸다.
+local function land(player: Player, entry: PlayerService.Entry, shotId: number, slot: number, serverNow: number, place: Types.Place)
+	local best = entry.profile.best
+	local result, loot = Rules.resolveShot(entry.profile, entry.session, slot, roll, serverNow, place)
+	result.shotId = shotId
+	local finale = entry.session.finale
+	if result.incoming and finale then
+		finale.shotId = shotId
+	end
+	deliver(player, entry, result, loot)
+	PlayerService.tellRecord(entry, best)
+	if Rules.inStorm(entry.session, serverNow) ~= entry.storming then
+		PlayerService.refreshStorm(entry)
+	end
 end
 
 local function onShoot(player: Player, shotId: any, aim: any)
@@ -112,6 +132,39 @@ local function onShoot(player: Player, shotId: any, aim: any)
 	end
 
 	local origin = root.Position
+	local serverNow = Workspace:GetServerTimeNow()
+	-- 어디에 있는지는 몸이 서 있는 자리로 정한다. 짐이 차는 곳과 쏘는 곳이 어긋나지 않게 여기서도 맞춘다.
+	local place: Types.Place = Layout.placeOf(origin.X, origin.Z)
+	if place ~= entry.session.place then
+		if now < entry.movingUntil then
+			return -- 옮기는 중이라 몸이 아직 앞의 자리에 있다
+		end
+		if not Rules.enterPlace(profile, entry.session, place, serverNow) then
+			return
+		end
+		PlayerService.changed(entry)
+	end
+	if place ~= "castle" then
+		local target = if place == "wagon" then entry.session.fields.wagon else entry.session.fields.rock
+		if
+			target
+			and Layout.hitsField(
+				origin.X,
+				origin.Y + EYE_HEIGHT,
+				origin.Z,
+				aim.X,
+				aim.Y,
+				aim.Z,
+				place,
+				target,
+				serverNow,
+				Config.Combat.range
+			)
+		then
+			land(player, entry, shotId, 0, serverNow, place)
+		end
+		return
+	end
 	local stage = Layout.pickStage(
 		origin.X,
 		origin.Y + EYE_HEIGHT,
@@ -123,21 +176,8 @@ local function onShoot(player: Player, shotId: any, aim: any)
 		Config.Combat.range,
 		Config.Combat.hitPadding
 	)
-	if not stage then
-		return
-	end
-
-	local best = profile.best
-	local result, loot = Rules.resolveShot(profile, entry.session, stage, roll, Workspace:GetServerTimeNow())
-	result.shotId = shotId
-	local finale = entry.session.finale
-	if result.incoming and finale then
-		finale.shotId = shotId
-	end
-	deliver(player, entry, result, loot)
-	PlayerService.tellRecord(entry, best)
-	if Rules.inStorm(entry.session, Workspace:GetServerTimeNow()) ~= entry.storming then
-		PlayerService.refreshStorm(entry)
+	if stage then
+		land(player, entry, shotId, stage, serverNow, "castle")
 	end
 end
 

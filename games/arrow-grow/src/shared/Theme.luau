@@ -580,8 +580,10 @@ export type LightLook = {
 	color: Color3, -- 단계가 오를 때의 빛
 	trail: ColorSequence?, -- 꼬리 띠
 	wide: number, -- 꼬리 폭(화살 굵기의 몇 배)
-	mark: string?, -- 맞은 자국: "scorch" 그을음, "bolt" 번개, "frost" 얼음 가시
-	feet: string?, -- 발밑: "petals" 도는 꽃잎
+	many: boolean?, -- 화살마다 꼬리 색이 다르다(무지개)
+	mark: string?, -- 맞은 자국: "scorch" 그을음, "bolt" 번개, "frost" 얼음 가시, "meteor" 별똥 줄
+	feet: string?, -- 발밑: "petals" 도는 꽃잎, "halo" 얇은 고리 둘
+	sky: string?, -- 폭풍 때의 하늘: "aurora" 초록 장막, "galaxy" 도는 은하, "dawn" 떠오른 해
 	spark: Color3?, -- 꼬리와 자국에서 흩날리는 것
 }
 
@@ -589,6 +591,9 @@ local EMBER = ColorSequence.new(rgb(255, 214, 110), rgb(255, 84, 20))
 local BLAZE = ColorSequence.new(rgb(255, 150, 50), rgb(226, 30, 16))
 local SPARK = ColorSequence.new(rgb(255, 255, 220), rgb(255, 232, 40))
 local BLOOM = ColorSequence.new(rgb(255, 226, 240), rgb(255, 104, 170))
+local RAINBOW = Theme.Skins.rainbow.trail
+local SILVER = ColorSequence.new(rgb(255, 255, 255), rgb(150, 172, 226))
+local DAWN = ColorSequence.new(rgb(255, 250, 214), rgb(255, 186, 40))
 local FROST = ColorSequence.new(rgb(232, 252, 255), rgb(70, 176, 255))
 
 Theme.Light = {
@@ -598,7 +603,12 @@ Theme.Light = {
 	{ color = rgb(255, 240, 90), trail = SPARK, wide = 2, mark = "bolt", spark = rgb(255, 250, 170) },
 	{ color = rgb(130, 220, 255), trail = FROST, wide = 2.8, mark = "frost", spark = rgb(226, 250, 255) },
 	{ color = rgb(255, 140, 190), trail = BLOOM, wide = 2.8, feet = "petals", spark = rgb(255, 176, 210) },
-	{ color = rgb(255, 255, 255), trail = Theme.Skins.rainbow.trail, wide = 3, feet = "petals", spark = rgb(255, 255, 255) },
+	{ color = rgb(255, 255, 255), trail = RAINBOW, many = true, wide = 3, feet = "petals", spark = rgb(255, 255, 255) },
+	{ color = rgb(90, 255, 170), trail = RAINBOW, many = true, wide = 3, sky = "aurora", spark = rgb(170, 255, 214) },
+	{ color = rgb(150, 214, 255), trail = RAINBOW, many = true, wide = 3, mark = "meteor", sky = "aurora", spark = rgb(206, 236, 255) },
+	{ color = rgb(226, 234, 255), trail = SILVER, wide = 3, mark = "meteor", feet = "halo", sky = "aurora", spark = rgb(236, 242, 255) },
+	{ color = rgb(190, 150, 255), trail = SILVER, wide = 3, mark = "meteor", feet = "halo", sky = "galaxy", spark = rgb(222, 206, 255) },
+	{ color = rgb(255, 206, 84), trail = DAWN, wide = 3.4, mark = "meteor", feet = "halo", sky = "dawn", spark = rgb(255, 232, 150) },
 } :: { LightLook }
 
 function Theme.light(level: number): LightLook
@@ -620,5 +630,24 @@ Theme.Ui = {
 	crit = rgb(255, 214, 64),
 	buttonOff = rgb(70, 76, 92),
 }
+
+----------------------------------------------------------------------------------------------------
+-- 마차 길과 채석장
+
+-- 마차 길은 해 질 녘의 금빛, 채석장은 수정이 빛나 보이게 어스름.
+Theme.FieldSky = {
+	wagon = sky(nil, rgb(132, 110, 84), rgb(196, 160, 116), 2.5, rgb(255, 214, 150), 0.3),
+	rock = sky(0.5, rgb(104, 96, 150), rgb(122, 112, 176), 1.7, rgb(74, 62, 128), 0.24),
+} :: { [string]: SkyLook }
+
+-- 채석장 수정의 색. 화살 번호를 따라 돌아가며 바뀐다.
+Theme.Gems = {
+	rgb(96, 214, 255),
+	rgb(196, 120, 255),
+	rgb(104, 240, 170),
+	rgb(255, 130, 190),
+	rgb(255, 196, 84),
+	rgb(120, 150, 255),
+} :: { Color3 }
 
 return Theme

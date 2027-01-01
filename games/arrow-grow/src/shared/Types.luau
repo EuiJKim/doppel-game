@@ -89,14 +89,34 @@ export type Profile = {
 	pace: { number }, -- 지난 판의 빠르기(Pace 모듈의 칸)
 	paceNow: { number }, -- 이번 판의 빠르기
 
-	-- 아래는 3-2(마차 길, 채석장)에서 쓴다. 자리만 만들어 두어 저장을 다시 옮기지 않게 한다.
-	frag: number,
+	frag: number, -- 황금 기차에서 모은 별 조각. 환생하면 별이 된다
+	crystals: number, -- 수정. 아래 세 강화에 쓴다. 모두 환생해도 남는다
+	blastLv: number, -- 폭발
+	eyeLv: number, -- 재료 눈썰미
+	finaleLv: number, -- 큰 한 방
+	load: { wagon: number, rock: number }, -- 쌓인 짐(소수). 조각을 뗀 만큼 줄어든다
+	loadAt: number, -- 짐을 마지막으로 센 서버 시각
+}
+
+-- 사람이 있는 곳: 성, 마차 길, 채석장.
+export type Place = "castle" | "wagon" | "rock"
+
+-- 마차 길이나 채석장에서 지금 부수고 있는 것. 그 사람에게만 있다.
+-- 줄 것은 나올 때 정해 두고 조각마다 나눠 준다. 자리는 Layout.fieldX 가 bornAt 으로 셈한다.
+export type FieldTarget = {
+	id: number, -- 몇 번째로 나온 것인지
+	stage: number, -- 체력과 골드를 정한 화살 번호
+	train: boolean, -- 황금 기차
+	loaded: boolean, -- 짐이 찬 것
+	jam: boolean, -- 앞이 밀려 가운데 서 있는 마차
+	hp: number,
+	maxHp: number,
+	cells: number,
+	gold: number, -- 아래 넷은 다 부쉈을 때 받는 양
+	mats: number,
 	crystals: number,
-	blastLv: number,
-	eyeLv: number,
-	finaleLv: number,
-	load: { wagon: number, rock: number },
-	loadAt: number,
+	frag: number,
+	bornAt: number, -- 나타나는 서버 시각
 }
 
 -- 저장하지 않는, 접속해 있는 동안만 쓰는 자료. 배열은 성의 자리(1~10) 순서다.
@@ -112,6 +132,11 @@ export type Session = {
 	left: { [number]: LeftStage }, -- 10번 자리에서 두고 온 성(번호 -> 남은 체력). 서버만 쓴다
 	greeted: number, -- 이번 판에 첫 명중으로 폭풍을 터뜨려 준 가장 높은 성
 	rain: Rain, -- 조각 비 주머니
+	place: Place,
+	fields: { wagon: FieldTarget?, rock: FieldTarget? }, -- 아직 안 가 본 곳은 nil
+	away: number, -- 접속하기 전에 비운 시간(초). 밀린 마차를 부수러 가면 0이 된다
+	rushEnd: number, -- 밀린 마차를 부수는 때가 끝나는 서버 시각. 아니면 0
+	wagons: number, -- 이제까지 쓰러뜨린 마차 수(황금 기차의 차례를 센다)
 }
 
 -- 조각 비. at 은 다음 비가 올 수 있는 서버 시각(0이면 아직 세지 않는다), 나머지는 그 성에서 모아 둔 것.
@@ -121,9 +146,25 @@ export type Rain = { at: number, stage: number, gold: number, mats: number }
 export type LeftStage = { gate: number, boss: number, goldenEnd: number }
 
 -- 떨어지고 있는 큰 한 방. 서버가 이 시각이 되면 그 자리의 목표에 피해를 준다.
-export type Finale = { at: number, slot: number, damage: number, shotId: number }
+export type Finale = { at: number, slot: number, damage: number, shotId: number, place: Place? }
 
--- 한 번 쏜 것(갈래 모두)의 결과. 서버가 Hit으로 그대로 보낸다. kind: 0 빗나감, 1 성문, 2 보스, 3 튕김(화살 등급 부족)
+-- 마차 길이나 채석장에서 맞은 결과에 더 실리는 것.
+export type FieldHit = {
+	place: Place,
+	id: number, -- 맞은 것의 번호
+	train: boolean,
+	loaded: boolean,
+	mats: number, -- 이번에 떨어진 것(골드는 ShotResult.gold)
+	matTier: number,
+	crystals: number,
+	frag: number,
+	totalMats: number,
+	totalCrystals: number,
+	load: number, -- 그곳에 남은 짐
+	target: FieldTarget, -- 맞은 뒤 서 있는 것. 쓰러졌으면 벌써 다음 것이다
+}
+
+-- 한 번 쏜 것(갈래 모두)의 결과. 서버가 Hit으로 그대로 보낸다. kind: 0 빗나감, 1 성문, 2 보스, 3 튕김(화살 등급 부족), 4 마차, 5 수정
 export type ShotResult = {
 	shotId: number,
 	forks: number, -- 이번에 나간 화살 수(폭풍이면 2배)
@@ -143,7 +184,8 @@ export type ShotResult = {
 	crit: boolean,
 	hp: number,
 	maxHp: number,
-	flag: boolean, -- 성문이 부서졌거나 보스가 쓰러졌으면 true
+	flag: boolean, -- 성문이 부서졌거나 보스가(마차, 수정이) 쓰러졌으면 true
+	field: FieldHit?,
 }
 
 -- 보스를 잡았을 때 받은 것.

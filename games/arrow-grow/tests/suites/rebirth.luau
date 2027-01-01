@@ -117,7 +117,7 @@ test("2판 저장 열 가지를 읽어도 아무것도 줄지 않고, 기차부�
 		t.near(p.peak, m.Formulas.dps(p), 1e-6, "지금 힘이 곧 가장 높은 힘")
 		t.eq(m.Rules.canRebirth(p), best >= 6, "기차부터 바로 환생할 수 있다 " .. best)
 		if best >= 6 then
-			local _, _, stars = m.Rules.rebirth(p, m.Rules.newSession(p))
+			local _, _, stars = m.Rules.rebirth(p, m.Rules.newSession(p), 0)
 			t.eq(stars, best + 10 * (best - 5), "받는 별 " .. best)
 			t.eq({ p.skins, p.skin, p.seconds, p.speedLv }, { raw.skins, raw.skin, raw.seconds, raw.speedLv }, "환생해도 남는 것")
 		end
@@ -142,21 +142,21 @@ test("환생: 지우는 것과 남는 것, 별, 시작 화살", function(t)
 	local session = Rules.newSession(p)
 	p.gold, p.speedLv, p.critLv, p.powerLv, p.magnetLv, p.stormLv = 5e9, 9, 4, 5, 6, 3
 	p.mats[3], p.enh[7], p.pity[7], p.kills[7], p.tailPity, p.peak = 8, 4, 5, 22, 17, 1e12
-	t.eq((Rules.rebirth(p, session)), false, "활시위가 닳기 전에는 안 된다")
+	t.eq((Rules.rebirth(p, session, 0)), false, "활시위가 닳기 전에는 안 된다")
 	t.eq({ p.gold, p.rebirths, p.stars }, { 5e9, 0, 0 }, "거절되면 아무것도 바뀌지 않는다")
-	for _ = 1, 479 do
+	for _ = 1, 719 do
 		Rules.wear(p, 1)
 	end
-	t.eq(Rules.canRebirth(p), false, "8분이 덜 찼다")
+	t.eq(Rules.canRebirth(p), false, "12분이 덜 찼다")
 	Rules.wear(p, 1)
-	t.eq(Rules.canRebirth(p), true, "쏘기 8분")
-	local ok, _, stars = Rules.rebirth(p, session)
+	t.eq(Rules.canRebirth(p), true, "첫 판은 쏘기 12분")
+	local ok, _, stars = Rules.rebirth(p, session, 0)
 	t.eq({ ok, stars, p.stars }, { true, 7 + 20, 27 }, "화살 번호 7 + 새 기록 둘")
 	t.eq({ p.gold, p.critLv, p.powerLv, p.magnetLv, p.stormLv, p.wear }, { 0, 0, 0, 0, 0, 0 }, "지우는 강화")
 	t.eq({ p.mats[3], p.enh[7], p.pity[7], p.owned[2], p.gates[1], p.equipped }, { 0, 0, 0, false, false, 1 }, "지우는 것")
 	t.eq({ p.speedLv, p.kills[7], p.tailPity, p.peak, p.best, p.record, p.rebirths }, { 9, 22, 17, 1e12, 7, 7, 1 }, "남는 것")
 	t.eq({ session.gateHp[1], session.stormEnd, session.charge }, { 300, 0, 0.5 }, "성문은 새로 선다")
-	t.eq((Rules.rebirth(p, session)), false, "곧바로 또 할 수는 없다")
+	t.eq((Rules.rebirth(p, session, 0)), false, "곧바로 또 할 수는 없다")
 	-- 같은 번호로 다시 환생하면 새 기록 몫이 없다
 	t.eq(F.rebirthStars(7, p.record, 0), 7, "기록을 넘지 않으면 번호만큼")
 
@@ -181,7 +181,7 @@ test("환생: 지우는 것과 남는 것, 별, 시작 화살", function(t)
 	late.starLv.start = 14
 	late.wear = F.wearNeed(0)
 	local lateSession = Rules.newSession(late)
-	t.eq((Rules.rebirth(late, lateSession)), true, "30번에서 환생")
+	t.eq((Rules.rebirth(late, lateSession, 0)), true, "30번에서 환생")
 	t.eq({ late.equipped, late.tier, lateSession.deep }, { 15, 15, 15 }, "15번 화살로 시작하고 그 성이 선다")
 	t.eq(F.forks(1, false, late.rebirths), 3, "환생 1번이면 세 갈래부터")
 end)
@@ -358,7 +358,7 @@ test("환생 창: 남는 것과 받는 별을 먼저 보이고, 두 번 눌러 �
 	t.eq(client:click(PANEL .. "Go"), false, "기차가 없으면 눌러지지 않는다")
 	t.eq(client:text(PANEL .. "Go"), "6번 화살(기차)을 얻으면 열립니다", "까닭")
 	entry = give(sim, client, 6, false)
-	t.ok(string.find(client:text(PANEL .. "Go"), "활시위가 더 닳아야 합니다 (쏘기 8분 남음)", 1, true), "남은 시간")
+	t.ok(string.find(client:text(PANEL .. "Go"), "활시위가 더 닳아야 합니다 (쏘기 12분 남음)", 1, true), "남은 시간")
 	entry = give(sim, client, 6, true)
 	entry.profile.gold = 777
 	resync(sim, entry)
@@ -558,7 +558,7 @@ test("빛의 단계는 가장 높았던 힘으로 정하고, 환생해도 내려
 	sim:run(2)
 	t.eq({ entry.profile.equipped, client.serverPlayer:GetAttribute("LightLevel") }, { 1, level }, "환생해도 그대로")
 	t.eq(client:require("ReplicatedStorage.Client.Aura").level(), level, "화면의 빛도 그대로")
-	t.eq(F.lightLevel(1e190), 7, "3-1에서는 일곱 단계까지")
+	t.eq(F.lightLevel(1e190), 12, "열두 단계까지")
 	t.eq(F.lightLevel(0), 1, "처음은 1단계")
 end)
 

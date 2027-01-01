@@ -167,7 +167,7 @@ local SMALL: { { Piece } } = {
 			cf = at(0, 0, 2.3) * CFrame.Angles(0, 0, math.pi / 4),
 			color = LAVA_TAIL,
 			material = NEON,
-			clear = 0.45,
+			clear = 0.6,
 		},
 	},
 	-- 별똥별
@@ -449,6 +449,35 @@ local function trimPiece(finish: Theme.Finish, spot: { number }, index: number, 
 			color = finish.light,
 			material = GLASS,
 			clear = 0.1,
+		}
+	elseif finish.id == "gold" then
+		-- 몸통에 박힌 큰 금화
+		return {
+			shape = CYLINDER,
+			size = Vector3.new(0.16, 0.85, 0.85) * size,
+			cf = stand * CFrame.Angles(0, 0.7 + index * 0.9, 0),
+			color = rgb(255, 222, 96),
+			material = Enum.Material.Foil,
+		}
+	elseif finish.id == "galaxy" then
+		if index == 1 then
+			-- 토성처럼 몸통을 두른 비치는 고리
+			return {
+				shape = CYLINDER,
+				size = Vector3.new(0.05, 1.9, 1.9),
+				cf = at(0, 0, 0) * CFrame.Angles(0.35, 0, 0.3) * ALONG_Y,
+				color = rgb(170, 196, 255),
+				material = NEON,
+				clear = 0.6,
+			}
+		end
+		-- 별 조각
+		return {
+			shape = BLOCK,
+			size = Vector3.one * 0.3 * size,
+			cf = stand * CFrame.Angles(math.pi / 4, 0, math.pi / 4),
+			color = finish.glow,
+			material = NEON,
 		}
 	end
 	return {

@@ -21,7 +21,7 @@ local function world(stage, options)
 	sim.engine:requirePath(server, "ServerScriptService.Server.WorldBuilder").build()
 	local client = sim:addClient({ scripts = false, position = Vector3.new(0, 3, 0) })
 	local m = {}
-	for _, name in { "ArrowFx", "StageView", "ClientState", "Rubble", "DebrisPool", "Bodies", "Aura", "Rebirth" } do
+	for _, name in { "ArrowFx", "StageView", "ClientState", "Rubble", "DebrisPool", "Bodies", "Aura", "Rebirth", "FieldView" } do
 		m[name] = client:require("ReplicatedStorage.Client." .. name)
 	end
 	for _, name in { "Config", "Layout", "Formulas", "Theme" } do
@@ -168,6 +168,58 @@ local function pour(m, seconds, rate, forks, storm, from, to)
 	end
 end
 
+-- 빛줄기(Beam)를 카메라를 보는 얇은 판 여럿으로 바꾼다. 휘는 법은 공식 문서의 베지에 곡선을 따랐다.
+local function beams(m, parts, eye)
+	for _, beam in m.client.world.dm:GetService("Workspace"):GetDescendants() do
+		if beam.ClassName ~= "Beam" or not beam.Enabled then
+			continue
+		end
+		local anchor = beam.Parent.CFrame
+		local a, b = anchor * beam.Attachment0.CFrame, anchor * beam.Attachment1.CFrame
+		if a.Position.Y < -30 then
+			continue
+		end
+		local p0, p3 = a.Position, b.Position
+		local p1 = p0 + a.XVector * beam.CurveSize0
+		local p2 = p3 - b.XVector * beam.CurveSize1
+		local function spot(t)
+			local u = 1 - t
+			return p0 * (u * u * u) + p1 * (3 * u * u * t) + p2 * (3 * u * t * t) + p3 * (t * t * t)
+		end
+		local function key(list, t)
+			for k = 2, #list do
+				if t <= list[k].Time then
+					local from, to = list[k - 1], list[k]
+					return from.Value, to.Value, (t - from.Time) / math.max(1e-6, to.Time - from.Time)
+				end
+			end
+			return list[#list].Value, list[#list].Value, 0
+		end
+		local pieces = 14
+		for n = 1, pieces do
+			local from, to = spot((n - 1) / pieces), spot(n / pieces)
+			local t = (n - 0.5) / pieces
+			local way, middle = to - from, (from + to) / 2
+			local side = way:Cross(eye - middle)
+			local c0, c1, cs = key(beam.Color.Keypoints, t)
+			local t0, t1, ts = key(beam.Transparency.Keypoints, t)
+			local color = c0:Lerp(c1, cs)
+			local clear = t0 + (t1 - t0) * ts
+			if clear < 0.99 and side.Magnitude > 1e-4 then
+				table.insert(parts, {
+					n = "Beam",
+					cf = { CFrame.fromMatrix(middle, side.Unit, way.Unit):GetComponents() },
+					s = { beam.Width0 + (beam.Width1 - beam.Width0) * t, way.Magnitude, 0.02 },
+					c = { color.R, color.G, color.B },
+					m = "Neon",
+					t = clear,
+					k = "Block",
+				})
+			end
+		end
+	end
+end
+
 local function dump(m, name, extra)
 	local parts = {}
 	local workspace = m.client.world.dm:GetService("Workspace")
@@ -198,7 +250,8 @@ local function dump(m, name, extra)
 		m.eye, m.look = camera.Position, camera.Position + camera.LookVector * 30
 	end
 	ribbons(m, parts, m.eye)
-	local sky = m.Theme.skyLook(m.stage) or m.Theme.Day
+	beams(m, parts, m.eye)
+	local sky = if m.place then m.Theme.FieldSky[m.place] else m.Theme.skyLook(m.stage) or m.Theme.Day
 	local out = {
 		parts = parts,
 		eye = { m.eye.X, m.eye.Y, m.eye.Z },
@@ -497,6 +550,146 @@ function scenes.wall()
 		m.look = at + Vector3.new(1, 0, 0)
 		dump(m, "wall" .. stage)
 	end
+end
+
+-- 마차 길과 채석장
+local function field(place, options)
+	options = options or {}
+	local m = world(options.stage or 5, { light = options.light or 1, tier = options.tier or 4 })
+	local sx, sz = m.Layout.fieldStart(place)
+	local area = m.Layout.Fields[place]
+	m.place, m.x = place, area.x
+	m.client:moveTo(sx, sz)
+	m.client.player:SetAttribute("Place", place)
+	local y, far = m.Layout.startCamera(sz, m.Layout.fieldPitch(place))
+	m.eye = options.eye and Vector3.new(table.unpack(options.eye)) + Vector3.new(area.x, 0, 0) or Vector3.new(sx, y, far)
+	m.look = options.look and Vector3.new(table.unpack(options.look)) + Vector3.new(area.x, 0, 0)
+		or Vector3.new(sx, y + math.tan(m.Layout.fieldPitch(place)) * (far - area.targetZ), area.targetZ)
+	m.client.world.dm:GetService("Workspace").CurrentCamera.CFrame = CFrame.lookAt(m.eye, m.look)
+	m.bow = m.client:position() + Vector3.new(1, 1.5, -1.5)
+	local cells = if place == "rock" then 36 elseif options.train then 20 else 8
+	m.target = {
+		id = 1,
+		stage = options.tier or 4,
+		train = options.train == true,
+		loaded = not options.empty,
+		jam = options.jam == true,
+		hp = cells,
+		maxHp = cells,
+		cells = cells,
+		gold = 1,
+		mats = 1,
+		crystals = 1,
+		frag = 0,
+		bornAt = (1798500000 + m.sim.engine.sched.now) - (options.age or 0),
+	}
+	m.FieldView.start()
+	m.FieldView.set(place, m.target)
+	run(m, 1.2)
+	return m
+end
+
+-- 대상의 체력을 left 칸까지 깎는다.
+local function strike(m, left, extra)
+	local aim = m.FieldView.aimPoint(m.place, 1)
+	m.ArrowFx.volley(m.bow, aim, m.ClientState.get().profile.equipped, "default", 6, m.storm == true, nil, 0, m.place)
+	run(m, 0.12)
+	local flag = left <= 0
+	local was = m.target
+	m.target = table.clone(was)
+	m.target.hp = math.max(0, left)
+	if flag then
+		m.target = table.clone(was)
+		m.target.id += 1
+		m.target.hp = was.maxHp
+		m.target.bornAt = (1798500000 + m.sim.engine.sched.now) + (extra and extra.gap or 1.5)
+	end
+	m.FieldView.onHit({
+		kind = if m.place == "wagon" then 4 else 5,
+		stage = was.stage,
+		cells = 1,
+		hp = math.max(0, left),
+		maxHp = was.maxHp,
+		flag = flag,
+		finale = extra ~= nil and extra.finale == true,
+		golden = false,
+		damage = 10,
+		crit = false,
+		field = { place = m.place, id = was.id, train = was.train, loaded = was.loaded, load = 50, target = m.target },
+	}, aim)
+end
+
+function scenes.fields()
+	dump(field("wagon", { age = 5 }), "wagon")
+	dump(field("rock"), "rock")
+	dump(field("wagon", { age = 5, eye = { 60, 50, 60 }, look = { -5, 6, -30 } }), "wagonisland")
+	dump(field("rock", { eye = { 60, 50, 60 }, look = { -5, 10, -30 } }), "rockisland")
+	dump(field("wagon", { age = 7, empty = true }), "wagonempty")
+	dump(field("rock", { empty = true }), "rockempty")
+	dump(field("wagon", { train = true }), "train")
+end
+
+function scenes.fieldfight()
+	local m = field("wagon", { age = 4 })
+	for left = 7, 3, -1 do
+		strike(m, left)
+		run(m, 0.05)
+	end
+	dump(m, "wagonhit")
+	strike(m, 0)
+	run(m, 0.28)
+	dump(m, "wagondown")
+	m = field("wagon", { train = true })
+	strike(m, 0)
+	run(m, 0.42)
+	dump(m, "traindown")
+	m = field("rock", { tier = 2 })
+	for left = 34, 8, -2 do
+		strike(m, left)
+	end
+	run(m, 0.05)
+	dump(m, "rockhit")
+	strike(m, 0)
+	run(m, 0.3)
+	dump(m, "rockdown")
+end
+
+function scenes.rush()
+	local m = field("wagon", { jam = true })
+	m.ClientState.get().profile.load = { wagon = 50, rock = 2 }
+	m.FieldView.rush((1798500000 + m.sim.engine.sched.now) + 30)
+	run(m, 0.3)
+	dump(m, "rush1")
+	m.storm = true
+	for _ = 1, 6 do
+		strike(m, 0, { gap = 0.1 })
+		run(m, 0.16)
+	end
+	dump(m, "rush2")
+	m.FieldView.rush((1798500000 + m.sim.engine.sched.now) + 0.5)
+	run(m, 0.1)
+	m.ArrowFx.finale(m.bow, m.FieldView.aimPoint("wagon", 0), 6, "default", nil, 0.6, "wagon")
+	run(m, 0.6)
+	strike(m, 0, { finale = true })
+	run(m, 0.28)
+	dump(m, "rush3")
+end
+
+-- 빛 8~12: 폭풍 때의 하늘
+function scenes.storms()
+	for light = 8, 12 do
+		local m = world(5, { start = true, light = light, tier = 3 })
+		m.ClientState.get().session.stormEnd = 1e12
+		m.ClientState.set(m.ClientState.get())
+		pour(m, 2, 9, 8, true, 1, 0.7)
+		m.Aura.mark(Vector3.new(m.x + 2, 12, m.StageView.aimPoint(5, 0).Z), 5, true)
+		run(m, 0.12)
+		dump(m, "light" .. light)
+	end
+	local m = world(5, { start = true, light = 12, tier = 3 })
+	m.StageView.collapse(5)
+	run(m, 1.3)
+	dump(m, "sunrise")
 end
 
 for name, play in scenes do

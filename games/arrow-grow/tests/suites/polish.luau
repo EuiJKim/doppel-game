@@ -207,7 +207,7 @@ end)
 test("활시위가 다 닳았는데 화살이 모자라면 그렇다고 말한다", function(t)
 	local s = begin(t)
 	s.give(5, function(p)
-		p.wear = 470
+		p.wear = 710
 	end)
 	local toasts = 0
 	local old = s.c.Hud.toast
@@ -217,7 +217,7 @@ test("활시위가 다 닳았는데 화살이 모자라면 그렇다고 말한�
 		end
 		return old(text, color)
 	end
-	s.entry.profile.wear = 480
+	s.entry.profile.wear = 720
 	s.push()
 	s.sim:run(1)
 	t.eq(s.client:text(HUD .. "RebirthButton.Wear"), "기차를 얻으면 환생", "단추의 글자")
@@ -528,7 +528,7 @@ test("지난 판보다 얼마나 빠른가: 글자, 옮기기, 옛 저장", func
 	t.eq(m.Pace.gateText(p), nil, "한 판에 한 번")
 	p.owned[6], p.equipped, p.best, p.wear = true, 6, 6, 1e9
 	p.paceNow[6] = 88
-	t.eq((m.Rules.rebirth(p, m.Rules.newSession(p))), true, "환생")
+	t.eq((m.Rules.rebirth(p, m.Rules.newSession(p), 0)), true, "환생")
 	t.eq({ p.pace[6], p.paceNow[6], p.paceNow[11] }, { 88, 0, 0 }, "이번 판이 지난 판이 된다")
 	local back = m.Profile.sanitize(m.Profile.pack(p))
 	t.eq(back.pace, p.pace, "저장 왕복")
@@ -695,3 +695,133 @@ test("첫 환생까지: 새 성의 첫 보스는 40초 안, 새 일 사이의 �
 	end)
 	t.ok(gap < 90, string.format("가장 긴 빈틈: %.0f초", gap))
 end)
+
+-- 3-1 손질과 3-2(마차 길, 채석장)가 만나는 곳.
+
+test(
+	"3번 성문이 부서지면 마차 길이 크게 열린다: 짐이 가득, 첫 차는 황금 기차, 첫 명중에서 폭풍",
+	function(t)
+		local s = begin(t, { studio = false })
+		s.give(3, function(profile)
+			profile.speedLv, profile.powerLv, profile.load.wagon = 20, 12, 0
+		end)
+		local sim, client, entry = s.sim, s.client, s.entry
+		local seen = {}
+		local show = s.c.Banner.show
+		s.c.Banner.show = function(text, under, color, rank)
+			table.insert(seen, { text = text, under = under, rank = rank })
+			return show(text, under, color, rank)
+		end
+		Bot.faceStage(client, 3)
+		client:mouseDown()
+		t.ok(
+			sim:runUntil(function()
+				return entry.profile.gates[3]
+			end, 30),
+			"성문이 부서진다"
+		)
+		t.ok(entry.profile.load.wagon >= 29, "짐이 가득 차 있다")
+		sim:run(2)
+		client:mouseUp()
+		local open = nil
+		for _, one in seen do
+			if string.find(one.text, "마차 길이 열렸습니다") then
+				open = one
+			end
+		end
+		t.ok(open ~= nil and open.rank == s.c.Banner.LIGHT, "빛과 같은 차례의 큰 글씨")
+		t.eq(client:text(HUD .. "WagonButton.Sub"), "다음은 황금 기차!", "단추가 미리 말한다")
+		sim:run(12) -- 떠 있던 폭풍이 끝나기를 기다린다
+		entry.session.charge, entry.session.stormEnd, entry.session.finale = 0.2, 0, nil
+		t.eq(client:click(HUD .. "WagonButton"), true, "간다")
+		sim:run(1.2)
+		t.eq(entry.session.fields.wagon.train, true, "정말 황금 기차다")
+		t.eq(entry.session.charge, 1, "첫 명중을 기다린다")
+		local spot = s.m.Layout.Fields.wagon
+		client:aimAt(Vector3.new(spot.x, 7, spot.targetZ))
+		client:mouseDown()
+		sim:run(1.5)
+		client:mouseUp()
+		t.ok(entry.session.stormEnd > 0, "폭풍이 터졌다")
+		t.eq(client:find(HUD .. "Target.PityTrack").Visible, false, "천장 막대는 성의 것이다")
+		t.eq(client:find(HUD .. "Target.Rain").Visible, false, "조각 비도")
+		t.eq(sim:errors(), {}, "오류가 없다")
+	end
+)
+
+test("마차 길에서 환생해도 쏘던 화살이 그곳으로 되돌리지 않고, 걸어 둔 글씨는 버린다", function(t)
+	local s = begin(t, { studio = false })
+	s.give(7, function(profile)
+		profile.speedLv, profile.powerLv, profile.wear = 24, 10, 1e6
+	end)
+	local sim, client, entry = s.sim, s.client, s.entry
+	client:keyPress(Enum.KeyCode.Z)
+	sim:run(1.5)
+	t.eq(entry.session.place, "wagon", "마차 길")
+	local spot = s.m.Layout.Fields.wagon
+	client:aimAt(Vector3.new(spot.x, 7, spot.targetZ))
+	client:mouseDown()
+	sim:run(2)
+	local Net = client:require("ReplicatedStorage.Shared.Net")
+	Net.Action:FireServer("Rebirth")
+	for index = 1, 6 do
+		Net.Shoot:FireServer(90000 + index, Vector3.new(spot.x, 7, spot.targetZ)) -- 서버로 가던 화살
+	end
+	sim:run(1.5)
+	t.eq(entry.profile.rebirths, 1, "환생했다")
+	t.eq(entry.session.place, "castle", "성이다")
+	t.eq(s.m.Layout.placeOf(client:position().X, client:position().Z), "castle", "몸도 성 앞에 있다")
+	t.eq(next(entry.session.fields), nil, "지난 판의 마차는 치웠다")
+	sim:run(14)
+	client:mouseUp()
+	t.eq(sim:errors(), {}, "오류가 없다")
+end)
+
+test(
+	"조각 비와 두 섬: 거저 받은 폭풍은 밀린 마차 뒤까지 남고, 보통 마차는 비의 때를 미루지 않는다",
+	function(t)
+		local sim = t.sim({})
+		local world = sim.engine:createWorld("server", sim.placeBytes)
+		local m = {}
+		for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Rain" } do
+			m[name] = sim.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
+		end
+		local p = m.Profile.new()
+		for i = 1, 6 do
+			p.owned[i], p.gates[i] = true, i < 6
+		end
+		p.equipped, p.best, p.loadAt, p.load.wagon = 6, 6, 1000, 30
+		local session = m.Rules.newSession(p)
+		session.away, session.charge = 7200, 1
+		t.eq((m.Rules.enterPlace(p, session, "wagon", 1000)), true, "밀린 마차로 간다")
+		t.eq(session.stormEnd, 1000 + m.Config.Field.wagon.rushSeconds, "30초 내내 폭풍")
+		t.eq(session.charge, 1, "받아 둔 폭풍은 그대로 있다")
+		m.Rain.restart(session.rain, 1000)
+		local at = session.rain.at
+		local function fell(now)
+			local target = session.fields.wagon
+			session.finale = { at = 0, slot = 0, damage = target.hp, shotId = 0, place = "wagon" }
+			local result = m.Rules.landFinale(p, session, function()
+				return 0.5
+			end, now)
+			return result.field.train
+		end
+		t.eq(fell(1010), false, "보통 마차")
+		t.eq(session.rain.at, at, "비의 때는 그대로")
+		local train = false
+		for now = 1011, 1030 do
+			train = train or fell(now)
+		end
+		t.eq(train, true, "황금 기차도 왔다")
+		t.ok(session.rain.at > at, "기차는 새 일이다")
+		-- 첫 수정은 금이 가 있고, 그다음부터 제 체력이다
+		m.Rules.enterPlace(p, session, "castle", 1040)
+		m.Rules.enterPlace(p, session, "rock", 1041)
+		local first = session.fields.rock.maxHp
+		session.finale = { at = 0, slot = 0, damage = first, shotId = 0, place = "rock" }
+		m.Rules.landFinale(p, session, function()
+			return 0.5
+		end, 1042)
+		t.near(first / session.fields.rock.maxHp, m.Config.Field.rock.firstHp, 1e-9, "첫 수정의 체력")
+	end
+)

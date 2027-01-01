@@ -488,7 +488,7 @@ test("앞 성에 갔다 와도 깎던 성문과 보스의 체력이 그대로다
 	-- 환생하면 잊는다
 	m.Rules.goStage(p, s, 13)
 	p.wear = m.Formulas.wearNeed(p.rebirths)
-	m.Rules.rebirth(p, s)
+	m.Rules.rebirth(p, s, 0)
 	t.eq(next(s.left), nil, "환생하면 모두 새것")
 end)
 

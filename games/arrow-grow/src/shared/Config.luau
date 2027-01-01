@@ -357,9 +357,56 @@ Config.Power = { perLevel = 1.15, costBase = 6000, costGrowth = 1.8 }
 -- 골드 자석: 성문과 보스가 주는 골드가 는다. 끝이 없다.
 Config.Magnet = { perLevel = 0.1, costBase = 400, costGrowth = 1.8 }
 
+-- 수정으로 사는 강화. 환생해도 남는다.
+Config.Blast = { perLevel = 0.1, costBase = 10, costStep = 3 } -- 폭발: 모든 화살의 피해
+Config.Eye = { perLevel = 0.1, costBase = 15, costGrowth = 1.25 } -- 재료 눈썰미: 재료와 수정
+Config.Finale = { perLevel = 0.5, maxLevel = 20, costBase = 15, costGrowth = 1.25 } -- 큰 한 방이 담는 시간(초)
+
+-- 마차 길과 채석장. 체력과 골드는 지금 가진 가장 높은 화살 번호의 보스에 대한 배수다.
+-- 짐은 그곳을 비운 동안 찬다. 짐이 떨어지면 빈 것이 나오고 empty 배만 준다.
+Config.Field = {
+	empty = 0.15,
+	wagon = {
+		name = "마차 길",
+		unlockStage = 3, -- 이 성의 문을 한 번 부수면 열리고, 환생해도 열려 있다
+		hp = 0.12,
+		cells = 8,
+		gold = 0.84,
+		crossSeconds = 12, -- 이 시간 동안 지나가고, 못 부쉈으면 부서진 그대로 다시 온다
+		gap = 0.5, -- 쓰러진 뒤 다음 것이 나오기까지(초)
+		load = 30,
+		perMinute = 4,
+		awayPerHour = 15, -- 접속하지 않은 동안 쌓이는 짐
+		awayLoad = 120,
+		trainEvery = 12, -- 황금 기차가 오는 차례
+		trainHp = 1,
+		trainCells = 20,
+		trainGold = 11,
+		rushAway = 3600, -- 이보다 오래 비웠다가 들어오면 밀린 마차를 한꺼번에 부순다(초)
+		rushSeconds = 30, -- 그동안은 폭풍이 꺼지지 않는다
+		rushGap = 0.1,
+		rushHp = 0.4, -- 밀린 마차는 무른 편이다. 주는 것은 같다
+		rushTrain = 5, -- 밀린 마차 가운데 이 차례에 황금 기차가 있다
+		fragPerArrow = 0.15, -- 짐이 찬 황금 기차가 주는 별 조각 = 화살 번호의 이만큼(적어도 1)
+	},
+	rock = {
+		name = "채석장",
+		unlockStage = 4,
+		hp = 3,
+		firstHp = 0.4, -- 이번 판에 처음 간 때의 첫 수정은 금이 가 있어 이만큼만 단단하다. 주는 것은 같다
+		cells = 36,
+		mats = 12,
+		crystals = 12,
+		gap = 1.5,
+		load = 2,
+		perMinute = 0.25,
+	},
+}
+
 -- 환생
 Config.Rebirth = {
 	tier = 6, -- 이번 판에 이 화살을 얻어야 한다
+	wearFirst = 720, -- 첫 판만: 운이 좋아 12분 안에 6번 화살을 얻어도 한 판을 맛본 뒤에 환생한다
 	wearBase = 480, -- 활시위가 닳는 시간(쏘고 있는 초). 얕은 환생을 되풀이하지 못하게 한다
 	wearStep = 15, -- 환생할 때마다 더
 	wearMax = 1200,
@@ -374,12 +421,13 @@ Config.Rebirth = {
 Config.Stars = {
 	{ id = "power", name = "별의 힘", base = 3, step = 1, perLevel = 1.25 },
 	{ id = "gold", name = "황금 별", base = 3, step = 2, perLevel = 0.25 },
+	{ id = "crystal", name = "수정 별", base = 3, step = 2, perLevel = 0.25 },
 	{ id = "start", name = "시작 화살", base = 2, step = 1, perLevel = 1 },
 } :: { Types.StarDef }
 
 -- 빛의 단계. 이제까지 가장 높았던 1초 피해가 need 를 넘으면 오르고, 내려가지 않는다.
 -- parts(더하는 파트)와 rate(초당 입자)는 지금 쓰는 것 위에 더하는 상한이다. 실제 기기에서 확인하지 못한 값이다.
-Config.LIGHT_MAX = 7 -- 지금 그리는 단계까지만 오른다(8~12는 다음 판)
+Config.LIGHT_MAX = 12 -- 그림이 있는 단계까지만 오른다
 Config.Light = {
 	{ name = "맨 화살", need = 0, parts = { desktop = 0, touch = 0 }, rate = { desktop = 0, touch = 0 } },
 	{ name = "불씨", need = 500, parts = { desktop = 0, touch = 0 }, rate = { desktop = 10, touch = 6 } },

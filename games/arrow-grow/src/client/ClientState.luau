@@ -86,6 +86,27 @@ function ClientState.applyHit(result: Types.ShotResult): News
 	charge = result.charge
 	stormEnd = result.stormEnd
 
+	local hit = result.field
+	if hit then
+		if current then
+			local profile, session = current.profile, current.session
+			if hit.matTier <= Config.TIERS then
+				profile.mats[hit.matTier] = hit.totalMats
+			elseif hit.matTier == profile.tier then
+				profile.tierMats = hit.totalMats
+			end
+			profile.crystals = hit.totalCrystals
+			profile.frag += hit.frag
+			if hit.place == "wagon" then
+				profile.load.wagon = hit.load
+				session.fields.wagon = hit.target
+			else
+				profile.load.rock = hit.load
+				session.fields.rock = hit.target
+			end
+		end
+		return news
+	end
 	if ClientState.stageAt(slot) ~= stage then
 		return news -- 그사이 그 자리에 다른 번호의 성이 섰다
 	end
@@ -103,6 +124,29 @@ function ClientState.applyHit(result: Types.ShotResult): News
 		bossHp[slot] = if result.flag then Formulas.bossHp(stage, result.golden) else result.hp
 	end
 	return news
+end
+
+-- 마차 길이나 채석장에서 지금 부수고 있는 것.
+function ClientState.field(place: Types.Place): Types.FieldTarget?
+	if not current or place == "castle" then
+		return nil
+	end
+	return if place == "wagon" then current.session.fields.wagon else current.session.fields.rock
+end
+
+-- 그곳에 지금 쌓인 짐. 서버와 같은 식으로 이 자리에서도 채운다.
+function ClientState.load(place: Types.Place): number
+	if not current then
+		return 0
+	end
+	local profile = current.profile
+	Rules.fillLoad(profile, current.session.place, Workspace:GetServerTimeNow())
+	return if place == "wagon" then profile.load.wagon else profile.load.rock
+end
+
+-- 들고 있는 화살 번호.
+function ClientState.held(): number
+	return if current then current.profile.equipped else 1
 end
 
 -- n번 성에 지금 황금 보스가 서 있는지와, 달아나기까지 남은 초.

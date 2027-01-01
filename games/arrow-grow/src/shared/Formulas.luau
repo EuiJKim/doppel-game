@@ -115,14 +115,21 @@ function Formulas.starLevel(profile: Types.Profile, id: string): number
 	return profile.starLv[id] or 0
 end
 
--- 모든 화살에 곱하는 힘: 화살 힘 강화와 별의 힘.
+-- 모든 화살에 곱하는 힘: 화살 힘 강화, 폭발, 별의 힘.
 function Formulas.powerScale(profile: Types.Profile): number
-	return Config.Power.perLevel ^ profile.powerLv * Config.Stars[1].perLevel ^ Formulas.starLevel(profile, "power")
+	return Config.Power.perLevel ^ profile.powerLv
+		* (1 + Config.Blast.perLevel * profile.blastLv)
+		* Config.Stars[1].perLevel ^ Formulas.starLevel(profile, "power")
 end
 
 -- 모든 골드에 곱하는 배수: 골드 자석과 황금 별.
 function Formulas.goldScale(profile: Types.Profile): number
 	return (1 + Config.Magnet.perLevel * profile.magnetLv) * (1 + Config.Stars[2].perLevel * Formulas.starLevel(profile, "gold"))
+end
+
+-- 모든 재료와 수정에 곱하는 배수: 재료 눈썰미와 수정 별.
+function Formulas.matScale(profile: Types.Profile): number
+	return (1 + Config.Eye.perLevel * profile.eyeLv) * (1 + Config.Stars[3].perLevel * Formulas.starLevel(profile, "crystal"))
 end
 
 -- 지금 든 화살 한 발의 피해(치명타 전).
@@ -176,6 +183,23 @@ function Formulas.magnetCost(level: number): number?
 	return if level >= LEVEL_MAX then nil else growthCost(Config.Magnet.costBase, Config.Magnet.costGrowth, level)
 end
 
+function Formulas.blastCost(level: number): number?
+	return if level >= LEVEL_MAX then nil else Config.Blast.costBase + Config.Blast.costStep * level
+end
+
+function Formulas.eyeCost(level: number): number?
+	return if level >= LEVEL_MAX then nil else growthCost(Config.Eye.costBase, Config.Eye.costGrowth, level)
+end
+
+function Formulas.finaleCost(level: number): number?
+	return if level >= Config.Finale.maxLevel then nil else growthCost(Config.Finale.costBase, Config.Finale.costGrowth, level)
+end
+
+-- 큰 한 방이 담는 시간(초).
+function Formulas.finaleSeconds(finaleLv: number): number
+	return Config.Storm.finaleSeconds + Config.Finale.perLevel * finaleLv
+end
+
 -- n번 성은 n번 화살 이상으로만 피해를 줄 수 있다.
 function Formulas.canDamageStage(arrowTier: number, stage: number): boolean
 	return arrowTier >= stage
@@ -213,7 +237,7 @@ function Formulas.finaleDamage(profile: Types.Profile): number
 	local perSecond = Formulas.shotDamage(profile)
 		* Formulas.forks(profile.equipped, false, profile.rebirths)
 		* Formulas.attackSpeed(profile.speedLv)
-	return math.floor(perSecond * Config.Storm.finaleSeconds + 0.5)
+	return math.floor(perSecond * Formulas.finaleSeconds(profile.finaleLv) + 0.5)
 end
 
 -- 체력에 맞는 "떨어진 조각 수". 체력이 0이면 모두, 가득이면 0.
@@ -227,6 +251,11 @@ end
 -- 조각이 gone개 떨어질 때까지 주는 골드의 합. 합으로 정해서, 어떻게 나눠 떨어져도 모두 더하면 꼭 total 이다.
 function Formulas.goldForCells(total: number, cells: number, gone: number): number
 	return math.floor(total * gone / cells)
+end
+
+-- 재료 눈썰미처럼 재료에 섞어 줄 때, 수정은 재료와 다른 조각에서 떨어지도록 반 칸 늦춘다. 합은 꼭 total 이다.
+function Formulas.crystalsForCells(total: number, cells: number, gone: number): number
+	return if gone <= 0 then 0 else math.floor((total * gone + cells / 2) / cells)
 end
 
 -- 보스 한 마리의 체력과 골드(황금 보스면 달라진다).
@@ -267,6 +296,9 @@ end
 
 -- 활시위가 다 닳기까지 쏘아야 하는 시간(초).
 function Formulas.wearNeed(rebirths: number): number
+	if rebirths <= 0 then
+		return Config.Rebirth.wearFirst
+	end
 	return math.min(Config.Rebirth.wearMax, Config.Rebirth.wearBase + Config.Rebirth.wearStep * rebirths)
 end
 

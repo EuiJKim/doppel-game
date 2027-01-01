@@ -1,4 +1,4 @@
--- 첫 환생까지를 한 발씩 쏘며 잰다(docs/v3/numbers.md "3-1 손질"의 숫자): lune run tests/first.luau [사람 수] [장소 파일]
+-- 첫 환생까지를 한 발씩 쏘며 잰다(docs/v3/numbers.md "3-1 손질"의 숫자): lune run tests/first.luau [사람 수] [장소 파일] [castle: 두 섬에 가지 않는 사람]
 -- 새 성에 간 뒤 첫 보스까지, 첫 환생, 새 일(화살, 빛, 성문, 황금 보스, 조각 비) 사이의 빈틈, 받은 골드와 재료의 합.
 
 local process = require("@lune/process")
@@ -21,7 +21,7 @@ end
 
 local lives = {}
 for seed = 1, people do
-	lives[seed] = First.life(m, seed)
+	lives[seed] = First.life(m, seed, process.args[3] == "castle")
 end
 local function spread(read)
 	local list = {}
@@ -71,7 +71,7 @@ local _, gap, gap90, most = spread(function(one)
 	return one.gap
 end)
 print(string.format("새 일 사이의 가장 긴 빈틈: 가운데 %.0f초, 90%% %.0f초, 가장 긴 %.0f초", gap, gap90, most))
-for _, key in { "long", "gold", "mats", "rains", "golden" } do
+for _, key in { "long", "gold", "mats", "rains", "golden", "field", "trips" } do
 	local low, mid, high = spread(function(one)
 		return one[key]
 	end)

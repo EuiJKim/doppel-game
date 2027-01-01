@@ -33,6 +33,8 @@ Rules.KIND_MISS = 0
 Rules.KIND_GATE = 1
 Rules.KIND_BOSS = 2
 Rules.KIND_BLOCKED = 3
+Rules.KIND_WAGON = 4
+Rules.KIND_ROCK = 5
 
 -- 그 자리(1~10)에 지금 선 성의 번호. 10번 자리에는 10번부터 120번까지 차례로 선다.
 function Rules.stageAt(session: Session, slot: number): number
@@ -78,6 +80,11 @@ function Rules.newSession(profile: Profile): Session
 		left = {},
 		greeted = 1,
 		rain = Rain.new(),
+		place = "castle",
+		fields = { wagon = nil, rock = nil },
+		away = 0,
+		rushEnd = 0,
+		wagons = 0,
 	}
 	if profile.tier > 0 then
 		setDeep(profile, session, profile.tier)
@@ -86,6 +93,7 @@ function Rules.newSession(profile: Profile): Session
 end
 
 function Rules.copySession(session: Session): Session
+	local wagon, rock = session.fields.wagon, session.fields.rock
 	return {
 		deep = session.deep,
 		gateHp = table.clone(session.gateHp),
@@ -98,6 +106,14 @@ function Rules.copySession(session: Session): Session
 		left = {}, -- 화면은 지금 선 성만 안다
 		greeted = session.greeted,
 		rain = table.clone(session.rain),
+		place = session.place,
+		fields = {
+			wagon = if wagon then table.clone(wagon) else nil,
+			rock = if rock then table.clone(rock) else nil,
+		},
+		away = session.away,
+		rushEnd = session.rushEnd,
+		wagons = session.wagons,
 	}
 end
 
@@ -178,6 +194,12 @@ function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden
 	local mats = stage.matMin + math.min(span - 1, math.floor(roll() * span))
 	if isGolden then
 		mats += Config.Golden.matBonus
+	end
+	-- 눈썰미가 만든 소수는 그만큼의 확률로 하나가 된다.
+	local many = mats * Formulas.matScale(profile)
+	mats = math.floor(many + 1e-9)
+	if many - mats > 1e-6 and roll() < many - mats then
+		mats += 1
 	end
 	local total = Formulas.bossGold(stageIndex, isGolden, Formulas.goldScale(profile))
 	local gold = total - math.floor(total / 2)
@@ -323,6 +345,25 @@ local function newResult(profile: Profile, session: Session, slot: number, now: 
 	return result
 end
 
+-- 그곳이 열렸는가. 한 번 연 곳은 환생해도 열려 있다(환생한 사람은 모두 그 너머까지 갔던 사람이다).
+function Rules.placeOpen(profile: Profile, place: Types.Place): boolean
+	if place == "castle" then
+		return true
+	end
+	local stage = if place == "wagon" then Config.Field.wagon.unlockStage else Config.Field.rock.unlockStage
+	return profile.gates[stage] == true or profile.best > stage
+end
+
+-- 막 열린 곳: 짐이 가득 차 있고, 마차 길의 첫 차는 황금 기차다.
+local function openPlace(profile: Profile, session: Session, place: Types.Place)
+	if place == "wagon" then
+		profile.load.wagon = math.max(profile.load.wagon, Config.Field.wagon.load)
+		session.wagons = Config.Field.wagon.trainEvery - 1
+	else
+		profile.load.rock = math.max(profile.load.rock, Config.Field.rock.load)
+	end
+end
+
 -- 지금 목표에 피해를 준다: 조각과 골드, 성문이 부서짐, 보스가 쓰러지고 새로 섬.
 local function strike(profile: Profile, session: Session, slot: number, result: ShotResult, damage: number, roll: Roll, now: number): Loot?
 	local stageIndex = result.stage
@@ -342,7 +383,14 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 		result.totalGold = profile.gold
 		session.gateHp[slot] = hp
 		if result.flag then
+			local wagon, rock = Rules.placeOpen(profile, "wagon"), Rules.placeOpen(profile, "rock")
 			profile.gates[slot] = true
+			if not wagon and Rules.placeOpen(profile, "wagon") then
+				openPlace(profile, session, "wagon")
+			end
+			if not rock and Rules.placeOpen(profile, "rock") then
+				openPlace(profile, session, "rock")
+			end
 			Pace.gate(profile)
 			Rain.restart(session.rain, now)
 			if slot == Config.TIERS then
@@ -395,18 +443,254 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 	return loot
 end
 
+----------------------------------------------------------------------------------------------------
+-- 마차 길과 채석장
+
+local function loadOf(profile: Profile, place: Types.Place): number
+	return if place == "wagon" then profile.load.wagon else profile.load.rock
+end
+
+-- 짐을 지금 시각까지 채운다. 서 있는 곳의 짐은 차지 않는다. 시계가 거꾸로 갔으면 아무것도 안 주고 지금부터 다시 센다.
+-- away 는 접속하지 않은 동안을 셈할 때: 마차 길만 30대를 넘어 더 쌓인다.
+function Rules.fillLoad(profile: Profile, place: Types.Place, now: number, away: boolean?)
+	local seconds = now - profile.loadAt
+	if profile.loadAt > 0 and seconds > 0 then
+		local wagon, rock = Config.Field.wagon, Config.Field.rock
+		local load = profile.load
+		if place ~= "wagon" then
+			local before = load.wagon
+			load.wagon = math.min(math.max(wagon.load, before), before + seconds / 60 * wagon.perMinute)
+			if away and Rules.placeOpen(profile, "wagon") then
+				load.wagon = math.max(load.wagon, math.min(wagon.awayLoad, before + seconds / 3600 * wagon.awayPerHour))
+			end
+		end
+		if place ~= "rock" then
+			load.rock = math.min(rock.load, load.rock + seconds / 60 * rock.perMinute)
+		end
+	end
+	profile.loadAt = now
+end
+
+-- 접속했을 때 한 번: 비운 동안 쌓인 짐을 세고, 오래 비웠으면 밀린 마차가 기다린다.
+function Rules.arrive(profile: Profile, session: Session, now: number)
+	local seconds = if profile.loadAt > 0 then now - profile.loadAt else 0
+	Rules.fillLoad(profile, "castle", now, true)
+	if seconds >= Config.Field.wagon.rushAway and Rules.placeOpen(profile, "wagon") then
+		session.away = seconds
+	end
+end
+
+-- 다음에 부술 것. 짐이 하나라도 있으면 찬 것이 온다. 줄 것은 여기서 정해지고 그 뒤로 바뀌지 않는다.
+local function newTarget(profile: Profile, session: Session, place: Types.Place, id: number, bornAt: number): Types.FieldTarget
+	local wagon, rock = Config.Field.wagon, Config.Field.rock
+	local stage = Profile.bestOwned(profile)
+	local def = Formulas.stageDef(stage)
+	local loaded = loadOf(profile, place) >= 1 - 1e-6
+	local share = if loaded then 1 else Config.Field.empty
+	local train = place == "wagon" and session.wagons % wagon.trainEvery == wagon.trainEvery - 1
+	local target: Types.FieldTarget = {
+		id = id,
+		stage = stage,
+		train = train,
+		loaded = loaded,
+		jam = place == "wagon" and bornAt < session.rushEnd,
+		hp = 0,
+		maxHp = 0,
+		cells = 0,
+		gold = 0,
+		mats = 0,
+		crystals = 0,
+		frag = 0,
+		bornAt = bornAt,
+	}
+	if place == "rock" then
+		local scale = share * Formulas.matScale(profile)
+		target.maxHp = def.bossHp * rock.hp * (if session.fields.rock then 1 else rock.firstHp)
+		target.cells = rock.cells
+		target.mats = math.floor(rock.mats * scale + 0.5)
+		target.crystals = math.floor(rock.crystals * scale + 0.5)
+	else
+		target.maxHp = def.bossHp * (if train then wagon.trainHp else wagon.hp)
+		target.cells = if train then wagon.trainCells else wagon.cells
+		target.gold = math.floor(def.gold * (if train then wagon.trainGold else wagon.gold) * share * Formulas.goldScale(profile) + 1e-6)
+		if train and loaded then
+			target.frag = math.max(1, math.floor(stage * wagon.fragPerArrow + 0.5))
+		end
+	end
+	if target.jam then
+		target.maxHp *= wagon.rushHp
+	end
+	target.hp = target.maxHp
+	return target
+end
+
+-- 그곳으로 옮긴다(성으로 돌아가는 것도). 부수다 만 것은 부서진 그대로 기다리고 있다.
+function Rules.enterPlace(profile: Profile, session: Session, place: Types.Place, now: number): (boolean, string)
+	if place ~= "castle" and place ~= "wagon" and place ~= "rock" then
+		return false, "없는 곳입니다"
+	end
+	if not Rules.placeOpen(profile, place) then
+		local def = if place == "wagon" then Config.Field.wagon else Config.Field.rock
+		return false, string.format("%d번 성문을 부수면 열립니다", def.unlockStage)
+	end
+	if place == session.place then
+		return true, ""
+	end
+	Rules.fillLoad(profile, session.place, now)
+	session.place = place
+	if place == "wagon" and session.away > 0 then
+		-- 밀린 마차를 부수는 30초: 폭풍이 처음부터 끝까지 이어지고, 마차가 쉴 새 없이 밀려온다.
+		session.away = 0
+		session.rushEnd = now + Config.Field.wagon.rushSeconds
+		session.stormEnd = session.rushEnd
+		if session.charge < 1 then
+			session.charge = 0 -- 거저 받아 둔 폭풍(조각 비, 새 성)은 남겨 두었다가 이 폭풍이 끝난 뒤에 쓴다
+		end
+		session.wagons = Config.Field.wagon.trainEvery - Config.Field.wagon.rushTrain
+		session.fields.wagon = nil
+	end
+	if place ~= "castle" then
+		local target = if place == "wagon" then session.fields.wagon else session.fields.rock
+		if not target and now >= session.rushEnd then
+			session.charge = 1 -- 이번 판에 처음 온 곳: 첫 명중에서 바로 폭풍이 터진다(새 성과 같다)
+		end
+		if target and target.loaded and target.hp < target.maxHp then
+			target.bornAt = now
+		else
+			target = newTarget(profile, session, place, if target then target.id + 1 else 1, now)
+		end
+		if place == "wagon" then
+			session.fields.wagon = target
+		else
+			session.fields.rock = target
+		end
+	end
+	return true, ""
+end
+
+-- 마차나 수정에 피해를 준다. 떨어진 조각만큼 골드, 재료, 수정을 주고 그만큼 짐이 줄어든다.
+-- 몇 번에 나눠 부수든, 도중에 떠났다 돌아오든 받는 합과 줄어드는 짐은 같다.
+local function strikeField(profile: Profile, session: Session, place: Types.Place, result: ShotResult, damage: number, now: number)
+	local target = if place == "wagon" then session.fields.wagon else session.fields.rock
+	if not target then
+		return
+	end
+	local goneBefore = Formulas.cellsGone(target.cells, target.hp, target.maxHp)
+	target.hp = math.max(0, target.hp - damage)
+	local gone = Formulas.cellsGone(target.cells, target.hp, target.maxHp)
+
+	local gold = Formulas.goldForCells(target.gold, target.cells, gone) - Formulas.goldForCells(target.gold, target.cells, goneBefore)
+	local mats = Formulas.goldForCells(target.mats, target.cells, gone) - Formulas.goldForCells(target.mats, target.cells, goneBefore)
+	local crystals = Formulas.crystalsForCells(target.crystals, target.cells, gone)
+		- Formulas.crystalsForCells(target.crystals, target.cells, goneBefore)
+	local down = target.hp <= 0
+	local frag = if down then target.frag else 0
+	local tier = profile.equipped
+	addGold(profile, gold)
+	if tier <= Config.TIERS then
+		profile.mats[tier] += mats
+	else
+		profile.tierMats += mats
+	end
+	profile.crystals += crystals
+	profile.frag += frag
+	if target.loaded then
+		local load = math.max(0, loadOf(profile, place) - (gone - goneBefore) / target.cells)
+		if place == "wagon" then
+			profile.load.wagon = load
+		else
+			profile.load.rock = load
+		end
+	end
+
+	result.cells = gone - goneBefore
+	result.gold = gold
+	result.totalGold = profile.gold
+	result.damage = damage
+	result.hp = target.hp
+	result.flag = down
+	local hit: Types.FieldHit = {
+		place = place,
+		id = target.id,
+		train = target.train,
+		loaded = target.loaded,
+		mats = mats,
+		matTier = tier,
+		crystals = crystals,
+		frag = frag,
+		totalMats = Formulas.matsOf(profile, tier),
+		totalCrystals = profile.crystals,
+		load = loadOf(profile, place),
+		target = target,
+	}
+	if down then
+		if target.train or place == "rock" then
+			Rain.restart(session.rain, now) -- 기차와 수정은 새 일이다. 보통 마차는 아니어서, 오래 있다 돌아오면 비가 곧 반긴다
+		end
+		if place == "wagon" then
+			session.wagons += 1
+			local gap = if now < session.rushEnd then Config.Field.wagon.rushGap else Config.Field.wagon.gap
+			session.fields.wagon = newTarget(profile, session, place, target.id + 1, now + gap)
+		else
+			session.fields.rock = newTarget(profile, session, place, target.id + 1, now + Config.Field.rock.gap)
+		end
+	end
+	hit.target = table.clone((if place == "wagon" then session.fields.wagon else session.fields.rock) :: Types.FieldTarget)
+	result.field = hit
+end
+
+-- 마차 길이나 채석장에서 맞은 결과 표. 그곳에 부술 것이 없으면 nil.
+local function newFieldResult(profile: Profile, session: Session, place: Types.Place): ShotResult?
+	local target = if place == "wagon" then session.fields.wagon elseif place == "rock" then session.fields.rock else nil
+	if not target then
+		return nil
+	end
+	return {
+		shotId = 0,
+		forks = 0,
+		cells = 0,
+		crushed = 0,
+		gold = 0,
+		totalGold = profile.gold,
+		charge = session.charge,
+		stormEnd = session.stormEnd,
+		incoming = false,
+		finale = false,
+		golden = false,
+		goldenEnd = 0,
+		kind = if place == "wagon" then Rules.KIND_WAGON else Rules.KIND_ROCK,
+		stage = target.stage,
+		damage = 0,
+		crit = false,
+		hp = target.hp,
+		maxHp = target.maxHp,
+		flag = false,
+	}
+end
+
 -- 한 번 쏜 것(갈래 모두)을 그 자리(1~10)의 목표에 적용한다. 보스가 쓰러지면 loot도 함께 돌려준다.
 -- 보스는 쓰러지는 즉시 체력이 가득 찬 채로 다시 나온다.
-function Rules.resolveShot(profile: Profile, session: Session, slot: number, roll: Roll, now: number): (ShotResult, Loot?)
-	local result = newResult(profile, session, slot, now)
-	if not Config.Stages[slot] then
+-- place 가 마차 길이나 채석장이면 자리 대신 그곳에 서 있는 것이 맞는다.
+function Rules.resolveShot(
+	profile: Profile,
+	session: Session,
+	slot: number,
+	roll: Roll,
+	now: number,
+	place: Types.Place?
+): (ShotResult, Loot?)
+	local at: Types.Place = place or "castle"
+	local field = if at ~= "castle" then newFieldResult(profile, session, at) else nil
+	local result = field or newResult(profile, session, slot, now)
+	if not field and (at ~= "castle" or not Config.Stages[slot]) then
+		result.kind = Rules.KIND_MISS
 		return result, nil
 	end
 
 	local tier = profile.equipped
 	local storming = Rules.inStorm(session, now)
 	result.forks = Formulas.forks(tier, storming, profile.rebirths)
-	if not Formulas.canDamageStage(tier, result.stage) then
+	if not field and not Formulas.canDamageStage(tier, result.stage) then
 		result.kind = Rules.KIND_BLOCKED
 		return result, nil
 	end
@@ -418,7 +702,7 @@ function Rules.resolveShot(profile: Profile, session: Session, slot: number, rol
 	end
 
 	-- 이번 판에 처음 온 가장 높은 성: 첫 명중에서 바로 폭풍이 터진다(문이 아직 서 있을 때만. 한 성에 한 번).
-	if result.stage > session.greeted and result.stage == Profile.bestOwned(profile) then
+	if not field and result.stage > session.greeted and result.stage == Profile.bestOwned(profile) then
 		session.greeted = result.stage
 		if not profile.gates[slot] then
 			session.charge = 1
@@ -433,6 +717,7 @@ function Rules.resolveShot(profile: Profile, session: Session, slot: number, rol
 			slot = slot,
 			damage = Formulas.finaleDamage(profile),
 			shotId = 0,
+			place = at,
 		}
 		session.stormEnd = 0
 		result.incoming = true
@@ -446,6 +731,10 @@ function Rules.resolveShot(profile: Profile, session: Session, slot: number, rol
 	result.charge = session.charge
 	result.stormEnd = session.stormEnd
 	result.crit = crit
+	if field then
+		strikeField(profile, session, at, result, damage, now)
+		return result, nil
+	end
 	return result, strike(profile, session, slot, result, damage, roll, now)
 end
 
@@ -457,6 +746,16 @@ function Rules.landFinale(profile: Profile, session: Session, roll: Roll, now: n
 		return nil, nil
 	end
 	session.finale = nil
+	local at: Types.Place = finale.place or "castle"
+	if at ~= "castle" then
+		local field = newFieldResult(profile, session, at)
+		if field then
+			field.shotId = finale.shotId
+			field.finale = true
+			strikeField(profile, session, at, field, finale.damage, now)
+		end
+		return field, nil
+	end
 	local result = newResult(profile, session, finale.slot, now)
 	result.shotId = finale.shotId
 	result.finale = true
@@ -567,34 +866,78 @@ function Rules.upgradeMagnet(profile: Profile): (boolean, string)
 	return true, ""
 end
 
+function Rules.upgradeBlast(profile: Profile): (boolean, string)
+	local cost = Formulas.blastCost(profile.blastLv)
+	if not cost then
+		return false, "폭발이 최고입니다"
+	end
+	if profile.crystals < cost then
+		return false, "수정이 부족합니다"
+	end
+	profile.crystals -= cost
+	profile.blastLv += 1
+	return true, ""
+end
+
+function Rules.upgradeEye(profile: Profile): (boolean, string)
+	local cost = Formulas.eyeCost(profile.eyeLv)
+	if not cost then
+		return false, "재료 눈썰미가 최고입니다"
+	end
+	if profile.crystals < cost then
+		return false, "수정이 부족합니다"
+	end
+	profile.crystals -= cost
+	profile.eyeLv += 1
+	return true, ""
+end
+
+function Rules.upgradeFinale(profile: Profile): (boolean, string)
+	local cost = Formulas.finaleCost(profile.finaleLv)
+	if not cost then
+		return false, "큰 한 방이 최고입니다"
+	end
+	if profile.crystals < cost then
+		return false, "수정이 부족합니다"
+	end
+	profile.crystals -= cost
+	profile.finaleLv += 1
+	return true, ""
+end
+
 -- 골드로 사는 강화 하나: 지금 단계에서 드는 값(못 사면 nil)과 사는 함수.
-type GoldUpgrade = { cost: (Profile) -> number?, buy: (Profile) -> (boolean, string) }
-local GOLD_UPGRADES: { GoldUpgrade } = {
+type Upgrade = { name: string, cost: (Profile) -> number?, buy: (Profile) -> (boolean, string) }
+local GOLD_UPGRADES: { Upgrade } = {
 	{
+		name = "공격 속도",
 		cost = function(profile: Profile)
 			return Formulas.speedCost(profile.speedLv)
 		end,
 		buy = Rules.upgradeSpeed,
 	},
 	{
+		name = "치명타",
 		cost = function(profile: Profile)
 			return Formulas.critCost(profile.critLv)
 		end,
 		buy = Rules.upgradeCrit,
 	},
 	{
+		name = "골드 자석",
 		cost = function(profile: Profile)
 			return Formulas.magnetCost(profile.magnetLv)
 		end,
 		buy = Rules.upgradeMagnet,
 	},
 	{
+		name = "화살 힘",
 		cost = function(profile: Profile)
 			return Formulas.powerCost(profile.powerLv)
 		end,
 		buy = Rules.upgradePower,
 	},
 	{
+		name = "폭풍 길이",
 		cost = function(profile: Profile)
 			return if Rules.stormUnlocked(profile) then Formulas.stormCost(profile.stormLv) else nil
 		end,
@@ -602,18 +945,79 @@ local GOLD_UPGRADES: { GoldUpgrade } = {
 	},
 }
 
--- 지금 살 수 있는 가장 싼 골드 강화. 없으면 nil.
-local function cheapest(profile: Profile): GoldUpgrade?
-	local best: GoldUpgrade? = nil
-	local bestCost = profile.gold
-	for _, upgrade in GOLD_UPGRADES do
+-- 수정으로 사는 강화. 모양은 위와 같다.
+local CRYSTAL_UPGRADES: { Upgrade } = {
+	{
+		name = "폭발",
+		cost = function(profile: Profile)
+			return Formulas.blastCost(profile.blastLv)
+		end,
+		buy = Rules.upgradeBlast,
+	},
+	{
+		name = "재료 눈썰미",
+		cost = function(profile: Profile)
+			return Formulas.eyeCost(profile.eyeLv)
+		end,
+		buy = Rules.upgradeEye,
+	},
+	{
+		name = "큰 한 방",
+		cost = function(profile: Profile)
+			return Formulas.finaleCost(profile.finaleLv)
+		end,
+		buy = Rules.upgradeFinale,
+	},
+}
+
+-- 다음에 살 가장 싼 것과 그 값. 더 살 것이 없으면 nil.
+local function cheapest(profile: Profile, list: { Upgrade }): (Upgrade?, number)
+	local best: Upgrade? = nil
+	local bestCost = math.huge
+	for _, upgrade in list do
 		local cost = upgrade.cost(profile)
-		if cost and cost <= bestCost and (not best or cost < bestCost) then
+		if cost and cost < bestCost then
 			best = upgrade
 			bestCost = cost
 		end
 	end
-	return best
+	return best, bestCost
+end
+
+-- 지금 살 수 있는 가장 싼 강화. 없으면 nil.
+local function affordable(profile: Profile): Upgrade?
+	local gold, goldCost = cheapest(profile, GOLD_UPGRADES)
+	if gold and goldCost <= profile.gold then
+		return gold
+	end
+	local crystal, crystalCost = cheapest(profile, CRYSTAL_UPGRADES)
+	return if crystal and crystalCost <= profile.crystals then crystal else nil
+end
+
+-- 다음 강화에 모자란 것. 그곳에 가면 얻는 것만 답한다: 마차 길은 골드, 채석장은 든 화살의 재료(다 됐으면 수정).
+-- 강화 이름, 모자란 것의 이름, 모자란 수. 모자라지 않거나 더 살 것이 없으면 nil.
+export type Need = { upgrade: string, what: string, short: number }
+function Rules.needAt(profile: Profile, place: Types.Place): Need?
+	if place == "wagon" then
+		local upgrade, cost = cheapest(profile, GOLD_UPGRADES)
+		if upgrade and cost > profile.gold then
+			return { upgrade = upgrade.name, what = "골드", short = cost - profile.gold }
+		end
+		return nil
+	elseif place ~= "rock" then
+		return nil
+	end
+	local tier = profile.equipped
+	local cost = Formulas.enhanceCost(Formulas.enhOf(profile, tier))
+	local have = Formulas.matsOf(profile, tier)
+	if cost and cost > have then
+		return { upgrade = "화살 강화", what = Formulas.arrowDef(tier).matName, short = cost - have }
+	end
+	local upgrade, price = cheapest(profile, CRYSTAL_UPGRADES)
+	if upgrade and price > profile.crystals then
+		return { upgrade = upgrade.name, what = "수정", short = price - profile.crystals }
+	end
+	return nil
 end
 
 local function canEnhanceHeld(profile: Profile): boolean
@@ -623,7 +1027,7 @@ end
 
 -- 살 수 있는 강화가 하나라도 있는가.
 function Rules.canBuyAny(profile: Profile): boolean
-	return canEnhanceHeld(profile) or cheapest(profile) ~= nil
+	return canEnhanceHeld(profile) or affordable(profile) ~= nil
 end
 
 -- 살 수 있는 것을 모두 산다: 든 화살 강화를 먼저, 그다음 싼 것부터. 산 횟수를 돌려준다.
@@ -633,11 +1037,11 @@ function Rules.buyAll(profile: Profile): number
 		Rules.enhance(profile, profile.equipped)
 		count += 1
 	end
-	local upgrade = cheapest(profile)
+	local upgrade = affordable(profile)
 	while upgrade do
 		upgrade.buy(profile)
 		count += 1
-		upgrade = cheapest(profile)
+		upgrade = affordable(profile)
 	end
 	return count
 end
@@ -690,7 +1094,7 @@ end
 
 -- 환생: 별을 받고 이번 판의 것을 지운다. 받은 별을 돌려준다.
 -- 자료와 접속 자료를 한 번에 바꾸므로, 폭풍이나 떨어지던 큰 한 방이 새 판으로 넘어오지 않는다.
-function Rules.rebirth(profile: Profile, session: Session): (boolean, string, number)
+function Rules.rebirth(profile: Profile, session: Session, now: number): (boolean, string, number)
 	local reached = Profile.bestOwned(profile)
 	if reached < Config.Rebirth.tier then
 		return false, Korean.object(Formulas.arrowDef(Config.Rebirth.tier).name) .. " 얻으면 환생할 수 있습니다", 0
@@ -699,6 +1103,7 @@ function Rules.rebirth(profile: Profile, session: Session): (boolean, string, nu
 		return false, "활시위가 더 닳아야 환생할 수 있습니다", 0
 	end
 
+	Rules.fillLoad(profile, session.place, now)
 	local stars = Formulas.rebirthStars(reached, profile.record, profile.frag)
 	profile.stars += stars
 	profile.rebirths += 1
@@ -740,6 +1145,10 @@ function Rules.rebirth(profile: Profile, session: Session): (boolean, string, nu
 	session.finale = nil
 	session.greeted = fresh.greeted
 	session.rain = fresh.rain
+	-- 짐은 남지만, 지난 판의 체력으로 서 있던 것은 치운다. 그곳에 서 있었으면 성으로 돌아온다.
+	session.place = "castle"
+	session.fields = fresh.fields
+	session.rushEnd = 0
 	return true, "", stars
 end
 

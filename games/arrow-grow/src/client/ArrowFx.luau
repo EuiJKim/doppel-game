@@ -35,6 +35,7 @@ local SPARKS_PER_SECOND = 14
 
 local TAILS, TAILS_TOUCH = 30, 12 -- 꼬리 띠를 다는 작은 화살 수(내 것과 남의 것을 합쳐서)
 
+local FIELD_FINALE = 26 -- 낮은 마차에도 큰 한 방은 이만한 키의 상대처럼 크게 떨어진다
 local FINALE_FALL = 0.5 -- 큰 한 방이 떨어지는 시간. 그 앞은 발밑의 예고다
 local MIN_FLIGHT = 0.18 -- 아무리 가까워도 화살이 보이게 이만큼은 난다
 local STORM_FLIGHT = 0.3 -- 폭풍: 하늘에서 쏟아지는 것이 보이게
@@ -74,6 +75,9 @@ type Small = {
 	wall: number, -- 옆 성벽에 꽂히는 화살이면 성 번호, 아니면 0
 }
 
+-- 큰 한 방이 떨어지는 곳: 상대의 키, 발 앞의 z, 땅의 색.
+type Ground = { height: number, z: number, color: Color3 }
+
 type Body = {
 	tier: number,
 	shape: Bodies.Shape,
@@ -85,7 +89,7 @@ type Body = {
 	shown: boolean, -- 꼬리와 빛을 켰는가
 	busy: boolean,
 	own: boolean,
-	finale: number, -- 큰 한 방이면 성 번호, 아니면 0
+	finale: Ground?, -- 큰 한 방이면 떨어지는 곳
 	age: number,
 	duration: number,
 	from: number, -- 나올 때 지름
@@ -127,6 +131,8 @@ local bodyMeter: Meter = { left = 1 }
 local otherBodyMeter: Meter = { left = 0 }
 local numberMeter: Meter = { left = 1 }
 local sparkMeter: Meter = { left = 0 }
+local awayMeter: Meter = { left = 0 } -- 남이 다른 곳에서 맞힌 자리에 튀는 것
+local awaySparks: { { at: number, point: Vector3, place: string } } = {}
 
 local SWELL = 1.6 -- 강화를 산 바로 뒤의 한 발은 이만큼 굵다
 local swelling = false
@@ -654,7 +660,7 @@ local function freeBody(tier: number): Body?
 		shown = false,
 		busy = false,
 		own = true,
-		finale = 0,
+		finale = nil,
 		age = 0,
 		duration = 1,
 		from = 1,
@@ -712,7 +718,7 @@ local function launchBody(
 	own: boolean,
 	skinId: string,
 	hit: Vector3,
-	finale: number,
+	finale: Ground?,
 	wall: number,
 	tail: ColorSequence?
 ): boolean
@@ -781,10 +787,9 @@ local function finish(body: Body)
 	end
 end
 
-local function impactFinale(body: Body, point: Vector3)
-	local height = Formulas.stageDef(body.finale).bossH
+local function impactFinale(body: Body, ground: Ground, point: Vector3)
+	local height, footZ = ground.height, ground.z
 	local color, material = impactLook(body.tier)
-	local _, _, footZ = Layout.bossFeet(body.finale)
 	waveAge = 0
 	waveSize = height * 3.4
 	if wave then
@@ -806,7 +811,7 @@ local function impactFinale(body: Body, point: Vector3)
 		DebrisPool.spawn(
 			CFrame.new(point.X + math.cos(angle) * 3, math.max(2, point.Y * 0.4), footZ + 3 + math.sin(angle) * 3),
 			Vector3.new(size, size * 0.8, size * 1.2),
-			if index % 2 == 0 then color else Theme.stageLook(body.finale).plaza,
+			if index % 2 == 0 then color else ground.color,
 			if index % 2 == 0 then material else Enum.Material.Slate,
 			Vector3.new(math.cos(angle) * speed, 16 + math.random() * height * 0.7, math.sin(angle) * speed * 0.8 + 6)
 		)
@@ -843,8 +848,8 @@ local function stepBodies(dt: number)
 		if body.wall > 0 then
 			Rubble.stray(body.wall, point, Vector3.new(path.tx - path.fx, path.ty - path.fy, path.tz - path.fz))
 		end
-		if body.finale > 0 then
-			impactFinale(body, point)
+		if body.finale then
+			impactFinale(body, body.finale, point)
 		elseif body.tier >= 5 then
 			-- 닿으면 바로 부서진다. 몸통이 보스를 가리고 서 있지 않는다.
 			local color, material = impactLook(body.tier)
@@ -956,6 +961,14 @@ function ArrowFx.swell()
 	swelling = true
 end
 
+-- 마차나 수정이 벽을 가리는 자리. 그 뒤로는 화살을 흘리지 않는다.
+local function coverOf(place: string): Layout.Box?
+	local state = ClientState.get()
+	local fields = state and state.session.fields
+	local target = fields and (if place == "wagon" then fields.wagon else fields.rock)
+	return if target then Layout.fieldBox(place :: any, target, Workspace:GetServerTimeNow()) else nil
+end
+
 -- 화살 한 번을 그린다. 갈래가 부채꼴로 벌어졌다가 목표로 모인다.
 local function draw(
 	from: Vector3,
@@ -967,7 +980,8 @@ local function draw(
 	stage: number?,
 	own: boolean,
 	light: number,
-	least: number?
+	least: number?,
+	place: string?
 ): number
 	local distance = (to - from).Magnitude
 	if distance < 0.5 then
@@ -989,7 +1003,8 @@ local function draw(
 
 	-- 목표를 빗나가 성벽에 꽂히는 화살이면, 갈래 모두가 쏜 자리의 성벽을 부순다.
 	local missed = 0
-	local slot = if stage then Layout.slot(stage) else nil -- 성벽은 자리 번호로 센다
+	local slot = if stage then Layout.slot(stage) elseif place and own then Rubble.FIELDS[place] else nil -- 벽은 자리 번호로 센다
+	local cover = if place and slot then coverOf(place) else nil
 	if slot then
 		local state = ClientState.get()
 		if Rubble.onWall(slot, to, state ~= nil and state.profile.gates[slot] == true) then
@@ -1009,8 +1024,20 @@ local function draw(
 		-- 가운데가 아니라 앞머리가 맞은 자리에 닿도록 조금 덜 간다.
 		local reach = math.min(size * Bodies.shape(tier).length * 0.45, distance * 0.5)
 		local stop = to - (to - from).Unit * reach
-		lead =
-			launchBody(tier, makePath(from, stop, offset), duration, 0, if heavy then 0.5 else size, size, own, skinId, to, 0, missed, tail)
+		lead = launchBody(
+			tier,
+			makePath(from, stop, offset),
+			duration,
+			0,
+			if heavy then 0.5 else size,
+			size,
+			own,
+			skinId,
+			to,
+			nil,
+			missed,
+			tail
+		)
 	end
 
 	local count = if lead and not heavy then forks - 1 else forks
@@ -1025,7 +1052,7 @@ local function draw(
 		local land = to
 		local wall = missed
 		if slot and missed == 0 and forks > 1 and index > 1 and math.random() < Config.Wall.strayShare then
-			local spot = Rubble.strayPoint(slot, to)
+			local spot = Rubble.strayPoint(slot, to, cover)
 			if spot then
 				land = spot
 				wall = slot
@@ -1058,6 +1085,7 @@ local function draw(
 end
 
 -- 내 화살 한 번. 본 화살이 닿기까지의 초를 돌려준다.
+-- place 가 "wagon" 이나 "rock" 이면 성벽 대신 그 섬의 바위벽을 부순다.
 -- least 를 주면 적어도 그만큼은 난다(앞 화살을 앞지르지 않게). stage 를 주면 갈래 일부가 옆 성벽에 꽂히고, 그 자리의 성벽이 내 화면에서 부서진다.
 function ArrowFx.volley(
 	from: Vector3,
@@ -1067,17 +1095,32 @@ function ArrowFx.volley(
 	forks: number,
 	storm: boolean,
 	stage: number?,
-	least: number?
+	least: number?,
+	place: string?
 ): number
-	local seconds = draw(from, to, tier, skinId, forks, storm, stage, true, Aura.level(), least)
+	local field = if place and Rubble.FIELDS[place] then place else nil
+	local seconds = draw(from, to, tier, skinId, forks, storm, if field then nil else stage, true, Aura.level(), least, field)
 	swelling = false
 	return seconds
 end
 
 -- 폭풍 끝의 큰 한 방: 발밑의 예고 -> 하늘에서 떨어짐 -> 충격파. seconds 초 뒤에 닿는다. 그 초를 돌려준다.
-function ArrowFx.finale(from: Vector3, to: Vector3, tier: number, skinId: string, stage: number?, seconds: number?): number
-	local at = stage or tier
-	local height = Formulas.stageDef(at).bossH
+function ArrowFx.finale(from: Vector3, to: Vector3, tier: number, skinId: string, stage: number?, seconds: number?, place: string?): number
+	local area = if place then Layout.Fields[place] else nil
+	local ground: Ground
+	if place and area then
+		local _, tall, deep = Layout.fieldSize(place :: any)
+		ground = {
+			height = math.max(FIELD_FINALE, tall),
+			z = area.targetZ + deep / 2,
+			color = Theme.FieldSky[place].haze,
+		}
+	else
+		local at = stage or tier
+		local _, _, footZ = Layout.bossFeet(at)
+		ground = { height = Formulas.stageDef(at).bossH, z = footZ, color = Theme.stageLook(at).plaza }
+	end
+	local height = ground.height
 	local size = Bodies.finaleDiameter(tier, height)
 	local side = if from.X < to.X then -1 else 1
 	-- 옆 하늘에서 비스듬히 들어와야 무엇이 떨어지는지 옆모습으로 보인다.
@@ -1089,9 +1132,8 @@ function ArrowFx.finale(from: Vector3, to: Vector3, tier: number, skinId: string
 	markSeconds = total
 	markSize = size * 1.15
 	if mark then
-		local _, _, footZ = Layout.bossFeet(at)
 		mark.Color = impactLook(tier)
-		mark.Position = Vector3.new(to.X, 0.45, footZ + 2)
+		mark.Position = Vector3.new(to.X, 0.45, ground.z + 2)
 	end
 	launchBody(
 		tier,
@@ -1103,7 +1145,7 @@ function ArrowFx.finale(from: Vector3, to: Vector3, tier: number, skinId: string
 		true,
 		skinId,
 		to,
-		at,
+		ground,
 		0,
 		(Aura.tail(Aura.level(), skinId))
 	)
@@ -1156,6 +1198,23 @@ local function stepWave(dt: number)
 	end
 end
 
+-- 남이 마차 길이나 채석장에서 쏘면 닿은 자리에서 작은 동전이나 수정이 튄다. 남이 부수는 것은 내 화면에 없다.
+local function stepAway()
+	for index = #awaySparks, 1, -1 do
+		local spark = awaySparks[index]
+		if clock >= spark.at then
+			table.remove(awaySparks, index)
+			if take(awayMeter) then
+				if spark.place == "wagon" then
+					DebrisPool.shower(spark.point, 1, 0.9, Theme.Gold, Enum.Material.Foil, 14, Enum.PartType.Cylinder)
+				else
+					DebrisPool.shower(spark.point, 1, 0.8, Theme.Gems[1], Enum.Material.Glass, 14)
+				end
+			end
+		end
+	end
+end
+
 -- 다른 사람의 화살: 서버가 붙여 둔 표시(쏘는 중인지, 겨눈 곳, 빠르기, 갈래)를 보고 여기서 흉내 내어 그린다.
 local function stepOthers(dt: number)
 	local localPlayer = Players.LocalPlayer
@@ -1183,7 +1242,9 @@ local function stepOthers(dt: number)
 				local tier = player:GetAttribute("ArrowTier")
 				local skin = player:GetAttribute("ArrowSkin")
 				local forks = player:GetAttribute("ArrowForks")
-				draw(
+				local where = player:GetAttribute("Place")
+				local away = if type(where) == "string" and Rubble.FIELDS[where] then where else nil
+				local seconds = draw(
 					from,
 					aim,
 					if type(tier) == "number" then math.clamp(tier, 1, Config.MAX_STAGE) else 1,
@@ -1194,6 +1255,9 @@ local function stepOthers(dt: number)
 					false,
 					Aura.levelOf(player)
 				)
+				if away and #awaySparks < 12 then
+					table.insert(awaySparks, { at = clock + seconds, point = aim, place = away })
+				end
 			end
 		end
 		otherTimers[player] = timer
@@ -1233,7 +1297,9 @@ function ArrowFx.step(dt: number)
 	fill(numberMeter, limits.numbers, 1, dt)
 	fill(sparkMeter, SPARKS_PER_SECOND, 4, dt)
 
+	fill(awayMeter, 5, 2, dt)
 	stepOthers(dt)
+	stepAway()
 	stepSmalls(dt)
 	stepBodies(dt)
 	stepWave(dt)

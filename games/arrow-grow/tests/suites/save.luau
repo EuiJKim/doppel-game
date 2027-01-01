@@ -22,11 +22,10 @@ local function stored(store, userId)
 	return saved
 end
 
--- 플레이 시간(seconds)을 빼고 견준다.
+-- 시각에 따라 저절로 바뀌는 것(논 시간, 쌓인 짐)을 빼고 견준다. 짐의 저장은 field 묶음이 따로 본다.
 local function withoutTime(profile)
 	local copy = table.clone(profile)
-	copy.seconds = nil
-	copy.paceNow = nil
+	copy.seconds, copy.paceNow, copy.load, copy.loadAt = nil, nil, nil, nil
 	copy.wear = math.floor(copy.wear) -- 활시위는 초 단위로 저장한다
 	return copy
 end
@@ -366,6 +365,7 @@ test("불러오기에 실패한 접속은 기존 자료를 덮어쓰지 않는�
 		end
 	end
 	moved.v, moved.best = 3, 4
+	moved.loadAt = again:state().profile.loadAt -- 처음 들어온 때부터 짐을 센다
 	moved.peak = again:require("ReplicatedStorage.Shared.Formulas").dps(again:state().profile)
 	for _, key in { "mats", "enh", "kills", "pity", "owned", "gates" } do
 		moved[key] = table.clone(rich[key])

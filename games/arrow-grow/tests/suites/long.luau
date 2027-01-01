@@ -70,6 +70,8 @@ test("실제 수치로 처음부터 첫 환생과 그다음 판까지(강화를 
 		"규칙만으로 내다본 시간 범위 안이다(초)"
 	)
 
+	t.ok(store.minInterval >= 55, "환생 전의 저장 간격")
+	local sets, rebornAt = store.sets, sim.sched.now
 	action:FireServer("Rebirth")
 	sim:run(20) -- 연출을 끝까지 본다
 	t.eq({ entry.profile.rebirths, entry.profile.equipped }, { 1, 1 }, "환생했다")
@@ -86,5 +88,6 @@ test("실제 수치로 처음부터 첫 환생과 그다음 판까지(강화를 
 	t.ok(peakToasts <= 5, "알림 수가 한도 안이다(최대 " .. peakToasts .. ")")
 	t.eq(client.world.stats.lostParticles, 0, "방금 만든 것에서 빛 조각을 내뿜은 적이 없다")
 	t.ok(peakLate <= peakEarly * 1.1 + 100, string.format("뒤로 가며 늘지 않는다(앞 %d, 뒤 %d)", peakEarly, peakLate))
-	t.ok(store.minInterval >= 55, "저장 간격")
+	-- 환생은 바로 저장한다(서버가 곧 죽어도 남는다). 더 쓰는 것은 그 한 번뿐이다.
+	t.ok(store.sets - sets <= (sim.sched.now - rebornAt) // 60 + 2, "환생 뒤의 저장 횟수")
 end)
