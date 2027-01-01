@@ -79,6 +79,7 @@ function Rules.newSession(profile: Profile): Session
 		fields = { wagon = nil, rock = nil },
 		away = 0,
 		rushEnd = 0,
+		rushHp = 0,
 		wagons = 0,
 	}
 	if profile.tier > 0 then
@@ -105,6 +106,7 @@ function Rules.copySession(session: Session): Session
 		},
 		away = session.away,
 		rushEnd = session.rushEnd,
+		rushHp = session.rushHp,
 		wagons = session.wagons,
 	}
 end
@@ -279,10 +281,15 @@ end
 
 -- 체력이 before에서 after로 줄 때 떨어지는 조각 수와 그 조각들이 주는 골드.
 -- 골드는 "지금까지 준 합"의 차이로 구하므로 여러 조각을 한꺼번에 넘어도 빠지거나 두 번 나오지 않는다.
-local function breakCells(cells: number, before: number, after: number, maxHp: number, gold: number): (number, number)
-	local goneBefore = Formulas.cellsGone(cells, before, maxHp)
-	local goneAfter = Formulas.cellsGone(cells, after, maxHp)
-	return goneAfter - goneBefore, Formulas.goldForCells(gold, cells, goneAfter) - Formulas.goldForCells(gold, cells, goneBefore)
+-- 깊은 성은 오래 버티므로 골드를 조각보다 잘게 나누어 준다(Config.Deep.goldGrains).
+local function breakCells(stage: number, cells: number, before: number, after: number, maxHp: number, gold: number): (number, number)
+	local grains = cells * (if stage > Config.TIERS then Config.Deep.goldGrains else 1)
+	return Formulas.cellsGone(cells, after, maxHp) - Formulas.cellsGone(cells, before, maxHp),
+		Formulas.goldForCells(gold, grains, Formulas.cellsGone(grains, after, maxHp)) - Formulas.goldForCells(
+			gold,
+			grains,
+			Formulas.cellsGone(grains, before, maxHp)
+		)
 end
 
 -- 지금 폭풍 중인가.
@@ -348,7 +355,7 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 
 	if not profile.gates[slot] then
 		result.kind = Rules.KIND_GATE
-		result.cells, result.gold = breakCells(stage.gateCells, before, hp, result.maxHp, Formulas.gateGold(stageIndex, scale))
+		result.cells, result.gold = breakCells(stageIndex, stage.gateCells, before, hp, result.maxHp, Formulas.gateGold(stageIndex, scale))
 		addGold(profile, result.gold)
 		result.totalGold = profile.gold
 		session.gateHp[slot] = hp
@@ -365,7 +372,7 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 
 	result.kind = Rules.KIND_BOSS
 	local armorGold = math.floor(Formulas.bossGold(stageIndex, golden, scale) / 2)
-	result.cells, result.gold = breakCells(stage.armorCells, before, hp, result.maxHp, armorGold)
+	result.cells, result.gold = breakCells(stageIndex, stage.armorCells, before, hp, result.maxHp, armorGold)
 	addGold(profile, result.gold)
 	if not result.flag then
 		session.bossHp[slot] = hp
@@ -472,7 +479,7 @@ local function newTarget(profile: Profile, session: Session, place: Types.Place,
 		end
 	end
 	if target.jam then
-		target.maxHp *= wagon.rushHp
+		target.maxHp = session.rushHp * (if train then wagon.rushTrainHp else 1)
 	end
 	target.hp = target.maxHp
 	return target
@@ -496,6 +503,7 @@ function Rules.enterPlace(profile: Profile, session: Session, place: Types.Place
 		-- 밀린 마차를 부수는 30초: 폭풍이 처음부터 끝까지 이어지고, 마차가 쉴 새 없이 밀려온다.
 		session.away = 0
 		session.rushEnd = now + Config.Field.wagon.rushSeconds
+		session.rushHp = Formulas.rushHp(profile, Profile.bestOwned(profile), profile.load.wagon)
 		session.stormEnd = session.rushEnd
 		session.charge = 0
 		session.wagons = Config.Field.wagon.trainEvery - Config.Field.wagon.rushTrain

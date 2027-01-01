@@ -131,6 +131,7 @@ export type Session = {
 	fields: { wagon: FieldTarget?, rock: FieldTarget? }, -- 아직 안 가 본 곳은 nil
 	away: number, -- 접속하기 전에 비운 시간(초). 밀린 마차를 부수러 가면 0이 된다
 	rushEnd: number, -- 밀린 마차를 부수는 때가 끝나는 서버 시각. 아니면 0
+	rushHp: number, -- 그때의 마차 하나의 체력. 들어간 때의 힘으로 정한다
 	wagons: number, -- 이제까지 쓰러뜨린 마차 수(황금 기차의 차례를 센다)
 }
 

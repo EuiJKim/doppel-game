@@ -95,6 +95,9 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 	end
 	if result.gold > 0 and not field then
 		Hud.gain(result.gold, Formulas.arrowDef(stage).matName, 0)
+		if result.cells == 0 then
+			ArrowFx.burst(point, Theme.Gold, 8) -- 조각은 안 떨어졌어도 금화가 튄다
+		end
 	end
 	if result.flag and not field then
 		if result.kind == Rules.KIND_GATE then

@@ -310,8 +310,8 @@ test("밤새 밀린 마차: 30초 동안 폭풍이 꺼지지 않고 쉴 새 없�
 			end
 		end
 	end
-	t.ok(broken >= 80, string.format("30초에 %d대", broken))
-	t.ok(trains >= 7, string.format("황금 기차 %d대", trains))
+	t.between(broken, 40, 90, "30초에 부순 마차")
+	t.ok(trains >= 4, string.format("황금 기차 %d대", trains))
 	t.ok(gap < 1.5, string.format("골드가 %.1f초 넘게 안 비었다", gap))
 	t.near(p.load.wagon, math.max(0, 120 - broken), 1, "부순 만큼 짐이 줄었다")
 	local result = Rules.resolveShot(p, session, 0, roll, now + 0.2, "wagon")
@@ -441,7 +441,7 @@ end, 25)
 
 test("보통 사람의 아침: 밀린 마차가 30초 안에 줄줄이 부서지고 강화가 여럿 오른다", function(t)
 	local m = modules(t)
-	for _, day in { 1, 3, 14 } do
+	for _, day in { 1, 7, 30, 60 } do
 		local rows = {}
 		for seed = 1, 8 do
 			local me = Journey.new(m, seed, {})
@@ -454,12 +454,88 @@ test("보통 사람의 아침: 밀린 마차가 30초 안에 줄줄이 부서지
 				return row[key]
 			end)
 		end
-		t.ok(of("broken") >= 15, string.format("%d일째: %d대", day, of("broken")))
-		t.ok(of("trains") >= 1, string.format("%d일째: 기차 %d대", day, of("trains")))
+		for _, row in rows do
+			t.between(row.broken, 40, 90, string.format("%d일째: 누구나 마흔에서 아흔 대", day))
+		end
+		t.ok(of("trains") >= 4, string.format("%d일째: 기차 %d대", day, of("trains")))
 		t.ok(of("gap") <= 2, string.format("%d일째: 골드 빈틈 %.1f초", day, of("gap")))
 		t.ok(of("bought") >= 2, string.format("%d일째: 강화 %d번", day, of("bought")))
 	end
 end, 15)
+
+test("밀린 마차는 빨리 터질 뿐, 짐 하나가 주는 것은 보통 마차와 같다", function(t)
+	local m = modules(t)
+	for _, n in { 5, 12, 40, 110 } do
+		for _, power in { 0, 30, 200 } do
+			-- 같은 짐 120대를 한 사람은 밀린 30초로 시작하고, 한 사람은 보통으로 부순다
+			local sums = {}
+			for _, rush in { true, false } do
+				local p = holding(m, n)
+				p.powerLv, p.load.wagon = power, 120
+				local session = m.Rules.newSession(p)
+				session.away = if rush then 9 * HOUR else 0
+				enter(t, m, p, session, "wagon", NOW)
+				session.wagons = 7 -- 기차의 차례를 맞춘다
+				local broken = 0
+				while p.load.wagon >= 1 - 1e-6 do
+					broken += if strike(m, p, session, "wagon", 1e300, NOW + broken * 0.3).flag then 1 else 0
+				end
+				t.eq(broken, 120, "짐의 수만큼")
+				table.insert(sums, { p.gold, p.frag })
+			end
+			t.eq(sums[1], sums[2], string.format("%d번 화살, 화살 힘 %d", n, power))
+		end
+	end
+	-- 짐이 적으면 그 짐이 30초를 채우고, 약한 화살을 들고 들어가도 체력은 가장 좋은 화살로 정한다
+	local p = holding(m, 12)
+	p.speedLv = 24
+	t.ok(m.Formulas.rushHp(p, 12, 15) > m.Formulas.rushHp(p, 12, 120) * 2, "적을수록 단단하다")
+	local strong = m.Formulas.rushHp(p, 12, 120)
+	p.equipped = 1
+	t.eq(m.Formulas.rushHp(p, 12, 120), strong, "든 화살과 상관없다")
+end)
+
+test("깊은 성의 골드는 조각보다 잘게 나뉘어도 합이 꼭 맞고, 갑자기 비지 않는다", function(t)
+	local m = modules(t)
+	local F = m.Formulas
+	local roll = dice(9)
+	for _, n in { 11, 12, 37, 80, 120 } do
+		local p = holding(m, n)
+		p.tierGate, p.magnetLv = 0, 3
+		p.gates[10] = false
+		local session = m.Rules.newSession(p)
+		local want = F.gateGold(n, F.goldScale(p))
+		local hp, sum, quiet, count = F.stageDef(n).gateHp, 0, 0, 0
+		local result
+		repeat
+			session.finale = { at = 0, slot = 10, damage = hp / 300 * (0.5 + roll()), shotId = 0 }
+			result = m.Rules.landFinale(p, session, roll, NOW)
+			sum += result.gold
+			count += 1
+			quiet += if result.gold > 0 and result.cells == 0 then 1 else 0
+		until result.flag
+		t.near(sum, want, want * 1e-12, "성문 골드의 합 " .. n)
+		t.ok(quiet >= 40, string.format("조각 사이에도 금화가 튄다: %d번", quiet))
+	end
+	local gaps = {}
+	for seed = 1, 4 do
+		local me = Journey.new(m, seed, {})
+		while me.profile.rebirths < 60 do
+			Journey.play(me, me.time + 1)
+		end
+		local from = me.time
+		while me.time < from + 900 do
+			Journey.play(me, me.time + 60)
+			if not me.stay then
+				table.insert(gaps, Journey.sample(me, 90).rewardGap)
+			end
+		end
+	end
+	t.ok(
+		Journey.percentile(gaps, 0.9) < 5,
+		string.format("환생 60번의 보상 빈틈, 열에 아홉: %.1f초", Journey.percentile(gaps, 0.9))
+	)
+end, 10)
 
 -- 아래는 진짜 서버와 화면을 함께 돌린다.
 
