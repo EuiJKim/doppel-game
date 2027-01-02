@@ -26,6 +26,7 @@ local BossBuilder = require(script.Parent:WaitForChild("BossBuilder"))
 local BossCast = require(script.Parent:WaitForChild("BossCast"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
+local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Life = require(script.Parent:WaitForChild("Life"))
 local Rebirth = require(script.Parent:WaitForChild("Rebirth"))
 local Rubble = require(script.Parent:WaitForChild("Rubble"))
@@ -38,6 +39,7 @@ local StageView = {}
 StageView.broke = Signal.new() :: Signal.Signal<string, number, Vector3, number>
 
 local EMERGE_SECONDS = 0.7 -- 보스가 걸어 나오는 시간
+local ASIDE = 60 -- 이보다 멀면 내가 쏘는 보스가 아니다
 local IDLE_RANGE = 170 -- 이보다 먼 성의 보스는 가만히 둔다(보이지도 않는 것을 매 프레임 옮기지 않는다)
 local FLASH_FADE = 7 -- 맞았을 때 번쩍임이 사라지는 빠르기
 local FLASH_GAP = 0.5 -- 전체 번쩍임은 적어도 이만큼 띄운다(1초에 2번까지). 빛에 예민한 사람에게 위험하지 않게
@@ -87,6 +89,9 @@ type View = {
 	tired: number, -- 지친 정도(0~1)
 	flung: number, -- 잇달아 쓰러질 때 튕겨 나갈 쪽(-1, 1)
 	corpse: Corpse?, -- 굳었다가 쓰러지는 옛 보스
+	shades: { BasePart }, -- 그림자를 드리우는 보스의 파트
+	shaded: boolean, -- 지금 그림자가 켜져 있는가
+	due: boolean, -- 이번 프레임에 꼭 자리를 다시 잡는다
 	jolted: Cell?, -- 방금 맞아 움찔하는 문 조각
 	jolt: number,
 }
@@ -95,6 +100,7 @@ local views: { View } = {}
 local early: { [number]: number } = {} -- 시작하기 전에 정해진 성 번호
 local targets: Folder? = nil
 local clock = 0
+local beat = 0 -- 몇 번째 프레임인가
 local parts: { BasePart } = {}
 local frames: { CFrame } = {}
 
@@ -309,7 +315,7 @@ local function crackCell(view: View, cell: Cell)
 		cell.part.CFrame = cell.home * CFrame.new(0, 0, 0.25) * CFrame.Angles(0.02, 0.03, 0.035)
 	end
 	view.jolted = cell
-	view.jolt = 1
+	view.jolt = if ClientState.reduced() then 0 else 1 -- 움직임을 줄였으면 튀지 않고 금 간 자리에 바로 놓인다
 	local face = cell.home * CFrame.new(0, 0, size.Z / 2 + 0.3)
 	local step = size.Y / CRACK_STRIPS
 	for n, strip in view.strips do
@@ -359,8 +365,12 @@ end
 -- 보스
 
 -- 몸의 조각을 모두 제자리에 놓는다. base 는 발 가운데.
-local function placeRig(rig: BossBuilder.Rig, base: CFrame, height: number, recoil: number, tired: number)
-	for _, item in rig.parts do
+-- share 가 3이면 몸의 셋 가운데 하나씩만 옮긴다. 세 프레임이면 온몸이 한 번 옮겨진다. 1이면 모두.
+local function placeRig(rig: BossBuilder.Rig, base: CFrame, height: number, recoil: number, tired: number, share: number?)
+	for index, item in rig.parts do
+		if share and (beat + index) % share ~= 0 then
+			continue
+		end
 		local cf = item.cf
 		if item.wave > 0 then
 			cf *= CFrame.Angles(math.sin(clock * 2.6 + item.phase) * item.wave, 0, math.cos(clock * 2.1 + item.phase) * item.wave)
@@ -378,7 +388,7 @@ local function placeRig(rig: BossBuilder.Rig, base: CFrame, height: number, reco
 	end
 end
 
-local function placeBoss(view: View)
+local function placeBoss(view: View, share: number?)
 	local rig = view.rig
 	if not rig then
 		return
@@ -393,7 +403,7 @@ local function placeBoss(view: View)
 	if t >= 1 then
 		base *= BossCast.pose(rig.body, clock, height, view.recoil, view.tired, calm)
 	end
-	placeRig(rig, base, height, view.recoil, view.tired)
+	placeRig(rig, base, height, view.recoil, view.tired, share)
 	-- 마지막 숨: 눈이 1초에 한 번 흐려진다.
 	if view.tired > 0 and not calm then
 		local dim = BossCast.dim(clock, view.tired)
@@ -430,15 +440,27 @@ local function spawnBoss(view: View, walkOut: boolean, golden: boolean)
 	view.rig = rig
 	view.golden = golden
 	view.bossGlow = makeGlow(model)
+	view.shades = {}
+	for _, item in rig.parts do
+		if item.part.CastShadow then
+			table.insert(view.shades, item.part)
+		end
+	end
+	view.shaded = true
 	view.emerge = if walkOut then 0 else 1
 	view.recoil = 0
 	view.bornAt = clock
 	view.drop = 0
 	view.share = 1
 	view.tired = 0
-	model.Parent = targetFolder()
+	-- 새 파트는 세계에 넣기 전에 제자리에 둔다. 아래 step 이 같은 프레임에 다시 옮기므로 여기서는 한꺼번에 옮기지 않는다.
 	placeBoss(view)
-	flush()
+	for index, part in parts do
+		part.CFrame = frames[index]
+	end
+	table.clear(parts)
+	table.clear(frames)
+	model.Parent = targetFolder()
 end
 
 -- 잇달아 쓰러질 때: 모형을 버리지 않고 갑옷만 다시 입혀 앞에 바로 세운다.
@@ -463,8 +485,7 @@ local function reviveBoss(view: View, golden: boolean)
 		view.tired = 0
 	end
 	view.drop = if ClientState.reduced() then 0 else 1
-	placeBoss(view)
-	flush()
+	view.due = true -- 한 프레임에 여러 번 쓰러져도 자리는 step 에서 한 번만 잡는다
 end
 
 local function coins(point: Vector3, count: number, size: number)
@@ -908,10 +929,14 @@ end
 ----------------------------------------------------------------------------------------------------
 -- 성마다 다른 하늘빛. 내 화면의 조명만 바꾼다.
 
+-- 해의 자리는 늘 바로 바꾼다. 서서히 옮기면 낮과 밤 사이에서 해와 그림자가 한나절을 휙 돈다.
 local function paintSky(sky: Theme.SkyLook, now: boolean)
-	local info = TweenInfo.new(if now then 0.01 else SKY_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	local quick = TweenInfo.new(0.01)
+	local info = if now or ClientState.reduced()
+		then quick
+		else TweenInfo.new(SKY_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	TweenService:Create(Lighting, quick, { ClockTime = sky.clock or dayClock }):Play()
 	TweenService:Create(Lighting, info, {
-		ClockTime = sky.clock or dayClock,
 		Ambient = sky.ambient,
 		OutdoorAmbient = sky.outdoor,
 		Brightness = sky.brightness,
@@ -957,8 +982,24 @@ local function stepSky(dt: number, cameraX: number)
 	end
 end
 
+-- 멀리 있는 보스는 그림자를 드리우지 않는다. 성 열 곳의 보스가 어느 섬에서나 함께 서 있기 때문이다.
+local SHADE_NEAR, SHADE_FAR = 200, 230
+local function shade(cameraX: number)
+	for _, view in views do
+		local gap = math.abs(cameraX - Layout.stageX(view.index))
+		local want = if view.shaded then gap < SHADE_FAR else gap < SHADE_NEAR
+		if want ~= view.shaded then
+			view.shaded = want
+			for _, part in view.shades do
+				part.CastShadow = want
+			end
+		end
+	end
+end
+
 function StageView.step(dt: number)
 	clock += dt
+	beat += 1
 	SlotSkin.step(dt)
 	local camera = Workspace.CurrentCamera
 	local cameraX = if camera then camera.CFrame.Position.X else 0
@@ -996,8 +1037,17 @@ function StageView.step(dt: number)
 			view.drop = math.max(0, view.drop - dt / DROP_SECONDS)
 			local weary = if view.share < LAST_SHARE and view.share > 0 then 1 else 0
 			view.tired += math.clamp(weary - view.tired, -dt * 4, dt * 2)
-			if emerging or near then
-				placeBoss(view)
+			-- 휴대전화에서는 안 보이거나 멀리 있는 것을 덜 옮긴다.
+			--   옆 성의 보스: 한 프레임에 몸의 셋 가운데 하나씩. 숨 쉬는 움직임이 작고 멀어 어긋남이 보이지 않는다.
+			--   탑이나 성이 무너지는 동안의 앞 보스: 반씩. 눈은 쏟아지는 큰 덩이를 본다.
+			--   앞의 보스가 쓰러지는 동안 통로 안에서 기다리는 보스: 가만히 있다.
+			local touch = InputMode.get() == "touch"
+			local aside = touch and not emerging and math.abs(cameraX - Layout.stageX(view.index)) > ASIDE
+			if view.due or ((emerging or near) and not (touch and view.emerge <= 0)) then
+				local still = touch and not emerging and view.drop <= 0 and not view.due
+				local share = if aside and still then 3 elseif still and DebrisPool.crowded then 2 else 1
+				view.due = false
+				placeBoss(view, share)
 			end
 		end
 		stepCorpse(view, dt)
@@ -1033,7 +1083,8 @@ function StageView.step(dt: number)
 	end
 	flush()
 	Life.step(dt, cameraX)
-	Rubble.step(dt, cameraX)
+	Rubble.step(dt, cameraX, rebirthSlot)
+	shade(cameraX)
 	DebrisPool.step(dt)
 	stepSky(dt, cameraX)
 end
@@ -1065,6 +1116,9 @@ function StageView.start()
 			tired = 0,
 			flung = 1,
 			corpse = nil,
+			shades = {},
+			shaded = true,
+			due = false,
 			jolted = nil,
 			jolt = 0,
 		}

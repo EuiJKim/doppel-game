@@ -390,17 +390,26 @@ test("무너져 보이지 않는 성은 조준에 걸리지 않고, 다시 서�
 	faceStage(client, 1)
 	sim:run(0.5)
 	local castle = client.world.dm:GetService("Workspace").ArrowWorld.Castle1
+	local ArrowRay = client:require("ReplicatedStorage.Client.ArrowRay")
+	local body = sim.engine:wrap(client.world.dm:GetService("Players")).LocalPlayer.Character
+	-- 조각마다 바로 위에서 내려다본 광선이 그 윗면에 맞는지 센다. 둘째 값은 안 보이는데 맞는 것.
 	local function aimable()
 		local n, ghosts = 0, 0
 		for _, part in castle:GetDescendants() do
-			if part:IsA("BasePart") and part.CanQuery then
-				n += 1
-				ghosts += if part.Transparency >= 1 then 1 else 0
+			if part:IsA("BasePart") and (part.CanQuery or part.CanCollide) then
+				local up = part.CFrame.UpVector
+				local top = part.CFrame.Position + up * (part.Size.Y / 2)
+				local at = ArrowRay.cast(body, top + up * 0.2, up * -0.3)
+				if at and (at - top).Magnitude < 0.01 then
+					n += 1
+					ghosts += if part.Transparency >= 1 then 1 else 0
+				end
 			end
 		end
 		return n, ghosts
 	end
 	local before = aimable()
+	t.ok(before > 10, "서 있을 때는 맞는다 " .. before)
 	sim.sched:spawn(function()
 		StageView.collapse(1)
 	end)

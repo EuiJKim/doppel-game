@@ -37,6 +37,7 @@ local scale: UIScale
 local queue: { Item } = {}
 local shownAt = -math.huge
 local shownRank = -1
+local fades: { Tween } = {} -- 지금 떠 있는 글씨가 커졌다 사라지는 움직임
 local turn = 0 -- 지금 떠 있는 글씨의 번호. 바뀌면 걸어 둔 차례는 버린다
 
 -- 지난 30초에 뜬 큰 글씨의 수.
@@ -52,7 +53,22 @@ function Banner.quiet(): boolean
 	return recent() == 0 and #queue == 0
 end
 
+-- 사라짐은 2.4초를 기다렸다 시작한다. 그동안 글씨를 바꾸거나 지우면 기다리던 것이 글씨를 다시 켤 수 있으므로 먼저 멈춘다.
+local function still()
+	for _, tween in fades do
+		tween:Cancel()
+	end
+	table.clear(fades)
+end
+
+local function run(item: Instance, info: TweenInfo, goal: { [string]: any })
+	local tween = TweenService:Create(item, info, goal)
+	table.insert(fades, tween)
+	tween:Play()
+end
+
 local function draw(item: Item)
+	still()
 	turn += 1
 	shownAt = os.clock()
 	shownRank = item.rank
@@ -77,13 +93,13 @@ local function draw(item: Item)
 		false,
 		if flash then STORM_STAY else STAY
 	)
-	TweenService:Create(title, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-	TweenService:Create(sub, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	run(title, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
+	run(sub, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
 	if ClientState.reduced() or small then
 		scale.Scale = 1
 	else
 		scale.Scale = POP
-		TweenService:Create(scale, TweenInfo.new(POP_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		run(scale, TweenInfo.new(POP_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
 	end
 end
 
@@ -143,6 +159,7 @@ end
 
 -- 모두 치운다(환생 연출을 시작할 때).
 function Banner.clear()
+	still()
 	turn += 1
 	table.clear(queue)
 	shownAt = -math.huge

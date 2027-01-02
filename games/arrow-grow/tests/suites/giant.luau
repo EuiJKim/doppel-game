@@ -82,20 +82,21 @@ test("시각표: 정각과 30분, 1분 전부터, 늦게 켜진 서버", functio
 	end
 end)
 
-test("몇 명이 와도 같은 빠르기로 쓰러지고, 강한 사람과 첫날 온 사람이 똑같이 보탠다", function(t)
+test("함께 쏘는 사람이 늘수록 완만히 빨라지고, 강한 사람과 첫날 온 사람이 똑같이 보탠다", function(t)
 	local m = modules(t)
-	local alone
-	for _, count in { 1, 2, 5, 20 } do
+	local last = math.huge
+	for _, case in { { 1, 99 }, { 2, 90 }, { 4, 80 }, { 8, 71 }, { 12, 65 }, { 20, 62 }, { 40, 62 } } do
 		local raid, at = fight(
 			m,
-			repeated(count, function()
+			repeated(case[1], function()
 				return { aim = 0.85 }
 			end)
 		)
-		t.eq(raid.result, "down", count .. "명")
-		alone = alone or at
-		t.ok(at > 90 and at < 115, string.format("%d명 85%%: %.0f초", count, at))
-		t.near(at, alone, 5, count .. "명도 혼자와 같다")
+		print(string.format("        %d명: %.0f초", case[1], at))
+		t.eq(raid.result, "down", case[1] .. "명")
+		t.near(at, case[2], 2.5, case[1] .. "명이 쓰러뜨리는 때")
+		t.ok(at <= last + 0.5 and at >= 60, "사람이 늘면 빨라지되 60초 아래로는 안 간다")
+		last = at
 		t.eq(m.Giant.gone(raid), 240, "모두 떨어졌다")
 	end
 	local raid, at = fight(m, { { aim = 0.6 } })
@@ -181,7 +182,7 @@ test("누가 끼어도 혼자보다 늦어지지 않고, 느리게 누르는 사
 		if fast > 0 then
 			t.ok(raid.result == "down" and at <= alone + 0.3, label .. " 혼자보다 늦지 않다")
 		end
-		if slow > 1 or every <= 1 then
+		if slow > 1 or every <= 3 then
 			t.eq(raid.result, "down", label)
 		end
 		local cells = 0
@@ -234,6 +235,48 @@ test("아무렇게나 섞여도 그 가운데 한 사람이 혼자 쏠 때보다
 		end
 	end
 	t.ok(true, "60번")
+end)
+
+test("끝까지 쏜 사람은 아쉽게 놓치지 않고, 아무것도 안 하거나 그만둔 사람은 못 잡는다", function(t)
+	local m = modules(t)
+	local G = m.Giant
+	for _, case in { { 1, 240 }, { 2, 240 }, { 3, 240 }, { 4, 200 }, { 5, 170 } } do
+		local raid, at = mixed(m, 0, 1, case[1])
+		print(string.format("        혼자 %d초에 한 발: %s %d/240 %.0f초", case[1], raid.result, G.gone(raid), at))
+		t.ok(G.gone(raid) >= case[2], case[1] .. "초에 한 발")
+	end
+	local raid = fight(m, { { rate = 0.5, interval = 0.25, to = 140 } })
+	t.eq(raid.result, "leave", "그만둔 사람")
+	t.eq(G.rushing(raid, 1800 + 170), false, "돕지 않는다")
+	raid = fight(m, { { rate = 0.5, interval = 0.25, from = 152 } })
+	t.eq(raid.people[1].seconds < 60, true, "방금 온 사람에게는 도움이 켜지지 않는다")
+	raid = fight(m, { { to = 1 } })
+	t.ok(G.gone(raid) < 5, "한두 발 쏘고 서 있으면 그대로다")
+	raid = fight(m, {})
+	t.eq({ raid.result, raid.progress }, { "leave", 0 }, "아무도 안 쏘면 그대로다")
+end)
+
+test("친구가 많아 빨리 쓰러져도, 언제 온 사람이든 받는 것이 줄지 않는다", function(t)
+	local m = modules(t)
+	local G = m.Giant
+	for _, from in { 0, 10, 25, 40, 55 } do
+		local raid, at = fight(
+			m,
+			repeated(21, function(i)
+				return { from = if i == 1 then from else 0 }
+			end)
+		)
+		t.ok(at < 65, "빨리 쓰러진다")
+		t.ok(G.earned(raid, raid.people[1]) >= math.min(1, (98 - from) / 60) - 0.01, from .. "초 늦게 온 사람의 몫")
+		t.eq(G.helped(raid, raid.people[1]), true, "돌도 받는다")
+	end
+	local raid = fight(
+		m,
+		repeated(21, function(i)
+			return { to = if i == 1 then 20 else 999 }
+		end)
+	)
+	t.near(G.earned(raid, raid.people[1]), 20 / 60, 0.02, "일찍 나간 사람은 쏜 만큼")
 end)
 
 test("쏜 시간은 진짜 시간을 넘지 못한다", function(t)
@@ -520,7 +563,7 @@ test("나갔다 들어와도 이어지고, 쓰러진 뒤에 들어와도 한 번
 	local raid = raidOf(sim)
 	local id = other.userId
 	t.ok(raid.people[id].seconds > 15, "친구도 쏘았다")
-	t.ok(string.find(client:text(HUD .. "Target.Sub"), "함께 2명"), "둘이라고 적힌다")
+	t.ok(string.find(client:text(HUD .. "Target.Sub"), "함께 2명, 더 빨리"), "둘이라고 적힌다")
 	local had = raid.people[id].seconds
 	sim:removeClient(other)
 	sim:run(3)
@@ -760,4 +803,111 @@ test("오늘의 불꽃: 성 앞에서는 성벽 위, 마차 길에서는 내 앞
 	for _, at in field do
 		t.ok((at - client:position()).Magnitude < 75, "내 앞")
 	end
+end)
+
+-- 눈에 보이는 화살이 정말 목표에 닿는가. 사람을 막는 투명 벽에 걸리면 허공에서 멈춘다.
+for _, touch in { false, true } do
+	test(
+		"화살이 투명 벽에 걸리지 않고 마차, 수정, 거인에 닿는다 " .. (if touch then "(휴대전화)" else "(PC)"),
+		function(t)
+			local sim, client = start(t, { studio = true, client = { touch = touch } })
+			local entry = entryOf(sim, client)
+			local p = entry.profile
+			for i = 1, 10 do
+				p.owned[i], p.gates[i] = true, i < 8
+			end
+			p.best, p.equipped, p.speedLv = 8, 8, 20
+			serverModule(sim, "PlayerService").changed(entry)
+			sim:run(0.5)
+			local Layout = client:require("ReplicatedStorage.Shared.Layout")
+			local FireControl = client:require("ReplicatedStorage.Client.FireControl")
+			local ArrowFx = client:require("ReplicatedStorage.Client.ArrowFx")
+			local ends = {}
+			local was = ArrowFx.volley
+			ArrowFx.volley = function(from, to, ...)
+				table.insert(ends, to)
+				return was(from, to, ...)
+			end
+			local function shoot(aim, label, front)
+				table.clear(ends)
+				if touch then
+					if not FireControl.auto() then
+						client:keyPress(Enum.KeyCode.T)
+					end
+				else
+					client:aimAt(aim)
+					client:mouseDown()
+				end
+				sim:run(6)
+				if not touch then
+					client:mouseUp()
+				end
+				t.ok(#ends > 5, label .. " 쏜 수 " .. #ends)
+				for _, at in ends do
+					if at.Z > front then
+						t.ok(false, string.format("%s: 화살이 z %.1f 에서 멈췄다(목표 앞 %.1f)", label, at.Z, front))
+						return
+					end
+				end
+			end
+			for _, name in { "wagon", "rock" } do
+				netOf(client).Action:FireServer("Place", name)
+				sim:run(2)
+				local area = Layout.Fields[name]
+				shoot(Vector3.new((Layout.fieldStart(name)), area.top + 7, area.targetZ), name, area.targetZ + 12)
+				sim:run(1)
+			end
+			netOf(client).Action:FireServer("DebugGiant")
+			sim:run(1)
+			client:click(HUD .. "GiantButton")
+			t.ok(
+				sim:runUntil(function()
+					return client:position().X < -900
+				end, 70),
+				"거인의 섬"
+			)
+			sim:run(25)
+			if not touch and FireControl.auto() then
+				client:keyPress(Enum.KeyCode.T)
+			end
+			shoot(Vector3.new(Layout.Giant.x, 60, Layout.Giant.targetZ), "거인", Layout.Giant.targetZ + 40)
+		end,
+		20
+	)
+end
+
+test("맵에서 사람은 막고 화살은 지나가는 것은 모두 광선의 목록에서 빠진다", function(t)
+	local sim, client = start(t)
+	local ArrowRay = client:require("ReplicatedStorage.Client.ArrowRay")
+	local world = client.world.dm:GetService("Workspace").ArrowWorld
+	local body = sim.engine:wrap(client.world.dm:GetService("Players")).LocalPlayer.Character
+	local seen = {}
+	for _, item in world:GetDescendants() do
+		if item:IsA("BasePart") and item.CanCollide and not item.CanQuery then
+			seen[item.Name] = (seen[item.Name] or 0) + 1
+			-- 바로 위에서 내려다본 광선이 그 파트의 윗면에서 멈추지 않는다
+			local top = item.CFrame.Position + Vector3.new(0, item.Size.Y / 2, 0)
+			local at = ArrowRay.cast(body, top + Vector3.new(0, 1, 0), Vector3.new(0, -3, 0))
+			t.ok(at == nil or math.abs(at.Y - top.Y) > 0.01 or item.Size.Y < 1, "걸린다: " .. item:GetFullName())
+		end
+	end
+	local names = {}
+	for name, count in seen do
+		table.insert(names, name .. " " .. count)
+	end
+	table.sort(names)
+	print("        " .. table.concat(names, ", "))
+	t.ok(seen.Barrier == 12, "마차 길, 채석장, 거인의 섬의 벽 " .. tostring(seen.Barrier))
+
+	-- 잠깐 빼고 다시 넣기(무너진 성)
+	local land = world:FindFirstChild("Grass", true)
+	local from = Vector3.new(land.CFrame.Position.X, 30, land.CFrame.Position.Z)
+	local function hits()
+		return ArrowRay.cast(body, from, Vector3.new(0, -60, 0)) ~= nil
+	end
+	t.eq(hits(), true, "땅에 맞는다")
+	ArrowRay.skip(sim.engine:wrap(world))
+	t.eq(hits(), false, "빼면 지나간다")
+	ArrowRay.heed(sim.engine:wrap(world))
+	t.eq(hits(), true, "넣으면 다시 맞는다")
 end)

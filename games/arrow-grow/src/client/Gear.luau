@@ -183,6 +183,7 @@ type Outfit = {
 	level: number,
 	cape: boolean, -- 산 망토 무늬를 입었는가
 	stand: boolean, -- 진열대를 입었는가
+	size: Vector3, -- 입힐 때의 몸통 크기. 아바타의 모습이 늦게 오면 달라진다
 	folder: Folder,
 	moving: { Moving },
 	prints: { Print },
@@ -233,6 +234,7 @@ local function wear(player: Player, character: Model, torso: BasePart, root: Bas
 		level = level,
 		cape = cape,
 		stand = stand,
+		size = torso.Size,
 		folder = folder,
 		moving = {},
 		prints = {},
@@ -418,6 +420,7 @@ local function choose()
 			or outfit.stand ~= stand
 			or outfit.character ~= character
 			or outfit.torso ~= torso
+			or (outfit.size - torso.Size).Magnitude > 0.01
 			or outfit.folder.Parent ~= character
 		then
 			wear(player, character, torso, root, level, cape, stand)

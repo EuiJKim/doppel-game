@@ -590,6 +590,7 @@ local home: Folder? = nil
 local shelf: { [string]: { Part } } = {}
 local moveParts: { BasePart } = {}
 local moveFrames: { CFrame } = {}
+local moveAt: { [BasePart]: number } = {} -- 그 파트가 이번 프레임의 몇째인가
 
 function GiantView.folder(): Folder
 	local current = home
@@ -604,9 +605,15 @@ function GiantView.folder(): Folder
 	return made
 end
 
-local function push(part: BasePart, frame: CFrame)
+local function push(part: BasePart, to: CFrame)
+	local index = moveAt[part]
+	if index then
+		moveFrames[index] = to -- 한 프레임에 같은 파트는 한 번만 옮긴다(몸을 놓은 뒤 터지면서 곧바로 치울 때)
+		return
+	end
 	table.insert(moveParts, part)
-	table.insert(moveFrames, frame)
+	table.insert(moveFrames, to)
+	moveAt[part] = #moveParts
 end
 
 local function take(kind: string, name: string, size: Vector3, color: Color3, material: Enum.Material, clear: number?): Part
@@ -662,12 +669,14 @@ type Bolt = {
 	bone: string,
 	hold: CFrame, -- 그 조각의 뼈에서의 자리
 	stay: number,
+	stuck: boolean?, -- 박혔다
 }
 type Drop = { part: Part, pos: Vector3, speed: number, spin: number, axis: Vector3, age: number, wait: number, floor: number }
 
 local state: State? = nil
 local active = false -- 내가 거인의 섬에 있고 거인이 있다
 local clock = 0
+local turns = 0 -- 몇 번째 프레임인가. 휴대전화에서 멀고 작은 것은 번갈아 옮긴다
 local layer = 1
 local outer: { [number]: Shown } = {}
 local inner: { [number]: Shown } = {}
@@ -708,6 +717,11 @@ local peekTall, peekZ = 0, 0 -- 산 머리의 높이와 서 있는 z
 local peekLow, peekBand = 0, 0 -- 시작 화면에서 성벽 위로 보이는 하늘 띠의 아래끝과 폭
 local peekShown = 0
 local pulseLeft = 0
+
+-- 이번 프레임에 옮길 차례인가. 휴대전화에서만 번갈아 옮긴다. 세는 수가 홀짝으로 갈려 한 프레임에 절반씩이다.
+local function myTurn(index: number): boolean
+	return (turns + index) % 2 == 0 or InputMode.get() ~= "touch"
+end
 
 local function base(): CFrame
 	local area = Layout.Giant
@@ -902,7 +916,9 @@ local function wanted(s: State, t: number): Pose
 		out.outR += 0.9 * k
 	end
 	out.nod -= 0.1 * hurt
-	out.twist += 0.05 * hurt * math.sin(clock * 9)
+	if not calm then
+		out.twist += 0.05 * hurt * math.sin(clock * 9)
+	end
 	return out
 end
 
@@ -1413,11 +1429,15 @@ local function stepBolts(dt: number, s: State)
 			bolt.to = at
 		else
 			-- 몸에 꽂힌 채 같이 흔들린다
+			if bolt.stuck and not myTurn(index) then
+				continue
+			end
 			local way = CFrame.lookAt(goal.Position, goal.Position + (goal.Position - bolt.from).Unit)
 			push(part, way * CFrame.new(0, 0, part.Size.Z * 0.35))
-			if bolt.tip then
+			if bolt.tip and not bolt.stuck then
 				push(bolt.tip, DebrisPool.PARK)
 			end
+			bolt.stuck = true
 		end
 	end
 end
@@ -1451,6 +1471,7 @@ local function seedDrop(drop: Drop, first: boolean)
 	end
 end
 
+-- 바닥에 누운 것은 처음 한 번만 옮긴다. 그래서 age 로 방금 닿았는지 본다.
 local function stepRain(dt: number, d: number)
 	local cap = limits().rain
 	local raining = d > RAIN_FROM and d < RAIN_FROM + GiantView.RAIN_SECONDS
@@ -1477,15 +1498,21 @@ local function stepRain(dt: number, d: number)
 		end
 	end
 	local calm = ClientState.reduced()
+	local middle = (Layout.Giant.targetZ + Layout.Giant.startZ) / 2
 	for index = #drops, 1, -1 do
 		local drop = drops[index]
 		drop.age += dt
 		local y = drop.pos.Y - drop.speed * drop.age
 		if y > drop.floor then
-			local turn = CFrame.fromAxisAngle(drop.axis, drop.spin * (if calm then 0.4 else drop.age) + index)
-			push(drop.part, CFrame.new(drop.pos.X, y, drop.pos.Z) * turn)
+			-- 거인 쪽 절반은 멀고 작아 번갈아 옮긴다
+			if drop.pos.Z > middle or drop.age <= dt or myTurn(index) then
+				local turn = CFrame.fromAxisAngle(drop.axis, drop.spin * (if calm then 0.4 else drop.age) + index)
+				push(drop.part, CFrame.new(drop.pos.X, y, drop.pos.Z) * turn)
+			end
 		elseif drop.age < drop.pos.Y / drop.speed + drop.wait then
-			push(drop.part, CFrame.new(drop.pos.X, drop.floor, drop.pos.Z) * CFrame.Angles(0, index, math.pi / 2 - 0.1))
+			if y + drop.speed * dt > drop.floor then
+				push(drop.part, CFrame.new(drop.pos.X, drop.floor, drop.pos.Z) * CFrame.Angles(0, index, math.pi / 2 - 0.1))
+			end
 		elseif raining then
 			seedDrop(drop, false)
 		else
@@ -2092,7 +2119,8 @@ local function stepChunks(dt: number)
 			retire(index)
 			continue
 		end
-		if not chunk.rest then
+		local moving = not chunk.rest
+		if moving then
 			chunk.vel -= V3(0, 74 * dt, 0)
 			chunk.pos += chunk.vel * dt
 			if chunk.pos.Y < chunk.floor and chunk.vel.Y < 0 then
@@ -2116,7 +2144,9 @@ local function stepChunks(dt: number)
 			chunk.turn = CFrame.fromAxisAngle(chunk.axis, chunk.spin * dt) * chunk.turn
 		end
 		local sink = math.max(0, chunk.age - 4.2) * 24
-		if not chunk.rest or sink > 0 or chunk.age < 4.2 then
+		-- 작은 조각은 떠난 뒤 번갈아 옮긴다. 누운 것은 가라앉을 때까지 그대로 둔다.
+		local big = math.max(chunk.part.Size.Y, chunk.part.Size.Z) > 18
+		if (moving and (big or chunk.rest or chunk.age <= dt or myTurn(index))) or sink > 0 then
 			push(chunk.part, CFrame.new(chunk.pos - V3(0, sink, 0)) * chunk.turn)
 		end
 	end
@@ -2147,8 +2177,13 @@ local function stepBody(s: State, dt: number)
 		puff(if k >= 1 then 1 elseif ClientState.reduced() then 0.6 + 0.4 * smooth(k) else 1 - 0.45 * (1 - k) ^ 2 * math.cos(k * 7))
 	end
 	setBones()
-	for _, list in { outer, inner, trim } :: { { [number]: Shown } } do
+	for _, list in { outer, inner } :: { { [number]: Shown } } do
 		for _, item in list do
+			push(item.part, bones[item.bone] * item.at)
+		end
+	end
+	for index, item in trim do
+		if t < 0.5 or myTurn(index) then
 			push(item.part, bones[item.bone] * item.at)
 		end
 	end
@@ -2162,6 +2197,9 @@ local function stepBody(s: State, dt: number)
 		local drift = if ClientState.reduced() then 0 else 0.07 * math.sin(clock * 0.16 + index)
 		local angle = cloud.angle + drift
 		cloud.part.Transparency = 1 - 0.86 * up
+		if not myTurn(index) then
+			continue
+		end
 		push(
 			cloud.part,
 			if up > 0.01
@@ -2230,6 +2268,7 @@ end
 
 function GiantView.step(dt: number)
 	clock += dt
+	turns += 1
 	local cap = limits()
 	dustBudget = math.min(cap.dust * 0.5, dustBudget + cap.dust * dt)
 	local s = state
@@ -2270,6 +2309,7 @@ function GiantView.step(dt: number)
 		Workspace:BulkMoveTo(moveParts, moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
 		table.clear(moveParts)
 		table.clear(moveFrames)
+		table.clear(moveAt)
 	end
 end
 

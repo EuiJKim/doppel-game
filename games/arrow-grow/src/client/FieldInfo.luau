@@ -120,8 +120,10 @@ local function giantView(): View?
 	end
 	local layer = math.min(GiantView.LAYERS, giant.gone // each + 1)
 	local sub = string.format("남은 시간 %s · %s", FieldInfo.time(giant.startsAt + Giant.FIGHT - now), mine)
-	if giant.folks > 1 then
-		sub ..= string.format(" · 함께 %d명", giant.folks)
+	if giant.rush then
+		sub ..= " · 마지막 힘! 두 배"
+	elseif giant.folks > 1 then
+		sub ..= string.format(" · 함께 %d명, 더 빨리", giant.folks)
 	end
 	return {
 		title = string.format("%s %d/%d", GiantView.layerName(layer), layer, GiantView.LAYERS),

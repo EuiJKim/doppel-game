@@ -567,7 +567,7 @@ end
 
 local FLOOR_RANGE = 70
 local FLOOR_OTHERS = 3
-type Floor = { kind: number, parts: { Part }, spots: { CFrame } }
+type Floor = { kind: number, parts: { Part }, spots: { CFrame }, at: Vector3? }
 local floors: { [Player]: Floor } = {}
 
 local function floorSpots(kind: number): { { cf: CFrame, size: Vector3, color: Color3 } }
@@ -642,14 +642,22 @@ local function chooseFloors()
 	end
 end
 
+local beat = 0 -- 몇 번째 프레임인가
+
 local function stepFloors()
+	beat += 1
 	local spin = if ClientState.reduced() then 0 else clock * 0.5
 	for player, floor in floors do
 		local root = rootOf(player)
 		if root then
 			local base = CFrame.new(root.Position.X, 0.5, root.Position.Z) * CFrame.Angles(0, spin, 0)
+			-- 휴대전화: 가만히 서 있으면 천천히 돌기만 하므로 반씩 번갈아 옮긴다. 걸으면 모두 따라온다.
+			local still = touch() and floor.at ~= nil and (floor.at - root.Position).Magnitude < 0.01
+			floor.at = root.Position
 			for index, part in floor.parts do
-				push(part, base * floor.spots[index])
+				if not still or (beat + index) % 2 == 0 then
+					push(part, base * floor.spots[index])
+				end
 			end
 		end
 	end

@@ -658,7 +658,8 @@ local function dressUp(player: Player)
 	for _, slot in SLOTS do
 		local id = Look.of(player, slot)
 		local host = if id ~= "" then hostOf(player, slot) else nil
-		local key = if slot == "bow" then id .. Gear.levelOf(player) else id
+		-- 아바타의 모습이 늦게 와서 몸통 크기가 바뀌면 진열대도 다시 맞춘다
+		local key = if slot == "bow" then id .. Gear.levelOf(player) elseif slot == "stand" and host then id .. tostring(host.Size) else id
 		local worn = dress[slot]
 		if worn and (worn.key ~= key or worn.host ~= host) then
 			takeOff(player, slot)

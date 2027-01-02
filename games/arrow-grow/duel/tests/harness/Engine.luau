@@ -567,6 +567,9 @@ local function rayOrientedBox(cf, size, origin, unit)
 	if not slab(o.X, d.X, half.X, 1) or not slab(o.Y, d.Y, half.Y, 2) or not slab(o.Z, d.Z, half.Z, 3) then
 		return nil
 	end
+	if tMin <= 0 then
+		return nil -- 파트 안에서 시작한 광선은 그 파트에 맞지 않는다
+	end
 	local normal = R.Vector3.new(0, 1, 0)
 	local a = math.abs(axisHit)
 	if a == 1 then
@@ -600,9 +603,17 @@ local function alignedBox(ox, oy, oz, dx, dy, dz, box)
 		return tMin <= tMax
 	end
 	if slab(ox, dx, box[1], box[4], 1) and slab(oy, dy, box[2], box[5], 2) and slab(oz, dz, box[3], box[6], 3) then
+		if tMin <= 0 then
+			return nil, 0 -- 파트 안에서 시작한 광선은 그 파트에 맞지 않는다
+		end
 		return tMin, axis
 	end
 	return nil, 0
+end
+
+-- 광선이 이 파트를 보는가. CanCollide 가 켜져 있으면 CanQuery = false 는 듣지 않는다(문서 BasePart.CanQuery).
+local function queryable(part)
+	return part.CanQuery or part.CanCollide
 end
 
 function Engine:raycast(world, workspaceReal, origin, direction, params)
@@ -631,6 +642,25 @@ function Engine:raycast(world, workspaceReal, origin, direction, params)
 		return false
 	end
 
+	-- 맵의 파트는 한 번만 읽어 두므로, 그 뒤에 꺼졌거나 이번에 뺀 것인지는 닿을 때 본다.
+	local excludedAt = {}
+	for _, item in exclude do
+		excludedAt[item] = true
+	end
+	local function heeded(real)
+		if not queryable(real) then
+			return false
+		end
+		local item = real
+		while item do
+			if excludedAt[item] then
+				return false
+			end
+			item = item.Parent
+		end
+		return true
+	end
+
 	local best, bestT, bestNormal = nil, length, nil
 	local function consider(real, cf, size)
 		local t, normal = rayOrientedBox(cf, size, origin, unit)
@@ -649,7 +679,7 @@ function Engine:raycast(world, workspaceReal, origin, direction, params)
 			if not cache then
 				cache = {}
 				for _, item in child:GetDescendants() do
-					if item:IsA("BasePart") and item.CanQuery then
+					if item:IsA("BasePart") and queryable(item) then
 						local cf, size = item.CFrame, item.Size
 						local entry = { real = item, cf = cf, size = size }
 						-- 돌려 놓지 않은 블록은 숫자만으로 빠르게 판정한다.
@@ -675,14 +705,14 @@ function Engine:raycast(world, workspaceReal, origin, direction, params)
 				local box = entry.box
 				if box then
 					local t, axis = alignedBox(ox, oy, oz, dx, dy, dz, box)
-					if t and t <= bestT then
+					if t and t <= bestT and heeded(entry.real) then
 						best, bestT = entry.real, t
 						bestNormal = if axis == 1
 							then R.Vector3.new(-math.sign(dx), 0, 0)
 							elseif axis == 2 then R.Vector3.new(0, -math.sign(dy), 0)
 							else R.Vector3.new(0, 0, -math.sign(dz))
 					end
-				else
+				elseif heeded(entry.real) then
 					consider(entry.real, entry.cf, entry.size)
 				end
 			end
@@ -690,7 +720,7 @@ function Engine:raycast(world, workspaceReal, origin, direction, params)
 			local items = child:GetDescendants()
 			table.insert(items, child)
 			for _, item in items do
-				if item:IsA("BasePart") and item.CanQuery and not (#exclude > 0 and excluded(item)) then
+				if item:IsA("BasePart") and queryable(item) and not (#exclude > 0 and excluded(item)) then
 					consider(item, item.CFrame, item.Size)
 				end
 			end
@@ -1157,14 +1187,23 @@ function Engine:installOverrides()
 			)
 		end
 		local tween = {}
+		local turn = 0
 		function tween.Play(_self)
+			turn += 1
+			local mine = turn
 			sched:delay(info.DelayTime + info.Time, function()
+				if mine ~= turn then
+					return
+				end
 				for key, value in goals do
 					target[key] = value
 				end
 			end)
 		end
-		function tween.Cancel(_self) end
+		-- 멈추기만 한다. 값은 멈춘 때 그대로다.
+		function tween.Cancel(_self)
+			turn += 1
+		end
 		return tween
 	end)
 

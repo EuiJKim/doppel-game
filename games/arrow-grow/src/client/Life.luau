@@ -12,6 +12,7 @@ local Layout = require(Shared:WaitForChild("Layout"))
 
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
+local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Rubble = require(script.Parent:WaitForChild("Rubble"))
 
 local Life = {}
@@ -35,6 +36,7 @@ type Flag = { strips: { Part }, source: BasePart? }
 
 local home: Folder? = nil
 local clock = 0
+local beat = 0 -- 몇 번째 프레임인가
 local drift = 0 -- 구름이 흐른 시간. 움직임을 줄이면 멈춘다
 local parts: { BasePart } = {}
 local frames: { CFrame } = {}
@@ -249,7 +251,12 @@ local function stepBirds(dt: number, cameraX: number)
 	end
 	flying += dt
 	local done = flying >= flySeconds
+	local touch = InputMode.get() == "touch"
+	local share = if DebrisPool.crowded then 4 else 2
 	for bird = 1, BIRDS do
+		if touch and not done and (beat + bird) % share ~= 0 then
+			continue -- 먼 하늘의 새는 반씩, 탑이 무너지는 동안은 넷에 하나씩 번갈아 옮긴다
+		end
 		local at, ahead
 		if burstFrom then
 			-- 놀란 떼: 성 꼭대기에서 부챗살로 치솟아 멀어진다.
@@ -281,9 +288,13 @@ local function stepBirds(dt: number, cameraX: number)
 	end
 end
 
-local function placeClouds(cameraX: number)
+-- only 를 주면 그 덩이 하나만 옮긴다.
+local function placeClouds(cameraX: number, only: number?)
 	for n, cloud in clouds do
 		local group = (n - 1) // 3
+		if only and group ~= only then
+			continue
+		end
 		local part = (n - 1) % 3
 		local start = group * CLOUD_SPAN / CLOUDS + drift * (1.6 + group % 3 * 0.5)
 		local x = (start - cameraX) % CLOUD_SPAN - CLOUD_SPAN / 2 + cameraX
@@ -356,6 +367,8 @@ end
 function Life.step(dt: number, cameraX: number)
 	clock += dt
 	Life.folder()
+	beat += 1
+	local touch = InputMode.get() == "touch"
 	local still = ClientState.reduced()
 	drift += if still then 0 else dt
 	watchRuins(cameraX)
@@ -371,7 +384,10 @@ function Life.step(dt: number, cameraX: number)
 		stepFlags(still)
 		stepSights(cameraX, still)
 		cloudTimer -= dt
-		if cloudTimer <= 0 or still then
+		if touch and not still then
+			-- 휴대전화: 한 프레임에 한 덩이씩 돌아가며 옮긴다. 저마다 옮기는 때는 1초에 10번 그대로다.
+			placeClouds(cameraX, beat % CLOUDS)
+		elseif cloudTimer <= 0 or still then
 			cloudTimer = CLOUD_STEP
 			placeClouds(cameraX)
 		end

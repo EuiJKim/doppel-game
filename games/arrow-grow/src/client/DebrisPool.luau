@@ -20,10 +20,17 @@ local GRAVITY = 120
 local FIRST_LANDING = 0.8 -- 아무리 높은 곳이라도 이 안에 땅에 닿게 중력을 맞춘다
 local GROUND = 0.2
 
+-- 휴대전화에서 작은 조각은 튀어 나간 뒤부터 번갈아 옮긴다. 큰 조각은 매 프레임 옮긴다.
+local SMALL = 4.5 -- 가장 긴 변이 이보다 짧으면 작은 조각
+local BRISK = 0.15 -- 막 튀어 나가는 동안은 작은 것도 매 프레임(초)
+local MIDDLE = 8 -- 탑이나 성이 무너지는 동안에는 이보다 짧은 것까지 번갈아 옮긴다
+local beat = 0
+
 type Piece = {
 	part: Part,
 	busy: boolean,
 	resting: boolean,
+	long: number, -- 가장 긴 변
 	age: number,
 	-- 처음 자리와 속도
 	x: number,
@@ -65,6 +72,8 @@ function DebrisPool.folder(): Folder
 	cursor = 0
 	return made
 end
+
+DebrisPool.crowded = false -- 지금 큰 덩이가 많이 떨어지고 있는가(Rubble 이 매 프레임 적는다)
 
 -- 보이기만 하는 파트. 부딪히지 않고 조준선에도 걸리지 않는다.
 function DebrisPool.newPart(name: string): Part
@@ -111,6 +120,7 @@ function DebrisPool.spawn(cf: CFrame, size: Vector3, color: Color3, material: En
 			part = part,
 			busy = false,
 			resting = false,
+			long = 0,
 			age = 0,
 			x = 0,
 			y = 0,
@@ -138,6 +148,7 @@ function DebrisPool.spawn(cf: CFrame, size: Vector3, color: Color3, material: En
 	piece.busy = true
 	piece.resting = false
 	piece.age = 0
+	piece.long = math.max(size.X, size.Y, size.Z)
 	piece.x, piece.y, piece.z = position.X, position.Y, position.Z
 	piece.vx, piece.vy, piece.vz = velocity.X, velocity.Y, velocity.Z
 	piece.floor = GROUND + math.min(size.X, size.Y, size.Z) / 2
@@ -187,6 +198,9 @@ function DebrisPool.active(): number
 end
 
 function DebrisPool.step(dt: number)
+	beat += 1
+	local touch = InputMode.get() == "touch"
+	local small = if DebrisPool.crowded then MIDDLE else SMALL
 	table.clear(parts)
 	table.clear(frames)
 	local life, fly = DebrisPool.LIFE, DebrisPool.FLY
@@ -202,6 +216,9 @@ function DebrisPool.step(dt: number)
 			table.insert(parts, piece.part)
 			table.insert(frames, DebrisPool.PARK)
 		elseif not piece.resting or age > life - SINK then
+			if touch and piece.long < small and age > BRISK and age < fly and (beat + index) % 2 == 0 then
+				continue
+			end
 			local y, along = DebrisPool.at(piece.y, piece.vy, piece.gravity, piece.floor, piece.land, piece.hop, age)
 			piece.resting = age >= fly
 			if age > life - SINK then

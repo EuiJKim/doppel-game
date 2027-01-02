@@ -41,6 +41,7 @@ local function news(now: Giant.Raid, serverNow: number): Types.GiantNews
 		folks = math.min(20, Giant.folks(now, serverNow)),
 		gone = Giant.gone(now),
 		storm = Giant.storming(now),
+		rush = Giant.rushing(now, serverNow),
 		result = now.result,
 		resultAt = now.resultAt,
 		hits = 0,

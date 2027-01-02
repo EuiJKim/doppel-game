@@ -125,6 +125,7 @@ export type GiantNews = {
 	folks: number,
 	gone: number,
 	storm: boolean,
+	rush: boolean, -- 끝까지 쏜 사람을 돕는 마지막 30초: 두 배로 부서진다
 	result: "fight" | "down" | "leave",
 	resultAt: number,
 	hits: number, -- 그사이 남들이 맞힌 수

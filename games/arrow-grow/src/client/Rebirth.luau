@@ -91,7 +91,14 @@ local show: Show? = nil
 local parts: { BasePart } = {}
 local frames: { CFrame } = {}
 
+local parked: { [BasePart]: boolean } = {} -- 벌써 치워 둔 것은 또 치우지 않는다
+
 local function push(part: BasePart, frame: CFrame)
+	local away = frame == DebrisPool.PARK
+	if away and parked[part] then
+		return
+	end
+	parked[part] = away
 	table.insert(parts, part)
 	table.insert(frames, frame)
 end
@@ -307,6 +314,7 @@ local function finish()
 		camera.CameraType = current.cameraType
 	end
 	current.folder:Destroy()
+	table.clear(parked)
 	table.clear(parts)
 	table.clear(frames)
 	current.hooks.done()

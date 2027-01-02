@@ -26,6 +26,7 @@ require("./suites/audit2")
 require("./suites/costume")
 require("./suites/grow")
 require("./suites/shop_fx")
+require("./suites/review5")
 if process.env.ARROW_LONG == "1" then
 	require("./suites/long")
 end

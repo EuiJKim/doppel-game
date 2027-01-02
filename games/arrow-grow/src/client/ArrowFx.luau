@@ -19,6 +19,7 @@ local Aura = require(script.Parent:WaitForChild("Aura"))
 local Bodies = require(script.Parent:WaitForChild("Bodies"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
+local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Rubble = require(script.Parent:WaitForChild("Rubble"))
 
 local ArrowFx = {}
@@ -120,6 +121,7 @@ local tails: { Tail } = {} -- 작은 화살들이 돌려 쓰는 꼬리 띠
 local otherTimers: { [Player]: number } = {}
 
 local clock = 0
+local beat = 0 -- 몇 번째 프레임인가
 local moveParts: { BasePart } = {}
 local moveFrames: { CFrame } = {}
 
@@ -523,6 +525,8 @@ local function launchSmall(
 	wearTail(small, tail, wide)
 end
 
+local BURIED = -2.5 -- 이보다 아래면 땅속이다
+
 local function placeSmall(small: Small, base: CFrame)
 	local scale = Bodies.smallScale(small.tier) * small.big
 	for index, piece in Bodies.small(small.tier) do
@@ -531,7 +535,9 @@ local function placeSmall(small: Small, base: CFrame)
 end
 
 local function stepSmalls(dt: number)
-	for _, small in smalls do
+	beat += 1
+	local touch = InputMode.get() == "touch"
+	for index, small in smalls do
 		if not small.busy then
 			continue
 		end
@@ -572,6 +578,17 @@ local function stepSmalls(dt: number)
 		elseif small.tier >= 5 then
 			-- 장작, 객차 조각, 물고기 ... 는 꽂히지 않고 튕겨 나와 굴러떨어진다.
 			local drop = small.bounce * after - Vector3.new(0, 55 * after * after, 0)
+			if small.frame.Position.Y + drop.Y < BURIED then
+				-- 땅속으로 들어가 보이지 않는다. 더 옮기지 않고 거둔다.
+				small.busy = false
+				for _, part in small.parts do
+					push(part, DebrisPool.PARK)
+				end
+				continue
+			end
+			if touch and (beat + index) % 3 ~= 0 then
+				continue -- 튕겨 나온 작은 것은 세 프레임에 한 번 옮긴다. 날아가는 화살은 매 프레임 옮긴다
+			end
 			placeSmall(small, CFrame.new(drop) * small.frame * CFrame.Angles(after * 9, after * 4, 0))
 		end
 	end

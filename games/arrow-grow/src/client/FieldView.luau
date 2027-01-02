@@ -824,14 +824,19 @@ local function fell(scene: Scene, rig: Rig, place: string, base: CFrame, point: 
 		ArrowFx.shake(if rig.loaded then 1 else 0.4)
 	else
 		dropBox(rig)
+		-- 밝은 빛은 첫 칸, 가운데 칸, 끝 칸에서만 난다(1초에 세 번까지). 움직임을 줄였으면 다섯 칸이 한꺼번에 터지고 빛은 한 번이다.
+		local calm = ClientState.reduced()
 		for car = 1, CARS do
+			local bright = if calm then car == (CARS + 1) // 2 else car % 2 == 1
 			local middle = (base * CFrame.new((car - (CARS + 1) / 2) * CAR_LENGTH, 8, 0)).Position
 			table.insert(bursts, {
-				at = clock + (car - 1) * CAR_GAP,
+				at = clock + (if calm then 0 else (car - 1) * CAR_GAP),
 				run = function()
 					shatterBody(rig, base, car, false)
 					fountain(middle, 16, 52)
-					ArrowFx.burst(middle + Vector3.new(0, 0, 6), BRIGHT, 24)
+					if bright then
+						ArrowFx.burst(middle + Vector3.new(0, 0, 6), BRIGHT, 40)
+					end
 					ArrowFx.dust(middle + Vector3.new(0, -5, 6), 8, 7)
 					ArrowFx.shake(0.6)
 				end,
@@ -1172,7 +1177,7 @@ local function arriving(scene: Scene): CFrame
 end
 
 local function placeCart(scene: Scene, rig: Rig, base: CFrame)
-	local jolt = scene.jolt
+	local jolt = if ClientState.reduced() then 0 else scene.jolt -- 맞아도 들썩이지 않는다
 	local train = rig.kind == "train"
 	local root = base
 	if not train then

@@ -21,6 +21,7 @@ local Signal = require(Shared:WaitForChild("Signal"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
+local ArrowRay = require(script.Parent:WaitForChild("ArrowRay"))
 local BowPose = require(script.Parent:WaitForChild("BowPose"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local FieldView = require(script.Parent:WaitForChild("FieldView"))
@@ -33,7 +34,6 @@ local FireControl = {}
 
 local EYE_HEIGHT = 1.5
 local REMEMBER_SHOTS = 64 -- 맞은 자리를 기억해 두는 화살 수
-local PARAMS_REFRESH = 0.5 -- 조준할 때 건너뛸 캐릭터 목록을 다시 만드는 간격(초)
 
 -- 쏜 화살 하나: 닿을 자리와 닿을 때(os.clock).
 export type Shot = { point: Vector3, at: number }
@@ -54,10 +54,6 @@ FireControl.autoChanged = Signal.new() :: Signal.Signal<boolean, boolean>
 -- 거인의 섬에서 쏜 화살: 닿을 자리와 닿을 때.
 FireControl.giantShot = Signal.new() :: Signal.Signal<Vector3, number>
 
-local cachedParams: RaycastParams? = nil
-local cachedFor: Model? = nil
-local cachedAt = 0
-
 local nextShotAt = 0
 local shotId = 0
 local shots: { [number]: Shot } = {}
@@ -75,30 +71,6 @@ local function aliveCharacter(): (Model?, BasePart?, Humanoid?)
 		return nil, nil, nil
 	end
 	return character, root, humanoid
-end
-
--- 조준과 화살이 닿는 곳을 찾을 때 캐릭터들(나와 다른 사람)과 날아가는 화살은 건너뛴다.
--- 누르고 있는 동안 매 프레임 쓰이므로 목록은 잠깐씩 다시 쓴다.
-local function rayParams(character: Model): RaycastParams
-	local now = os.clock()
-	local cached = cachedParams
-	if cached and cachedFor == character and now - cachedAt < PARAMS_REFRESH then
-		return cached
-	end
-	local ignore: { Instance } = { character, ArrowFx.folder() }
-	for _, player in Players:GetPlayers() do
-		local other = player.Character
-		if other and other ~= character then
-			table.insert(ignore, other)
-		end
-	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = ignore
-	cachedParams = params
-	cachedFor = character
-	cachedAt = now
-	return params
 end
 
 -- 게임패드의 오른쪽 트리거가 눌려 있는가.
@@ -135,11 +107,7 @@ local function mouseAim(character: Model, root: BasePart): Vector3
 	end
 	local mouse = UserInputService:GetMouseLocation()
 	local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
-	local result = Workspace:Raycast(ray.Origin, ray.Direction * 700, rayParams(character))
-	if result then
-		return result.Position
-	end
-	return ray.Origin + ray.Direction * 400
+	return ArrowRay.cast(character, ray.Origin, ray.Direction * 700) or ray.Origin + ray.Direction * 400
 end
 
 -- 자동 조준: 서 있는 성 구역의 목표. 구역 밖이면 바라보는 쪽.
@@ -165,11 +133,7 @@ local function landPoint(character: Model, origin: Vector3, aim: Vector3): Vecto
 		return aim
 	end
 	local direction = offset.Unit
-	local result = Workspace:Raycast(origin, direction * Config.Combat.range, rayParams(character))
-	if result then
-		return result.Position
-	end
-	return origin + direction * Config.Combat.range
+	return ArrowRay.cast(character, origin, direction * Config.Combat.range) or origin + direction * Config.Combat.range
 end
 
 local function bowPosition(character: Model, root: BasePart): Vector3

@@ -350,6 +350,35 @@ end
 type Joint = Motor6D | AnimationConstraint
 local joints: { [string]: Joint } = {}
 local jointsOf: Model? = nil
+
+-- 동작은 관절을 거의 매 프레임 새로 적지만, 쉬거나 건너뛰는 프레임도 있다(Animator.EvaluationThrottled).
+-- 그때 곱하기만 하면 회전이 쌓인다. 그래서 내가 적은 값이 그대로 남아 있으면 더하기 전의 자세에서 다시 셈한다.
+type Mine = { rest: CFrame, wrote: CFrame }
+local mineOf: { [Instance]: Mine } = {}
+
+local function turnJoint(item: Joint?, turn: CFrame?)
+	if not item then
+		return
+	end
+	local key: Instance = item
+	local target: any = item
+	local mine = mineOf[key]
+	if not turn and not mine then
+		return
+	end
+	local now: CFrame = target.Transform
+	local rest = if mine and now == mine.wrote then mine.rest else now
+	if turn then
+		target.Transform = rest * turn
+		mineOf[key] = { rest = rest, wrote = target.Transform }
+	elseif mine then
+		mineOf[key] = nil
+		if rest ~= now then
+			target.Transform = rest
+		end
+	end
+end
+
 local jointsAt = -math.huge
 
 local function joint(name: string): Joint?
@@ -364,6 +393,11 @@ local function findJoints(character: Model)
 	end
 	jointsOf, jointsAt = character, clock
 	table.clear(joints)
+	for item in mineOf do
+		if not item:IsDescendantOf(character) then
+			mineOf[item] = nil
+		end
+	end
 	for _, item in character:GetDescendants() do
 		if item:IsA("Motor6D") or item:IsA("AnimationConstraint") then
 			joints[item.Name] = item
@@ -374,24 +408,16 @@ end
 -- 어깨와 허리. 걷는 동작이 정해진 뒤, 움직임을 셈하기 앞에 조금 더한다.
 local function stepBody()
 	local character = Players.LocalPlayer.Character
-	if not character or ClientState.reduced() then
+	if not character then
 		return
 	end
 	findJoints(character)
-	local pull = pulled()
-	if pull > 0 then
-		local arm = joint("RightShoulder") or joint("Right Shoulder")
-		if arm then
-			arm.Transform *= CFrame.Angles(ARM * pull, 0, 0)
-		end
-	end
+	local calm = ClientState.reduced()
+	local pull = if calm then 0 else pulled()
+	turnJoint(joint("RightShoulder") or joint("Right Shoulder"), if pull > 0 then CFrame.Angles(ARM * pull, 0, 0) else nil)
 	local _, left = ClientState.storm()
-	if left > 0 and clock - shotAt < 0.5 then
-		local waist = joint("Waist")
-		if waist then
-			waist.Transform *= CFrame.Angles(math.rad(4), 0, 0) -- 쏟아지는 힘에 몸이 뒤로 젖는다
-		end
-	end
+	-- 쏟아지는 힘에 몸이 뒤로 젖는다
+	turnJoint(joint("Waist"), if not calm and left > 0 and clock - shotAt < 0.5 then CFrame.Angles(math.rad(4), 0, 0) else nil)
 end
 
 function BowPose.start()

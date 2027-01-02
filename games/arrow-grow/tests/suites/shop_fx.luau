@@ -337,6 +337,31 @@ test("진열대: 셋이 같은 길이와 기울기로 머리 뒤에 가지런하
 	end
 end)
 
+test("진열대만 입었을 때도 몸통이 늦게 커지면 그 크기로 다시 입고, 겹쳐 입지 않는다", function(t)
+	local s = setup(t, 5)
+	s.wear("LookStand", "10r3,7r2,4r1")
+	s.sim:run(0.8)
+	local function trophies()
+		local count, size, back = 0, 0, 0
+		for _, part in s.client.character:GetChildren() do
+			if part.Name == "Trophy" then
+				count += 1
+				size = math.max(size, part.Size.Magnitude)
+				back = math.max(back, part:FindFirstChildOfClass("Weld").C0.Position.Z)
+			end
+		end
+		return count, size, back
+	end
+	local count, size, back = trophies()
+	t.eq(count, 3, "셋")
+	s.body.Size = Vector3.new(3, 2.8, 1.5)
+	s.sim:run(0.8)
+	local after, bigger, further = trophies()
+	t.eq(after, 3, "여전히 셋")
+	t.near(bigger / size, 1.5, 0.05, "몸통만큼 커졌다")
+	t.ok(further > back, "두꺼워진 등 뒤로 물러났다")
+end)
+
 -- 시작 화면에서 보스 몸(키의 0.1~1.05배, 폭 0.7배)의 몇 %를 산 것이 더 가리는가. 몸과 얻은 것이 이미 가린 곳은 뺀다.
 local function cover(s)
 	local def = s.Formulas.stageDef(s.stage)

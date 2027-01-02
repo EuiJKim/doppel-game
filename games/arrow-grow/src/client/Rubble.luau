@@ -5,7 +5,7 @@
 --   성 번호는 여기서는 모두 자리 번호(1~10)다. 끝없는 성의 색은 SlotSkin 이 아는 번호를 따른다.
 --   벽에 붙은 장식(Detail)은 그 자리의 칸과 함께 사라졌다가 돌아온다. 칸이 빠진 자리에는 벽 속이 드러난다.
 --   마차 길과 채석장의 바위벽도 같은 방법으로 부순다. 자리 번호는 11과 12(Rubble.FIELDS)다.
---   새 화살을 얻으면 성 전체가 아래부터 무너지고, 그 성을 떠날 때까지 폐허로 남는다.
+--   새 화살을 얻으면 성 전체가 아래부터 무너지고, 그 성을 떠날 때까지 폐허로 남는다. 떠나면 잔해가 제자리로 솟아올라 다시 선다.
 --   환생을 거듭한 사람의 큰 한 방은 벽을 줄째 날리고 탑을 넘어뜨린다(Might). 넘어진 탑은 얼마 뒤 다시 솟는다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,8 +17,10 @@ local Layout = require(Shared:WaitForChild("Layout"))
 local Signal = require(Shared:WaitForChild("Signal"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
+local ArrowRay = require(script.Parent:WaitForChild("ArrowRay"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
+local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Might = require(script.Parent:WaitForChild("Might"))
 local SlotSkin = require(script.Parent:WaitForChild("SlotSkin"))
 
@@ -41,6 +43,8 @@ local TOWER_PIECES = 22 -- 넘어지는 탑 하나의 덩이 수 한도
 local TOWER_ROOT = 0.2 -- 탑은 이 높이(키의 몇 배)에서 꺾인다
 local TILT_SECONDS = 0.55 -- 탑이 기우는 시간
 local TILT = math.rad(34) -- 이만큼 기울면 조각나 떨어진다
+local AWAY_SECONDS = 3 -- 폐허가 된 성의 구역을 이만큼 떠나 있으면 다시 선다
+local REBUILD_SECONDS = 1.1 -- 덩이 하나가 제자리로 솟는 시간
 local DROP_SPREAD = 0.6 -- 아래와 위가 무너지기 시작하는 시간 차이
 
 -- kind: "wall" 성벽 한 칸, "collapse" 성 전체
@@ -88,7 +92,8 @@ type Topple = {
 type Saved = { item: Instance, key: string, value: any }
 
 -- 칸 뒤의 속벽. 앞의 칸이 하나도 안 남으면 낮은 폐허로 무너지고, 칸이 다시 차는 만큼 같이 올라온다.
-type Core = { part: Part, home: CFrame, size: Vector3, cells: { Cell }, stubs: { Part }, down: boolean }
+-- drawn 은 마지막으로 그린 높이의 몫.
+type Core = { part: Part, home: CFrame, size: Vector3, cells: { Cell }, stubs: { Part }, down: boolean, drawn: number? }
 
 type Castle = {
 	stage: number,
@@ -99,6 +104,9 @@ type Castle = {
 	brokeAt: number,
 	grewAt: number,
 	ruined: boolean,
+	away: number, -- 폐허가 된 뒤 카메라가 그 성의 구역을 떠나 있던 시간
+	rebuild: number, -- 다시 서는 중이면 지난 시간, 아니면 -1
+	lost: { number }, -- 무너질 때 이미 비어 있던 칸
 	chunks: { Chunk },
 	topples: { Topple },
 	garnish: { Part }, -- 밋밋한 탑에 덧붙인 창틀과 띠
@@ -519,6 +527,9 @@ function Rubble.ensure(stage: number): Castle?
 		brokeAt = -math.huge,
 		grewAt = -math.huge,
 		ruined = false,
+		away = 0,
+		rebuild = -1,
+		lost = {},
 		chunks = {},
 		topples = {},
 		garnish = {},
@@ -576,6 +587,10 @@ function Rubble.release(stage: number)
 	end
 	castles[stage] = nil
 	restore(castle.hidden)
+	local source = castleFolder(stage)
+	if castle.ruined and source then
+		ArrowRay.heed(source)
+	end
 	for _, topple in castle.topples do
 		restore(topple.saved)
 		giveBack(topple.stub)
@@ -932,22 +947,28 @@ function Rubble.collapse(stage: number)
 	if fieldOf(stage) then
 		return -- 바위벽은 통째로 무너지지 않는다
 	end
+	local now = castles[stage]
+	if now and now.rebuild >= 0 then
+		Rubble.release(stage) -- 다시 서는 도중에 또 무너진다
+	end
 	local castle = Rubble.ensure(stage)
 	local source = castleFolder(stage)
 	if not castle or castle.ruined or not source then
 		return
 	end
 	castle.ruined = true
+	ArrowRay.skip(source) -- 무너진 자리를 겨누면 화살이 허공에 꽂히지 않고 지나간다
 	local def = Config.Stages[stage]
 	local tallest = def.towerH + 12
 
 	-- 성벽 칸은 지금 있는 것을 그대로 떨군다.
-	for _, cell in castle.cells do
+	for index, cell in castle.cells do
 		closeInside(cell)
 		if cell.up then
 			addChunk(castle, cell.part, cell.part.CFrame, cell.size, tallest)
 		else
 			giveBack(cell.part)
+			table.insert(castle.lost, index)
 		end
 	end
 	table.clear(castle.cells)
@@ -963,7 +984,6 @@ function Rubble.collapse(stage: number)
 	-- 탑, 지붕, 문틀, 장식은 같은 모양의 덩이로 바꿔 떨군다. 긴 것은 잘라서.
 	for _, item in source:GetDescendants() do
 		if item:IsA("BasePart") and item.Name ~= "TunnelFloor" then
-			change(castle, item, "CanQuery", false) -- 무너진 자리를 겨누면 화살이 허공에 꽂히지 않고 지나간다
 			if item:GetAttribute("Detail") then
 				change(castle, item, "Transparency", 1) -- 작은 장식은 덩이로 만들지 않는다
 			elseif item.Transparency < 1 then
@@ -1010,6 +1030,13 @@ local function push(part: BasePart, frame: CFrame)
 	table.insert(frames, frame)
 end
 
+-- 휴대전화에서 작은 것과 천천히 되살아나는 것은 번갈아 옮긴다. 큰 덩이가 떨어지는 것은 매 프레임 그대로다.
+local MINOR = 7 -- 대각선이 이보다 짧으면 작은 것
+local beat = 0
+local function myTurn(index: number): boolean
+	return (beat + index) % 2 == 0 or InputMode.get() ~= "touch"
+end
+
 local function stepChunks(castle: Castle, dt: number)
 	for _, chunk in castle.chunks do
 		local finish = chunk.delay + chunk.land
@@ -1026,6 +1053,38 @@ local function stepChunks(castle: Castle, dt: number)
 			local turned = chunk.from.Rotation:Lerp(chunk.to.Rotation, along)
 			local y = from.Y - chunk.gravity * t * t / 2
 			push(chunk.part, CFrame.new(from.X + (to.X - from.X) * along, y, from.Z + (to.Z - from.Z) * along) * turned)
+		end
+	end
+end
+
+-- 떠난 성이 다시 선다: 누운 덩이들이 아래 것부터 제자리로 솟는다. 다 섰으면 true.
+local function stepRebuild(castle: Castle, dt: number): boolean
+	castle.rebuild += dt
+	local tallest = Config.Stages[castle.stage].towerH + 12
+	for _, chunk in castle.chunks do
+		local late = DROP_SPREAD * math.clamp(chunk.from.Position.Y / tallest, 0, 1)
+		local along = math.clamp((castle.rebuild - late) / REBUILD_SECONDS, 0, 1)
+		if along > 0 then
+			push(chunk.part, chunk.to:Lerp(chunk.from, 1 - (1 - along) * (1 - along)))
+		end
+	end
+	return castle.rebuild >= REBUILD_SECONDS + DROP_SPREAD + 0.1
+end
+
+-- 다 선 덩이를 거두고 처음의 성으로 바꾼다.
+local function finishRebuild(castle: Castle)
+	local stage, lost = castle.stage, castle.lost
+	Rubble.release(stage)
+	local fresh = Rubble.ensure(stage)
+	if fresh then
+		-- 무너질 때 이미 비어 있던 칸은 덩이가 없었다. 그 칸만 마저 쌓인다.
+		for _, index in lost do
+			local cell = fresh.cells[index]
+			if cell then
+				cell.rise = -0.01 * index
+				bare(cell, true)
+				cell.part.CFrame = DebrisPool.PARK
+			end
 		end
 	end
 end
@@ -1073,6 +1132,10 @@ local function stepCore(core: Core)
 	if not core.down then
 		return
 	end
+	if core.drawn == share then
+		return -- 앞의 칸이 그대로면 속벽도 그대로다
+	end
+	core.drawn = share
 	if share <= 0 then
 		push(core.part, DebrisPool.PARK)
 		return
@@ -1093,7 +1156,7 @@ local function stepCells(castle: Castle, dt: number)
 	for _, core in castle.cores do
 		stepCore(core)
 	end
-	for _, cell in castle.cells do
+	for index, cell in castle.cells do
 		if not cell.up and clock >= cell.backAt and clock - castle.grewAt >= REGROW_GAP and supported(castle, cell) then
 			castle.grewAt = clock
 			cell.up = true
@@ -1102,6 +1165,9 @@ local function stepCells(castle: Castle, dt: number)
 		if cell.up and cell.rise < 1 then
 			cell.rise = math.min(1, cell.rise + dt / RISE_SECONDS)
 			if cell.rise < 0 then
+				continue
+			end
+			if cell.rise < 1 and not myTurn(index) then
 				continue
 			end
 			local left = (1 - cell.rise) * (1 - cell.rise)
@@ -1147,7 +1213,7 @@ local function stepTopples(castle: Castle, dt: number)
 			end
 		elseif topple.rise >= 0 then
 			topple.rise = math.min(1, topple.rise + dt / 1.4)
-			if topple.rise >= 1 then
+			if topple.rise >= 1 and not castle.ruined then
 				restore(topple.saved)
 				giveBack(topple.stub)
 				for _, piece in topple.pieces do
@@ -1156,13 +1222,16 @@ local function stepTopples(castle: Castle, dt: number)
 				table.remove(castle.topples, index)
 			else
 				local sunk = (1 - topple.rise) * (1 - topple.rise) * Config.Stages[castle.stage].towerH * 1.5
-				for _, piece in topple.pieces do
-					push(piece.part, CFrame.new(0, -sunk, 0) * piece.home)
+				for at, piece in topple.pieces do
+					if myTurn(at) then
+						push(piece.part, CFrame.new(0, -sunk, 0) * piece.home)
+					end
 				end
 			end
 		elseif before < 1.5 then
-			for _, piece in topple.pieces do
-				if before <= piece.land then
+			for at, piece in topple.pieces do
+				local landing = topple.age >= piece.land
+				if before <= piece.land and (landing or piece.part.Size.Magnitude > MINOR or myTurn(at)) then
 					local t = math.min(topple.age, piece.land)
 					local along = t / piece.land
 					local from, to = piece.from.Position, piece.to.Position
@@ -1174,16 +1243,19 @@ local function stepTopples(castle: Castle, dt: number)
 					)
 				end
 			end
-		elseif topple.age >= Config.Wall.regrowSeconds and not castle.ruined then
+		elseif castle.rebuild >= 0 or (topple.age >= Config.Wall.regrowSeconds and not castle.ruined) then
 			topple.rise = 0
 		end
 	end
 end
 
 -- 매 프레임 한 번. 카메라에서 먼 성은 거두고, 가까운 성만 움직인다.
-function Rubble.step(dt: number, cameraX: number)
+-- busy 는 환생 연출이 쓰는 성이다(없으면 0). 그 성은 연출이 세운다.
+function Rubble.step(dt: number, cameraX: number, busy: number?)
 	clock += dt
+	beat += 1
 	local built = false
+	local risen: { Castle } = {}
 	for stage = 1, LAST do
 		local gap = math.abs(cameraX - slotX(stage))
 		local castle = castles[stage]
@@ -1191,8 +1263,17 @@ function Rubble.step(dt: number, cameraX: number)
 			if gap > Rubble.FAR then
 				Rubble.release(stage)
 			else
-				if castle.ruined then
+				if castle.rebuild >= 0 then
+					if stepRebuild(castle, dt) then
+						table.insert(risen, castle)
+					end
+				elseif castle.ruined then
 					stepChunks(castle, dt)
+					local inside = gap < (Config.Stages[stage].castleW + Layout.CASTLE_GAP) / 2
+					castle.away = if inside or stage == busy then 0 else castle.away + dt
+					if castle.away >= AWAY_SECONDS then
+						castle.rebuild = 0
+					end
 				else
 					stepCells(castle, dt)
 				end
@@ -1202,10 +1283,15 @@ function Rubble.step(dt: number, cameraX: number)
 			built = Rubble.ensure(stage) ~= nil -- 한 프레임에 한 채씩만 만든다
 		end
 	end
+	DebrisPool.crowded = #parts > 12
 	if #parts > 0 then
 		Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 		table.clear(parts)
 		table.clear(frames)
+	end
+	-- 거둔 파트는 곧바로 다시 쓰이므로, 이번 프레임의 것을 다 옮긴 뒤에 바꾼다.
+	for _, castle in risen do
+		finishRebuild(castle)
 	end
 end
 
