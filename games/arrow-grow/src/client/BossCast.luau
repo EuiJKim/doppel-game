@@ -2,20 +2,11 @@
 -- 1~5번 보스의 몸과, 모든 보스의 버릇: 숨 쉬는 모양, 맞을 때의 움찔, 지쳤을 때, 쓰러지는 모습.
 -- 치수는 모두 보스 키(H)에 대한 비율이다. 조립은 BossBuilder 가 하고, 움직임은 StageView 가 부른다.
 
+local BeyondBoss = require(script.Parent:WaitForChild("BeyondBoss"))
+
 local BossCast = {}
 
--- 조각 하나: 이름, 가운데 위치(x, y, z), 크기(x, y, z), 색 종류. 색 종류와 모양은 BossBuilder 에 적었다.
--- 이름이 Brow, Eye, Jaw 로 시작하면 얼굴로 움직인다: 눈썹은 찌푸리고 치켜뜨며, 눈은 지치면 흐려지고, 턱은 맞으면 벌어진다.
-export type Spec = {
-	n: string,
-	p: { number },
-	s: { number },
-	c: string,
-	shape: string?,
-	r: { number }?, -- 기울기(도)
-	wave: number?, -- 살아 움직이는 정도(라디안)
-	orbit: boolean?, -- 천천히 둘레를 돈다(별지기의 별, 수정 거인의 조각)
-}
+export type Spec = BeyondBoss.Spec -- 조각 하나의 뜻은 BeyondBoss 와 BossBuilder 에 적었다
 
 local function one(n: string, p: { number }, s: { number }, c: string, shape: string?, r: { number }?, wave: number?): Spec
 	return { n = n, p = p, s = s, c = c, shape = shape, r = r, wave = wave }
@@ -207,18 +198,9 @@ BossCast.Armor = {
 } :: { { { number } } }
 
 ----------------------------------------------------------------------------------------------------
--- 버릇. 몸통 번호(1~10)마다 다르다.
+-- 버릇. 몸통 번호마다 다르다. 11~20번의 것은 BeyondBoss 에 있다.
 
-type Manner = {
-	rate: number, -- 숨 쉬는 빠르기
-	bob: number, -- 위아래(H)
-	roll: number, -- 좌우로 기우뚱(도)
-	yaw: number, -- 좌우로 둘러봄(도)
-	hit: { number }, -- 맞았을 때의 기울기(도): 뒤로, 비틀기, 옆으로
-	topple: { number }, -- 쓰러질 때의 기울기(도): 앞뒤, 비틀기, 옆으로. 넷째 수는 위로 뜨거나 가라앉는 높이(H)
-	burst: { number }, -- 조각이 튀는 세기(H): 옆, 위, 앞, 몸에서 멀어지는 정도
-	hat: string?, -- 높이 솟구치는 것(왕관, 모자, 깃털)
-}
+type Manner = BeyondBoss.Manner
 
 local MANNERS: { Manner } = {
 	-- 통나무: 기우뚱거리다 나무 쓰러지듯 옆으로 넘어가 구른다
@@ -334,7 +316,7 @@ local MANNERS: { Manner } = {
 }
 
 local function manner(body: number): Manner
-	return MANNERS[body] or MANNERS[1]
+	return MANNERS[body] or BeyondBoss.Manners[body - BeyondBoss.FIRST + 1] or MANNERS[1]
 end
 
 BossCast.BROW_TIRED = math.rad(12) -- 지치면 눈썹이 안쪽으로 이만큼 더 기운다
@@ -364,7 +346,10 @@ end
 function BossCast.topple(body: number, height: number, t: number): CFrame
 	local lean = manner(body).topple
 	local k = t * t
-	return CFrame.new(0, lean[4] * height * k, 0) * CFrame.Angles(math.rad(lean[1] * k), math.rad(lean[2] * k), math.rad(lean[3] * k))
+	local pivot = (lean[5] or 0) * height
+	return CFrame.new(0, lean[4] * height * k + pivot, 0)
+		* CFrame.Angles(math.rad(lean[1] * k), math.rad(lean[2] * k), math.rad(lean[3] * k))
+		* CFrame.new(0, -pivot, 0)
 end
 
 -- 지친 눈이 얼마나 흐린가(0~1). 껐다 켜지 않고 부드럽게.

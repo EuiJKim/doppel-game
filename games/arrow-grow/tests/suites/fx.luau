@@ -35,7 +35,7 @@ local function setup(t, stage, gatesBroken, tier, touch)
 	do
 		s[name] = client:require("ReplicatedStorage.Client." .. name)
 	end
-	for _, name in { "Config", "Layout", "Formulas", "Rules", "Theme" } do
+	for _, name in { "Config", "Layout", "Formulas", "Rules", "Theme", "Skills" } do
 		s[name] = client:require("ReplicatedStorage.Shared." .. name)
 	end
 	s.workspace = client.world.dm:GetService("Workspace")

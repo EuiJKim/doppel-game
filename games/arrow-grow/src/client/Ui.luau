@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BeyondLook = require(Shared:WaitForChild("BeyondLook"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
@@ -100,7 +101,11 @@ end
 function Ui.arrowColor(n: number): Color3
 	local body, finish = Formulas.look(n)
 	local look = Theme.finishes[finish]
-	return if look then look.base else Theme.Arrows[body].shaft
+	if look then
+		return look.base
+	end
+	local new = BeyondLook.Castles[body]
+	return if new then new.arrow else Theme.Arrows[body].shaft
 end
 
 -- 패널 모양(어두운 바탕, 둥근 모서리, 테두리).

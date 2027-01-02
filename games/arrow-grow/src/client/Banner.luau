@@ -1,8 +1,9 @@
 --!strict
 -- 큰 글씨의 차례. 큰 소식이 작은 소식에 덮이지 않게 줄을 세운다.
 -- 큰 글씨는 30초에 둘까지다. 새 화살과 별난 화살이 그 둘째 자리를 쓸 수 있고, 다른 소식은 하나가 이미 떴으면 작은 글씨가 된다.
+-- 여러 단계 뛰기만은 이 한도를 받지 않고 언제나 크게 뜬다(뒤의 소식을 작게 만드는 수에는 들어간다).
 -- 성문 돌파는 30초 안에 아무것도 없었을 때만 나온다.
---   새 화살 > 별난 화살 > 빛과 도감의 줄 > 황금 보스와 조각 비 > 성문 > 폭풍. 높은 것은 낮은 것을 바로 밀어내고, 낮은 것은 기다린다.
+--   여러 단계 뛰기 > 새 화살 > 별난 화살 > 빛과 도감의 줄 > 황금 보스와 조각 비 > 성문 > 폭풍. 높은 것은 낮은 것을 바로 밀어내고, 낮은 것은 기다린다.
 
 local TweenService = game:GetService("TweenService")
 
@@ -10,6 +11,7 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local Banner = {}
 
+Banner.LEAP = 6 -- 여러 단계를 뛰었다
 Banner.ARROW = 5
 Banner.RARE = 4
 Banner.LIGHT = 3
@@ -73,7 +75,7 @@ local function draw(item: Item)
 	shownAt = os.clock()
 	shownRank = item.rank
 	local flash = item.rank == Banner.STORM
-	local small = flash or recent() >= (if item.rank >= Banner.RARE then 2 else 1)
+	local small = flash or (item.rank < Banner.LEAP and recent() >= (if item.rank >= Banner.RARE then 2 else 1))
 	if not small then
 		table.insert(shown, shownAt)
 	end

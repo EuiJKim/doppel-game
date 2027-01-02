@@ -284,6 +284,7 @@ function Sim:addClient(options)
 
 	local serverPlayer = R.Instance.new("Player")
 	serverPlayer.Name = name
+	serverPlayer.DisplayName = name
 	serverPlayer.UserId = userId
 
 	local world = engine:createWorld("client", self.placeBytes)
@@ -306,6 +307,7 @@ function Sim:addClient(options)
 	local players = world.dm:GetService("Players")
 	local localPlayer = R.Instance.new("Player")
 	localPlayer.Name = name
+	localPlayer.DisplayName = name
 	localPlayer.UserId = userId
 	localPlayer.Parent = players
 	players.LocalPlayer = localPlayer
@@ -686,6 +688,27 @@ function Client:keyUp(keyCode)
 	if input then
 		self:fireInput("InputEnded", input, false)
 	end
+end
+
+-- 화면의 빈 곳을 손가락 하나로 누른다. 돌려준 것을 fingerUp 에 넘겨 뗀다. target 은 그 손가락 아래에 있는 것의 자리.
+function Client:fingerDown(target, processed)
+	self.world.tapTarget = target
+	local input = self:input(Enum.UserInputType.Touch)
+	input.Position = Vector3.new(400, 200, 0)
+	self:fireInput("InputBegan", input, processed)
+	return input
+end
+
+function Client:fingerMove(input, pixels)
+	input.UserInputState = Enum.UserInputState.Change
+	input.Position = input.Position + Vector3.new(pixels, 0, 0)
+	self:fireInput("InputChanged", input, false)
+end
+
+function Client:fingerUp(input)
+	input.UserInputState = Enum.UserInputState.End
+	self:fireInput("InputEnded", input, false)
+	self:fireInput("TouchEnded", input, false)
 end
 
 -- 화면의 버튼을 손가락으로 누른다/뗀다.

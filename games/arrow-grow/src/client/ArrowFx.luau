@@ -16,11 +16,13 @@ local Layout = require(Shared:WaitForChild("Layout"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
 local Aura = require(script.Parent:WaitForChild("Aura"))
+local BeyondBodies = require(script.Parent:WaitForChild("BeyondBodies"))
 local Bodies = require(script.Parent:WaitForChild("Bodies"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Rubble = require(script.Parent:WaitForChild("Rubble"))
+local Ui = require(script.Parent:WaitForChild("Ui"))
 
 local ArrowFx = {}
 
@@ -74,6 +76,7 @@ type Small = {
 	bounce: Vector3,
 	color: Color3,
 	wall: number, -- 옆 성벽에 꽂히는 화살이면 성 번호, 아니면 0
+	extra: boolean, -- 분신이나 구름이 쏜 것. 휴대전화에서는 두 프레임에 한 번 옮긴다
 }
 
 -- 큰 한 방이 떨어지는 곳: 상대의 키, 발 앞의 z, 땅의 색.
@@ -128,6 +131,7 @@ local moveFrames: { CFrame } = {}
 -- 1초에 몇 번까지만 하도록 세는 것. left 가 1 이상이면 한 번 쓸 수 있다.
 type Meter = { left: number }
 local ownMeter: Meter = { left = 0 }
+local sideMeter: Meter = { left = 0 } -- 분신의 몫. 본 화살이 다 써 버려도 분신은 쏜다
 local otherMeter: Meter = { left = 0 }
 local bodyMeter: Meter = { left = 1 }
 local otherBodyMeter: Meter = { left = 0 }
@@ -135,6 +139,12 @@ local numberMeter: Meter = { left = 1 }
 local sparkMeter: Meter = { left = 0 }
 local awayMeter: Meter = { left = 0 } -- 남이 다른 곳에서 맞힌 자리에 튀는 것
 local awaySparks: { { at: number, point: Vector3, place: string } } = {}
+
+-- 분신이 있으면 내 화살의 한도에서 1초에 이만큼을 떼어 둔다. 안 쓰고 찬 것은 본 화살에 돌려주므로 합은 늘 한도 안이다.
+local SIDE = { touch = 6, desktop = 12 }
+local OWN_MOST, SIDE_MOST = 12, 3 -- 한꺼번에 모아 둘 수 있는 수
+ArrowFx.drawn = 0 -- 지금까지 그린 내 작은 화살(시험용)
+ArrowFx.clones = 0 -- 지금 내 분신의 수(SkillFx 가 적는다)
 
 local SWELL = 1.6 -- 강화를 산 바로 뒤의 한 발은 이만큼 굵다
 local swelling = false
@@ -481,6 +491,7 @@ local function freeSmall(tier: number): Small?
 			bounce = Vector3.zero,
 			color = Color3.new(1, 1, 1),
 			wall = 0,
+			extra = false,
 		}
 		table.insert(smalls, made)
 		paintSmall(made, tier, #smalls)
@@ -502,7 +513,8 @@ local function launchSmall(
 	wall: number,
 	own: boolean,
 	tail: ColorSequence?,
-	wide: number
+	wide: number,
+	extra: boolean?
 )
 	local small = freeSmall(tier)
 	if not small then
@@ -522,7 +534,11 @@ local function launchSmall(
 	small.color = color
 	small.wall = wall
 	small.own = own
+	small.extra = extra == true
 	wearTail(small, tail, wide)
+	if own then
+		ArrowFx.drawn += 1
+	end
 end
 
 local BURIED = -2.5 -- 이보다 아래면 땅속이다
@@ -547,6 +563,9 @@ local function stepSmalls(dt: number)
 		end
 		local after = small.age - small.duration
 		if after < 0 then
+			if touch and small.extra and (beat + index) % 2 == 0 then
+				continue
+			end
 			local frame = frameOn(small.path, small.age / small.duration)
 			placeSmall(small, frame)
 			-- 옮겨 온 자리까지 줄이 그어지지 않게, 꼬리는 한 프레임 뒤에 켠다.
@@ -687,6 +706,7 @@ local function freeBody(tier: number): Body?
 		hit = Vector3.zero,
 		color = Color3.new(1, 1, 1),
 		wall = 0,
+		extra = false,
 	}
 	table.insert(bodies, body)
 	return body
@@ -706,6 +726,12 @@ local function placeBody(body: Body, alpha: number)
 		local position = base.Position
 		base = CFrame.lookAt(position, position + (if flat.Magnitude > 0.1 then flat else -Vector3.zAxis))
 			* CFrame.Angles(-0.22 + 0.44 * alpha, (alpha - 0.5) * shape.spin, 0.16 * math.sin(alpha * math.pi))
+		if shape.lean then
+			base *= shape.lean
+		end
+		if shape.roll then
+			base *= CFrame.Angles(0, 0, body.age * shape.roll) -- 관람차와 별 소용돌이는 바퀴처럼 돈다
+		end
 	elseif shape.spin ~= 0 then
 		base *= CFrame.Angles(0, 0, body.age * shape.spin)
 	end
@@ -780,13 +806,30 @@ local IMPACT = {
 	Color3.fromRGB(255, 240, 190),
 }
 
--- 끝없는 화살(11번부터)은 재질의 빛으로 깨진다.
+-- 깊은 화살(21번부터)은 재질의 빛으로 깨진다.
 local function impactLook(tier: number): (Color3, Enum.Material)
-	local _, finish = Theme.lookOf(tier)
+	local body, finish = Theme.lookOf(tier)
 	if finish then
 		return finish.base:Lerp(finish.glow, 0.35), finish.material
+	elseif BeyondBodies.breaks(body) then
+		return Ui.arrowColor(tier), Enum.Material.SmoothPlastic
 	end
 	return IMPACT[tier] or Color3.new(1, 1, 1), Enum.Material.SmoothPlastic
+end
+
+-- 11~20번 몸통은 저마다 다르게 부서진다. 그랬으면 true.
+local function breakApart(tier: number, point: Vector3, count: number, size: number, force: number): boolean
+	local body, finish = Theme.lookOf(tier)
+	if not BeyondBodies.breaks(body) then
+		return false
+	end
+	local tint, skin: Enum.Material? = nil, nil
+	if finish then
+		local color, material = impactLook(tier)
+		tint, skin = color, material
+	end
+	BeyondBodies.shatter(body, point, count, size, force, tint, skin)
+	return true
 end
 
 local function finish(body: Body)
@@ -821,6 +864,10 @@ local function impactFinale(body: Body, ground: Ground, point: Vector3)
 	ArrowFx.dust(Vector3.new(point.X, 2, footZ + 4), 36, height * 0.35)
 	-- 충격파를 따라 돌과 몸통 조각이 둥글게 퍼진다.
 	local amount = if DebrisPool.limits().debris >= 100 then 26 else 14
+	local mine = math.floor(amount * 0.65)
+	if breakApart(body.tier, Vector3.new(point.X, math.max(3, point.Y * 0.5), footZ + 3), mine, height * 0.1, height / 17) then
+		amount -= mine -- 나머지만 땅의 돌로 퍼진다. 모두 합친 수는 같다
+	end
 	for index = 1, amount do
 		local angle = index / amount * math.pi * 2
 		local size = height * (0.04 + math.random() * 0.05)
@@ -872,7 +919,9 @@ local function stepBodies(dt: number)
 			local color, material = impactLook(body.tier)
 			ArrowFx.burst(point, color, 16)
 			ArrowFx.dust(point, 5, body.size * 0.5)
-			DebrisPool.shower(point, if body.own then 5 else 2, body.size * 0.2, color, material, 22)
+			if not breakApart(body.tier, point, if body.own then 6 else 2, body.size * 0.13, 1) then
+				DebrisPool.shower(point, if body.own then 5 else 2, body.size * 0.2, color, material, 22)
+			end
 		end
 		finish(body)
 	end
@@ -1121,6 +1170,22 @@ function ArrowFx.volley(
 	return seconds
 end
 
+-- 분신(clone)이나 구름이 쏜 화살 하나. 내 분신은 떼어 둔 몫을, 구름은 본 화살의 몫을 쓴다. 그렸으면 true.
+function ArrowFx.side(from: Vector3, to: Vector3, tier: number, skinId: string, seconds: number, own: boolean, clone: boolean?): boolean
+	local meter = if not own then otherMeter elseif clone then sideMeter else ownMeter
+	if (to - from).Magnitude < 0.5 or not take(meter) then
+		return false
+	end
+	local right, up = sideways(from, to)
+	local land = to + right * ((math.random() * 2 - 1) * 2) + up * ((math.random() * 2 - 1) * 2)
+	local color = if own then Aura.burstColor(skinId) else Theme.skin(skinId).burst
+	launchSmall(tier, makePath(from, land, up * 2.5), seconds, 0, color, 0, own, nil, 1, true)
+	return true
+end
+
+-- 남의 화살을 그릴 때마다 부른다(SkillFx 가 분신의 화살을 더한다).
+ArrowFx.onOther = nil :: ((Player, Vector3, number, string, number) -> ())?
+
 -- 폭풍 끝의 큰 한 방: 발밑의 예고 -> 하늘에서 떨어짐 -> 충격파. seconds 초 뒤에 닿는다. 그 초를 돌려준다.
 function ArrowFx.finale(from: Vector3, to: Vector3, tier: number, skinId: string, stage: number?, seconds: number?, place: string?): number
 	local area = if place then Layout.Fields[place] else nil
@@ -1272,6 +1337,10 @@ local function stepOthers(dt: number)
 					false,
 					Aura.levelOf(player)
 				)
+				local more = ArrowFx.onOther
+				if more and type(tier) == "number" then
+					more(player, aim, math.clamp(tier, 1, Config.MAX_STAGE), if type(skin) == "string" then skin else "default", seconds)
+				end
 				if away and #awaySparks < 12 then
 					table.insert(awaySparks, { at = clock + seconds, point = aim, place = away })
 				end
@@ -1308,7 +1377,17 @@ function ArrowFx.step(dt: number)
 	local state = ClientState.get()
 	local def = Formulas.arrowDef(if state then state.profile.equipped else 1)
 	local _, stormLeft = ClientState.storm()
-	fill(ownMeter, if stormLeft > 0 then limits.storm else limits.own, 12, dt)
+	local perSecond, most = if stormLeft > 0 then limits.storm else limits.own, OWN_MOST
+	if ArrowFx.clones > 0 then
+		local share = if InputMode.get() == "touch" then SIDE.touch else SIDE.desktop
+		local given = math.min(share * dt, SIDE_MOST - sideMeter.left)
+		sideMeter.left += given
+		most -= SIDE_MOST
+		ownMeter.left = math.min(most, ownMeter.left + perSecond * dt - given)
+	else
+		sideMeter.left = 0
+		fill(ownMeter, perSecond, most, dt)
+	end
 	fill(otherMeter, limits.others, 6, dt)
 	fill(bodyMeter, if def.body > 0 then Config.Draw.bodiesPerSecond else FULL_ARROWS_PER_SECOND, 1, dt)
 	fill(otherBodyMeter, OTHER_BODIES_PER_SECOND, 1, dt)

@@ -1,10 +1,11 @@
 --!strict
 -- 도감: 다섯 판, 102칸, 열다섯 줄. 한 줄을 채우면 작은 영구 힘과, 눈에 보이는 상 하나를 준다.
---   재질 여섯 줄(그 재질의 화살 여섯) / 별난 화살 세 줄(반짝·무지개·은하 × 몸통 열)
+--   깊은 화살 여섯 줄(11번부터 여섯 개씩. 상은 재질 활) / 별난 화살 세 줄(반짝·무지개·은하 × 몸통 열)
 --   / 보스 두 줄(만남, 50마리 × 몸통 열) / 빛 세 줄(네 단계씩) / 거인 한 줄(거인의 돌)
 -- 재질·보스·빛은 이미 적혀 있는 기록에서 셈하므로 저장하지 않는다. 팔지 않는다. 놀이로만 채운다.
 -- Formulas 가 이 모듈을 쓰므로 여기서는 Formulas 를 부르지 않는다.
 
+local Beyond = require(script.Parent:WaitForChild("Beyond"))
 local Config = require(script.Parent:WaitForChild("Config"))
 local Types = require(script.Parent:WaitForChild("Types"))
 
@@ -62,6 +63,7 @@ function Codex.new(): Types.Codex
 		rare = table.create(#Codex.Rare, 0),
 		left = { Codex.Rare[1].most, Codex.Rare[2].most, Codex.Rare[3].most },
 		wear = {},
+		far = table.create(Beyond.LAST - BODIES, 0),
 	}
 end
 
@@ -84,6 +86,10 @@ function Codex.clean(raw: any, deepKills: number): Types.Codex
 	local deep = if type(raw.deep) == "table" then raw.deep else {}
 	for body = FIRST, BODIES do
 		codex.deep[body] = int(deep[body], 0, MAX_COUNT, 0)
+	end
+	local far = if type(raw.far) == "table" then raw.far else {}
+	for index in codex.far do
+		codex.far[index] = int(far[index], 0, MAX_COUNT, 0)
 	end
 	local rare = if type(raw.rare) == "table" then raw.rare else {}
 	local left = if type(raw.left) == "table" then raw.left else {}
@@ -108,19 +114,25 @@ function Codex.copy(codex: Types.Codex): Types.Codex
 		rare = table.clone(codex.rare),
 		left = table.clone(codex.left),
 		wear = table.clone(codex.wear),
+		far = table.clone(codex.far),
 	}
 end
 
 ----------------------------------------------------------------------------------------------------
 -- 칸과 줄
 
--- 그 몸통의 보스를 이제까지 잡은 수.
+-- 그 칸의 보스를 이제까지 잡은 수. 짝인 새 보스(11번은 1번 칸, 20번은 10번 칸)도 함께 센다.
 function Codex.bossKills(profile: Types.Profile, body: number): number
-	return profile.kills[body] + profile.codex.deep[body]
+	return profile.kills[body] + profile.codex.deep[body] + profile.codex.far[body]
+end
+
+-- 별난 화살과 보스의 칸은 몸통 열 가지다. 11~20번 몸통은 열을 뺀 번호와 짝이 되어 그 칸을 함께 쓴다.
+function Codex.cellOf(body: number): number
+	return if body > BODIES then body - BODIES else body
 end
 
 function Codex.hasRare(profile: Types.Profile, kind: number, body: number): boolean
-	return bit32.btest(profile.codex.rare[kind] or 0, 2 ^ (body - 1))
+	return bit32.btest(profile.codex.rare[kind] or 0, 2 ^ (Codex.cellOf(body) - 1))
 end
 
 -- 도감은 첫 별난 화살을 얻은 때부터 보인다. 그 전의 칸은 조용히 찬다.
@@ -218,9 +230,16 @@ function Codex.lines(profile: Types.Profile): { Line }
 		local cells: { Cell } = {}
 		for i = 1, PER_FINISH do
 			local number = Config.TIERS + (finish - 1) * PER_FINISH + i
-			cells[i] = { name = Config.Arrows[FIRST + i - 1].short, done = profile.best >= number }
+			local body, kind = Beyond.look(number)
+			local new = Beyond.def(body)
+			local short = if new then new.short else Config.Arrows[body].short
+			cells[i] = {
+				name = if kind > 0 then Config.Deep.finishes[kind] .. " " .. short else short,
+				done = profile.best >= number,
+			}
 		end
-		add("finish", finish, name .. " 화살", "bow", name .. " 활", cells)
+		local from = Config.TIERS + (finish - 1) * PER_FINISH
+		add("finish", finish, string.format("%d~%d번 화살", from + 1, from + PER_FINISH), "bow", name .. " 활", cells)
 	end
 	for kind, def in Codex.Rare do
 		local cells: { Cell } = {}
@@ -302,23 +321,32 @@ end
 
 -- 잡은 보스를 적고 별난 화살을 굴린다. front 는 맨 앞(가진 가장 좋은 화살)의 성인가. 낮은 성에서는 나오지 않는다.
 -- 얻은 것의 종류(없으면 0)와 몸통을 돌려준다. 한 마리가 둘을 주지는 않고, 겹치면 나머지는 다음 보스가 꼭 준다.
-function Codex.kill(profile: Types.Profile, body: number, deep: boolean, front: boolean, roll: () -> number): (number, number)
+function Codex.kill(
+	profile: Types.Profile,
+	body: number,
+	deep: boolean,
+	front: boolean,
+	roll: () -> number,
+	luck: number?
+): (number, number)
 	local codex = profile.codex
-	if deep then
+	if body > BODIES then
+		codex.far[body - BODIES] += 1 -- 새 보스는 따로 적고, 셀 때 짝인 칸에 더한다(bossKills)
+	elseif deep then
 		codex.deep[body] += 1
 	end
 	if not front then
 		return 0, 0
 	end
 	local got, gotBody = 0, 0
-	local dice = roll() -- 한 번만 굴려 은하, 무지개, 반짝의 몫을 차례로 나눈다
+	local dice = roll() / (luck or 1) -- luck 은 확률에 곱하는 배수(별난 눈). 한 번만 굴려 은하, 무지개, 반짝의 몫을 차례로 나눈다
 	for kind = #Codex.Rare, 1, -1 do
 		local def = Codex.Rare[kind]
 		if codex.rare[kind] ~= FULL then
 			codex.left[kind] -= 1
 			if codex.left[kind] <= 0 or (dice >= 0 and dice < def.chance) then
 				if got == 0 then
-					got, gotBody = kind, missing(codex.rare[kind], body, roll)
+					got, gotBody = kind, missing(codex.rare[kind], Codex.cellOf(body), roll)
 					codex.rare[kind] += 2 ^ (gotBody - 1)
 					codex.left[kind] = def.most
 				else

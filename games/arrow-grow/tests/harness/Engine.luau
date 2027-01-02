@@ -805,6 +805,14 @@ function Engine:installOverrides()
 		end)
 	end
 
+	-- 손가락의 자리. 시험이 정하지 않은 입력은 화면의 왼쪽 위로 본다.
+	self:getter("InputObject", "Position", function(_proxy, real)
+		local known, value = pcall(function()
+			return real.Position
+		end)
+		return if known and value then value else roblox.Vector3.zero
+	end)
+
 	self:getter("GuiBase2d", "AbsoluteSize", function(_proxy, real)
 		local size = engine:absolute(real)
 		return size
@@ -1052,6 +1060,16 @@ function Engine:installOverrides()
 		local world = engine:worldOf(real)
 		local from = real.CFrame.Position
 		local target = world.aimTarget or (from + real.CFrame.LookVector * 100)
+		return R.Ray.new(from, (target - from).Unit)
+	end)
+
+	-- 손가락으로 누른 자리에서 나가는 선. 시험은 world.tapTarget 으로 그 선이 지나는 곳을 정한다.
+	self:method("Camera", "ScreenPointToRay", function(proxy, x, y)
+		local real = engine.realOf[proxy]
+		assert(type(x) == "number" and type(y) == "number", "ScreenPointToRay(x, y)")
+		local world = engine:worldOf(real)
+		local from = real.CFrame.Position
+		local target = world.tapTarget or (from + real.CFrame.LookVector * 100)
 		return R.Ray.new(from, (target - from).Unit)
 	end)
 

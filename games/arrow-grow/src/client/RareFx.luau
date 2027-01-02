@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Codex = require(Shared:WaitForChild("Codex"))
 local Config = require(Shared:WaitForChild("Config"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
 local Korean = require(Shared:WaitForChild("Korean"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Signal = require(Shared:WaitForChild("Signal"))
@@ -103,7 +104,20 @@ local function number(player: Player, name: string): number
 end
 
 function RareFx.name(kind: number, body: number): string
-	return Codex.Rare[kind].name .. " " .. Config.Arrows[body].short
+	return Codex.Rare[kind].name .. " " .. Formulas.arrowDef(body).short
+end
+
+-- 도감 어느 칸이 찼는지. 11번부터는 짝의 칸이 차고, 그 빛을 함께 쓴다.
+function RareFx.note(body: number): string
+	local cell = Codex.cellOf(body)
+	if cell == body then
+		return "도감에 새 칸이 찼습니다"
+	end
+	return string.format(
+		"도감의 %s 칸이 찼습니다 · %s도 함께 빛납니다",
+		Config.Arrows[cell].short,
+		Formulas.arrowDef(body).short
+	)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -171,13 +185,21 @@ local function firework(at: Vector3, color: Color3, second: Color3, speed: numbe
 end
 
 local function stepSparks(dt: number)
+	local live = 0
 	for _, spark in sparks do
+		live += if spark.age < SPARK_LIFE then 1 else 0
+	end
+	DebrisPool.sparkling = live > 20
+	for index, spark in sparks do
 		if spark.age >= SPARK_LIFE then
 			continue
 		end
 		spark.age += dt
 		if spark.age >= SPARK_LIFE then
 			push(spark.part, DebrisPool.PARK)
+			continue
+		end
+		if not DebrisPool.turn(index) then
 			continue
 		end
 		local t = spark.age
@@ -392,12 +414,7 @@ local function stepPrize(dt: number)
 	push(now.glow, DebrisPool.PARK)
 	ArrowFx.burst(now.from, RareFx.COLORS[now.kind], 30)
 	sing(now.kind)
-	Hud.banner(
-		RareFx.name(now.kind, now.body) .. "!",
-		"도감에 새 칸이 찼습니다",
-		RareFx.COLORS[now.kind]:Lerp(WHITE, 0.25),
-		Banner.RARE
-	)
+	Hud.banner(RareFx.name(now.kind, now.body) .. "!", RareFx.note(now.body), RareFx.COLORS[now.kind]:Lerp(WHITE, 0.25), Banner.RARE)
 	if now.kind >= 2 then
 		RareFx.streak(now.kind)
 	end
@@ -1041,7 +1058,7 @@ local function watch()
 		local rare = news(player, "RareShow")
 		if rare > 0 and player ~= Players.LocalPlayer then
 			local kind, body = rare // 100, rare % 100
-			if Codex.Rare[kind] and Config.Arrows[body] then
+			if Codex.Rare[kind] and Formulas.findArrow(body) then
 				RareFx.streak(kind)
 				if Hud.hushLeft() > 0 then
 					continue

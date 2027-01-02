@@ -75,6 +75,18 @@ end
 
 DebrisPool.crowded = false -- 지금 큰 덩이가 많이 떨어지고 있는가(Rubble 이 매 프레임 적는다)
 
+DebrisPool.sparkling = false -- 지금 불꽃이 둘 넘게 겹쳐 터지고 있는가(RareFx 가 매 프레임 적는다)
+
+-- 지금 옮길 것이 많은가.
+function DebrisPool.busy(): boolean
+	return DebrisPool.crowded or DebrisPool.sparkling
+end
+
+-- 지금 옮겨도 되는 차례인가. 휴대전화에서 성이 무너지거나 불꽃이 겹치는 동안에는 곁가지(불티, 분신, 구름)를 두 프레임에 나누어 옮긴다.
+function DebrisPool.turn(index: number): boolean
+	return not DebrisPool.busy() or (beat + index) % 2 == 0 or InputMode.get() ~= "touch"
+end
+
 -- 보이기만 하는 파트. 부딪히지 않고 조준선에도 걸리지 않는다.
 function DebrisPool.newPart(name: string): Part
 	local part = Instance.new("Part")
@@ -200,7 +212,8 @@ end
 function DebrisPool.step(dt: number)
 	beat += 1
 	local touch = InputMode.get() == "touch"
-	local small = if DebrisPool.crowded then MIDDLE else SMALL
+	local crush = DebrisPool.busy()
+	local small = if crush then MIDDLE else SMALL
 	table.clear(parts)
 	table.clear(frames)
 	local life, fly = DebrisPool.LIFE, DebrisPool.FLY
@@ -216,7 +229,13 @@ function DebrisPool.step(dt: number)
 			table.insert(parts, piece.part)
 			table.insert(frames, DebrisPool.PARK)
 		elseif not piece.resting or age > life - SINK then
-			if touch and piece.long < small and age > BRISK and age < fly and (beat + index) % 2 == 0 then
+			if
+				touch
+				and (piece.long < small or crush)
+				and age > (if crush then 0.05 else BRISK)
+				and age < fly
+				and (beat + index) % 2 == 0
+			then
 				continue
 			end
 			local y, along = DebrisPool.at(piece.y, piece.vy, piece.gravity, piece.floor, piece.land, piece.hop, age)

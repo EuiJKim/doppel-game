@@ -24,7 +24,7 @@ local function setup(t, stage, gatesBroken)
 	for _, name in { "ArrowFx", "StageView", "ClientState", "Rubble", "BossBuilder", "BossCast", "Life" } do
 		s[name] = client:require("ReplicatedStorage.Client." .. name)
 	end
-	for _, name in { "Config", "Layout", "Formulas", "Rules", "Theme" } do
+	for _, name in { "Config", "Layout", "Formulas", "Rules", "Theme", "Skills" } do
 		s[name] = client:require("ReplicatedStorage.Shared." .. name)
 	end
 	s.workspace = client.world.dm:GetService("Workspace")
@@ -150,7 +150,10 @@ test("무너질 때 덩이는 96까지, 장식은 모두 사라졌다가 돌아�
 		local castle = s.workspace.ArrowWorld["Castle" .. index]
 		local before = {}
 		for _, part in partsOf(castle) do
-			before[part] = part.Transparency
+			-- 큰 지붕과 큰 나무는 장치(CastleToy)가 똑같은 것을 대신 세우고 감춰 둔다. 성을 떠나면 본래의 것이 다시 보여야 한다.
+			local lent = index == 3 and string.sub(part.Name, 1, 5) == "Onion"
+				or index == 5 and (part.Name == "GiantTrunk" or part.Name == "Canopy")
+			before[part] = if lent then 0 else part.Transparency
 		end
 		s.sim:run(0.1)
 		local pieces = 0

@@ -24,6 +24,7 @@ export type News = {
 	stormBegan: boolean,
 	goldenCame: boolean,
 	goldenFled: boolean,
+	goldenAgain: boolean, -- 황금 보스를 잡았는데 또 황금 보스가 나왔다
 }
 
 local current: Types.PublicState? = nil
@@ -75,7 +76,7 @@ end
 
 -- 한 번 쏜 결과로 체력, 골드, 폭풍, 황금 보스를 고친다.
 function ClientState.applyHit(result: Types.ShotResult): News
-	local news: News = { stormBegan = false, goldenCame = false, goldenFled = false }
+	local news: News = { stormBegan = false, goldenCame = false, goldenFled = false, goldenAgain = false }
 	local stage = result.stage
 	if not Formulas.findStage(stage) then
 		return news
@@ -83,8 +84,12 @@ function ClientState.applyHit(result: Types.ShotResult): News
 	local slot = Layout.slot(stage)
 	if current then
 		current.profile.gold = result.totalGold
+		current.profile.level = result.level or current.profile.level
+		current.profile.xp = result.xp or current.profile.xp
+		current.profile.rampage = result.rampage or current.profile.rampage
 	end
-	news.stormBegan = result.stormEnd > 0 and result.stormEnd ~= stormEnd
+	-- 폭주는 하나가 무너질 때마다 폭풍을 조금씩 늘린다. 이어지던 폭풍이 늘어난 것은 새로 시작한 것이 아니다.
+	news.stormBegan = result.stormEnd > 0 and result.stormEnd ~= stormEnd and Workspace:GetServerTimeNow() >= stormEnd
 	charge = result.charge
 	stormEnd = result.stormEnd
 
@@ -121,9 +126,10 @@ function ClientState.applyHit(result: Types.ShotResult): News
 	elseif result.kind == Rules.KIND_BOSS then
 		local was = (goldenEnd[slot] or 0) > 0
 		news.goldenCame = result.golden and (result.flag or not was)
+		news.goldenAgain = result.golden and result.flag and was
 		news.goldenFled = was and not result.golden and not result.flag
 		goldenEnd[slot] = result.goldenEnd
-		bossHp[slot] = if result.flag then Formulas.bossHp(stage, result.golden) else result.hp
+		bossHp[slot] = if result.flag then result.nextHp or Formulas.bossHp(stage, result.golden) else result.hp
 	end
 	return news
 end
@@ -183,6 +189,11 @@ end
 -- 폭풍: 게이지(0~1)와 남은 초(폭풍이 아니면 0).
 function ClientState.storm(): (number, number)
 	return charge, math.max(0, stormEnd - Workspace:GetServerTimeNow())
+end
+
+-- 폭주: 앞으로 한 방에 무너질 것의 수. 맨 앞의 성이 아니면 0.
+function ClientState.rampage(): number
+	return if current then current.profile.rampage else 0
 end
 
 -- 폭풍은 끝났고, 다음에 맞히는 화살을 따라 큰 한 방이 떨어진다.

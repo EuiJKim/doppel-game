@@ -15,6 +15,7 @@ local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
 local Rules = require(Shared:WaitForChild("Rules"))
+local Skills = require(Shared:WaitForChild("Skills"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local PlayerService = require(script.Parent:WaitForChild("PlayerService"))
@@ -57,6 +58,7 @@ end
 local function finish(entry: PlayerService.Entry, now: Giant.Raid, helped: boolean, serverNow: number)
 	entry.dirty = true
 	if helped then
+		Skills.gain(entry.profile, Config.Level.giant)
 		for _, job in Rules.noteGiant(entry.profile) do
 			if job.all then
 				PlayerService.show(entry.player, "FlameShow", job.color)
@@ -183,7 +185,7 @@ function GiantService.shoot(entry: PlayerService.Entry, from: Vector3, aim: Vect
 	local pad = Config.Combat.hitPadding
 	local distance = Layout.rayBox(from.X, from.Y, from.Z, way.X, way.Y, way.Z, Layout.giantBox(), pad)
 	if distance and distance <= Config.Combat.range then
-		Giant.hit(now, entry.player.UserId, 1 / Formulas.attackSpeed(entry.profile.speedLv), serverNow)
+		Giant.hit(now, entry.player.UserId, 1 / Formulas.rate(entry.profile), serverNow)
 	end
 end
 

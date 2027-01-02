@@ -12,7 +12,7 @@ local HUD = Bot.HUD
 
 local function shared(sim)
 	local m = {}
-	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Pace", "Rain" } do
+	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Pace", "Rain", "Skills" } do
 		m[name] = sim.engine:requirePath(sim.server, "ReplicatedStorage.Shared." .. name)
 	end
 	return m
@@ -112,6 +112,8 @@ local function loot(m, extra)
 		golden = false,
 		guaranteed = false,
 		rain = false,
+		leap = 1,
+		chest = 0,
 	}
 	for key, value in extra do
 		out[key] = value
@@ -663,7 +665,7 @@ test("첫 환생까지: 새 성의 첫 보스는 40초 안, 새 일 사이의 �
 	local sim = t.sim({})
 	local world = sim.engine:createWorld("server", sim.placeBytes)
 	local m = {}
-	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout" } do
+	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Skills" } do
 		m[name] = sim.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
 	end
 	local lives = {}
@@ -791,7 +793,7 @@ test(
 		local sim = t.sim({})
 		local world = sim.engine:createWorld("server", sim.placeBytes)
 		local m = {}
-		for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Rain" } do
+		for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Rain", "Skills" } do
 			m[name] = sim.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
 		end
 		local p = m.Profile.new()

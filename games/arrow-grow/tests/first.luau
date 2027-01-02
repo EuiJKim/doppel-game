@@ -1,5 +1,5 @@
--- 첫 환생까지를 한 발씩 쏘며 잰다(docs/v3/numbers.md "3-1 손질"의 숫자): lune run tests/first.luau [사람 수] [장소 파일] [castle: 두 섬에 가지 않는 사람]
--- 새 성에 간 뒤 첫 보스까지, 첫 환생, 새 일(화살, 빛, 성문, 황금 보스, 조각 비) 사이의 빈틈, 받은 골드와 재료의 합.
+-- 첫 환생까지를 한 발씩 쏘며 잰다(docs/v3/numbers.md "3-1 손질"의 숫자): lune run tests/first.luau [사람 수] [장소 파일] [castle: 두 섬에 가지 않는 사람] [찍는 갈래]
+-- 새 성에 간 뒤 첫 보스까지, 첫 환생, 새 일(화살, 빛, 성문, 황금 보스, 조각 비, 레벨) 사이의 빈틈, 받은 골드와 재료의 합.
 
 local process = require("@lune/process")
 
@@ -11,7 +11,7 @@ local people = tonumber(process.args[1]) or 200
 local sim = Sim.new({ place = process.args[2] })
 local world = sim.engine:createWorld("server", sim.placeBytes)
 local m = {}
-for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout" } do
+for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Skills" } do
 	m[name] = sim.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
 end
 
@@ -21,7 +21,7 @@ end
 
 local lives = {}
 for seed = 1, people do
-	lives[seed] = First.life(m, seed, process.args[3] == "castle")
+	lives[seed] = First.life(m, seed, process.args[3] == "castle", process.args[4])
 end
 local function spread(read)
 	local list = {}

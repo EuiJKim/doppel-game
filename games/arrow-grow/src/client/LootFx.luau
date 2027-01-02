@@ -20,12 +20,18 @@ local Banner = require(script.Parent:WaitForChild("Banner"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
+local LeapFx = require(script.Parent:WaitForChild("LeapFx"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local SkillFx = require(script.Parent:WaitForChild("SkillFx"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
 local Trophy = require(script.Parent:WaitForChild("Trophy"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
 local LootFx = {}
+
+local leapEnds = 0
+local CHEST_AFTER = 0.5 -- 뛰기와 함께 온 보물 비는 뛰기가 끝나고 이만큼 뒤에 떨어진다(초)
+local turn = 0 -- 바뀌면 걸어 둔 보물 비를 버린다
 
 local BURST_SECONDS = 0.28
 local FLY_SECONDS = 0.38
@@ -79,10 +85,15 @@ local function flyPiece(from: Vector3, color: Color3, size: number)
 	Debris:AddItem(piece, BURST_SECONDS + FLY_SECONDS + 0.05)
 end
 
+-- 여러 단계를 뚫고 오르는 중인가. 레벨업의 축하는 그 뒤에 이어진다(둘 다 머리 위라 겹치면 둘 다 안 보인다).
+function LootFx.leaping(): boolean
+	return os.clock() < leapEnds
+end
+
 -- 보상을 보여 준다. 화살, 꼬리, 황금 보스는 바로 보이고, 보통 보상은 정한 간격으로 모아서 보인다
 -- (세지면 1초에 여러 마리가 쓰러진다).
 function LootFx.add(loot: Types.Loot)
-	if loot.arrow > 0 or loot.skin ~= "" or loot.golden or loot.rain then
+	if loot.arrow > 0 or loot.skin ~= "" or loot.golden or loot.rain or loot.nextStage > 0 then
 		LootFx.flush(true)
 		LootFx.play(loot)
 		return
@@ -110,9 +121,8 @@ function LootFx.flush(now: boolean)
 	end
 end
 
--- 조각 비: 골드와 재료가 세 번에 나눠 쏟아진다.
-local function rain(loot: Types.Loot, from: Vector3)
-	local color = Theme.Mats[loot.matTier] or Ui.arrowColor(loot.matTier)
+-- 조각과 금화가 세 번에 나눠 쏟아진다.
+local function pour(from: Vector3, color: Color3)
 	for wave = 1, RAIN_WAVES do
 		task.delay((wave - 1) * 0.3, function()
 			for index = 1, RAIN_COINS do
@@ -120,6 +130,11 @@ local function rain(loot: Types.Loot, from: Vector3)
 			end
 		end)
 	end
+end
+
+-- 조각 비: 골드와 재료가 쏟아진다.
+local function rain(loot: Types.Loot, from: Vector3)
+	pour(from, Theme.Mats[loot.matTier] or Ui.arrowColor(loot.matTier))
 	for index, ratio in { 2, 1.5, 1.26, 1, 1.26, 1.5, 2 } do
 		task.delay((index - 1) * 0.1, function()
 			Sfx.note(ratio, 0.45)
@@ -131,6 +146,12 @@ local function rain(loot: Types.Loot, from: Vector3)
 		Theme.Gold,
 		Banner.PRIZE
 	)
+end
+
+-- 미뤄 둔 것을 버린다(환생 연출을 시작할 때).
+function LootFx.clear()
+	turn += 1
+	leapEnds = 0
 end
 
 function LootFx.play(loot: Types.Loot)
@@ -155,7 +176,31 @@ function LootFx.play(loot: Types.Loot)
 
 	Hud.gain(loot.gold, Formulas.arrowDef(loot.matTier).matName, loot.mats)
 
-	if loot.arrow > 0 then
+	if loot.chest > 0 then
+		-- 보물 비: 새 화살과 함께 보물 상자가 떨어져 금화를 뿜는다.
+		-- 뛰었으면 그 박자와 고요를 덮지 않게 뒤로 미룬다. 골드는 이미 받았다.
+		local mine = turn
+		local function drop()
+			if mine == turn then
+				SkillFx.treasure(loot.stage)
+				Hud.toast("보물 비! 골드 +" .. Formulas.formatNumber(loot.chest), Theme.Gold)
+			end
+		end
+		if loot.leap > 1 then
+			task.delay(LeapFx.seconds(loot.leap) + CHEST_AFTER, drop)
+		else
+			drop()
+		end
+	end
+	if loot.leap > 1 then
+		StageView.collapse(loot.stage)
+		LeapFx.play(loot, from)
+		leapEnds = os.clock() + LeapFx.SECONDS
+	elseif loot.arrow == 0 and loot.nextStage > 0 then
+		StageView.collapse(loot.stage) -- 뛰어넘은 성이 무너지고 그다음 성이 선다
+		Sfx.play("loot")
+		return
+	elseif loot.arrow > 0 then
 		StageView.collapse(loot.stage) -- 새 화살을 얻은 순간 그 성이 통째로 무너진다
 		local arrow = Formulas.arrowDef(loot.arrow)
 		Trophy.show(loot.arrow, from, Ui.arrowColor(loot.arrow))

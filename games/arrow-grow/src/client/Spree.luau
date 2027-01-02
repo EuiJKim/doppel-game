@@ -41,6 +41,8 @@ function Spree.text(before: Types.Profile, after: Types.Profile): (string?, numb
 	-- 같은 화살로 견준다(새 화살을 얻은 때와 겹쳐도 산 것만 센다).
 	local same = table.clone(after)
 	same.equipped = before.equipped
+	same.leapPower = before.leapPower
+	same.skills = before.skills
 	local gain = Formulas.dps(same) / math.max(1e-9, Formulas.dps(before)) - 1
 	if gain >= 0.005 then
 		return string.format("힘 +%d%%", math.max(1, math.floor(gain * 100 + 0.5))), count

@@ -16,7 +16,7 @@ local function modules(t)
 	local sim = t.sim({})
 	local world = sim.engine:createWorld("server", sim.placeBytes)
 	local m = {}
-	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Codex", "Daily", "Giant" } do
+	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Codex", "Daily", "Giant", "Skills" } do
 		m[name] = sim.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
 	end
 	return m
@@ -170,7 +170,7 @@ test("도감: 102칸 열다섯 줄, 이미 한 것은 바로 차고, 다 모아�
 		m.Profile.sanitize({ v = 3, best = 23, kills = { 3, 9, 60, 70, 80, 90, 100, 110, 120, 130 }, deepKills = 120, peak = "1e12" })
 	t.eq(old.codex.deep, { 0, 0, 0, 0, 20, 20, 20, 20, 20, 20 }, "깊은 성에서 잡은 것은 고루 나눈다")
 	local lines = Codex.lines(old)
-	t.eq({ lines[1].have, lines[2].have, lines[3].have }, { 6, 6, 1 }, "23번이면 얼음과 불은 다 찼다")
+	t.eq({ lines[1].have, lines[2].have, lines[3].have }, { 6, 6, 1 }, "23번이면 앞의 두 줄은 다 찼다")
 	t.eq({ lines[10].have, lines[11].have }, { 10, 8 }, "보스 판")
 	t.eq({ lines[12].have, lines[13].have, lines[14].have }, { 4, 2, 0 }, "빛 판")
 	t.eq(Codex.full(old), 4, "찬 줄 넷")
@@ -240,7 +240,7 @@ test("도감과 일의 저장: 저장하고 읽어도 그대로고, 망가진 �
 	local copied = Profile.copy(p)
 	copied.codex.rare[1], copied.daily.cards[1].jobs[1].have = 0, 0
 	t.eq({ p.codex.rare[1], p.daily.cards[1].jobs[1].have }, { 1023, 1 }, "복사본을 고쳐도 원본은 그대로")
-	t.eq(m.Config.SAVE_VERSION, 4, "칸이 늘었으므로 판 번호도 올랐다(옛 서버가 새 칸을 지우지 못하게)")
+	t.eq(m.Config.SAVE_VERSION, 5, "칸이 늘었으므로 판 번호도 올랐다(옛 서버가 새 칸을 지우지 못하게)")
 
 	-- 아무 값이나 넣어 본다. 읽은 것은 늘 바로 쓸 수 있어야 한다
 	local roll = dice(5)
@@ -652,8 +652,8 @@ test("눈에 보이는 상: 재질 활, 발밑 무늬, 조각상, 하늘, 모두
 	t.eq(client:find(list .. "Line" .. lines[1].id).LayoutOrder, 1, "거의 찬 줄이 맨 위")
 	t.eq(
 		client:text(list .. "Line8.Info"),
-		"보스마다 1/1,000 · 많아야 2,000마리 안에 · 가장 높은 성에서만",
-		"확률과 남은 수"
+		"보스 1/1,000 · 많아야 2,000마리 · 가장 높은 성만 · 11~20번의 빛은 1~10번 칸",
+		"확률과 남은 수. 11번부터는 짝의 칸이라는 말도 한다"
 	)
 	t.eq(client:click(list .. "Line3.Wear1"), true, "수정 활을 끈다")
 	sim:run(0.6)

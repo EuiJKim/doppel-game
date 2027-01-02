@@ -30,6 +30,7 @@ local SOUNDS: { [string]: SoundDef } = {
 	break2 = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.22, pitch = 2.5, group = "break" },
 	break3 = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.22, pitch = 1.8, group = "break" },
 	collapse = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.8, pitch = 0.6 },
+	domino = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.4, pitch = 1 }, -- 줄줄이 무너지기. 새 화살의 collapse 보다 작고 높다
 	stormStart = { id = "rbxasset://sounds/action_jump.mp3", volume = 0.6, pitch = 0.7 },
 	finale = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.85, pitch = 0.7 },
 	giantBurst = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 1, pitch = 0.5 }, -- 거인이 터지는 순간. 가장 크다
@@ -46,6 +47,16 @@ local SOUNDS: { [string]: SoundDef } = {
 	wound = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.6, pitch = 0.5 },
 	returned = { id = "rbxasset://sounds/action_jump.mp3", volume = 0.5, pitch = 1.2 },
 	loot = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.45, pitch = 1.4, group = "loot" },
+	-- 성의 장치(ToyLook). 조짐, 터짐, 떨어짐이 저마다 다르게 들리도록 높이를 벌려 둔다.
+	toyFuse = { id = "rbxasset://sounds/action_falling.ogg", volume = 0.35, pitch = 2.4 }, -- 심지가 탄다
+	toyPop = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.5, pitch = 1.3 },
+	toyBoom = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.9, pitch = 0.65 },
+	toyRocket = { id = "rbxasset://sounds/action_jump.mp3", volume = 0.6, pitch = 0.55 },
+	toyCreak = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.6, pitch = 0.5, group = "creak" },
+	toyThud = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.6, pitch = 0.85 },
+	toyClang = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.8, pitch = 0.55, group = "creak" },
+	toyCrash = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.95, pitch = 0.55 },
+	toyRustle = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.45, pitch = 1.7 }, -- 잎이 쏟아진다
 }
 
 -- 자주 나는 소리는 높낮이가 조금씩 다른 셋을 만들어 두고 돌려 쓴다.

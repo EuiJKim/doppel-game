@@ -256,8 +256,11 @@ function Balance.summary(m, runs, options)
 	for seed = 1, runs do
 		local result = Balance.playthrough(m, seed, options)
 		for i, record in result.stages do
-			for _, key in KEYS do
-				table.insert(perStage[i][key], record[key])
+			-- 여러 단계를 뛰어 건너뛴 성에는 머문 시간이 없다. 머문 사람만 센다.
+			if record.arrows == record.arrows then
+				for _, key in KEYS do
+					table.insert(perStage[i][key], record[key])
+				end
 			end
 			perStage[i].golden += record.golden
 			perStage[i].fled += record.fled

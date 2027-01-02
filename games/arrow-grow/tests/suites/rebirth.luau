@@ -15,7 +15,7 @@ local function modules(t)
 	local sim = t.sim({})
 	local world = sim.engine:createWorld("server", sim.placeBytes)
 	local m = {}
-	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout" } do
+	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Skills" } do
 		m[name] = sim.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
 	end
 	return m
@@ -112,7 +112,7 @@ test("2판 저장 열 가지를 읽어도 아무것도 줄지 않고, 기차부�
 				t.eq(p[key], value, string.format("%d번까지 가진 사람의 %s", best, key))
 			end
 		end
-		t.eq(p.v, 4, "새 판")
+		t.eq(p.v, 5, "새 판")
 		t.eq({ p.best, p.rebirths, p.stars, p.record }, { best, 0, 0, 5 }, "환생 자료의 처음 값")
 		t.near(p.peak, m.Formulas.dps(p), 1e-6, "지금 힘이 곧 가장 높은 힘")
 		t.eq(m.Rules.canRebirth(p), best >= 6, "기차부터 바로 환생할 수 있다 " .. best)
@@ -123,7 +123,7 @@ test("2판 저장 열 가지를 읽어도 아무것도 줄지 않고, 기차부�
 		end
 	end
 	local moon = holding(m, 10)
-	t.eq(m.Formulas.rebirthStars(10, moon.record, 0), 60, "달을 가진 2판 사람은 첫 환생에 별 60개")
+	t.eq(m.Formulas.rebirthStars(10, 10, moon.record, 0), 60, "달을 가진 2판 사람은 첫 환생에 별 60개")
 	-- 저장은 글자로 적고 그대로 돌아온다
 	local big = m.Profile.new()
 	big.gold, big.peak = 123456789012345678901234, 3.3333333333333335e123
@@ -158,7 +158,7 @@ test("환생: 지우는 것과 남는 것, 별, 시작 화살", function(t)
 	t.eq({ session.gateHp[1], session.stormEnd, session.charge }, { 300, 0, 0.5 }, "성문은 새로 선다")
 	t.eq((Rules.rebirth(p, session, 0)), false, "곧바로 또 할 수는 없다")
 	-- 같은 번호로 다시 환생하면 새 기록 몫이 없다
-	t.eq(F.rebirthStars(7, p.record, 0), 7, "기록을 넘지 않으면 번호만큼")
+	t.eq(F.rebirthStars(7, 7, p.record, 0), 7, "기록을 넘지 않으면 번호만큼")
 
 	-- 별 강화
 	t.eq((Rules.upgradeStar(p, session, "nope")), false, "없는 것")
@@ -197,7 +197,7 @@ test("끝없는 성: 새 화살을 얻으면 성이 바뀌고, 앞 성으로 돌
 		s.bossHp[10] = 1
 		return Rules.resolveShot(p, s, 10, constant(roll), 0)
 	end
-	local _, loot = kill(0)
+	local _, loot = kill(0.021) -- 여러 단계 뛰기에는 걸리지 않는 값
 	t.eq({ loot.arrow, loot.nextStage, s.deep, p.tier, p.equipped }, { 11, 11, 11, 11, 11 }, "11번 화살과 11번 성")
 	t.eq({ p.gates[10], s.gateHp[10], F.arrowDef(11).damage }, { false, 1.2e12, 10485760 }, "새 성문, 체력은 열 배")
 	t.eq({ p.tierEnh, p.tierMats, p.tierPity }, { 0, 0, 0 }, "새 번호의 강화는 0부터")
@@ -485,7 +485,10 @@ test("다음 성으로, 앞 성으로, 모두 사기 단추", function(t)
 	client:keyPress(Enum.KeyCode.G)
 	sim:run(1)
 	t.near(client:position().X, Layout.stageX(10), 9, "가장 높은 성의 자리로")
-	t.ok(string.find(client:text(HUD .. "Target.Title"), "^12%. 얼음"), "12번 성이 서 있다: " .. client:text(HUD .. "Target.Title"))
+	t.ok(
+		string.find(client:text(HUD .. "Target.Title"), "^12%. 과자 성문"),
+		"12번 성이 서 있다: " .. client:text(HUD .. "Target.Title")
+	)
 	client:click(HUD .. "BackButton")
 	sim:run(1)
 	t.eq(entry.session.deep, 11, "앞 성으로 바꿔 세운다")
@@ -509,7 +512,7 @@ test("다음 성으로, 앞 성으로, 모두 사기 단추", function(t)
 	client:keyPress(Enum.KeyCode.E)
 	local list = client:find(HUD .. "UpgradePanel.List")
 	t.eq(list.Arrow11.Visible, true, "지금 화살의 줄")
-	t.ok(string.find(client:text(HUD .. "UpgradePanel.List.Arrow11.Title"), "^12%. 얼음 기차"), "번호와 이름")
+	t.ok(string.find(client:text(HUD .. "UpgradePanel.List.Arrow11.Title"), "^12%. 거대 케이크"), "번호와 이름")
 	t.ok(list.Power.LayoutOrder < list.Arrow11.LayoutOrder, "살 수 있는 화살 힘이 재료가 없는 화살보다 위")
 	t.ok(list.Power.LayoutOrder < list.Speed.LayoutOrder, "살 수 있는 화살 힘이 다 올린 공격 속도보다 위")
 	t.ok(list.Speed.LayoutOrder < list.Arrow1.LayoutOrder, "들지 않은 화살은 맨 아래")

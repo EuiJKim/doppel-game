@@ -5,13 +5,13 @@ local Journey = require("./Journey")
 local First = {}
 
 -- 로봇(tests/timeline.luau)과 같은 사람: 새 화살을 얻고 3초 더 쏘고 옮기는 데 1.5초, 살 것이 있으면 2초 뒤에 산다.
-function First.life(m, seed, castleOnly)
-	local me = Journey.new(m, seed, {})
+function First.life(m, seed, castleOnly, pick)
+	local me = Journey.new(m, seed, { pick = pick })
 	local profile, session = me.profile, me.session
 	local out = { news = { 0 }, first = {}, gate = {}, gold = 0, mats = 0, rains = 0, golden = 0, fled = 0, field = 0, trips = 0 }
 	local at, leave, cameAt = 1, nil, 0
 	local buyAt, wentAt = nil, 0
-	local light = m.Rules.touchPeak(profile)
+	local light, level = m.Rules.touchPeak(profile), profile.level
 	local function news()
 		table.insert(out.news, me.time)
 	end
@@ -24,12 +24,14 @@ function First.life(m, seed, castleOnly)
 				me.time += 1.5
 			end
 		end
-		me.time += 1 / m.Formulas.attackSpeed(profile.speedLv)
-		m.Rules.wear(profile, 1 / m.Formulas.attackSpeed(profile.speedLv))
+		me.time += 1 / m.Formulas.rate(profile)
+		m.Rules.wear(profile, 1 / m.Formulas.rate(profile))
 		local function took(result, loot)
 			if not result then
 				return
 			end
+			m.Rules.noteXp(profile, session, result, loot, Journey.clock(me))
+			Journey.learn(me)
 			out.gold += result.gold
 			if result.flag and result.kind == 1 then
 				out.gate[at] = me.time - cameAt
@@ -54,6 +56,8 @@ function First.life(m, seed, castleOnly)
 		local place = session.place
 		local function hit(result, loot)
 			if result and result.field then
+				m.Rules.noteXp(profile, session, result, nil, Journey.clock(me))
+				Journey.learn(me)
 				out.gold += result.gold
 				out.mats += result.field.mats
 				out.field += result.gold
@@ -102,6 +106,10 @@ function First.life(m, seed, castleOnly)
 		local now = m.Rules.touchPeak(profile)
 		if now > light then
 			light = now
+			news()
+		end
+		if profile.level > level then
+			level = profile.level
 			news()
 		end
 	end

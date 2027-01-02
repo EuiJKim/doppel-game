@@ -1,30 +1,25 @@
 --!strict
 -- 숫자 계산만 모아 둔 곳. 서버와 클라이언트가 같은 식을 쓴다.
 
+local Beyond = require(script.Parent:WaitForChild("Beyond"))
 local Codex = require(script.Parent:WaitForChild("Codex"))
 local Config = require(script.Parent:WaitForChild("Config"))
+local Skills = require(script.Parent:WaitForChild("Skills"))
 local Types = require(script.Parent:WaitForChild("Types"))
 
 local Formulas = {}
 
 local LEVEL_MAX = 1000 -- 끝이 없는 강화도 수가 유한하게 남도록 여기서 멈춘다(실제로는 닿지 않는다)
 
--- n번 화살의 몸통(1~10)과 재질(0은 본래 재질, 1~6은 Config.Deep.finishes).
--- 11번부터 몸통 여섯이 차례로 돌고, 여섯 개마다 재질이 바뀐다.
+-- n번 화살의 몸통(1~20)과 재질(0은 본래 모습, 1~6은 Config.Deep.finishes). 차례는 Beyond 가 정한다.
 function Formulas.look(n: number): (number, number)
-	if n <= Config.TIERS then
-		return math.max(1, n), 0
-	end
-	local bodies = Config.TIERS - Config.Deep.firstBody + 1
-	local index = n - Config.TIERS - 1
-	return Config.Deep.firstBody + index % bodies, index // bodies % #Config.Deep.finishes + 1
+	return Beyond.look(n)
 end
 
--- 재질을 다 쓰고 한 바퀴 돌 때마다 이름 뒤에 번호를 붙인다: "얼음 기차", "얼음 기차 2".
-local function roundMark(n: number): string
-	local per = (Config.TIERS - Config.Deep.firstBody + 1) * #Config.Deep.finishes
-	local round = (n - Config.TIERS - 1) // per
-	return if round > 0 then " " .. (round + 1) else ""
+-- 재질이 있으면 앞에 붙이고, 같은 짝이 다시 나오면 뒤에 번호를 붙인다: "얼음 기차", "얼음 기차 2".
+local function called(n: number, finish: number, name: string): string
+	local round = Beyond.lap(n)
+	return (if finish > 0 then Config.Deep.finishes[finish] .. " " else "") .. name .. (if round > 0 then " " .. (round + 1) else "")
 end
 
 local arrowCache: { [number]: Types.ArrowDef } = {}
@@ -42,11 +37,20 @@ function Formulas.findArrow(n: number): Types.ArrowDef?
 		return cached
 	end
 	local body, finish = Formulas.look(n)
-	local found: Types.ArrowDef = table.clone(Config.Arrows[body])
-	local name = Config.Deep.finishes[finish] .. " " .. found.short .. roundMark(n)
-	found.name = name
+	local new = Beyond.def(body)
+	local found: Types.ArrowDef = table.clone(Config.Arrows[math.min(body, Config.TIERS)])
+	if new then
+		found.short, found.body = new.short, new.body
+	end
+	local name = called(n, finish, found.short)
+	if new and finish == 0 then
+		found.name = new.name
+		found.matName = new.matName
+	else
+		found.name = name
+		found.matName = name .. " 조각"
+	end
 	found.short = name
-	found.matName = name .. " 조각"
 	found.damage = Config.Arrows[Config.TIERS].damage * Config.Deep.damageGrowth ^ (n - Config.TIERS)
 	found.forks = Config.Arrows[Config.TIERS].forks
 	arrowCache[n] = found
@@ -72,8 +76,9 @@ function Formulas.findStage(n: number): Types.StageDef?
 	local body, finish = Formulas.look(n)
 	local over = n - Config.TIERS
 	local found: Types.StageDef = table.clone(last)
-	found.gateName = Config.Deep.finishes[finish] .. " " .. Config.Stages[body].gateName .. roundMark(n)
-	found.bossName = Config.Deep.finishes[finish] .. " " .. Config.Stages[body].bossName .. roundMark(n)
+	local names = Beyond.def(body) or Config.Stages[body]
+	found.gateName = called(n, finish, names.gateName)
+	found.bossName = called(n, finish, names.bossName)
 	found.gateHp = last.gateHp * Config.Deep.hpGrowth ^ over
 	found.bossHp = last.bossHp * Config.Deep.hpGrowth ^ over
 	found.gold = last.gold * Config.Deep.goldGrowth ^ over
@@ -116,19 +121,23 @@ function Formulas.starLevel(profile: Types.Profile, id: string): number
 	return profile.starLv[id] or 0
 end
 
--- 모든 화살에 곱하는 힘: 화살 힘 강화, 폭발, 별의 힘, 도감의 줄.
+-- 모든 화살에 곱하는 힘: 화살 힘 강화, 폭발, 별의 힘, 도감의 줄, 이번 판에 뛰어넘은 힘, 연사 스킬.
 function Formulas.powerScale(profile: Types.Profile): number
 	return Config.Power.perLevel ^ profile.powerLv
 		* (1 + Config.Blast.perLevel * profile.blastLv)
 		* Config.Stars[1].perLevel ^ Formulas.starLevel(profile, "power")
 		* Codex.scale(profile)
+		* profile.leapPower
+		* (1 + Skills.sum(profile, "damage"))
+		* (1 + Skills.sum(profile, "clone"))
 end
 
--- 모든 골드에 곱하는 배수: 골드 자석, 황금 별, 도감의 줄.
+-- 모든 골드에 곱하는 배수: 골드 자석, 황금 별, 도감의 줄, 금손.
 function Formulas.goldScale(profile: Types.Profile): number
 	return (1 + Config.Magnet.perLevel * profile.magnetLv)
 		* (1 + Config.Stars[2].perLevel * Formulas.starLevel(profile, "gold"))
 		* Codex.scale(profile)
+		* (1 + Skills.sum(profile, "gold"))
 end
 
 -- 모든 재료와 수정에 곱하는 배수: 재료 눈썰미와 수정 별.
@@ -142,9 +151,24 @@ function Formulas.shotDamage(profile: Types.Profile): number
 	return math.floor(base * Formulas.powerScale(profile) + 0.5)
 end
 
--- 1초에 나가는 화살 수.
+-- 공격 속도 강화만 친 1초의 화살 수. 그 사람의 진짜 빠르기는 Formulas.rate 다.
 function Formulas.attackSpeed(speedLv: number): number
 	return Config.Speed.base + Config.Speed.perLevel * speedLv
+end
+
+-- 그 사람이 1초에 쏘는 화살 수.
+function Formulas.rate(profile: Types.Profile): number
+	return Formulas.attackSpeed(profile.speedLv) * (1 + Skills.sum(profile, "rate"))
+end
+
+-- 화면에 그리는 갈래 수. 연사의 "한 갈래 더"를 찍으면 하나 더 나간다(그 몫의 피해는 powerScale 에 있다).
+function Formulas.drawnForks(profile: Types.Profile, storming: boolean): number
+	return Formulas.forks(profile.equipped, storming, profile.rebirths) + (if Skills.big(profile, "fire") > 0 then 1 else 0)
+end
+
+-- 치명타가 곱하는 배수.
+function Formulas.critPower(profile: Types.Profile): number
+	return Config.Crit.multiplier + Skills.sum(profile, "critPower")
 end
 
 function Formulas.critChance(critLv: number): number
@@ -223,9 +247,14 @@ function Formulas.stormSeconds(stormLv: number): number
 	return Config.Storm.baseSeconds + Config.Storm.perLevel * stormLv
 end
 
+-- 그 사람의 폭풍이 이어지는 시간(초).
+function Formulas.stormLength(profile: Types.Profile): number
+	return Formulas.stormSeconds(profile.stormLv) + Skills.sum(profile, "length")
+end
+
 -- 맞힌 한 번이 폭풍 게이지를 채우는 정도(0~1). 공격 속도와 상관없이 맞히는 시간만큼 찬다.
-function Formulas.stormCharge(speedLv: number): number
-	return 1 / Formulas.attackSpeed(speedLv) / Config.Storm.fillSeconds
+function Formulas.stormCharge(profile: Types.Profile): number
+	return (1 + Skills.sum(profile, "fill")) / Formulas.rate(profile) / Config.Storm.fillSeconds
 end
 
 -- 다음 폭풍 단계에 드는 골드. 더 올릴 수 없으면 nil.
@@ -238,10 +267,8 @@ end
 
 -- 폭풍 끝의 큰 한 방 피해: 정한 시간만큼 쏜 것과 같다.
 function Formulas.finaleDamage(profile: Types.Profile): number
-	local perSecond = Formulas.shotDamage(profile)
-		* Formulas.forks(profile.equipped, false, profile.rebirths)
-		* Formulas.attackSpeed(profile.speedLv)
-	return math.floor(perSecond * Formulas.finaleSeconds(profile.finaleLv) + 0.5)
+	local perSecond = Formulas.shotDamage(profile) * Formulas.forks(profile.equipped, false, profile.rebirths) * Formulas.rate(profile)
+	return math.floor(perSecond * Formulas.finaleSeconds(profile.finaleLv) * (1 + Skills.sum(profile, "finale")) + 0.5)
 end
 
 -- 체력에 맞는 "떨어진 조각 수". 체력이 0이면 모두, 가득이면 0.
@@ -283,8 +310,8 @@ function Formulas.dps(profile: Types.Profile): number
 	local crit = Formulas.critChance(profile.critLv)
 	return Formulas.shotDamage(profile)
 		* Formulas.forks(profile.equipped, false, profile.rebirths)
-		* Formulas.attackSpeed(profile.speedLv)
-		* (1 + crit * (Config.Crit.multiplier - 1))
+		* Formulas.rate(profile)
+		* (1 + crit * (Formulas.critPower(profile) - 1))
 end
 
 -- 밀린 마차 하나의 체력: 가진 가장 좋은 화살로 쏠 때 30초에 정한 수(짐이 적으면 그 짐만큼)가 쓰러지게.
@@ -293,9 +320,9 @@ function Formulas.rushHp(profile: Types.Profile, best: number, load: number): nu
 	local wagon = Config.Field.wagon
 	local able = table.clone(profile)
 	able.equipped = best
-	local crit = 1 + Formulas.critChance(profile.critLv) * (Config.Crit.multiplier - 1)
-	local perHit = Formulas.shotDamage(able) * Formulas.forks(best, true, profile.rebirths) * crit
-	local rate = Formulas.attackSpeed(profile.speedLv) * wagon.rushAim
+	local crit = 1 + Formulas.critChance(profile.critLv) * (Formulas.critPower(profile) - 1)
+	local perHit = Formulas.shotDamage(able) * Formulas.forks(best, true, profile.rebirths) * crit * (1 + Skills.sum(profile, "stormPower"))
+	local rate = Formulas.rate(profile) * wagon.rushAim
 	local count = math.clamp(load, 1, wagon.rushCount)
 	local trains = math.max(0, (count - wagon.rushTrain) / wagon.trainEvery + 1)
 	-- 다음 것을 기다리는 동안과, 쓰러뜨리고 남아 버려지는 반 발을 뺀다.
@@ -324,8 +351,15 @@ function Formulas.wearNeed(rebirths: number): number
 end
 
 -- 지금 환생하면 받는 별: 닿은 화살 번호 + 지난 기록을 넘은 화살마다 더 + 별 조각.
-function Formulas.rebirthStars(reached: number, record: number, frag: number): number
-	return reached + Config.Rebirth.recordStars * math.max(0, reached - record) + frag
+-- own 은 제 힘으로 닿은 번호(Formulas.ownReach). 기록을 넘은 덤은 그것으로 센다.
+function Formulas.rebirthStars(reached: number, own: number, record: number, frag: number): number
+	return reached + Config.Rebirth.recordStars * math.max(0, own - record) + frag
+end
+
+-- 이번 판에 제 힘으로 닿은 번호: 뛰기와 폭주로 오른 만큼을 뺀다.
+-- 그것까지 별의 기록에 적으면, 힘은 그대로인데 기록만 높아져 다음 여러 판이 기록을 못 넘는다.
+function Formulas.ownReach(profile: Types.Profile, reached: number): number
+	return math.max(1, reached - profile.leapt)
 end
 
 -- 별 강화 하나의 정의.
@@ -350,15 +384,36 @@ function Formulas.starCost(profile: Types.Profile, id: string): number?
 	if not def or level >= LEVEL_MAX then
 		return nil
 	end
-	if id == "start" and 1 + level >= profile.best - Config.Rebirth.startBack then
+	if id == "start" and 1 + level >= Formulas.startMost(profile) then
 		return nil
 	end
 	return def.base + def.step * level
 end
 
+-- 시작 화살의 한도. 뛰어서 앞선 만큼은 뺀다: 힘은 그대로인데 시작만 높아지면, 환생한 뒤 쏟아지는 새 화살이 준다.
+function Formulas.startMost(profile: Types.Profile): number
+	return math.max(1, profile.best - profile.lead - Config.Rebirth.startBack)
+end
+
 -- 환생하면 들고 시작하는 화살 번호.
 function Formulas.startArrow(profile: Types.Profile): number
-	return math.clamp(1 + Formulas.starLevel(profile, "start"), 1, math.max(1, profile.best - Config.Rebirth.startBack))
+	return math.clamp(1 + Formulas.starLevel(profile, "start"), 1, Formulas.startMost(profile))
+end
+
+-- n번 성이 n번 화살에 얼마나 단단한가(보스를 쓰러뜨리는 발수). 견주는 데만 쓴다.
+function Formulas.hardness(n: number, rebirths: number): number
+	return Formulas.stageDef(n).bossHp / (Formulas.arrowDef(n).damage * Formulas.forks(n, false, rebirths))
+end
+
+-- from 번에서 to 번으로 뛰었을 때 얻는 힘: 새 성이 from + 1 번에 간 것만큼만 단단하게 느껴진다. 한 단계면 1.
+function Formulas.leapPower(from: number, to: number, rebirths: number): number
+	return math.max(1, Formulas.hardness(to, rebirths) / Formulas.hardness(from + 1, rebirths))
+end
+
+-- 그 사람이 새 화살을 얻을 때 2단계, 3단계를 뛸 확률.
+function Formulas.leapChance(profile: Types.Profile): (number, number)
+	local more = 1 + Skills.sum(profile, "leap")
+	return Config.Leap.two * more, Config.Leap.three * more
 end
 
 -- 천장이 있을 때, 드롭 하나를 얻기까지 잡아야 하는 평균 마릿수.

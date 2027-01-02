@@ -1,5 +1,5 @@
 --!strict
--- 깊은 성(11번부터)의 보스는 5~10번의 몸에 재질을 입고 나온다. 재질 여섯마다 몸집, 뿔, 날개, 무기가 달라
+-- 깊은 성(21번부터)의 보스는 재질을 입고 나온다. 5~10번의 몸은 머리와 무기까지 바꾸고, 11~20번의 몸은 등 장식만 얻는다. 재질 여섯마다 몸집, 뿔, 날개, 무기가 달라
 -- 멀리서 윤곽만 보아도 다른 보스로 보이게 한다. 치수는 보스 키(H)에 대한 비율이다. 조립은 BossBuilder 가 한다.
 --   본래 들고 있던 무기는 내려놓고 새 무기를 든다. 더하는 파트는 MORE 개까지다.
 --   얼굴을 가리지 않게 날개와 뿔은 머리 뒤와 위에만 둔다.
@@ -216,6 +216,11 @@ local DROP: { [number]: { string } } = {
 	[9] = { "Head", "Jaw", "Flame", "Eye", "Brow" },
 	[10] = { "StaffPole", "Moon", "Hood", "Face", "Eye", "Brow" },
 }
+
+-- 등에 다는 것인가(날개, 등가시, 해). 무기와 뿔은 아니다.
+function BossGarb.behind(spec: Spec): boolean
+	return spec.p[3] <= -0.13
+end
 
 function BossGarb.drops(body: number, name: string): boolean
 	local heads: { string } = DROP[body] or {}

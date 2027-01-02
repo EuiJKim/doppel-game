@@ -43,6 +43,9 @@ function Journey.new(m, seed, options)
 		exact = options.exact == true,
 		-- 가는 곳: "all"(셋 다), "castle", "wagon"(성과 마차 길), "rock"(성과 채석장)
 		mode = options.mode or "all",
+		pick = options.pick or "even", -- 스킬을 찍는 법
+		ups = {}, -- 레벨이 오른 때
+		leaps = {}, -- 여러 단계를 뛴 때
 		stay = nil, -- 마차 길이나 채석장에 있으면 떠날 때
 		spent = { castle = 0, wagon = 0, rock = 0, giant = 0 },
 		skipGiant = options.giant == false, -- 거인에게 가지 않는 사람
@@ -81,23 +84,30 @@ local function average(me)
 	local F = m.Formulas
 	local base = F.shotDamage(profile) * F.forks(profile.equipped, false, profile.rebirths)
 	local fill = m.Config.Storm.fillSeconds / me.efficiency
-	local storm = F.stormSeconds(profile.stormLv)
-	local crit = 1 + F.critChance(profile.critLv) * (m.Config.Crit.multiplier - 1)
-	local finale = F.finaleSeconds(profile.finaleLv) / me.efficiency
-	return base * (crit * (fill + m.Config.Storm.multiplier * storm) + finale) / (fill + storm)
+	local K = m.Skills
+	local storm = F.stormLength(profile)
+	local crit = 1 + F.critChance(profile.critLv) * (F.critPower(profile) - 1)
+	local finale = F.finaleSeconds(profile.finaleLv) / me.efficiency * (1 + K.sum(profile, "finale")) * (1 + K.sum(profile, "echo"))
+	fill = fill * (1 - K.sum(profile, "chain")) * (1 - K.sum(profile, "left")) / (1 + K.sum(profile, "fill"))
+	local all = base * (crit * (fill + m.Config.Storm.multiplier * (1 + K.sum(profile, "stormPower")) * storm) + finale) / (fill + storm)
+	if me.session.place == "castle" then
+		local slot = m.Layout.slot(m.Profile.bestOwned(profile))
+		all *= 1 + K.sum(profile, if profile.gates[slot] then "boss" else "gate")
+	end
+	return all
 end
 
 -- 폭풍 하나가 보통 때보다 더 맞히는 만큼(평균으로 맞히는 화살 수).
 local function free(me)
 	local F, Storm = me.m.Formulas, me.m.Config.Storm
-	local rate = F.attackSpeed(me.profile.speedLv) * me.efficiency
+	local rate = F.rate(me.profile) * me.efficiency
 	return rate * (Storm.multiplier - 1) * F.stormSeconds(me.profile.stormLv) + rate * Storm.finaleSeconds / me.efficiency
 end
 
 local function killTime(me, hp)
 	-- 새 성에 처음 왔거나 조각 비가 내렸으면 폭풍 하나를 거저 얻는다.
 	hp -= me.gift * average(me)
-	return math.max(1, hp / average(me) + 0.5) / (me.m.Formulas.attackSpeed(me.profile.speedLv) * me.efficiency)
+	return math.max(1, hp / average(me) + 0.5) / (me.m.Formulas.rate(me.profile) * me.efficiency)
 end
 
 -- 이번에 칠 만큼: 오래 걸리는 것은 조각 하나씩 부순다(조각이 준 골드로 바로 강화를 사기 때문이다). 피해와 걸리는 초.
@@ -142,12 +152,45 @@ end
 
 local function spend(me, seconds)
 	me.time += seconds
+	me.struck = seconds
 	me.spent[me.session.place] += seconds
 	me.m.Rules.wear(me.profile, seconds)
 end
 
+-- 오른 레벨의 점수를 쓴다. pick: 갈래 이름이면 그 갈래부터 다 채우고, "even" 이면 돌아가며, "none" 이면 안 쓴다.
+local BRANCHES = { "fire", "storm", "crush", "luck" }
+function Journey.spend(me)
+	local Skills, profile = me.m.Skills, me.profile
+	while me.pick ~= "none" and Skills.points(profile) > 0 do
+		local to, least = nil, math.huge
+		for _, id in BRANCHES do
+			local spent = Skills.spent(profile, id)
+			local rank = if id == me.pick then -1 else spent
+			if spent < 15 and rank < least then
+				to, least = id, rank
+			end
+		end
+		assert(Skills.take(profile, to, Skills.spent(profile, to) + 1))
+	end
+end
+
+-- 오른 레벨을 적고 점수를 쓴다.
+function Journey.learn(me)
+	for _ = #me.ups + 2, me.profile.level do
+		table.insert(me.ups, me.time)
+	end
+	Journey.spend(me)
+end
+
 -- Rules 가 돌려준 결과를 적는다.
 local function took(me, result, loot, best)
+	-- 여러 초를 한 번에 친 것은 그동안 1초마다 맞힌 것으로 센다.
+	local rules, now = me.m.Rules, clock(me)
+	for at = math.ceil(math.max(me.session.xpAt, now - (me.struck or 0))) + 1, now - 1 do
+		rules.noteXp(me.profile, me.session, { kind = result.kind, cells = 0, crushed = 0 }, nil, at)
+	end
+	rules.noteXp(me.profile, me.session, result, loot, now)
+	Journey.learn(me)
 	for _, job in me.m.Rules.noteDaily(me.profile, result, loot) do
 		table.insert(me.daily, { time = me.time, all = job.all })
 	end
@@ -165,6 +208,9 @@ local function took(me, result, loot, best)
 	me.rained = loot.rain
 	if loot.arrow > 0 then
 		me.moved = true
+		if loot.leap > 1 then
+			table.insert(me.leaps, { time = me.time, steps = loot.leap, arrow = loot.arrow })
+		end
 		me.reached[loot.arrow] = me.time
 		me.first[loot.arrow] = me.first[loot.arrow] or me.time
 		table.insert(me.big, me.time)
@@ -192,6 +238,7 @@ local function rebirth(me)
 		reached = me.reached,
 	})
 	me.m.Rules.spendStars(profile, me.session)
+	Journey.learn(me)
 	me.time += SHOW
 	me.runStart = me.time
 	me.reached = {}
@@ -201,7 +248,7 @@ local function rebirth(me)
 end
 
 local function wants(me)
-	return me.when ~= "never" and me.m.Rules.canRebirth(me.profile) and remain(me) > LATE[me.when]
+	return me.when ~= "never" and me.profile.rampage == 0 and me.m.Rules.canRebirth(me.profile) and remain(me) > LATE[me.when]
 end
 
 -- 그곳의 것을 부술 만큼 센가(아니면 사람은 안 간다).
@@ -271,7 +318,7 @@ local function field(me)
 	end
 	local result
 	if me.exact then
-		spend(me, 1 / m.Formulas.attackSpeed(profile.speedLv))
+		spend(me, 1 / m.Formulas.rate(profile))
 		if session.finale then
 			local landed, loot = m.Rules.landFinale(profile, session, me.roll, clock(me))
 			if landed then
@@ -309,7 +356,7 @@ local function giant(me)
 	move(me, "giant")
 	me.stay = nil
 	local raid = G.new(start)
-	local every = 1 / me.m.Formulas.attackSpeed(me.profile.speedLv)
+	local every = 1 / me.m.Formulas.rate(me.profile)
 	local from = me.time
 	me.time += math.max(0, start - clock(me))
 	while raid.result == "fight" do
@@ -321,6 +368,8 @@ local function giant(me)
 		G.expire(raid, clock(me))
 	end
 	me.time += if raid.result == "down" then G.DOWN_STAY else G.LEAVE_STAY
+	me.m.Skills.gain(me.profile, me.m.Config.Level.giant)
+	Journey.learn(me)
 	local gold, _, stone = 0, false, false
 	if raid.people[1] then
 		gold, _, stone = G.pay(raid, raid.people[1], me.profile)
@@ -362,9 +411,10 @@ local function step(me)
 		return
 	end
 	local stage, slot = front(me)
+	stage = m.Rules.stageAt(session, slot)
 	local best = profile.best
 	if me.exact then
-		local rate = m.Formulas.attackSpeed(profile.speedLv)
+		local rate = m.Formulas.rate(profile)
 		spend(me, 1 / rate)
 		if session.finale then
 			local result, loot = m.Rules.landFinale(profile, session, me.roll, clock(me))
@@ -398,6 +448,11 @@ local function step(me)
 		damage, seconds = bite(me, session.gateHp[slot] / crack, hp / crack, def.gateCells)
 	end
 	me.gift = 0
+	if profile.rampage > 0 then
+		damage, seconds = 1e300, m.Rules.rampageGap(profile.rampage)
+	elseif session.topple == stage and profile.gates[slot] then
+		damage, seconds = 1e300, 1
+	end
 	if golden and clock(me) + seconds > session.goldenEnd[slot] then
 		spend(me, session.goldenEnd[slot] - clock(me)) -- 못 잡고 놓친다
 		return
@@ -405,7 +460,7 @@ local function step(me)
 	spend(me, seconds)
 	-- 그만큼의 피해를 한 번에 넣어, 조각 골드부터 보상까지 모두 Rules 가 셈하게 한다.
 	session.finale = { at = 0, slot = slot, damage = damage, shotId = 0 }
-	local at = if golden then session.goldenEnd[slot] - 1e-6 else clock(me)
+	local at = if golden then math.min(clock(me), session.goldenEnd[slot] - 1e-6) else clock(me)
 	local result, loot = m.Rules.landFinale(profile, session, me.roll, at)
 	took(me, result, loot, best)
 end
@@ -463,7 +518,13 @@ function Journey.burst(me, index, seconds)
 			count += 1
 		end
 	end
-	return count
+	local climbed = count -- 오른 번호. 세 단계를 뛰면 알림은 한 번이어도 화살은 셋이다
+	for _, leap in me.leaps do
+		if leap.time > from and leap.time <= from + seconds then
+			climbed += leap.steps - 1
+		end
+	end
+	return count, climbed
 end
 
 -- 하룻밤 비우고 돌아와 밀린 마차를 부수는 30초를 한 발씩 쏜다. 자료는 건드리지 않는다.
@@ -479,7 +540,7 @@ function Journey.morning(me, hours)
 		return nil
 	end
 	local before, last, from = profile.gold, now, now
-	local wait = 1 / m.Formulas.attackSpeed(profile.speedLv)
+	local wait = 1 / m.Formulas.rate(profile)
 	while now + wait < from + m.Config.Field.wagon.rushSeconds do
 		now += wait
 		if me.aim() < me.efficiency and m.Layout.fieldUp("wagon", session.fields.wagon, now) then
@@ -523,7 +584,7 @@ function Journey.sample(me, seconds, place)
 	-- 짐이 떨어지면 거기까지만 잰다. 빈 것은 일부러 적게 주어 돌아가게 한다.
 	while me.time < start + seconds and (not place or me.session.fields[place].loaded) do
 		local _, slot = front(me)
-		local rate = F.attackSpeed(me.profile.speedLv)
+		local rate = F.rate(me.profile)
 		me.time += 1 / rate
 		local now = me.time
 		local forks = F.forks(me.profile.equipped, Rules.inStorm(me.session, clock(me)), me.profile.rebirths)

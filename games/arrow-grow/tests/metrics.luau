@@ -10,7 +10,7 @@ local function load(place)
 	local sim = Sim.new({ place = place })
 	local world = sim.engine:createWorld("server", sim.placeBytes)
 	local m = {}
-	for _, name in { "Config", "Formulas", "Rules", "Profile" } do
+	for _, name in { "Config", "Formulas", "Rules", "Profile", "Skills" } do
 		m[name] = sim.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
 	end
 	return m

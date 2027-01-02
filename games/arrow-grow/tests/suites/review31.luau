@@ -14,7 +14,7 @@ local SKIP = "ArrowHud.RebirthTitle.Root.Skip"
 
 local function modules(sim)
 	local m = {}
-	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout" } do
+	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Skills" } do
 		m[name] = sim.engine:requirePath(sim.server, "ReplicatedStorage.Shared." .. name)
 	end
 	return m
@@ -514,7 +514,7 @@ test(
 		sim:removeClient(client)
 		sim:run(2)
 		local before = store.data["u_1001"]
-		t.eq(stored(store, 1001).v, 4, "판 번호")
+		t.eq(stored(store, 1001).v, 5, "판 번호")
 		-- 판 번호가 3인 서버: 같은 저장 규칙이고 번호만 낮다
 		local old, visitor = start(t, {
 			store = store,

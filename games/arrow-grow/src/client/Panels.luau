@@ -18,6 +18,7 @@ local Types = require(Shared:WaitForChild("Types"))
 
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local FieldInfo = require(script.Parent:WaitForChild("FieldInfo"))
+local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Prices = require(script.Parent:WaitForChild("Prices"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
@@ -51,6 +52,7 @@ local FINGER = 46 -- 손가락으로 누르는 단추의 실제 높이(픽셀). 
 type Arrange = (tall: number?, high: number) -> ()
 local arranges: { Arrange } = {}
 local rowHeight = ROW_HEIGHT
+local finger: number? = nil -- 지금 강화 창의 손가락 단추 높이(컴퓨터면 nil)
 local visibleRows = VISIBLE_ROWS
 
 local upgradePanel: Frame
@@ -87,11 +89,15 @@ local GOLD_ROWS: { GoldRow } = {
 			return string.format("공격 속도 Lv %d/%d", profile.speedLv, Config.Speed.maxLevel)
 		end,
 		info = function(profile, more)
-			local now = Formulas.attackSpeed(profile.speedLv)
+			local now = Formulas.rate(profile)
 			if not more then
 				return string.format("1초에 %.2f발 (최고)", now)
 			end
-			return string.format("1초에 %.2f발 → %.2f발", now, Formulas.attackSpeed(profile.speedLv + 1))
+			return string.format(
+				"1초에 %.2f발 → %.2f발",
+				now,
+				now * Formulas.attackSpeed(profile.speedLv + 1) / Formulas.attackSpeed(profile.speedLv)
+			)
 		end,
 	},
 	{
@@ -109,10 +115,10 @@ local GOLD_ROWS: { GoldRow } = {
 				return string.format("확률 %s (최고)", now)
 			end
 			return string.format(
-				"확률 %s → %s (맞으면 피해 %d배)",
+				"확률 %s → %s (맞으면 피해 %g배)",
 				now,
 				Formulas.formatPercent(Formulas.critChance(profile.critLv + 1)),
-				Config.Crit.multiplier
+				Formulas.critPower(profile)
 			)
 		end,
 	},
@@ -153,11 +159,11 @@ local GOLD_ROWS: { GoldRow } = {
 			return string.format("폭풍 길이 Lv %d/%d", profile.stormLv, Config.Storm.maxLevel)
 		end,
 		info = function(profile, more)
-			local now = Formulas.stormSeconds(profile.stormLv)
+			local now = Formulas.stormLength(profile)
 			if not more then
 				return string.format("%.1f초 (최고)", now)
 			end
-			return string.format("%.1f초 → %.1f초", now, Formulas.stormSeconds(profile.stormLv + 1))
+			return string.format("%.1f초 → %.1f초", now, now + Config.Storm.perLevel)
 		end,
 	},
 	{
@@ -258,6 +264,23 @@ function Panels.show(window: Frame, open: boolean?)
 	Panels.changed:Fire(Panels.isOpen())
 end
 
+-- 발사 단추는 창 위에 뜬다. 휴대전화에서는 창의 오른쪽 끝을 그 왼쪽에 두어, 창의 단추가 가리지 않게 한다.
+local FIRE_GAP = 12
+local function clearFire(window: Frame, limit: number, width: number)
+	local anchor, size = window.AnchorPoint.X, window.Size.X.Offset
+	local at = window.Position
+	local right = width * at.X.Scale + at.X.Offset + size * (1 - anchor)
+	local move = math.min(right - limit, right - size - 4) -- 왼쪽 끝은 화면 안에
+	if move > 0 then
+		window.Position = UDim2.new(at.X.Scale, at.X.Offset - move, at.Y.Scale, at.Y.Offset)
+	end
+end
+
+-- 휴대전화에서 창이 쓸 수 있는 오른쪽 끝.
+function Panels.limit(): number
+	return Hud.fireLeft() - FIRE_GAP
+end
+
 local function makeWindow(parent: Instance, name: string, title: string, width: number, height: number): Frame
 	local window = Ui.panel({
 		Name = name,
@@ -268,7 +291,7 @@ local function makeWindow(parent: Instance, name: string, title: string, width: 
 		Active = true, -- 창 위를 눌렀을 때 화살이 나가지 않게 입력을 받아 둔다
 		Parent = parent,
 	})
-	Ui.label({
+	local heading = Ui.label({
 		Name = "Title",
 		Position = UDim2.fromOffset(20, 10),
 		Size = UDim2.fromOffset(300, 30),
@@ -291,7 +314,11 @@ local function makeWindow(parent: Instance, name: string, title: string, width: 
 	Ui.corner(close, 6)
 	closeButtons[window] = close
 	table.insert(windows, window)
+	local pressSize = close.TextSize
 	table.insert(arranges, function(tall: number?)
+		heading.TextSize = if tall then math.max(22, Hud.touchText()) else 22
+		heading.Position = UDim2.fromOffset(20, if tall then (tall + 12 - 30) / 2 else 10) -- 옆의 단추와 같은 높이
+		close.TextSize = if tall then Hud.touchText() else pressSize
 		close.Size = if tall then UDim2.fromOffset(tall, tall) else UDim2.fromOffset(34, 30)
 		close.Position = if tall then UDim2.new(1, -6, 0, 6) else UDim2.new(1, -12, 0, 10)
 	end)
@@ -303,9 +330,29 @@ local function makeWindow(parent: Instance, name: string, title: string, width: 
 	return window
 end
 
+-- 휴대전화의 줄: 글은 단추의 왼쪽을 다 쓴다. 단추가 없는 줄(아직 없는 화살)은 끝까지 쓴다.
+local function stretchRow(row: Row, tall: number?)
+	if not tall then
+		return
+	end
+	local used = 24
+	local buttons: { TextButton? } = { row.primary, row.secondary }
+	for _, button in buttons do
+		if button and button.Visible then
+			used += button.Size.X.Offset + 10
+		end
+	end
+	for _, label in { row.name, row.info, row.cost } do
+		label.Size = UDim2.new(1, -24 - used, 0, label.Size.Y.Offset)
+	end
+end
+
 -- 줄 하나를 지금의 손가락 크기에 맞춘다. 돌려주는 값은 줄의 높이.
+-- 휴대전화에서는 이름, 내용, 값을 11픽셀보다 크게 세 줄로 적는다. 컴퓨터에서는 값이 오른쪽에 있다.
 local function fitRow(row: Row, tall: number?): number
-	local height = if tall then math.max(ROW_HEIGHT, tall + 6) else ROW_HEIGHT
+	local textSize = Hud.touchText()
+	local line = textSize + 4
+	local height = if tall then math.max(ROW_HEIGHT, tall + 6, line * 3 + 6) else ROW_HEIGHT
 	local wide = if tall then math.max(84, tall) else 84
 	local two = row.secondary ~= nil
 	row.frame.Size = UDim2.new(1, -14, 0, height)
@@ -323,6 +370,24 @@ local function fitRow(row: Row, tall: number?): number
 	end
 	row.cost.Position = UDim2.new(1, if two then -28 - wide * 2 else -24 - wide, 0, if two then (height - 44) / 2 else 0)
 	row.cost.Size = if two then UDim2.fromOffset(174, 22) else UDim2.fromOffset(130, height)
+	row.cost.AnchorPoint = Vector2.new(if tall then 0 else 1, 0)
+	row.cost.TextXAlignment = if tall then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right
+	row.name.TextSize = if tall then textSize else 17
+	row.info.TextSize = if tall then textSize else 14
+	row.cost.TextSize = if tall then textSize else 14
+	row.primary.TextSize = if tall then textSize else 16
+	if second then
+		second.TextSize = if tall then textSize else 16
+	end
+	row.name.Size = UDim2.fromOffset(if two then 200 else 250, 22)
+	row.info.Size = UDim2.fromOffset(330, 20)
+	if tall then
+		for order, label in { row.name, row.info, row.cost } do
+			label.Position = UDim2.fromOffset(24, (height - line * 3) / 2 + (order - 1) * line)
+			label.Size = UDim2.fromOffset(330, line)
+		end
+		stretchRow(row, tall)
+	end
 	return height
 end
 
@@ -712,7 +777,7 @@ local function buildSkinPanel(parent: Instance)
 end
 
 local function refreshUpgrade(profile: Types.Profile)
-	upgradeGold.Text = "가진 골드 " .. Formulas.formatNumber(profile.gold)
+	upgradeGold.Text = (if finger then "골드 " else "가진 골드 ") .. Formulas.formatNumber(profile.gold)
 	local scale = Formulas.powerScale(profile)
 	arrowRows[DEEP].frame.Visible = profile.tier > 0
 	for index, row in arrowRows do
@@ -762,7 +827,7 @@ local function refreshUpgrade(profile: Types.Profile)
 					Korean.subject(source.bossName),
 					if tier == 2 and Rules.isFirst(profile)
 						then "처음에는 꼭"
-						else Formulas.formatPercent(source.dropChance) .. " 확률로"
+						else Formulas.formatPercent(Rules.arrowChance(profile, tier - 1)) .. " 확률로"
 				)
 				else ""
 			row.cost.Text = ""
@@ -802,6 +867,12 @@ local function refreshUpgrade(profile: Types.Profile)
 		end
 	end
 	Ui.setEnabled(buyAllButton, Rules.canBuyAny(profile), Theme.Ui.good)
+	for _, row in arrowRows do
+		stretchRow(row, finger)
+	end
+	for _, row in goldRows do
+		stretchRow(row, finger)
+	end
 end
 
 local function refreshSkins(state: Types.PublicState)
@@ -839,6 +910,7 @@ end
 -- 강화 창을 지금의 화면에 맞춘다.
 local function arrangeUpgrade(tall: number?, high: number)
 	local head = if tall then tall + 12 else 50
+	finger = tall
 	for _, row in arrowRows do
 		rowHeight = fitRow(row, tall)
 	end
@@ -847,14 +919,16 @@ local function arrangeUpgrade(tall: number?, high: number)
 	end
 	local step = rowHeight + 4
 	visibleRows = math.clamp(math.floor((high - head - 12) / step), 2, VISIBLE_ROWS)
-	upgradePanel.Size = UDim2.fromOffset(if tall then 760 else WIDTH, head + visibleRows * step + 12)
+	upgradePanel.Size = UDim2.fromOffset(if tall then math.min(760, Panels.limit() - 4) else WIDTH, head + visibleRows * step + 12)
 	upgradePanel.Position = UDim2.fromScale(0.5, if tall then 0.5 else 0.47)
 	upgradeList.Position = UDim2.fromOffset(14, head)
 	upgradeList.Size = UDim2.new(1, -28, 0, visibleRows * step)
 	upgradeList.CanvasSize = UDim2.fromOffset(0, ROWS * step)
 	buyAllButton.Position = UDim2.fromOffset(96, if tall then 6 else 9)
 	buyAllButton.Size = UDim2.fromOffset(if tall then 150 else 130, tall or 32)
-	buyAllButton.TextSize = if tall then 20 else 16
+	buyAllButton.TextSize = if tall then Hud.touchText() else 16
+	toSkins.TextSize = if tall then Hud.touchText() else 20
+	upgradeGold.TextSize = if tall then Hud.touchText() else 18
 	toSkins.Visible = tall ~= nil
 	toSkins.Position = UDim2.fromOffset(256, 6)
 	toSkins.Size = UDim2.fromOffset(150, tall or 32)
@@ -871,6 +945,11 @@ local function arrange(parent: Instance)
 	local tall = if InputMode.get() == "touch" then math.max(48, math.ceil(FINGER / factor)) else nil
 	for _, run in arranges do
 		run(tall, high - 8)
+	end
+	if tall and gui then
+		for _, window in windows do
+			clearFire(window, Panels.limit(), gui.AbsoluteSize.X / factor)
+		end
 	end
 end
 
@@ -917,6 +996,9 @@ function Panels.start(parent: Instance)
 	table.insert(arranges, arrangeUpgrade)
 	home = parent
 	arrange(parent)
+	Hud.placed:Connect(function()
+		arrange(parent) -- 점프 단추가 늦게 나타나면 발사 단추가 옮겨진다
+	end)
 	InputMode.changed:Connect(function()
 		arrange(parent)
 	end)

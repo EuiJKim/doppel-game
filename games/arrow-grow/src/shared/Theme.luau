@@ -1,6 +1,7 @@
 --!strict
 -- 색과 재질. 화살, 성, 보스, 스킨, 화면의 색을 한곳에서 정한다.
 
+local BeyondLook = require(script.Parent:WaitForChild("BeyondLook"))
 local Formulas = require(script.Parent:WaitForChild("Formulas"))
 
 local Theme = {}
@@ -333,7 +334,7 @@ function Theme.skin(id: string): SkinLook
 end
 
 ----------------------------------------------------------------------------------------------------
--- 끝없는 성(11번부터)의 재질. 몸통 모양은 그대로 두고 재질과 색을 갈아입힌다.
+-- 끝없는 성(21번부터)의 재질. 몸통 모양은 그대로 두고 재질과 색을 갈아입힌다.
 
 export type Finish = {
 	id: string,
@@ -515,28 +516,41 @@ local function mix(a: Color3, b: Color3, t: number): Color3
 	return a:Lerp(b, t)
 end
 
--- n번 성이 어떤 몸통(1~10)과 어떤 재질(없으면 nil)인지, 같은 재질 안에서 몇 번째(1~6)인지.
+-- n번 성이 어떤 몸통(1~20)과 어떤 재질(없으면 nil)인지, 같은 재질 안에서 몇 번째 색(1~6)인지.
 function Theme.lookOf(n: number): (number, Finish?, number)
 	local body, finish = Formulas.look(n)
-	return body, Theme.finishes[finish], math.clamp(body - 4, 1, 6)
+	return body, Theme.finishes[finish], math.max(0, body - 5) % 6 + 1
+end
+
+-- 11번부터의 성이 입는 빛: 달 모양을 정하는 이름, 바탕색, 빛나는 색. 1~10번은 nil.
+function Theme.glowOf(n: number): (string?, Color3, Color3)
+	local body, finish = Theme.lookOf(n)
+	local look = finish or (BeyondLook.Castles[body] :: any)
+	if not look then
+		return nil, Theme.Gold, Theme.Gold
+	end
+	return look.id, look.base, look.glow
 end
 
 local stageLooks: { [number]: StageLook } = {}
 
--- n번 성과 보스의 색. 11번부터는 재질과 몸통 번호로 만들어 낸다.
+-- n번 성과 보스의 색. 11~20번은 BeyondLook, 21번부터는 재질과 몸통 번호로 만들어 낸다.
 function Theme.stageLook(n: number): StageLook
 	if Theme.Stages[n] then
 		return Theme.Stages[n]
+	end
+	if BeyondLook.Castles[n] then
+		return BeyondLook.Castles[n].stage
 	end
 	local ready = stageLooks[n]
 	if ready then
 		return ready
 	end
-	local _, finish, turn = Theme.lookOf(n)
+	local body, finish, turn = Theme.lookOf(n)
 	local f = finish or Theme.finishes[1]
 	local wall = f.walls[turn]
-	-- 마흔여섯 번을 넘으면 같은 재질이 되풀이된다. 바퀴마다 다른 색을 섞어 똑같아 보이지 않게 한다.
-	local lap = (n - 11) // 36
+	-- 한 재질을 입는 몸통은 열여섯인데 벽의 색은 여섯이다. 색이 되풀이될 때마다 다른 색을 섞어 똑같아 보이지 않게 한다.
+	local lap = (body - 5) // 6 + math.max(0, n - 21) // 96 * 3
 	if lap > 0 then
 		wall = mix(wall, Theme.Rainbow[(lap - 1 + turn) % 6 + 1], 0.3)
 	end
@@ -567,6 +581,8 @@ end
 function Theme.skyLook(n: number): SkyLook?
 	if n <= 10 then
 		return Theme.Sky[n]
+	elseif BeyondLook.Castles[n] then
+		return BeyondLook.Castles[n].sky
 	end
 	local _, finish, turn = Theme.lookOf(n)
 	local skies = (finish or Theme.finishes[1]).sky

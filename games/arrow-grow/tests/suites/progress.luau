@@ -10,7 +10,7 @@ local function modules(t)
 	local sim = t.sim({})
 	local world = sim.engine:createWorld("server", sim.placeBytes)
 	local m = {}
-	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout" } do
+	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Skills" } do
 		m[name] = sim.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
 	end
 	return m
@@ -348,7 +348,7 @@ test("120번 성까지 모든 수가 유한하고, 조각 골드의 합이 보�
 		t.ok(#F.formatNumber(stage.bossHp) <= 24 and F.formatNumber(stage.bossHp) ~= "", "읽을 수 있는 글자 " .. n)
 	end
 	t.eq(F.findArrow(Config.MAX_STAGE + 1), nil, "끝 너머는 없다")
-	t.eq(F.arrowDef(11).name, "얼음 통나무", "11번의 이름")
-	t.eq(F.arrowDef(16).name, "얼음 달", "16번의 이름")
-	t.eq(F.stageDef(11).bossName, "얼음 성의 왕", "11번 보스의 이름")
+	t.eq(F.arrowDef(11).name, "그랜드 피아노", "11번의 이름")
+	t.eq(F.arrowDef(21).name, "얼음 통나무", "21번의 이름")
+	t.eq(F.stageDef(21).bossName, "얼음 성의 왕", "21번 보스의 이름")
 end, 3)

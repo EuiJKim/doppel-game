@@ -7,6 +7,7 @@ local Daily = require(script.Parent:WaitForChild("Daily"))
 local Formulas = require(script.Parent:WaitForChild("Formulas"))
 local Pace = require(script.Parent:WaitForChild("Pace"))
 local Shop = require(script.Parent:WaitForChild("Shop"))
+local Skills = require(script.Parent:WaitForChild("Skills"))
 local Types = require(script.Parent:WaitForChild("Types"))
 
 type Profile = Types.Profile
@@ -16,6 +17,8 @@ local Profile = {}
 Profile.MAX_NUMBER = 1e200 -- 골드와 힘의 끝. 무한대가 되지 않게 여기서 멈춘다
 local MAX_COUNT = 9007199254740991 -- 횟수의 끝(2^53 - 1). 이 안에서는 1씩 정확히 센다
 local MAX_LEVEL = 1000 -- 끝이 없는 강화의 끝
+local MAX_LEAP = 1e30 -- 한 판에 뛰어넘어 얻는 힘의 끝. 실제로는 닿지 않는다
+local MAX_RAMPAGE = 1 + 2 * 2 + Config.Leap.bosses[3]
 
 local function numberArray(value: number): { number }
 	local list = table.create(Config.TIERS, value)
@@ -80,6 +83,15 @@ function Profile.new(): Profile
 		giant = { stones = 0, id = 0, paid = 0, done = false },
 		shop = {},
 		looks = {},
+		level = 1,
+		xp = 0,
+		skills = {},
+		leapWait = { 0, 0 },
+		leaps = { 0, 0 },
+		leapt = 0,
+		lead = 0,
+		leapPower = 1,
+		rampage = 0,
 	}
 	profile.peak = Formulas.dps(profile)
 	return profile
@@ -280,6 +292,19 @@ function Profile.sanitize(raw: any): Profile
 	end
 	profile.shop = Shop.cleanWorn(raw.shop)
 	profile.looks = Shop.cleanLooks(raw.looks)
+
+	-- 5판부터 있다. 그 앞의 저장은 1레벨에서 시작한다.
+	profile.level = cleanInt(raw.level, 1, Config.Level.max, 1)
+	profile.xp = cleanInt(raw.xp, 0, Skills.need(profile.level) - 1, 0)
+	profile.skills = Skills.clean(raw.skills, profile.level)
+	for index = 1, 2 do
+		profile.leapWait[index] = cleanInt(type(raw.leapWait) == "table" and raw.leapWait[index], 0, MAX_COUNT, 0)
+		profile.leaps[index] = cleanInt(type(raw.leaps) == "table" and raw.leaps[index], 0, MAX_COUNT, 0)
+	end
+	profile.leapt = cleanInt(raw.leapt, 0, Config.MAX_STAGE, 0)
+	profile.lead = cleanInt(raw.lead, 0, math.max(0, profile.best - 1), 0)
+	profile.leapPower = math.max(1, cleanReal(raw.leapPower, MAX_LEAP, 1))
+	profile.rampage = cleanInt(raw.rampage, 0, MAX_RAMPAGE, 0)
 	-- 지금 힘보다 낮게 적혀 있으면(옛 판에는 없다) 지금 힘으로 맞춘다.
 	profile.peak = math.max(cleanBig(raw.peak), Formulas.dps(profile))
 	profile.peak = math.max(profile.peak, Formulas.dps(profile)) -- 빛 한 줄이 이제 찼으면 그 힘까지
@@ -339,6 +364,15 @@ function Profile.copy(profile: Profile): Profile
 		giant = table.clone(profile.giant),
 		shop = table.clone(profile.shop),
 		looks = Shop.copyLooks(profile.looks),
+		level = profile.level,
+		xp = profile.xp,
+		skills = table.clone(profile.skills),
+		leapWait = table.clone(profile.leapWait),
+		leaps = table.clone(profile.leaps),
+		leapt = profile.leapt,
+		lead = profile.lead,
+		leapPower = profile.leapPower,
+		rampage = profile.rampage,
 	}
 end
 

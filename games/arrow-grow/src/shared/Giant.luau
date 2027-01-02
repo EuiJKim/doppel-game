@@ -245,13 +245,11 @@ function Giant.wage(profile: Types.Profile): number
 	local def = Formulas.stageDef(best)
 	local able = table.clone(profile)
 	able.equipped = best
-	local storm = Formulas.stormSeconds(profile.stormLv)
+	local storm = Formulas.stormLength(profile)
 	local fill = Config.Storm.fillSeconds
 	local dps = Formulas.dps(able) * 0.85 * (fill + Config.Storm.multiplier * storm) / (fill + storm)
 	local every = wagon.trainEvery
-	local seconds = wagon.gap
-		+ 0.5 / Formulas.attackSpeed(profile.speedLv)
-		+ def.bossHp * ((every - 1) * wagon.hp + wagon.trainHp) / every / dps
+	local seconds = wagon.gap + 0.5 / Formulas.rate(profile) + def.bossHp * ((every - 1) * wagon.hp + wagon.trainHp) / every / dps
 	local count = Giant.FIGHT / seconds
 	local full = math.min(count, wagon.load)
 	local each = def.gold * ((every - 1) * wagon.gold + wagon.trainGold) / every * Formulas.goldScale(profile)

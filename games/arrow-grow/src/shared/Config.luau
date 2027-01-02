@@ -6,7 +6,7 @@ local Types = require(script.Parent:WaitForChild("Types"))
 local Config = {}
 
 -- 저장 칸을 늘려 게시할 때마다 올린다. 옛 서버는 번호가 더 큰 저장을 덮어쓰지 않으므로, 모르는 칸을 지우지 못한다.
-Config.SAVE_VERSION = 4
+Config.SAVE_VERSION = 5
 Config.STORE_NAME = "ArrowGrow_v1" -- 저장소 이름. 바꾸면 기존 저장 자료와 끊어진다
 Config.AUTOSAVE_SECONDS = 60
 
@@ -378,7 +378,7 @@ Config.Field = {
 		crossSeconds = 12, -- 이 시간 동안 지나가고, 못 부쉈으면 부서진 그대로 다시 온다
 		gap = 0.5, -- 쓰러진 뒤 다음 것이 나오기까지(초)
 		load = 30,
-		perMinute = 4.5,
+		perMinute = 5,
 		awayPerHour = 15, -- 접속하지 않은 동안 쌓이는 짐
 		awayLoad = 120,
 		trainEvery = 12, -- 황금 기차가 오는 차례
@@ -406,7 +406,7 @@ Config.Field = {
 		crystals = 12,
 		gap = 1.5,
 		load = 2,
-		perMinute = 0.25,
+		perMinute = 0.28,
 	},
 }
 
@@ -507,8 +507,8 @@ Config.Golden = {
 Config.CRUSH = 0.4
 
 -- 처음 온 사람의 1번 성: 첫 명중에 폭풍이 터지고, 첫 보스는 문에 깔려 체력이 이만큼 깎인 채 나오고, 꼭 2번 화살을 준다.
-Config.FIRST_CRUSH = 0.75
-Config.FIRST_GATE = 1.8 -- 그 사람의 첫 성문은 같은 화살에 이만큼 더 깎인다
+Config.FIRST_CRUSH = 0.87
+Config.FIRST_GATE = 2.2 -- 그 사람의 첫 성문은 같은 화살에 이만큼 더 깎인다
 
 -- 같은 곳에서 함께 쏘는 사람이 있으면: 폭풍이 그만큼 빨리 찬다. 한 사람이 성을 무너뜨리면 옆 사람의 폭풍이 cheer 만큼
 -- 바로 차고 조각이 seconds 초 쏟아진다(gap 초에 한 번). 골드와 확률과 피해는 그대로다.
@@ -519,6 +519,21 @@ Config.Rain = { seconds = 45, fromStage = 2 }
 
 -- 성벽 조각. 내 화면에서만 부서지고 골드는 주지 않는다.
 Config.Wall = { cells = 40, strayShare = 0.25, straysPerCell = 2, minGap = 1.2, regrowSeconds = 25, finaleCells = 5 }
+
+-- 성마다 크게 부서지는 장치(docs/design-castles.md): 1번 화약통, 3번 금 지붕, 5번 큰 나무.
+-- **on 을 false 로 바꾸면 장치가 없던 때와 똑같다.** 사람이 둘을 견주어 볼 때 이것만 바꾼다.
+-- 골드나 피해는 더 주지 않는다. 장치를 맞혀도 성문이나 보스를 맞힌 것과 같다.
+Config.Toy = {
+	on = true,
+	slots = { 1, 3, 5 }, -- 장치가 있는 성의 자리
+	idle = 12, -- 성문이나 보스를 이만큼 맞히면 저절로 터진다(초)
+	quick = { idle = 4, rebirths = 40 }, -- 환생할수록 빨라져, 이 번째부터는 이만큼에 터진다(초)
+	shots = 3, -- 장치를 직접 맞히면 이만큼에 터진다(발)
+	rest = 20, -- 터진 뒤 다시 서기까지. 그때 부서진 벽도 함께 솟는다(초)
+	grace = 3, -- 터진 뒤에도 그 자리로 날아온 화살을 이만큼은 맞은 것으로 친다(초)
+	look = 1.5, -- 휴대전화에서 장치를 톡 두드리면 이만큼 그리로 쏜다(초)
+	moving = 30, -- 장치가 한 프레임에 옮기는 파트 수의 한도
+}
 
 -- 그리는 한도. own 은 1초에 그리는 내 화살, storm 은 폭풍 동안의 그것이다. 넘치면 그림만 줄이고 피해는 그대로다. 실제 기기에서 확인하지 못한 값이다.
 Config.Draw = {
@@ -560,5 +575,172 @@ Config.BossSkins = {
 	{ stage = 5, id = "ember", chance = 0.025, pity = 100, apart = false },
 	{ stage = 10, id = "meteor", chance = 0.01, pity = 200, apart = true },
 }
+
+-- 레벨: 부순 조각 하나가 경험치 1. 환생해도 남는다. 다음 레벨에 드는 경험치 = base x 레벨 ^ power.
+Config.Level = {
+	base = 80,
+	power = 1.45,
+	max = 999,
+	steady = 2, -- 어디서든 맞히고 있으면 1초에
+	most = 6, -- 맨 앞의 성과 짐이 있는 섬에서 부순 조각까지 쳐서 1초에 많아야
+	purse = 60, -- 모아 두는 한도. 한꺼번에 무너질 때 이만큼까지 한 번에 받는다
+	golden = 20, -- 황금 보스
+	arrow = 20, -- 새 화살
+	rebirth = 200,
+	giant = 600, -- 거인을 도움(3분 동안 부술 조각만큼)
+	frag = 3, -- 네 갈래를 다 채울 점수가 나온 뒤로는 레벨마다 별 조각을 이만큼
+}
+
+-- 여러 단계 뛰기: 새 화살이 나올 때 한 번 굴린다. 팔지 않는다.
+Config.Leap = {
+	two = 1 / 60,
+	twoMost = 120, -- 새 화살을 이만큼 얻을 때까지 안 나왔으면 꼭
+	three = 1 / 300,
+	threeMost = 450,
+	bosses = { 0, 5, 12 }, -- 뛴 단계마다, 새 성에서 한 방에 쓰러지는 보스 수(폭주)
+	gap = 1, -- 폭주에서 하나가 무너지고 다음 것이 무너지기까지(초). 남은 수가 많을수록 천천히 시작해 점점 빨라진다
+	gapStep = 0.08,
+	show = { [2] = 1.75, [3] = 3.35 }, -- 뛰는 그림의 길이(초). 폭주는 이 뒤에 시작한다. LeapFx 의 차례와 같아야 한다
+	patience = 150, -- 뛴 판에서는 깊은 성의 보장(Config.Deep.patience)을 이만큼으로 앞당긴다(초)
+}
+
+-- 네 갈래 스킬. 점수 하나로 한 단계씩, 위에서 아래로 찬다. big 은 눈에 보이는 것이 달라지는 칸이다.
+-- give 의 이름이 하는 일은 Formulas 와 Rules 에 있다. 숫자를 바꾸면 text 도 함께 고친다(tests/suites/skills 가 견준다).
+Config.Skills = {
+	{
+		id = "fire",
+		name = "연사",
+		say = "더 빨리, 더 많이",
+		cells = {
+			{ name = "빠른 손", text = "쏘는 빠르기 +5%", ranks = 3, big = false, give = { rate = 0.05 } },
+			{
+				name = "한 갈래 더",
+				text = "화살이 늘 하나 더 나가고 피해 +15%",
+				ranks = 1,
+				big = true,
+				give = { damage = 0.15 },
+			},
+			{ name = "날카로운 촉", text = "치명타가 0.1배 더 셉니다", ranks = 3, big = false, give = { critPower = 0.1 } },
+			{ name = "분신", text = "분신이 곁에서 함께 쏩니다. 피해 +20%", ranks = 1, big = true, give = { clone = 0.2 } },
+			{ name = "단단한 화살대", text = "피해 +4%", ranks = 3, big = false, give = { damage = 0.04 } },
+			{
+				name = "척척 맞는 짝",
+				text = "분신이 더 세집니다. 전체 피해 +4%",
+				ranks = 3,
+				big = false,
+				give = { clone = 0.04 },
+			},
+			{ name = "분신 셋", text = "분신이 셋이 됩니다. 피해 +19%", ranks = 1, big = true, give = { clone = 0.25 } },
+		},
+	},
+	{
+		id = "storm",
+		name = "폭풍",
+		say = "하늘에서 쏟아진다",
+		cells = {
+			{ name = "먹구름", text = "폭풍이 8% 빨리 찹니다", ranks = 3, big = false, give = { fill = 0.08 } },
+			{
+				name = "번개 비",
+				text = "폭풍에 번개가 섞입니다. 폭풍의 피해 +20%",
+				ranks = 1,
+				big = true,
+				give = { stormPower = 0.2 },
+			},
+			{ name = "긴 비", text = "폭풍이 0.7초 길어집니다", ranks = 3, big = false, give = { length = 0.7 } },
+			{
+				name = "구름 친구",
+				text = "먹구름이 따라다닙니다. 폭풍이 16% 빨리 차고 15%는 남습니다",
+				ranks = 1,
+				big = true,
+				give = { fill = 0.2, left = 0.15 },
+			},
+			{ name = "남은 비", text = "폭풍이 끝나도 5%가 더 남습니다", ranks = 3, big = false, give = { left = 0.05 } },
+			{ name = "굵은 비", text = "폭풍의 피해 +5%", ranks = 3, big = false, give = { stormPower = 0.05 } },
+			{
+				name = "폭풍이 폭풍을",
+				text = "폭풍이 끝날 때 35%로 또 폭풍이 옵니다",
+				ranks = 1,
+				big = true,
+				give = { chain = 0.35 },
+			},
+		},
+	},
+	{
+		id = "crush",
+		name = "파괴",
+		say = "줄줄이 무너진다",
+		cells = {
+			{ name = "문 부수기", text = "성문에 주는 피해 +15%", ranks = 3, big = false, give = { gate = 0.15 } },
+			{
+				name = "튀는 돌",
+				text = "무너진 조각이 다음 보스를 때려 체력 15%를 깎습니다",
+				ranks = 1,
+				big = true,
+				give = { shard = 0.15 },
+			},
+			{ name = "보스 사냥", text = "보스에게 주는 피해 +5%", ranks = 3, big = false, give = { boss = 0.05 } },
+			{
+				name = "쌍둥이 한 방",
+				text = "큰 한 방이 두 번 떨어집니다. 둘째는 60%입니다",
+				ranks = 1,
+				big = true,
+				give = { echo = 0.6 },
+			},
+			{ name = "무거운 한 방", text = "큰 한 방의 피해 +10%", ranks = 3, big = false, give = { finale = 0.1 } },
+			{
+				name = "큰 파편",
+				text = "튀는 돌이 보스 체력을 3% 더 깎습니다",
+				ranks = 3,
+				big = false,
+				give = { shard = 0.03 },
+			},
+			{
+				name = "줄줄이 무너지기",
+				text = "25%로 옆 성까지 덮쳐 다음 보스가 한 방에 쓰러집니다",
+				ranks = 1,
+				big = true,
+				give = { topple = 0.25 },
+			},
+		},
+	},
+	{
+		id = "luck",
+		name = "행운",
+		say = "좋은 일이 자주",
+		cells = {
+			{ name = "금손", text = "골드 +8%", ranks = 3, big = false, give = { gold = 0.08 } },
+			{
+				name = "황금 쌍둥이",
+				text = "황금 보스를 잡으면 30%로 하나 더 나옵니다",
+				ranks = 1,
+				big = true,
+				give = { twin = 0.3 },
+			},
+			{
+				name = "황금 냄새",
+				text = "보스 100마리에 1마리 더 황금 보스",
+				ranks = 3,
+				big = false,
+				give = { golden = 0.01 },
+			},
+			{
+				name = "네 잎 클로버",
+				text = "여러 단계를 뛰어넘을 확률이 1.5배",
+				ranks = 1,
+				big = true,
+				give = { leap = 0.5 },
+			},
+			{ name = "별난 눈", text = "별난 화살 확률이 1.1배", ranks = 3, big = false, give = { rare = 0.1 } },
+			{ name = "화살 부르기", text = "새 화살 확률이 1.05배", ranks = 3, big = false, give = { arrow = 0.05 } },
+			{
+				name = "보물 비",
+				text = "새 화살마다 보물이 쏟아집니다: 보스 5마리의 골드와 재료 5개",
+				ranks = 1,
+				big = true,
+				give = { chest = 5 },
+			},
+		},
+	},
+} :: { Types.SkillBranch }
 
 return Config

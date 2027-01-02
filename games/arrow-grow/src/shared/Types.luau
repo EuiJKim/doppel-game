@@ -108,7 +108,21 @@ export type Profile = {
 	giant: GiantRecord,
 	shop: { [string]: string }, -- 상점에서 산 것 가운데 입은 것. 자리 -> 물건
 	looks: { [string]: Look }, -- 꾸미기 저장 칸. "L1" ~ "L5"
+
+	level: number, -- 환생해도 남는다
+	xp: number, -- 이 레벨에서 모은 경험치
+	skills: { [string]: number }, -- 갈래마다 준 점수(Skills)
+	leapWait: { number }, -- 2단계, 3단계를 뛰지 못하고 얻은 새 화살 수(꼭 주는 때)
+	leaps: { number }, -- 이제까지 2단계, 3단계를 뛴 횟수
+	leapt: number, -- 이번 판에 제 힘이 아니라 뛰기와 폭주로 오른 단계 수
+	lead: number, -- 최고 기록 가운데 뛰어서 앞선 만큼. 시작 화살의 한도에서는 뺀다(Formulas.startMost)
+	leapPower: number, -- 이번 판에 뛰어넘은 만큼 세진 힘. 뛴 적이 없으면 1
+	rampage: number, -- 폭주: 앞으로 한 방에 무너질 것의 수
 }
+
+-- 스킬의 칸과 갈래(Config.Skills).
+export type SkillCell = { name: string, text: string, ranks: number, big: boolean, give: { [string]: number } }
+export type SkillBranch = { id: string, name: string, say: string, cells: { SkillCell } }
 
 -- 함께 잡는 거인에게서 받은 것.
 export type GiantRecord = {
@@ -142,6 +156,7 @@ export type Codex = {
 	rare: { number }, -- 별난 화살: 종류(반짝, 무지개, 은하)마다 가진 몸통을 비트로 적는다
 	left: { number }, -- 종류마다 "많아야 이만큼 안에". 환생해도 이어진다
 	wear: { [string]: number }, -- 고른 상(Codex.SLOTS). 없으면 저절로, -1 이면 끔
+	far: { number }, -- 11~20번의 새 보스를 잡은 수(첫째가 11번 몸통)
 }
 
 -- 오늘의 일.
@@ -200,6 +215,25 @@ export type Session = {
 	rushLeft: number, -- 밀린 마차를 부수다 떠났을 때 남은 시간(초). 다시 들어가면 이만큼 이어진다
 	rushHp: number, -- 그때의 마차 하나의 체력. 들어간 때의 힘으로 정한다
 	wagons: number, -- 이제까지 쓰러뜨린 마차 수(황금 기차의 차례를 센다)
+	toys: { [number]: Toy }, -- 자리마다: 크게 부서지는 장치. 서버만 쓴다
+	rampageAt: number, -- 폭주에서 다음 것이 무너질 수 있는 서버 시각
+	climb: boolean, -- 10번 자리에서 뛰어넘은 성을 차례로 무너뜨리는 중인가
+	topple: number, -- 옆 성이 덮쳐, 이 번호의 성에서 다음 보스가 한 방에 쓰러진다. 없으면 0
+	twin: boolean, -- 다음에 나오는 보스가 황금 보스다
+	chain: number, -- 잇따라 이어진 폭풍 수
+	xpAt: number, -- 경험치를 마지막으로 센 서버 시각
+	xpRoom: number, -- 경험치 주머니에 남은 자리
+	xpPart: number, -- 아직 1이 안 된 경험치
+	xpFront: boolean, -- 방금 맞힌 것이 조각까지 세는 곳인가: 맨 앞의 성, 짐이 있는 섬
+}
+
+-- 성의 장치 하나. 언제 서 있고 언제 터지는지는 서버가 정한다.
+export type Toy = {
+	fill: number, -- 터지기까지 찬 정도(0~1)
+	hitAt: number, -- 이 성을 마지막으로 맞힌 서버 시각
+	goneAt: number, -- 마지막으로 터진 서버 시각
+	backAt: number, -- 다시 서는 서버 시각
+	down: boolean, -- 성이 무너진 자리에 그대로 있다. 한동안 안 쏘면(옆에 다녀오면) 풀린다
 }
 
 -- 조각 비. at 은 다음 비가 올 수 있는 서버 시각(0이면 아직 세지 않는다), 나머지는 그 성에서 모아 둔 것.
@@ -209,7 +243,7 @@ export type Rain = { at: number, stage: number, gold: number, mats: number }
 export type LeftStage = { gate: number, boss: number, goldenEnd: number, held: number }
 
 -- 떨어지고 있는 큰 한 방. 서버가 이 시각이 되면 그 자리의 목표에 피해를 준다.
-export type Finale = { at: number, slot: number, damage: number, shotId: number, place: Place? }
+export type Finale = { at: number, slot: number, damage: number, shotId: number, place: Place?, echo: number? } -- echo 는 뒤따라 한 번 더 떨어지는 몫
 
 -- 마차 길이나 채석장에서 맞은 결과에 더 실리는 것.
 export type FieldHit = {
@@ -249,7 +283,15 @@ export type ShotResult = {
 	maxHp: number,
 	flag: boolean, -- 성문이 부서졌거나 보스가(마차, 수정이) 쓰러졌으면 true
 	field: FieldHit?,
+	toy: number?, -- 성의 장치가 찬 정도(0~1). 1이면 이 화살로 터졌다. 장치가 없거나 쉬는 중이면 nil
 	daily: number?, -- 이 화살로 오늘의 일이 끝나서 받은 골드
+	level: number?, -- 지금 레벨과 경험치(경험치를 얻었을 때)
+	xp: number?,
+	rampage: number?, -- 폭주로 무너졌으면 그 뒤에 남은 수
+	topple: boolean?, -- 무너지며 옆 성까지 덮쳤다
+	nextHp: number?, -- 새로 선 보스의 체력(튀는 돌이 미리 깎는다)
+	chain: boolean?, -- 폭풍이 끝나며 또 폭풍을 불렀다
+	again: boolean?, -- 큰 한 방이 한 번 더 떨어지기 시작했다
 }
 
 -- 보스를 잡았을 때 받은 것.
@@ -268,7 +310,9 @@ export type Loot = {
 	guaranteed: boolean, -- 확률이 아니라 천장으로 얻었으면 true
 	rain: boolean, -- 이 보상에서 조각 비가 쏟아졌으면 true
 	rare: number, -- 별난 화살의 종류(1 반짝, 2 무지개, 3 은하). 없으면 0
-	rareBody: number, -- 그 몸통(1~10)
+	rareBody: number, -- 보이는 몸통(1~20). 칸은 Codex.cellOf 로 찾는다
+	leap: number, -- 새 화살이 몇 단계를 뛰었는가. 새 화살이 없으면 0, 보통은 1
+	chest: number, -- 보물 비로 받은 골드
 }
 
 -- 서버가 클라이언트에 보내는 내 상태 전체.

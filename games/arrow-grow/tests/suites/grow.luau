@@ -26,7 +26,7 @@ local function setup(t, stage, options)
 	do
 		s[name] = client:require("ReplicatedStorage.Client." .. name)
 	end
-	for _, name in { "Config", "Layout", "Formulas", "Rules", "Theme" } do
+	for _, name in { "Config", "Layout", "Formulas", "Rules", "Theme", "Skills" } do
 		s[name] = client:require("ReplicatedStorage.Shared." .. name)
 	end
 	s.workspace = client.world.dm:GetService("Workspace")
@@ -318,7 +318,7 @@ test("깊은 성의 보스 여섯은 윤곽이 다르고, 얼굴을 가리지 �
 	end
 	local _, plain = outline(5)
 	local all = {}
-	for _, number in { 11, 17, 23, 29, 35, 41 } do
+	for _, number in { 21, 69, 37, 85, 53, 101 } do
 		local cells, parts, widest, highest = outline(number)
 		t.ok(parts <= plain + s.BossGarb.MORE, number .. "번 보스 파트 " .. parts .. " (5번은 " .. plain .. ")")
 		t.ok(widest < 0.95 and highest < 1.5, string.format("%d번 보스의 크기 %.2f, %.2f", number, widest, highest))
@@ -344,9 +344,12 @@ test("깊은 성의 얼굴: 같은 재질에서도, 같은 몸통에서도, 잇�
 		return s.BossGarb.faceOf(finish, body), body, finish
 	end
 	local pairsSeen = {}
-	for number = 11, 46 do
+	for number = 21, 116 do
 		local now, body, finish = face(number)
-		t.ok(number == 46 or now ~= face(number + 1), number .. "번과 다음 성의 얼굴이 다르다")
+		if body > 10 then
+			continue -- 11~20번의 새 보스는 제 얼굴을 지킨다(beyond)
+		end
+		t.ok(body == 10 or now ~= face(number + 1), number .. "번과 다음 성의 얼굴이 다르다")
 		for _, key in { "몸" .. body .. "/" .. now, "재질" .. finish .. "/" .. now } do
 			t.ok(not pairsSeen[key], number .. "번: " .. key .. " 이 또 나왔다")
 			pairsSeen[key] = true

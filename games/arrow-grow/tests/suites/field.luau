@@ -16,7 +16,7 @@ local function modules(t)
 	local sim = t.sim({})
 	local world = sim.engine:createWorld("server", sim.placeBytes)
 	local m = {}
-	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout" } do
+	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Skills" } do
 		m[name] = sim.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
 	end
 	return m
@@ -124,15 +124,15 @@ test("짐은 비운 동안만 차고, 시계가 거꾸로 가도 새지 않는�
 	local p = holding(m, 8)
 	p.load.wagon, p.load.rock = 0, 0
 	Rules.fillLoad(p, "castle", NOW + 60)
-	t.near(p.load.wagon, 4.5, 1e-9, "마차 2분에 아홉 대")
-	t.near(p.load.rock, 0.25, 1e-9, "수정 4분에 하나")
+	t.near(p.load.wagon, 5, 1e-9, "마차 1분에 다섯 대")
+	t.near(p.load.rock, 0.28, 1e-9, "수정 3분 반에 하나")
 	Rules.fillLoad(p, "wagon", NOW + 120)
-	t.near(p.load.wagon, 4.5, 1e-9, "서 있는 곳은 안 찬다")
-	t.near(p.load.rock, 0.5, 1e-9, "다른 곳은 찬다")
+	t.near(p.load.wagon, 5, 1e-9, "서 있는 곳은 안 찬다")
+	t.near(p.load.rock, 0.56, 1e-9, "다른 곳은 찬다")
 	Rules.fillLoad(p, "castle", NOW - 5000)
-	t.near(p.load.wagon, 4.5, 1e-9, "시계가 거꾸로 가면 아무것도 안 준다")
+	t.near(p.load.wagon, 5, 1e-9, "시계가 거꾸로 가면 아무것도 안 준다")
 	Rules.fillLoad(p, "castle", NOW - 5000 + 60)
-	t.near(p.load.wagon, 9, 1e-9, "거기서부터 다시 센다")
+	t.near(p.load.wagon, 10, 1e-9, "거기서부터 다시 센다")
 	Rules.fillLoad(p, "castle", NOW + 1e7)
 	t.eq({ p.load.wagon, p.load.rock }, { 30, 2 }, "접속해 있는 동안의 한도")
 
@@ -146,7 +146,7 @@ test("짐은 비운 동안만 차고, 시계가 거꾸로 가도 새지 않는�
 	t.near(a.load.wagon, b.load.wagon, 1e-6, "잘게 센 것과 같다")
 
 	-- 접속하지 않은 동안
-	for _, case in { { 0, 8, 120 }, { 30, 2, 60 }, { 30, 100, 120 }, { 0, 0.05, 13.5 }, { 120, 5, 120 }, { 100, 0.1, 101.5 } } do
+	for _, case in { { 0, 8, 120 }, { 30, 2, 60 }, { 30, 100, 120 }, { 0, 0.05, 15 }, { 120, 5, 120 }, { 100, 0.1, 101.5 } } do
 		local q = holding(m, 8)
 		q.load.wagon, q.load.rock = case[1], 0
 		local session = Rules.newSession(q)
@@ -460,7 +460,8 @@ test("보통 사람의 아침: 밀린 마차가 30초 안에 줄줄이 부서지
 			end)
 		end
 		for _, row in rows do
-			t.between(row.broken, 40, 90, string.format("%d일째: 누구나 마흔에서 아흔 대", day))
+			-- 120대가 밀려 있다. 30초 안에 동나지 않아야 하므로 110까지다.
+			t.between(row.broken, 40, 110, string.format("%d일째: 누구나 마흔 대 넘게, 동나지 않게", day))
 		end
 		t.ok(of("trains") >= 4, string.format("%d일째: 기차 %d대", day, of("trains")))
 		t.ok(of("gap") <= 2, string.format("%d일째: 골드 빈틈 %.1f초", day, of("gap")))

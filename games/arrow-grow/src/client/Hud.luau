@@ -44,7 +44,7 @@ local TOAST_SECONDS = 3.2
 local MAX_TOASTS = 5
 local TOAST_WIDTH = 330
 local TOAST_PADDING = 10 -- 알림 글 양옆 여백
-local TOAST_TEXT_SIZE = 17
+local TOAST_TEXT_SIZE = 17 -- 휴대전화에서는 11픽셀보다 작아지지 않게 키운다(toastText)
 local LEFT_COLUMN_SCALE = 0.38 -- PC에서 알림이 시작하는 높이(화면 높이에 대한 비율). 채팅 창보다 아래다
 local RESOURCE_WIDTH = 560
 local RESOURCE_HEIGHT = 44
@@ -165,17 +165,22 @@ local function withKey(text: string, key: string): string
 end
 
 -- 알림 글이 한 줄에 다 들어가지 않으면 줄을 바꿔 보여 주도록 높이를 잰다.
+local function toastText(): number
+	return if InputMode.get() == "touch" then math.max(TOAST_TEXT_SIZE, Hud.touchText()) else TOAST_TEXT_SIZE
+end
+
 local function toastHeight(text: string): number
-	local width = TOAST_WIDTH - TOAST_PADDING * 2
+	local size = toastText()
+	local width = math.max(120, toastList.Size.X.Offset) - TOAST_PADDING * 2
 	local ok, bounds = pcall(function()
-		return TextService:GetTextSize(text, TOAST_TEXT_SIZE, Ui.FONT_BOLD, Vector2.new(width, 1000))
+		return TextService:GetTextSize(text, size, Ui.FONT_BOLD, Vector2.new(width, 1000))
 	end)
 	local textHeight
 	if ok and typeof(bounds) == "Vector2" then
 		textHeight = bounds.Y
 	else
 		-- 잴 수 없으면 글자 수로 어림한다.
-		textHeight = math.ceil(utf8.len(text) :: number * TOAST_TEXT_SIZE / width) * (TOAST_TEXT_SIZE + 3)
+		textHeight = math.ceil(utf8.len(text) :: number * size / width) * (size + 3)
 	end
 	return math.max(34, math.ceil(textHeight) + 14)
 end
@@ -220,8 +225,8 @@ local function trimToasts(need: number)
 	end
 end
 
--- 알림 한 줄을 화면 왼쪽에 잠깐 띄운다.
-function Hud.toast(text: string, color: Color3?)
+-- 알림 한 줄을 화면 왼쪽에 잠깐 띄운다. seconds 를 안 주면 3.2초.
+function Hud.toast(text: string, color: Color3?, seconds: number?)
 	local height = toastHeight(text)
 	trimToasts(height)
 	toastOrder += 1
@@ -231,7 +236,7 @@ function Hud.toast(text: string, color: Color3?)
 		BackgroundTransparency = 0.2,
 		BackgroundColor3 = Theme.Ui.panel,
 		Font = Ui.FONT_BOLD,
-		TextSize = TOAST_TEXT_SIZE,
+		TextSize = toastText(),
 		TextColor3 = color or Theme.Ui.text,
 		Text = text,
 		TextWrapped = true,
@@ -240,7 +245,7 @@ function Hud.toast(text: string, color: Color3?)
 	})
 	Ui.corner(label, 8)
 	Ui.padding(label, TOAST_PADDING, 0)
-	toastLeft[label] = TOAST_SECONDS
+	toastLeft[label] = seconds or TOAST_SECONDS
 end
 
 -- 조각과 보스에게서 얻은 골드와 재료. 알림이 쏟아지지 않게 한 줄에 모아서 보여 준다.
@@ -510,6 +515,37 @@ local function buildStorm()
 		ZIndex = 2,
 		Parent = stormFrame,
 	})
+	-- 막대가 차오르는 끝에는 구름과 거기서 떨어지는 화살 둘을 그린다. 다 차면 무엇이 오는지 글 없이 안다.
+	local icon = Ui.frame({
+		Name = "Cloud",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -6, 0.5, 0),
+		Size = UDim2.fromOffset(34, 20),
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+		Parent = stormFrame,
+	})
+	for index, puff in { { 2, 4, 11 }, { 10, 0, 14 }, { 21, 4, 11 } } do
+		local part = Ui.frame({
+			Name = "Puff" .. index,
+			Position = UDim2.fromOffset(puff[1], puff[2]),
+			Size = UDim2.fromOffset(puff[3], puff[3]),
+			BackgroundColor3 = Color3.fromRGB(214, 222, 240),
+			ZIndex = 2,
+			Parent = icon,
+		})
+		Ui.corner(part, puff[3] // 2)
+	end
+	for index, x in { 11, 21 } do
+		Ui.frame({
+			Name = "Arrow" .. index,
+			Position = UDim2.fromOffset(x, 13),
+			Size = UDim2.fromOffset(3, 7),
+			BackgroundColor3 = Theme.Ui.crit,
+			ZIndex = 3,
+			Parent = icon,
+		})
+	end
 end
 
 local function buildArrowCard()
@@ -792,7 +828,7 @@ local function buildOverlays()
 		Name = "StudioTools",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -16, 0.5, 0),
-		Size = UDim2.fromOffset(150, 202),
+		Size = UDim2.fromOffset(150, 274),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = root,
@@ -812,6 +848,8 @@ local function buildOverlays()
 			{ "골드·재료 받기", "DebugGold" },
 			{ "다음 화살 받기", "DebugArrow" },
 			{ "폭풍·황금 보스", "DebugStorm" },
+			{ "3단계 뛰기", "DebugLeap" },
+			{ "레벨 올리기", "DebugLevel" },
 			{ "거인 부르기", "DebugGiant" },
 			{ "처음부터 다시", "DebugReset" },
 		}
@@ -851,7 +889,12 @@ local function touchText(): number
 end
 Hud.touchText = touchText
 
--- 휴대전화의 오른쪽 위에는 단추를 세 칸씩 세 줄로 놓는다. column 1 이 맨 오른쪽이다.
+-- 배율을 나눈 화면의 너비.
+function Hud.width(): number
+	return gui.AbsoluteSize.X / factorOf()
+end
+
+-- 휴대전화의 오른쪽 위에는 단추를 세 칸씩 세 줄로 놓고, 넷째 줄에는 스킬 단추 하나만 둔다. column 1 이 맨 오른쪽이다.
 local GRID_TOP = 8
 local function cellWidth(): number
 	return math.max(150, math.ceil(CELL_WIDTH / factorOf()))
@@ -863,6 +906,26 @@ function Hud.cell(button: GuiObject, column: number, row: number)
 	button.AnchorPoint = Vector2.new(1, 0)
 	button.Size = UDim2.fromOffset(wide, tall)
 	button.Position = UDim2.new(1, -16 - (column - 1) * (wide + gap), 0, GRID_TOP + (row - 1) * (tall + gap))
+end
+
+-- 휴대전화에서 발사 단추의 왼쪽 끝(배율을 나눈 값). 창은 이보다 왼쪽에 둔다.
+function Hud.fireLeft(): number
+	return fireButton.Position.X.Offset / factorOf()
+end
+
+-- 넷째 줄이 발사와 점프 단추에 닿는 아주 작은 화면에서는 넷째 줄의 단추를 단추들의 왼쪽, 이름판의 글 아래에 둔다.
+local function lastBlocked(): boolean
+	local tall, gap = Hud.finger()
+	return GRID_TOP + 3 * (tall + gap) + tall > (fireButton.Position.Y.Offset - 4) / factorOf()
+end
+
+function Hud.lastCell(button: GuiObject)
+	Hud.cell(button, 1, 4)
+	local factor = factorOf()
+	local _, gap = Hud.finger()
+	if lastBlocked() then
+		button.Position = UDim2.new(1, -16 - 3 * (cellWidth() + gap), 0, math.ceil((STRIP_HEIGHT + 2) / factor) + touchText() * 2 + 8)
+	end
 end
 
 -- 휴대전화. 맨 위에 가진 것과 얇은 목표 체력 띠가 나란히, 그 아래 왼쪽에 성을 옮기는 단추, 얻은 것 한 줄, 알림과 큰 글씨가 번갈아 쓰는 자리.
@@ -906,6 +969,7 @@ local function placeTouch()
 	nextButton.Position = UDim2.fromOffset(from + backWide + apart + nextWide / 2, travelTop)
 	nextButton.Size = UDim2.fromOffset(nextWide, tall)
 	gainLabel.Position = UDim2.fromOffset(20, travelTop + tall + 2)
+	gainLabel.Size = UDim2.fromOffset(if lastBlocked() then math.min(420, right - cellWidth() - 26) else 420, 24)
 
 	-- 아래. 카드와 안내 글은 발사 단추의 왼쪽에 둔다.
 	local limit = fireButton.Position.X.Offset / factor - 12
@@ -1198,9 +1262,12 @@ local function refresh(state: Types.PublicState)
 	arrowName.TextColor3 = Ui.arrowColor(tier):Lerp(Color3.new(1, 1, 1), 0.45)
 	arrowStats.Text = string.format(
 		"피해 %s × %d갈래\n1초에 %s번 · 치명타 %s",
-		Formulas.formatNumber(Formulas.shotDamage(profile)),
-		Formulas.forks(tier, shownStorm, profile.rebirths),
-		string.format("%.2f", Formulas.attackSpeed(profile.speedLv)),
+		-- 스킬이 더한 갈래는 보이기만 한다. 피해를 나누어 적어 곱이 진짜와 맞게 한다.
+		Formulas.formatNumber(
+			Formulas.shotDamage(profile) * Formulas.forks(tier, shownStorm, profile.rebirths) / Formulas.drawnForks(profile, shownStorm)
+		),
+		Formulas.drawnForks(profile, shownStorm),
+		string.format("%.2f", Formulas.rate(profile)),
 		Formulas.formatPercent(Formulas.critChance(profile.critLv))
 	)
 
@@ -1284,7 +1351,8 @@ local function refreshRebirth()
 	wearFill.Size = UDim2.fromScale(worn, 1)
 	wearFill.BackgroundColor3 = if ready then Theme.Gold else Theme.Ui.accent
 	if ready then
-		local stars = Formulas.rebirthStars(Profile.bestOwned(profile), profile.record, profile.frag)
+		local reached = Profile.bestOwned(profile)
+		local stars = Formulas.rebirthStars(reached, Formulas.ownReach(profile, reached), profile.record, profile.frag)
 		wearLabel.Text = withKey(string.format("환생 · 별 %d개", stars), "R")
 		wearLabel.TextColor3 = Theme.Gold
 	elseif worn >= 1 then
@@ -1321,6 +1389,12 @@ local function refreshTravel()
 	if ahead then
 		nextButton.Text = withKey("황금 보스!", "G")
 	end
+	-- 폭주는 새 성에서만 이어진다. 아직 안 갔으면 단추가 금빛으로 부른다.
+	local wild = ClientState.rampage() > 0 and not (state and state.session.climb)
+	if wild then
+		nextButton.Text = withKey("폭주! 새 성", "G")
+	end
+	nextButton.BackgroundColor3 = if wild then Theme.Gold else Theme.Ui.accent
 end
 
 -- 폭풍 게이지를 그린다.
@@ -1331,9 +1405,14 @@ local function refreshStorm()
 	if not state then
 		return
 	end
-	if left > 0 then
+	local wild = ClientState.rampage()
+	if wild > 0 and FieldInfo.here() == "castle" and (standing() == Profile.bestOwned(state.profile) or state.session.climb) then
+		stormFill.Size = UDim2.fromScale(1, 1)
+		stormFill.BackgroundColor3 = Theme.Gold
+		stormLabel.Text = string.format("폭주! 앞으로 %d번 한 방에!", wild)
+	elseif left > 0 then
 		local rush = FieldInfo.rushLeft() > 0
-		local total = if rush then Config.Field.wagon.rushSeconds else Formulas.stormSeconds(state.profile.stormLv)
+		local total = if rush then Config.Field.wagon.rushSeconds else Formulas.stormLength(state.profile)
 		stormFill.Size = UDim2.fromScale(math.clamp(left / total, 0, 1), 1)
 		-- 번쩍임을 껐으면 색이 오가지 않는다.
 		local bright = not ClientState.reduced() and math.floor(left * 2) % 2 == 0 -- 1초에 한 번만 오간다

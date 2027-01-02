@@ -15,7 +15,7 @@ local NOW = 1_798_500_000
 
 local function shared(sim)
 	local m = {}
-	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Giant" } do
+	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Giant", "Skills" } do
 		m[name] = sim.engine:requirePath(sim.server, "ReplicatedStorage.Shared." .. name)
 	end
 	return m
@@ -58,6 +58,7 @@ local function crowded(t, size)
 		p.owned[i], p.gates[i] = true, true
 	end
 	p.equipped, p.best, p.gold, p.wear, p.crystals = 6, 6, 123456789, 1e9, 340 -- 환생한 사람의 안내 글은 막혔을 때만 나온다
+	p.level = 9 -- 스킬 단추까지
 	p.rebirths, p.codex.rare[1], p.load.wagon, p.load.rock = 1, 1, 30, 2
 	push(sim, entry)
 	t.ok(
@@ -231,6 +232,7 @@ test("휴대전화 568x320부터: 단추, 큰 글씨, 알림, 얻은 것, 안내
 			"CodexButton",
 			"DailyButton",
 			"GiantButton",
+			"SkillButton",
 			"Gain",
 		}
 		Hud.toast("황금 보스가 나왔습니다! 20초 안에 잡으세요")
@@ -339,7 +341,10 @@ test("3번 성: 처음 하는 1,000명의 90%가 200초 안에 지나가고, 첫
 			while #me.runs == 0 do
 				Journey.play(me, me.time + 20)
 			end
-			table.insert(stay, me.first[4] - me.first[3])
+			-- 여러 단계를 뛰어 3번 성에 안 선 사람은 빼고, 3번에서 뛴 사람은 닿은 곳까지 센다
+			if me.first[3] then
+				table.insert(stay, (me.first[4] or me.first[5] or me.first[6]) - me.first[3])
+			end
 			table.insert(rebirth, me.runs[1].time / 60)
 		end
 		print(
@@ -460,6 +465,7 @@ test("큰 글씨는 30초에 둘까지. 나머지는 작은 글씨나 카드로 
 	t.ok(fourth < big, "셋째부터는 새 화살도 작다")
 	local gate = size(Banner.GATE)
 	t.eq(gate, "글 5", "성문 돌파는 조용할 때만")
+	t.eq({ size(Banner.LEAP) }, { "글 6", big }, "여러 단계 뛰기는 언제나 크다")
 	sim:run(30)
 	t.eq({ size(Banner.GATE) }, { "글 1", big }, "30초가 지나면 다시")
 end)

@@ -43,17 +43,17 @@ local function remember(part: BasePart): Original
 end
 
 -- 성 뒤의 커다란 달. 재질마다 다른 것이 떠 있어 멀리서도 몇 번째 성인지 느껴진다.
-local function dressMoon(part: Part, original: Original, finish: Theme.Finish)
+local function dressMoon(part: Part, original: Original, id: string, base: Color3, glow: Color3)
 	if part.Name == "MoonSpot" then
 		-- 수정과 얼음에는 얼룩이 없다. 불은 더 밝은 얼룩(흑점이 아니라 불구덩이)으로 남는다.
-		part.Color = if finish.id == "fire" then finish.base else finish.glow:Lerp(finish.base, 0.4)
+		part.Color = if id == "fire" then base else glow:Lerp(base, 0.4)
 		return
 	end
 	local halo = part.Name == "MoonHalo"
-	part.Color = if halo then finish.base else finish.glow:Lerp(finish.base, 0.15)
-	if finish.id == "crystal" or finish.id == "ice" then
+	part.Color = if halo then base else glow:Lerp(base, 0.15)
+	if id == "crystal" or id == "ice" then
 		-- 마름모꼴 보석
-		local side = original.size.Y * (if finish.id == "crystal" then 0.8 else 0.72)
+		local side = original.size.Y * (if id == "crystal" then 0.8 else 0.72)
 		part.Shape = Enum.PartType.Block
 		part.Size = Vector3.new(original.size.X, side, side)
 		part.CFrame = original.cf * CFrame.Angles(math.pi / 4, 0, 0)
@@ -64,20 +64,20 @@ local function paint(part: BasePart, stage: number)
 	local original = remember(part)
 	local base = Theme.Stages[math.min(stage, 10)]
 	local look = Theme.stageLook(stage)
-	local _, finish = Theme.lookOf(stage)
+	local id, tint, glow = Theme.glowOf(stage)
 	local block = if part:IsA("Part") then part :: Part else nil
 	if block then
 		block.Shape = original.shape or block.Shape
 		block.Size = original.size
 		block.CFrame = original.cf
 	end
-	if stage <= 10 or not finish then
+	if stage <= 10 or not id then
 		part.Color = original.color
 		part.Material = original.material
 		return
 	end
 	if block and (part.Name == "GreatMoon" or part.Name == "MoonHalo" or part.Name == "MoonSpot") then
-		dressMoon(block, original, finish)
+		dressMoon(block, original, id, tint, glow)
 		return
 	end
 	for _, name in KEYS do
@@ -90,7 +90,7 @@ local function paint(part: BasePart, stage: number)
 		end
 	end
 	if original.material == Enum.Material.Neon then
-		part.Color = finish.glow
+		part.Color = glow
 	else
 		part.Color = original.color:Lerp(look.roof, 0.7)
 	end

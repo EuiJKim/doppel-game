@@ -15,6 +15,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Shop = require(Shared:WaitForChild("Shop"))
+local Skills = require(Shared:WaitForChild("Skills"))
 
 local GiantService = require(script.Parent:WaitForChild("GiantService"))
 local PlayerService = require(script.Parent:WaitForChild("PlayerService"))
@@ -50,6 +51,13 @@ local function debugAction(entry: PlayerService.Entry, name: string, arg: any): 
 	elseif name == "DebugGiant" then
 		GiantService.summon() -- 정각을 기다리지 않고 부른다
 		return false
+	elseif name == "DebugLeap" then
+		-- 다음에 쓰러뜨리는 보스가 새 화살을 주고, 그 화살이 3단계를 뛴다.
+		profile.leapWait[2] = Config.Leap.threeMost
+		return Rules.nextIsSure(profile)
+	elseif name == "DebugLevel" then
+		Skills.gain(profile, Skills.need(profile.level) - profile.xp)
+		return true
 	elseif name == "DebugReset" then
 		local calm = entry.profile.calm
 		entry.profile = Profile.new()
@@ -156,6 +164,13 @@ local function onAction(player: Player, name: any, arg: any)
 			PlayerService.bring(entry, after, false)
 			PlayerService.notice(player, Korean.by(Formulas.arrowDef(after).name) .. " 시작합니다")
 		end
+	elseif name == "Skill" then
+		-- arg = { 갈래, 그 갈래의 몇 번째 점수 }. 몇 번째인지가 다르면(두 번 누름) 조용히 버린다.
+		if type(arg) == "table" then
+			ok = Skills.take(profile, arg[1], arg[2])
+		end
+	elseif name == "SkillReset" then
+		ok = Skills.reset(profile)
 	elseif name == "Auto" then
 		if type(arg) == "boolean" and profile.autoFire ~= arg then
 			profile.autoFire = arg

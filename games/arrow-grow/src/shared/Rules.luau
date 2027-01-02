@@ -11,6 +11,7 @@ local Korean = require(script.Parent:WaitForChild("Korean"))
 local Pace = require(script.Parent:WaitForChild("Pace"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Rain = require(script.Parent:WaitForChild("Rain"))
+local Skills = require(script.Parent:WaitForChild("Skills"))
 local Types = require(script.Parent:WaitForChild("Types"))
 
 type Profile = Types.Profile
@@ -30,6 +31,8 @@ export type Special = {
 }
 
 local Rules = {}
+
+local CHAIN_MOST = 3 -- 폭풍이 폭풍을 잇따라 부르는 한도
 
 Rules.KIND_MISS = 0
 Rules.KIND_GATE = 1
@@ -128,6 +131,16 @@ function Rules.newSession(profile: Profile): Session
 		rushLeft = 0,
 		rushHp = 0,
 		wagons = 0,
+		toys = {},
+		rampageAt = 0,
+		climb = false,
+		topple = 0,
+		twin = false,
+		chain = 0,
+		xpAt = 0,
+		xpRoom = Config.Level.purse,
+		xpPart = 0,
+		xpFront = false,
 	}
 	if profile.tier > 0 then
 		setDeep(profile, session, profile.tier)
@@ -163,7 +176,22 @@ function Rules.copySession(session: Session): Session
 		rushLeft = session.rushLeft,
 		rushHp = session.rushHp,
 		wagons = session.wagons,
+		toys = {}, -- 화면은 결과에 실려 오는 것만 안다
+		rampageAt = session.rampageAt,
+		climb = session.climb,
+		topple = session.topple,
+		twin = session.twin,
+		chain = session.chain,
+		xpAt = session.xpAt,
+		xpRoom = session.xpRoom,
+		xpPart = session.xpPart,
+		xpFront = session.xpFront,
 	}
+end
+
+-- 그 성의 보스가 다음 화살을 줄 확률(스킬까지). 화면의 글도 이것을 적는다.
+function Rules.arrowChance(profile: Profile, stageIndex: number): number
+	return math.min(1, Formulas.stageDef(stageIndex).dropChance * (1 + Skills.sum(profile, "arrow")))
 end
 
 -- 지금 이 보스가 줄 수 있는 특별한 것: 다음 화살이 먼저이고, 그 화살을 가진 뒤에는 보스 스킨. 다 얻었으면 nil.
@@ -175,7 +203,7 @@ function Rules.specialDrop(profile: Profile, stageIndex: number): Special?
 		if stageIndex == 1 and Rules.isFirst(profile) then
 			return { arrow = nextArrow, skin = "", chance = 1, pity = 1 } -- 첫 보스는 꼭 준다
 		end
-		return { arrow = nextArrow, skin = "", chance = stage.dropChance, pity = stage.pity }
+		return { arrow = nextArrow, skin = "", chance = Rules.arrowChance(profile, stageIndex), pity = stage.pity }
 	end
 	for _, def in Config.BossSkins do
 		if def.stage == stageIndex and not def.apart and not Profile.hasEarnedSkin(profile, def.id) then
@@ -201,14 +229,26 @@ function Rules.pityOf(profile: Profile, stageIndex: number): number
 end
 
 -- 다음에 잡는 보스가 꼭 주는가: 못 얻은 횟수가 찼거나, 깊은 성에서는 그 번호에 온 뒤 정한 시간을 쏘았다.
+-- 깊은 성에서 이만큼(초) 새 화살이 없었는가.
+local function overdue(profile: Profile, stageIndex: number, patience: number): boolean
+	return stageIndex > Config.TIERS and Pace.seconds(profile) - profile.tierAt >= patience
+end
+
+-- 뛰지 않은 사람도 똑같이 받는 보장인가.
+local function ordinarySure(profile: Profile, stageIndex: number, special: Special): boolean
+	return Rules.pityOf(profile, stageIndex) + 1 >= special.pity
+		or (special.arrow > 0 and overdue(profile, stageIndex, Config.Deep.patience))
+end
+
 -- 깊은 성은 시간으로도 보장한다. 보스 하나가 오래 버티는 번호에서도 새 화살이 끝없이 밀리지 않는다.
 function Rules.sureNext(profile: Profile, stageIndex: number): boolean
 	local special = Rules.specialDrop(profile, stageIndex)
 	if not special or special.pity <= 0 then
 		return false
 	end
-	return Rules.pityOf(profile, stageIndex) + 1 >= special.pity
-		or (stageIndex > Config.TIERS and special.arrow > 0 and Pace.seconds(profile) - profile.tierAt >= Config.Deep.patience)
+	-- 뛴 판에서는 더 일찍 보장한다. 힘보다 앞선 성에 서 있어 보스 하나하나가 오래 버틴다.
+	return ordinarySure(profile, stageIndex, special)
+		or (profile.leapt > 0 and special.arrow > 0 and overdue(profile, stageIndex, Config.Leap.patience))
 end
 
 local function setPity(profile: Profile, stageIndex: number, value: number)
@@ -235,17 +275,42 @@ local function grantArrow(profile: Profile, n: number)
 		profile.tierAt = Pace.seconds(profile)
 	end
 	profile.equipped = math.max(profile.equipped, n)
+	-- 뛰지 않고도 닿았을 번호를 함께 센다.
+	local footing = math.max(profile.best - profile.lead, n - profile.leapt)
 	profile.best = math.max(profile.best, n)
+	profile.lead = profile.best - footing
 end
 
 -- 가장 높은 화살이 바뀌었을 때, 가장 높은 성에서 싸우던 사람의 10번 자리를 새 번호로 바꾼다. 새로 선 번호, 아니면 0.
 local function followBest(profile: Profile, session: Session, before: number): number
 	local best = Profile.bestOwned(profile)
 	if best > Config.TIERS and best > before and session.deep == math.max(Config.TIERS, before) then
-		setDeep(profile, session, best)
-		return best
+		-- 10번 자리에서 여러 단계를 뛰었으면 뛰어넘은 성부터 차례로 서서 한 방에 무너진다.
+		local to = if before >= Config.TIERS and profile.rampage > 0 then before + 1 else best
+		session.climb = to < best
+		setDeep(profile, session, to)
+		return to
 	end
 	return 0
+end
+
+-- 새 화살이 몇 단계를 뛰는가(1~3). 오래 못 뛰었으면 꼭 뛴다.
+function Rules.rollLeap(profile: Profile, roll: Roll): number
+	local two, three = Formulas.leapChance(profile)
+	local wait = profile.leapWait
+	wait[1] += 1
+	wait[2] += 1
+	local dice = roll()
+	local steps = 1
+	if wait[2] >= Config.Leap.threeMost or dice < three then
+		steps = 3
+	elseif wait[1] >= Config.Leap.twoMost or dice < three + two then
+		steps = 2
+	end
+	if steps > 1 then
+		wait[steps - 1] = 0
+	end
+	return steps
 end
 
 -- 보스를 잡았을 때 받는 것을 정하고 진행 자료에 더한다. golden은 황금 보스였는지.
@@ -301,6 +366,8 @@ function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden
 		rain = false,
 		rare = 0,
 		rareBody = 0,
+		leap = 0,
+		chest = 0,
 	}
 
 	local tail = Rules.tailDrop(profile, stageIndex)
@@ -317,6 +384,7 @@ function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden
 	end
 	loot.pityMax = special.pity
 	local streak = Rules.pityOf(profile, stageIndex) + 1
+	local early = guaranteed and not ordinarySure(profile, stageIndex, special) -- 뛴 판이라 앞당긴 보장인가
 	local won = guaranteed or roll() < special.chance
 	if not won then
 		setPity(profile, stageIndex, streak)
@@ -326,9 +394,35 @@ function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden
 	setPity(profile, stageIndex, 0)
 	loot.guaranteed = guaranteed
 	if special.arrow > 0 then
-		grantArrow(profile, special.arrow)
-		Pace.arrow(profile, special.arrow)
-		loot.arrow = special.arrow
+		-- 처음 온 사람의 첫 화살은 꼭 주는 것이라 뛰기를 굴리지 않는다.
+		local steps = if special.chance >= 1 then 1 else Rules.rollLeap(profile, roll)
+		local from = special.arrow - 1
+		local n = math.min(Config.MAX_STAGE, from + steps)
+		local pushed = profile.rampage > 0 or early
+		if n > from + 1 then
+			profile.leapPower *= Formulas.leapPower(from, n, profile.rebirths)
+			profile.leaps[n - from - 1] += 1
+			profile.leapt += n - from - 1
+		end
+		if pushed then
+			profile.leapt += 1 -- 폭주가 거저 준 화살과, 뛴 판이라 일찍 보장한 화살도 제 힘으로 닿은 것이 아니다
+		end
+		grantArrow(profile, n)
+		for index = from + 1, n do
+			Pace.arrow(profile, index)
+		end
+		loot.arrow = n
+		loot.leap = n - from
+		local chest = Skills.sum(profile, "chest")
+		if chest > 0 then
+			loot.chest = math.floor(Formulas.bossGold(stageIndex, false, Formulas.goldScale(profile)) * chest)
+			addGold(profile, loot.chest)
+			if n > Config.TIERS then
+				profile.tierMats += chest
+			else
+				profile.mats[n] += chest
+			end
+		end
 	else
 		table.insert(profile.skins, special.skin)
 		loot.skin = special.skin
@@ -342,7 +436,8 @@ local function spawnBoss(profile: Profile, session: Session, slot: number, roll:
 	if allowGolden then
 		local limit = if profile.goldenSeen then Config.Golden.pity else Config.Golden.first
 		-- 이번에 나오는 보스가 몇 마리째인지: 연달아 잡은 보통 보스 + 지금 나오는 것.
-		golden = session.goldenStreak + 1 >= limit or roll() < Config.Golden.chance
+		golden = session.twin or session.goldenStreak + 1 >= limit or roll() < Config.Golden.chance + Skills.sum(profile, "golden")
+		session.twin = false
 	end
 	if golden then
 		profile.goldenSeen = true
@@ -372,6 +467,77 @@ end
 -- 지금 폭풍 중인가.
 function Rules.inStorm(session: Session, now: number): boolean
 	return now < session.stormEnd
+end
+
+----------------------------------------------------------------------------------------------------
+-- 성의 장치(Config.Toy). 서버가 서 있는 때와 터지는 때를 정한다. 피해와 골드에는 아무것도 더하지 않는다.
+
+-- 그 자리에 장치가 있는가(지금 서 있는지는 따지지 않는다).
+function Rules.hasToy(slot: number): boolean
+	return Config.Toy.on and table.find(Config.Toy.slots, slot) ~= nil
+end
+
+-- 그 자리의 장치가 지금 서 있는가.
+function Rules.toyStands(session: Session, slot: number, now: number): boolean
+	local toy = session.toys[slot]
+	return Rules.hasToy(slot) and (not toy or now >= toy.backAt)
+end
+
+-- 장치를 겨눈 화살을 그 성에 맞은 것으로 쳐 줄 때인가: 서 있거나, 방금 사라져 화살이 아직 날아오는 중.
+-- 처음 온 사람의 1번 성에서는 통이 사라진 뒤에도 늘 쳐 준다. 붉은 통을 계속 누르고 있는 아이의 화살이 모두 빗나가지 않게.
+function Rules.toyCounts(profile: Profile, session: Session, slot: number, now: number): boolean
+	local toy = session.toys[slot]
+	if slot == 1 and Rules.hasToy(1) and Rules.isFirst(profile) then
+		return true
+	end
+	return Rules.toyStands(session, slot, now) or (Rules.hasToy(slot) and toy ~= nil and now - toy.goneAt < Config.Toy.grace)
+end
+
+-- 여러 단계를 뛰어 그 성이 혼자 무너졌다. 장치도 함께 무너지므로 차 있던 것을 비운다.
+local function fellToy(session: Session, slot: number, now: number)
+	local toy = session.toys[slot]
+	if toy then
+		toy.down, toy.fill, toy.hitAt = true, 0, now
+	end
+end
+
+-- 이 환생 수에서 장치가 저절로 터질 때까지(초). 환생할수록 짧다.
+function Rules.toyIdle(rebirths: number): number
+	local quick = Config.Toy.quick
+	return Config.Toy.idle + (quick.idle - Config.Toy.idle) * math.clamp(rebirths / quick.rebirths, 0, 1)
+end
+
+-- 맞은 화살 하나만큼 장치를 채운다. aimed 는 장치를 직접 맞혔는가. fallen 은 이 화살로 성이 무너졌는가.
+-- 저절로 차는 것은 쏜 시간으로 센다: 지난번에 맞힌 뒤로 흐른 시간, 1초까지.
+local TOY_BACK = 4 -- 무너진 성을 이만큼 안 쏘았으면 다시 선 것으로 본다. 화면의 성은 3초 떠나 있으면 선다(초)
+local function feedToy(profile: Profile, session: Session, slot: number, result: ShotResult, aimed: boolean, fallen: boolean, now: number)
+	if not Rules.toyStands(session, slot, now) then
+		return
+	end
+	local toy = session.toys[slot]
+	if not toy then
+		toy = { fill = 0, hitAt = now, goneAt = -math.huge, backAt = 0, down = false }
+		session.toys[slot] = toy
+	end
+	local gap = now - toy.hitAt
+	local since = math.clamp(gap, 0, 1)
+	toy.hitAt = now
+	if fallen then
+		toy.down, toy.fill = true, 0 -- 폐허에서는 터질 벽이 없다. 차지 않는다
+		return
+	elseif toy.down and gap < TOY_BACK then
+		return
+	end
+	toy.down = false
+	toy.fill += since / Rules.toyIdle(profile.rebirths) + (if aimed then 1 / Config.Toy.shots else 0)
+	local gate = result.flag and result.kind == Rules.KIND_GATE
+	local full = toy.fill >= 1 - 1e-9 or gate or result.finale
+	result.toy = if full then 1 else toy.fill
+	if full then
+		toy.fill = 0
+		toy.goneAt = now
+		toy.backAt = now + Config.Toy.rest
+	end
 end
 
 -- 아직 아무 일도 없는 결과 표. 지금 목표의 체력과 황금 보스인지를 적어 둔다.
@@ -438,6 +604,49 @@ local function openPlace(profile: Profile, session: Session, place: Types.Place)
 	end
 end
 
+-- 뛰어넘은 성들의 것을 받고 폭주를 건다. from 은 뛰기 전의 화살, to 는 새 화살.
+-- 길가의 성(1~9번)과 10번 자리까지 걸어가며 지나친 성은 그 자리에서 무너진 것으로 치고 골드를 준다.
+-- 10번 자리에서 뛰었으면 그 자리에 차례로 서므로 여기서는 주지 않는다.
+-- wagon 과 rock 은 뛰기 전에 그곳이 열려 있었는가(새 화살을 얻으면 바로 열린 것이 되므로 부르는 쪽이 먼저 잰다).
+local function leapOver(profile: Profile, session: Session, from: number, to: number, now: number, wagon: boolean, rock: boolean): number
+	local scale = Formulas.goldScale(profile)
+	local gold, falls = 0, 1 + Config.Leap.bosses[to - from]
+	for n = from + 1, to - 1 do
+		if from >= Config.TIERS then
+			falls += 2
+		else
+			gold += Formulas.gateGold(n, scale) + Formulas.bossGold(n, false, scale)
+			if n < Config.TIERS then
+				profile.gates[n] = true
+				session.gateHp[n] = 0
+				fellToy(session, n, now)
+			end
+		end
+	end
+	addGold(profile, gold)
+	profile.rampage = math.max(profile.rampage, falls)
+	session.rampageAt = now + Config.Leap.show[to - from] -- 뛰는 그림이 끝난 뒤부터 무너진다. 그동안도 화살은 그대로 맞는다
+	if not wagon and Rules.placeOpen(profile, "wagon") then
+		openPlace(profile, session, "wagon")
+	end
+	if not rock and Rules.placeOpen(profile, "rock") then
+		openPlace(profile, session, "rock")
+	end
+	return gold
+end
+
+-- 폭주에서 하나가 무너지고 다음 것이 무너지기까지(초).
+function Rules.rampageGap(left: number): number
+	return Config.Leap.gap + Config.Leap.gapStep * left
+end
+
+-- 지금 이 성이 폭주로 한 방에 무너질 차례인가. 맨 앞의 성과, 뛰어넘으며 차례로 선 성에서만 센다.
+local function rampaging(profile: Profile, session: Session, slot: number, stageIndex: number, now: number): boolean
+	return profile.rampage > 0
+		and now >= session.rampageAt
+		and (stageIndex == Profile.bestOwned(profile) or (session.climb and slot == Config.TIERS))
+end
+
 -- 환생한 뒤의 첫 성문은 금이 가 있어 그만큼 더 깎인다(1 이면 보통 문).
 -- 높은 시작 화살로 떠나면 골드가 없어 힘을 못 올린 채 아주 단단한 문 앞에 서기 때문이다. 주는 골드는 그대로다.
 -- 처음 온 사람의 1번 성문도 조금 금이 가 있다.
@@ -456,6 +665,27 @@ function Rules.gateCrack(profile: Profile, stageIndex: number): number
 	return math.max(1, Formulas.stageDef(stageIndex).gateHp / (Formulas.dps(profile) * Config.Rebirth.firstGate))
 end
 
+-- 스킬의 확률. 안 찍었으면 주사위도 굴리지 않는다.
+local function chance(value: number, roll: Roll): boolean
+	return value > 0 and roll() < value
+end
+
+-- 튀는 돌: 새로 선 보스가 그만큼 깎인 채 나온다. 떨어진 갑옷의 골드는 지금 준다(합은 그대로). 준 골드를 돌려준다.
+local function chipNext(profile: Profile, session: Session, slot: number, stageIndex: number): number
+	local share = Skills.sum(profile, "shard")
+	if share <= 0 then
+		return 0
+	end
+	local golden = session.goldenEnd[slot] > 0
+	local full = session.bossHp[slot]
+	local hurt = full * (1 - share)
+	local armorGold = math.floor(Formulas.bossGold(stageIndex, golden, Formulas.goldScale(profile)) / 2)
+	local _, gold = breakCells(stageIndex, Formulas.stageDef(stageIndex).armorCells, full, hurt, full, armorGold)
+	session.bossHp[slot] = hurt
+	addGold(profile, gold)
+	return gold
+end
+
 -- 지금 목표에 피해를 준다: 조각과 골드, 성문이 부서짐, 보스가 쓰러지고 새로 섬.
 local function strike(profile: Profile, session: Session, slot: number, result: ShotResult, damage: number, roll: Roll, now: number): Loot?
 	local stageIndex = result.stage
@@ -463,8 +693,25 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 	local scale = Formulas.goldScale(profile)
 	local golden = result.golden
 	local before = result.hp
+	session.xpFront = stageIndex == Profile.bestOwned(profile) or (session.climb and slot == Config.TIERS)
 	local crack = if profile.gates[slot] then 1 else Rules.gateCrack(profile, stageIndex)
-	local hp = math.max(0, before - damage * crack)
+	damage *= 1 + Skills.sum(profile, if profile.gates[slot] then "boss" else "gate")
+	local felled = false
+	if rampaging(profile, session, slot, stageIndex, now) then
+		-- 폭주: 맞기만 하면 무너진다. 그동안은 폭풍도 꺼지지 않는다.
+		felled = true
+		profile.rampage -= 1
+		session.rampageAt = now + Rules.rampageGap(profile.rampage)
+		session.stormEnd = math.max(session.stormEnd, session.rampageAt + 1)
+		result.stormEnd = session.stormEnd
+		result.rampage = profile.rampage
+	elseif session.topple == stageIndex and profile.gates[slot] then
+		felled = true
+	end
+	if felled then
+		damage = math.max(damage, math.ceil(before / crack))
+	end
+	local hp = if felled then 0 else math.max(0, before - damage * crack)
 	result.damage = damage
 	result.hp = hp
 	result.flag = hp <= 0
@@ -517,6 +764,8 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 	end
 
 	local had = Profile.bestOwned(profile)
+	session.topple = 0
+	local wagon, rock = Rules.placeOpen(profile, "wagon"), Rules.placeOpen(profile, "rock")
 	local loot = Rules.rollLoot(profile, stageIndex, roll, golden)
 	loot.rain = Rain.took(profile, session.rain, loot, now)
 	if loot.rain then
@@ -524,16 +773,44 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 		result.charge = 1
 	end
 	result.totalGold = profile.gold
+	if loot.leap > 1 then
+		loot.gold += leapOver(profile, session, had, loot.arrow, now, wagon, rock)
+		result.totalGold = profile.gold
+	end
 	if not golden then
 		session.goldenStreak += 1
+	elseif chance(Skills.sum(profile, "twin"), roll) then
+		session.twin = true
 	end
 	loot.nextStage = followBest(profile, session, had)
+	if loot.nextStage == 0 and session.climb and slot == Config.TIERS and stageIndex < Profile.bestOwned(profile) then
+		-- 뛰어넘은 성이 무너졌다: 그다음 성이 선다.
+		loot.nextStage = stageIndex + 1
+		session.climb = loot.nextStage < Profile.bestOwned(profile)
+		setDeep(profile, session, loot.nextStage)
+	end
 	if loot.nextStage == 0 then
 		spawnBoss(profile, session, slot, roll, now, loot.arrow == 0)
+		result.gold += chipNext(profile, session, slot, stageIndex)
+		result.nextHp = session.bossHp[slot]
+		result.totalGold = profile.gold
+		if loot.arrow == 0 and profile.rampage == 0 and chance(Skills.sum(profile, "topple"), roll) then
+			session.topple = stageIndex
+			result.topple = true
+		end
+	end
+	if loot.nextStage > 0 and slot ~= Config.TIERS then
+		-- 길가에서 11번 위로 뛰었다. 새 성은 10번 자리에 서고, 쓰러진 이 자리에도 보통 보스가 다시 선다.
+		spawnBoss(profile, session, slot, roll, now, false)
+		result.nextHp = session.bossHp[slot]
 	end
 	-- 도감: 잡은 보스를 적고 별난 화살을 굴린다. 맨 앞의 성에서만 나온다.
 	local body = Formulas.look(stageIndex)
-	loot.rare, loot.rareBody = Codex.kill(profile, body, stageIndex > Config.TIERS, stageIndex == had, roll)
+	loot.rare, loot.rareBody =
+		Codex.kill(profile, body, stageIndex > Config.TIERS, stageIndex == had, roll, 1 + Skills.sum(profile, "rare"))
+	if loot.rare > 0 and loot.rareBody == Codex.cellOf(body) then
+		loot.rareBody = body -- 칸은 짝의 것이 찼지만, 이름과 모양은 방금 잡은 보스의 화살로 보인다
+	end
 	result.goldenEnd = session.goldenEnd[slot]
 	result.golden = result.goldenEnd > 0
 	return loot
@@ -685,6 +962,7 @@ local function strikeField(profile: Profile, session: Session, place: Types.Plac
 	if not target then
 		return
 	end
+	session.xpFront = target.loaded -- 빈 마차와 빈 바위는 성에서 막힌 것과 같다
 	local goneBefore = Formulas.cellsGone(target.cells, target.hp, target.maxHp)
 	target.hp = math.max(0, target.hp - damage)
 	local gone = Formulas.cellsGone(target.cells, target.hp, target.maxHp)
@@ -787,7 +1065,8 @@ function Rules.resolveShot(
 	slot: number,
 	roll: Roll,
 	now: number,
-	place: Types.Place?
+	place: Types.Place?,
+	aimed: boolean? -- 성문이나 보스가 아니라 그 성의 장치를 맞혔는가
 ): (ShotResult, Loot?)
 	local at: Types.Place = place or "castle"
 	local field = if at ~= "castle" then newFieldResult(profile, session, at) else nil
@@ -812,7 +1091,10 @@ function Rules.resolveShot(
 	local damage = Formulas.shotDamage(profile) * result.forks
 	local crit = roll() < Formulas.critChance(profile.critLv)
 	if crit then
-		damage *= Config.Crit.multiplier
+		damage *= Formulas.critPower(profile)
+	end
+	if storming then
+		damage *= 1 + Skills.sum(profile, "stormPower")
 	end
 
 	-- 이번 판에 처음 온 가장 높은 성: 첫 명중에서 바로 폭풍이 터진다(문이 아직 서 있을 때만. 한 성에 한 번).
@@ -832,14 +1114,24 @@ function Rules.resolveShot(
 			damage = Formulas.finaleDamage(profile),
 			shotId = 0,
 			place = at,
+			echo = Skills.sum(profile, "echo"),
 		}
 		session.stormEnd = 0
 		result.incoming = true
+		-- 남은 비, 그리고 폭풍이 부르는 폭풍(잇따라 셋까지).
+		session.charge = math.max(session.charge, Skills.sum(profile, "left"))
+		if session.chain < CHAIN_MOST and chance(Skills.sum(profile, "chain"), roll) then
+			session.chain += 1
+			session.charge = 1
+			result.chain = true
+		else
+			session.chain = 0
+		end
 	elseif not storming then
-		session.charge += Formulas.stormCharge(profile.speedLv) * (if session.together then Config.Together.charge else 1)
+		session.charge += Formulas.stormCharge(profile) * (if session.together then Config.Together.charge else 1)
 		if session.charge >= 1 - 1e-9 then
 			session.charge = 0
-			session.stormEnd = now + Formulas.stormSeconds(profile.stormLv)
+			session.stormEnd = now + Formulas.stormLength(profile)
 		end
 	end
 	result.charge = session.charge
@@ -849,7 +1141,9 @@ function Rules.resolveShot(
 		strikeField(profile, session, at, result, damage, now)
 		return result, nil
 	end
-	return result, strike(profile, session, slot, result, damage, roll, now)
+	local loot = strike(profile, session, slot, result, damage, roll, now)
+	feedToy(profile, session, slot, result, aimed == true, loot ~= nil and loot.arrow > 0, now)
+	return result, loot
 end
 
 -- 옆 사람이 성을 무너뜨렸다: 내 폭풍이 조금 바로 찬다. 방금 받았으면 false.
@@ -866,8 +1160,8 @@ end
 
 -- 환생하는 편이 나은가: 할 수 있는데, 다음 화살은 이 힘으로 한참 걸린다.
 function Rules.rebirthPays(profile: Profile): boolean
-	if not Rules.canRebirth(profile) then
-		return false
+	if not Rules.canRebirth(profile) or profile.rampage > 0 then
+		return false -- 폭주가 남았으면 다 쓰고 환생하는 편이 낫다
 	end
 	local stage = Profile.bestOwned(profile)
 	local special = Rules.specialDrop(profile, stage)
@@ -888,12 +1182,24 @@ function Rules.landFinale(profile: Profile, session: Session, roll: Roll, now: n
 		return nil, nil
 	end
 	session.finale = nil
+	local again = (finale.echo or 0) > 0
+	if again then
+		-- 쌍둥이 한 방: 조금 뒤에 한 번 더 떨어진다. 그것은 또 부르지 않는다.
+		session.finale = {
+			at = now + Config.Storm.finaleDelay,
+			slot = finale.slot,
+			damage = math.floor(finale.damage * (finale.echo :: number)),
+			shotId = finale.shotId,
+			place = finale.place,
+		}
+	end
 	local at: Types.Place = finale.place or "castle"
 	if at ~= "castle" then
 		local field = newFieldResult(profile, session, at)
 		if field then
 			field.shotId = finale.shotId
 			field.finale = true
+			field.again = again
 			strikeField(profile, session, at, field, finale.damage, now)
 		end
 		return field, nil
@@ -901,7 +1207,10 @@ function Rules.landFinale(profile: Profile, session: Session, roll: Roll, now: n
 	local result = newResult(profile, session, finale.slot, now)
 	result.shotId = finale.shotId
 	result.finale = true
-	return result, strike(profile, session, finale.slot, result, finale.damage, roll, now)
+	local loot = strike(profile, session, finale.slot, result, finale.damage, roll, now)
+	feedToy(profile, session, finale.slot, result, false, loot ~= nil and loot.arrow > 0, now)
+	result.again = again
+	return result, loot
 end
 
 -- 화살이나 성의 번호로 쓸 수 있는 값인가.
@@ -1155,6 +1464,38 @@ function Rules.noteGiant(profile: Profile): { Daily.Done }
 	return done
 end
 
+-- 맞힌 결과를 경험치로 더한다. 오른 레벨 수를 돌려주고, 결과 표에 지금 레벨을 적는다.
+--   어디서든 맞히고 있으면 1초에 steady 씩. 그 위에, 맨 앞의 성과 짐이 있는 섬에서는 부순 조각 하나가 1.
+--   둘을 더한 것은 1초에 most 까지만 쌓이는 주머니에서 나간다. 그래서 낮은 성에서 쏟아지는 조각은 이득이 아니고,
+--   막힌 성을 오래 두드려도 막대는 오른다. 황금 보스와 새 화살은 주머니 밖에서 준다.
+function Rules.noteXp(profile: Profile, session: Session, result: ShotResult, loot: Loot?, now: number): number
+	if result.kind == Rules.KIND_MISS or result.kind == Rules.KIND_BLOCKED then
+		return 0
+	end
+	local level = Config.Level
+	local gap = math.max(0, now - session.xpAt)
+	session.xpAt = now
+	session.xpRoom = math.min(level.purse, session.xpRoom + gap * level.most)
+	local take = math.min(session.xpRoom, math.min(gap, 1) * level.steady + (if session.xpFront then result.cells + result.crushed else 0))
+	session.xpRoom -= take
+	session.xpPart += take
+	local xp = math.floor(session.xpPart + 1e-9)
+	session.xpPart = math.max(0, session.xpPart - xp)
+	if loot and loot.golden and session.xpFront then
+		xp += level.golden
+	end
+	if loot and loot.arrow > 0 then
+		xp += level.arrow
+	end
+	if xp <= 0 then
+		return 0
+	end
+	local ups = Skills.gain(profile, xp)
+	result.level = profile.level
+	result.xp = profile.xp
+	return ups
+end
+
 -- 날이 바뀌었으면 새 카드를 놓는다. 첫 환생 전에는 배울 것이 많으므로 오늘의 일이 없다.
 function Rules.turnDaily(profile: Profile, now: number): boolean
 	if profile.rebirths == 0 then
@@ -1241,6 +1582,7 @@ function Rules.goStage(profile: Profile, session: Session, n: number, now: numbe
 		standAt(session, math.min(n, Config.TIERS), now)
 	end
 	if n >= Config.TIERS and n ~= session.deep then
+		session.climb = false -- 차례를 기다리지 않고 바로 갔다
 		local slot = Config.TIERS
 		if now then
 			holdGolden(session, slot, now)
@@ -1294,11 +1636,13 @@ function Rules.rebirth(profile: Profile, session: Session, now: number): (boolea
 	end
 
 	Rules.fillLoad(profile, session.place, now)
-	local stars = Formulas.rebirthStars(reached, profile.record, profile.frag)
+	local own = Formulas.ownReach(profile, reached)
+	local stars = Formulas.rebirthStars(reached, own, profile.record, profile.frag)
 	profile.stars += stars
 	profile.rebirths += 1
-	profile.record = math.max(profile.record, reached)
+	profile.record = math.max(profile.record, own)
 	profile.frag = 0
+	Skills.gain(profile, Config.Level.rebirth)
 	profile.wear = 0
 	Pace.turn(profile)
 
@@ -1320,6 +1664,9 @@ function Rules.rebirth(profile: Profile, session: Session, now: number): (boolea
 	profile.tierPity = 0
 	profile.tierAt = 0
 	profile.tierGate = 0
+	profile.leapt = 0
+	profile.leapPower = 1
+	profile.rampage = 0
 	profile.equipped = 1
 	grantArrow(profile, Formulas.startArrow(profile))
 
@@ -1338,11 +1685,17 @@ function Rules.rebirth(profile: Profile, session: Session, now: number): (boolea
 	session.finale = nil
 	session.greeted = fresh.greeted
 	session.rain = fresh.rain
+	session.toys = {}
 	-- 짐은 남지만, 지난 판의 체력으로 서 있던 것은 치운다. 그곳에 서 있었으면 성으로 돌아온다.
 	session.place = "castle"
 	session.fields = fresh.fields
 	session.rushEnd = 0
 	session.rushLeft = 0
+	session.rampageAt = 0
+	session.climb = false
+	session.topple = 0
+	session.twin = false
+	session.chain = 0
 	return true, "", stars
 end
 
@@ -1400,6 +1753,17 @@ function Rules.giveNext(profile: Profile, session: Session): boolean
 	end
 	grantArrow(profile, before + 1)
 	followBest(profile, session, before)
+	return true
+end
+
+-- 시험 도구에서 쓴다: 지금 성의 다음 보스가 새 화살을 꼭 준다.
+function Rules.nextIsSure(profile: Profile): boolean
+	local best = Profile.bestOwned(profile)
+	local special = Rules.specialDrop(profile, best)
+	if not special or special.arrow == 0 then
+		return false
+	end
+	setPity(profile, best, special.pity)
 	return true
 end
 

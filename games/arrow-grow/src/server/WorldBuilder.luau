@@ -420,16 +420,13 @@ local function buildSign(parent: Instance, index: number, look: Theme.StageLook)
 	gui.LightInfluence = 0
 	gui.Parent = board
 
-	local reward: string
-	if index < Config.TIERS then
-		reward = Config.Arrows[index + 1].name
-	else
-		reward = "스킨"
-		for _, drop in Config.BossSkins do
-			for _, skin in Config.Skins do
-				if drop.stage == index and skin.id == drop.id then
-					reward = skin.name .. " 스킨"
-				end
+	-- 달을 얻은 뒤의 10번 성은 11번 화살을 준다. 꼬리 스킨은 확률이 달라서 따로 적는다.
+	local reward = Formulas.arrowDef(index + 1).name
+	local chance = Formulas.formatPercent(def.dropChance) .. (if index == 1 then " (첫 보스는 꼭)" else "")
+	for _, drop in Config.BossSkins do
+		for _, skin in Config.Skins do
+			if index == Config.TIERS and drop.stage == index and skin.id == drop.id then
+				chance ..= string.format(" · %s %s", skin.name, Formulas.formatPercent(drop.chance))
 			end
 		end
 	end
@@ -437,13 +434,7 @@ local function buildSign(parent: Instance, index: number, look: Theme.StageLook)
 	label(gui, string.format("%d. %s", index, def.gateName), 0.04, 0.5, rgb(255, 255, 255), Enum.Font.GothamBlack)
 	label(
 		gui,
-		string.format(
-			"%s 이상 필요 · %s: %s %s",
-			Config.Arrows[index].name,
-			def.bossName,
-			reward,
-			Formulas.formatPercent(def.dropChance) .. (if index == 1 then " (첫 보스는 꼭)" else "")
-		),
+		string.format("%s 이상 필요 · %s: %s %s", Config.Arrows[index].name, def.bossName, reward, chance),
 		0.58,
 		0.34,
 		rgb(255, 226, 150),

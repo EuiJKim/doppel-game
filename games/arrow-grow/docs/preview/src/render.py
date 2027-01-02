@@ -12,7 +12,8 @@ samples = int(sys.argv[4]) if len(sys.argv) > 4 else 24
 title = sys.argv[5] if len(sys.argv) > 5 else ""
 data = json.load(open(src))
 board = data.get("board", False)
-height = int(width * 9 / 16)
+# SHAPE 는 화면의 가로÷세로(휴대전화는 812/375 = 2.165). 시야각은 세로로 정해진다.
+height = int(width / float(os.environ.get("SHAPE", 16 / 9)))
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene

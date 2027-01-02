@@ -2,6 +2,7 @@
 -- 날아가는 것들의 모양. 앞은 -Z 이고, 모든 치수는 지름 1을 기준으로 적는다.
 --   작은 것(small): 파트 2개. 쏟아지는 화살, 장작, 객차 조각, 물고기, 벽돌, 불덩이, 별똥별.
 --   큰 몸통(body): 파트 8개 안. 1~4번은 깃까지 달린 제대로 된 화살, 5번부터 통나무·기차·고래·성·화산·달.
+--   11~20번의 모양은 BeyondBodies 에 있다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,32 +11,14 @@ local Config = require(Shared:WaitForChild("Config"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
+local BeyondBodies = require(script.Parent:WaitForChild("BeyondBodies"))
+
 local Bodies = {}
 
 Bodies.MAX_PARTS = 8
 
-export type Piece = {
-	shape: Enum.PartType,
-	round: boolean?, -- true 면 크기에 맞춰 늘어나는 둥근 모양(고래 몸처럼)
-	size: Vector3,
-	cf: CFrame,
-	color: Color3,
-	colors: { Color3 }?, -- 있으면 하나씩 돌아가며 쓴다
-	material: Enum.Material,
-	clear: number?, -- 투명한 정도
-	lag: number?, -- 앞머리에서 이만큼 뒤를 따라간다(기차 칸). 길이는 지름 단위
-	flap: Vector3?, -- 이 자리를 축으로 위아래로 흔든다(꼬리, 지느러미)
-	flapAmount: number?,
-}
-
-export type Shape = {
-	pieces: { Piece },
-	length: number, -- 지름의 몇 배 길이인가
-	upright: boolean, -- true 면 날아가면서도 똑바로 서 있다(성, 화산, 달)
-	spin: number, -- 날아가며 도는 빠르기(라디안/초)
-	light: Color3?,
-	spark: Color3?, -- 날아가며 흩날리는 것(재질이 있는 몸통만)
-}
+export type Piece = BeyondBodies.Piece
+export type Shape = BeyondBodies.Shape
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
@@ -349,9 +332,12 @@ local MOON: Shape = {
 }
 
 local BODY: { Shape } = { fullArrow(1), fullArrow(2), fullArrow(3), fullArrow(4), LOG, TRAIN, WHALE, CASTLE, VOLCANO, MOON }
+for index, shape in BeyondBodies.Big do
+	BODY[10 + index], SMALL[10 + index] = shape, BeyondBodies.Small[index]
+end
 
 ----------------------------------------------------------------------------------------------------
--- 재질(11번 화살부터): 같은 모양에 얼음, 불, 수정, 황금, 무지개, 은하를 입힌다.
+-- 재질(21번 화살부터): 같은 모양에 얼음, 불, 수정, 황금, 무지개, 은하를 입힌다.
 
 -- 재질을 나타내는 덧조각(얼음 가시, 불꽃, 수정 기둥)의 자리. 파트 수가 늘지 않게 drop 의 조각과 바꾼다.
 --   spots: { x, y, z, 앞뒤 기울기, 좌우 기울기, 크기 }
@@ -373,6 +359,12 @@ local TRIMS: { [number]: Trim } = {
 		lift = -0.05,
 	},
 }
+
+-- 그 몸통에 재질을 입힐 때 밝기를 얼마나 올리는가.
+local function liftOf(body: number): number
+	local trim = TRIMS[body]
+	return if trim then trim.lift else BeyondBodies.Lift[body - 10] or 0
+end
 
 local function shade(color: Color3): number
 	return color.R * 0.3 + color.G * 0.59 + color.B * 0.11
@@ -398,6 +390,9 @@ local function dip(color: Color3, finish: Theme.Finish, glowing: boolean, lift: 
 end
 
 local function redress(piece: Piece, finish: Theme.Finish, lift: number, index: number): Piece
+	if piece.keep then
+		return table.clone(piece)
+	end
 	local glowing = piece.material == NEON
 	local out = table.clone(piece)
 	out.color, out.material = dip(piece.color, finish, glowing, lift, index)
@@ -489,7 +484,7 @@ local function trimPiece(finish: Theme.Finish, spot: { number }, index: number, 
 	}
 end
 
--- 번호 → 모양. 한 번 만든 것은 다시 쓴다(몸통 10 x 재질 7 이 전부다).
+-- 번호 → 모양. 한 번 만든 것은 다시 쓴다(몸통 20 x 재질 7 이 전부다).
 local shapes: { [number]: Shape } = {}
 local littles: { [number]: { Piece } } = {}
 
@@ -510,10 +505,10 @@ function Bodies.small(n: number): { Piece }
 		return ready
 	end
 	local out: { Piece } = {}
-	local lift = if TRIMS[body] then TRIMS[body].lift else 0
+	local lift = liftOf(body)
 	for index, piece in SMALL[body] do
 		local worn = if finish then redress(piece, finish, lift, index) else piece
-		if finish and finish.id == "rainbow" then
+		if finish and finish.id == "rainbow" and not piece.keep then
 			worn.colors = Theme.Rainbow -- 쏟아지는 것은 하나하나 색이 다르다
 		end
 		out[index] = worn
@@ -545,7 +540,7 @@ function Bodies.shape(n: number): Shape
 	local pieces: { Piece } = {}
 	for index, piece in from.pieces do
 		if not (trim and table.find(trim.drop, index)) then
-			table.insert(pieces, redress(piece, finish, if trim then trim.lift else 0, index))
+			table.insert(pieces, redress(piece, finish, liftOf(body), index))
 		end
 	end
 	if trim then
@@ -560,6 +555,8 @@ function Bodies.shape(n: number): Shape
 		spin = from.spin,
 		light = if from.light or finish.id == "fire" then finish.glow else nil,
 		spark = finish.spark,
+		lean = from.lean,
+		roll = from.roll,
 	}
 	shapes[id] = made
 	return made
@@ -567,7 +564,7 @@ end
 
 -- 평소 날아가는 큰 몸통의 지름(스터드).
 function Bodies.diameter(n: number): number
-	local def = Config.Arrows[(Formulas.look(n))]
+	local def = Formulas.arrowDef(n)
 	return if def.body > 0 then def.body else def.thickness
 end
 

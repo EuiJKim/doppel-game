@@ -37,12 +37,17 @@ local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Look = require(script.Parent:WaitForChild("Look"))
 local LookShow = require(script.Parent:WaitForChild("LookShow"))
+local LeapFx = require(script.Parent:WaitForChild("LeapFx"))
+local LevelFx = require(script.Parent:WaitForChild("LevelFx"))
 local LootFx = require(script.Parent:WaitForChild("LootFx"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
 local RareFx = require(script.Parent:WaitForChild("RareFx"))
 local RebirthPanel = require(script.Parent:WaitForChild("RebirthPanel"))
+local Rubble = require(script.Parent:WaitForChild("Rubble"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local ShopPanel = require(script.Parent:WaitForChild("ShopPanel"))
+local SkillFx = require(script.Parent:WaitForChild("SkillFx"))
+local SkillPanel = require(script.Parent:WaitForChild("SkillPanel"))
 local Spree = require(script.Parent:WaitForChild("Spree"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
 local StormFx = require(script.Parent:WaitForChild("StormFx"))
@@ -53,10 +58,14 @@ local Main = {}
 
 local BLOCKED_TOAST_SECONDS = 4 -- "튕김" 안내를 다시 띄우기까지의 간격
 local GOLDEN_TOAST_SECONDS = 4 -- 황금 보스 소식을 다시 띄우기까지의 간격
+local TWIN_SECONDS = 1.35 -- 황금 쌍둥이의 연출 길이(SkillFx.goldTwin). 겹쳐 틀지 않는다
+local TOPPLE_SECONDS = 2.5 -- "옆 성까지 와르르"를 다시 보이기까지의 간격. 그사이의 것은 셈만 하고 조용히 지나간다
 local ARRIVED = 12 -- 시작하는 자리에서 이 안이면 그 성 앞에 온 것이다(스터드)
 local MAX_WAIT = 1.5 -- 화살이 닿기를 기다리는 한도(초)
 local lastBlockedToast = -100
 local lastGoldenToast = -100
+local lastTwin = -100
+local lastTopple = -100
 
 -- 서버의 소식은 내 화살이 닿기 전에 올 수 있다. 온 차례대로 줄을 세우고, 화살이 닿을 때 하나씩 푼다.
 -- 전체 상태(Sync)와 전리품도 같은 줄에 선다. 그래야 부서지는 모습보다 먼저 결과가 보이는 일이 없다.
@@ -110,6 +119,7 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 	if result.finale then
 		Sfx.play("finale")
 		RareFx.finale(point)
+		SkillFx.finale(point, result.again == true)
 		LookShow.finale(point)
 	else
 		Sfx.hit(if state then state.profile.equipped else 1, result.crit)
@@ -132,14 +142,39 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 			Sfx.play("bossDown")
 		end
 	end
+	if result.rampage then
+		LeapFx.fall(result.rampage, point)
+	end
+	local now = os.clock()
+	if result.topple and now - lastTopple >= TOPPLE_SECONDS then
+		lastTopple = now
+		local side = if math.random() < 0.5 then -1 else 1
+		Rubble.topple(Layout.slot(stage), side)
+		SkillFx.domino(stage, side)
+		ArrowFx.shake(0.5)
+		ArrowFx.number(point + Vector3.new(0, 7, 0), "옆 성까지 와르르!", Theme.Ui.accent, true)
+		Sfx.play("domino")
+	end
+	if result.chain then
+		StormFx.chain()
+	end
 	if news.stormBegan then
 		StormFx.began()
 	end
-	local now = os.clock()
+	-- 황금 쌍둥이의 그림은 글을 모으는 간격에 걸리지 않는다(황금 보스는 4초 안에 쓰러지기 쉽다).
+	-- 여러 단계를 뛰는 동안에는 글만 낸다. 그 박자와 고요를 덮지 않는다.
+	if news.goldenAgain and now - lastTwin >= TWIN_SECONDS and not LootFx.leaping() then
+		lastTwin = now
+		Sfx.play("golden", 1.3)
+		SkillFx.goldTwin(stage)
+	end
 	if (news.goldenCame or news.goldenFled) and now - lastGoldenToast < GOLDEN_TOAST_SECONDS then
 		return -- 한 발에 한 마리씩 쓰러질 때는 소식도 모은다
 	end
-	if news.goldenCame then
+	if news.goldenAgain then
+		lastGoldenToast = now
+		Hud.toast("황금 보스가 또 나왔습니다!", Theme.Gold)
+	elseif news.goldenCame then
 		lastGoldenToast = now
 		Sfx.play("golden")
 		Hud.toast(
@@ -172,6 +207,23 @@ local function onHit(result: Types.ShotResult)
 	if result.finale then
 		-- 큰 한 방이 닿은 결과. 떨어지는 그림이 끝나는 때에 맞춘다.
 		at = finaleEnds
+		local from = FireControl.muzzle()
+		local state = ClientState.get()
+		if result.again then
+			-- 쌍둥이 한 방: 첫째가 닿는 때에 맞춰 둘째가 떨어지기 시작한다.
+			finaleEnds = math.max(at, now) + Config.Storm.finaleDelay
+			if from and state then
+				ArrowFx.finale(
+					from,
+					point,
+					state.profile.equipped,
+					Look.tail(),
+					if result.field then nil else result.stage,
+					finaleEnds - now,
+					place
+				)
+			end
+		end
 	elseif result.incoming then
 		-- 큰 한 방은 서버가 정한 뒤에야 알 수 있으므로 여기서 떨어뜨리기 시작한다. 닿은 결과는 서버가 그때 따로 보낸다.
 		-- 그동안 보통 화살의 결과는 막히지 않는다.
@@ -282,6 +334,10 @@ local function onSync(state: Types.PublicState)
 		Aura.set(level)
 		Banner.clear()
 		FieldHud.clear()
+		LeapFx.clear()
+		SkillFx.clear()
+		StormFx.clear()
+		LootFx.clear()
 		Trophy.clear()
 		RareFx.clear()
 		CodexPanel.clear()
@@ -355,6 +411,10 @@ function Main.start()
 	Gear.start()
 	RareFx.start()
 	LookShow.start()
+	SkillFx.start()
+	LeapFx.start()
+	LevelFx.start()
+	SkillPanel.start()
 	ShopPanel.start()
 	FireControl.start()
 	FirstHand.start()

@@ -356,6 +356,53 @@ function scenes.might()
 	end
 end
 
+-- 성의 장치: 1번 화약통, 3번 금 지붕, 5번 큰 나무. 조짐, 터지는 순간, 0.7초 뒤, 쌓인 뒤
+--   환경 변수 TOY(성 번호), ROUND(몇 번째 모습), REBIRTHS, FINALE, SIDE(-1, 1), TIMES(쉼표로 나눈 때)
+function scenes.toys()
+	local slot = tonumber(process.env.TOY) or 1
+	local round = tonumber(process.env.ROUND) or 0
+	local m = world(slot, {
+		start = true,
+		ex = tonumber(process.env.EX) or 0,
+		tier = slot,
+		light = 3,
+		rebirths = tonumber(process.env.REBIRTHS) or 1,
+	})
+	local Toy = m.client:require("ReplicatedStorage.Client.CastleToy")
+	local box = m.Layout.toyBoxes(slot)[1]
+	local point = Vector3.new(m.x - (tonumber(process.env.SIDE) or 1) * 2, (box.minY + box.maxY) / 2, box.maxZ)
+	if slot == 1 then
+		point = m.StageView.aimPoint(1, 0)
+	end
+	if process.env.WIDE then
+		-- 멀리서 본 모습
+		local wall = m.Config.Stages[slot].wallH
+		m.eye = Vector3.new(m.x - 6, 9, m.Layout.WALL_Z + (tonumber(process.env.WIDE) or 80))
+		m.look = Vector3.new(m.x + 3, wall * 0.78, m.Layout.WALL_Z)
+		m.client.world.dm:GetService("Workspace").CurrentCamera.CFrame = CFrame.lookAt(m.eye, m.look)
+	end
+	run(m, 1.2)
+	for _ = 1, round do
+		hit(m, point, 0.8, { toy = 1 })
+		run(m, 36)
+	end
+	if process.env.ROUND == nil then
+		dump(m, "toy" .. slot .. "_stand")
+	end
+	hit(m, point, 0.6, { toy = 0.7 })
+	run(m, 0.3)
+	hit(m, point, 0.5, { toy = 1, finale = process.env.FINALE ~= nil })
+	local name = "toy" .. slot .. "_" .. round .. "_"
+	local past = 0
+	for index, word in string.split(process.env.TIMES or "0.3,0.8,1.5,4.5", ",") do
+		local at = tonumber(word) or 0
+		run(m, at - past)
+		past = at
+		print(word, "옮긴 파트", Toy.moved)
+		dump(m, name .. index)
+	end
+end
+
 -- 환생한 뒤의 첫 성문
 function scenes.weak()
 	for _, count in { 0, 3 } do
@@ -559,6 +606,119 @@ function scenes.arrows()
 	local out = { parts = parts, eye = { 0, 1, 46 }, look = { 0, 0.3, 0 }, board = true, fov = 40, stage = 0 }
 	fs.writeFile(OUT .. "/arrows.json", serde.encode("json", out))
 	print("arrows", #parts)
+end
+
+-- 달 너머의 화살 열 가지(11~20번)와 쏟아지는 작은 것. 맨 아래는 사람, 달과 견준 진짜 크기다.
+function scenes.beyond()
+	local m = world(1, {})
+	local parts, labels = {}, {}
+	local function put(piece, base, scale, n)
+		local color = if piece.colors then piece.colors[n % #piece.colors + 1] else piece.color
+		local s = piece.size * scale
+		table.insert(parts, {
+			n = "Show",
+			cf = { m.Bodies.place(base, piece, scale, 0.1):GetComponents() },
+			s = { s.X, s.Y, s.Z },
+			c = { color.R, color.G, color.B },
+			m = piece.material.Name,
+			t = piece.clear or 0,
+			k = if piece.round then "Egg" else piece.shape.Name,
+		})
+	end
+	local function stand(shape, center, size)
+		local turn = if shape.upright then CFrame.Angles(0.1, 0.25, 0) else CFrame.Angles(0.12, -1.0, 0)
+		turn *= shape.lean or CFrame.identity
+		turn *= if shape.roll then CFrame.Angles(0, 0, 0.35) else CFrame.identity
+		for n, piece in shape.pieces do
+			put(piece, center * turn, size, n)
+		end
+	end
+	for index = 0, 9 do
+		local tier = 11 + index
+		local x, y = (index % 5 - 2) * 11, 12 - index // 5 * 12.6
+		stand(m.Bodies.shape(tier), CFrame.new(x, y, 0), if tier == 16 then 4.4 else 5.8)
+		for n = 1, 4 do
+			local base = CFrame.new(x + (n - 2.5) * 2.4, y - 5 + (n % 2) * 0.4, 2) * CFrame.Angles(0.2, -0.8, 0)
+			for _, piece in m.Bodies.small(tier) do
+				put(piece, base, 0.5, n)
+			end
+		end
+		table.insert(labels, { x = x, y = y - 6.3, text = tier .. ". " .. m.Formulas.arrowDef(tier).name })
+	end
+	local unit = 0.24
+	local x = -33
+	for _, size in { { 2, 2, 1, 0, 2.9 }, { 1.1, 1.1, 1.1, 0, 4.6 }, { 2, 2, 1, 0, 1 } } do -- 사람(키 5)
+		table.insert(parts, {
+			n = "Show",
+			cf = { CFrame.new(x, -19.5 + size[5] * unit, 0):GetComponents() },
+			s = { size[1] * unit, size[2] * unit, size[3] * unit },
+			c = { 0.95, 0.75, 0.45 },
+			m = "SmoothPlastic",
+			t = 0,
+			k = "Block",
+		})
+	end
+	table.insert(labels, { x = x, y = -20.4, text = "사람" })
+	x += 5
+	for tier = 10, 20 do
+		local size = m.Bodies.diameter(tier) * unit
+		stand(m.Bodies.shape(tier), CFrame.new(x, -19.5 + size * 0.6, 0), size)
+		table.insert(labels, { x = x, y = -20.4, text = if tier == 10 then "10 달" else tostring(tier) })
+		x += 5.9
+	end
+	local out = { parts = parts, labels = labels, eye = { 0, -1.5, 62 }, look = { 0, -1.5, 0 }, board = true, fov = 40, stage = 0 }
+	fs.writeFile(OUT .. "/beyond.json", serde.encode("json", out))
+	print("beyond", #parts)
+end
+
+-- 달 너머의 보스 열(11~20번)
+function scenes.beyondbosses()
+	for stage = 11, 20 do
+		local m = world(stage, {})
+		local h = m.Formulas.stageDef(stage).bossH
+		m.eye = Vector3.new(m.x + h * 0.32, h * 0.72, m.Layout.WALL_Z + 10 + h * 1.5)
+		m.look = Vector3.new(m.x, h * 0.56, m.Layout.WALL_Z + 8)
+		dump(m, "new" .. stage)
+	end
+end
+
+-- 나오는 모습과 쓰러지는 모습. 하나에 둘씩.
+function scenes.beyondmoves()
+	for stage = 11, 20 do
+		for _, shot in { { "enter", 0.16 }, { "fall", 0.36 } } do
+			local m = world(stage, {})
+			local h = m.Formulas.stageDef(stage).bossH
+			m.eye = Vector3.new(m.x + h * 0.5, h * 0.8, m.Layout.WALL_Z + 12 + h * 2.1)
+			m.look = Vector3.new(m.x, h * 0.6, m.Layout.WALL_Z + 8)
+			if shot[1] == "fall" then
+				run(m, 3.2)
+			end
+			m.StageView.onHit({
+				stage = stage,
+				kind = m.Rules.KIND_BOSS,
+				hp = 0,
+				maxHp = 1,
+				flag = true,
+				cells = 0,
+				crushed = 0,
+				crit = false,
+				finale = false,
+				golden = false,
+			}, m.StageView.aimPoint(stage, 0))
+			run(m, shot[2])
+			dump(m, shot[1] .. stage)
+		end
+	end
+end
+
+-- 부서지는 모습: 큰 한 방이 닿은 바로 뒤
+function scenes.beyondbreaks()
+	for tier = 11, 20 do
+		local m = world(tier, { ex = 20, ey = 18, ez = 52, ly = 20, tier = tier })
+		m.ArrowFx.finale(m.bow, m.StageView.aimPoint(tier, 0), tier, "default", tier, 0.6)
+		run(m, 0.6 + 0.3)
+		dump(m, "break" .. tier)
+	end
 end
 
 function scenes.pour()
@@ -1126,6 +1286,178 @@ function scenes.giantpeek()
 		end
 		dump(m, "giant_peek" .. stage .. shot[3], { far = true })
 	end
+end
+
+-- 서버까지 모두 돌린 진짜 화면에서 대박의 순간을 뽑는다.
+--   환경 변수 SHOW(무엇), TOY(성 번호), TIMES(그 순간부터의 때), TOUCH=1, SKILLS=연사,폭풍,파괴,행운의 점수, CHARGE
+function scenes.luck()
+	local Bot = require("../../../tests/harness/Bot")
+	local slot, what = tonumber(process.env.TOY) or 3, process.env.SHOW or "leap3"
+	local touch = process.env.TOUCH ~= nil
+	local t = {
+		ok = function() end,
+		sim = function(options)
+			options.place = PLACE
+			return Sim.new(options)
+		end,
+	}
+	local sim, client = Bot.start(t, {
+		client = { touch = touch, viewport = if touch then R.Vector2.new(568, 320) else R.Vector2.new(1280, 720) },
+	})
+	local other = nil
+	if process.env.OTHER then
+		other = sim:addClient({})
+		sim:runUntil(function()
+			return other:state() ~= nil
+		end, 20)
+	end
+	local torso = R.Instance.new("Part")
+	torso.Name = "UpperTorso"
+	torso.Size = Vector3.new(2, 1.9, 1)
+	torso.Transparency = 1
+	torso.Parent = client.character
+	local function dress(who, tier)
+		local entry = Bot.entryOf(sim, who)
+		for n = 1, tier do
+			if n <= 10 then
+				entry.profile.owned[n] = true
+				entry.profile.gates[n] = true
+			end
+		end
+		entry.profile.best, entry.profile.tier, entry.profile.equipped = tier, tier, tier
+		local points = string.split(process.env.SKILLS or "0,0,0,0", ",")
+		entry.profile.level = 61
+		entry.profile.skills =
+			{ fire = tonumber(points[1]), storm = tonumber(points[2]), crush = tonumber(points[3]), luck = tonumber(points[4]) }
+		local rules = sim.engine:requirePath(sim.server, "ReplicatedStorage.Shared.Rules")
+		for key, value in rules.newSession(entry.profile) do
+			entry.session[key] = value
+		end
+		return entry, rules
+	end
+	local function sync(entry)
+		sim.sched:spawn(function()
+			Bot.serverModule(sim, "PlayerService").changed(entry)
+		end)
+		sim:run(0.4)
+	end
+	local entry, rules = dress(client, slot)
+	local m = { sim = sim, client = client, stage = slot, trails = {}, live = true }
+	for _, name in { "ArrowFx", "LeapFx", "SkillFx", "StormFx", "LevelFx", "Banner" } do
+		m[name] = client:require("ReplicatedStorage.Client." .. name)
+	end
+	for _, name in { "Config", "Layout", "Formulas", "Theme" } do
+		m[name] = client:require("ReplicatedStorage.Shared." .. name)
+	end
+	local x, z = m.Layout.startPoint(slot)
+	m.x = m.Layout.stageX(slot)
+	entry.session.bossHp[slot] = 1e15
+	entry.session.charge = tonumber(process.env.CHARGE) or 0
+	sync(entry)
+	client:moveTo(x, z)
+	client:aimAt(Vector3.new(m.Layout.targetCenter(slot, true)))
+	local camera = client.world.dm:GetService("Workspace").CurrentCamera
+	local function shoot()
+		camera.CFrame = m.Layout.startView(client:position())
+	end
+	shoot()
+	run(m, 1)
+	shoot()
+	local at = 0
+	local function pierced()
+		client:keyPress(R.Enum.KeyCode.T)
+		local began = false
+		local play = m.LeapFx.play
+		m.LeapFx.play = function(...)
+			began = true
+			return play(...)
+		end
+		for _ = 1, 600 do
+			run(m, 1 / 60)
+			if began then
+				break
+			end
+		end
+	end
+	if what == "leap3" or what == "leap2" then
+		entry.profile.leapWait = { 0, 0 }
+		entry.profile.leapWait[if what == "leap3" then 2 else 1] = 9999
+		entry.session.bossHp[slot] = 1
+		rules.nextIsSure(entry.profile)
+		sync(entry)
+		pierced()
+	elseif what == "other" then
+		local friend = dress(other, slot + 1)
+		other:moveTo(m.Layout.startPoint(slot + 1))
+		friend.profile.leapWait[2] = 450
+		friend.session.bossHp[slot + 1] = 1
+		rules.nextIsSure(friend.profile)
+		sync(friend)
+		other:aimAt(Vector3.new(m.Layout.targetCenter(slot + 1, true)))
+		other:keyPress(R.Enum.KeyCode.T)
+		local began = false
+		local play = m.LeapFx.beacon
+		m.LeapFx.beacon = function(...)
+			began = true
+			return play(...)
+		end
+		for _ = 1, 600 do
+			run(m, 1 / 60)
+			if began then
+				break
+			end
+		end
+	elseif what == "call" then
+		-- SHOW=call CALL=파일의 함수. 운이 있어야 나오는 것을 바로 부른다
+		client:keyPress(R.Enum.KeyCode.T)
+		run(m, 0.6)
+		local names = string.split(process.env.CALL, ".")
+		local task = R.task or { delay = function(...)
+			return sim.sched:delay(...)
+		end }
+		sim.sched:spawn(function()
+			local point = Vector3.new(m.Layout.targetCenter(slot, true))
+			if names[2] == "finale" then
+				m.ArrowFx.finale(client:position(), point, slot, "default", slot, 0.7)
+				task.delay(0.7, function()
+					m.SkillFx.finale(point, true)
+					m.ArrowFx.finale(client:position(), point, slot, "default", slot, 0.7)
+				end)
+				task.delay(1.4, function()
+					m.SkillFx.finale(point, false)
+				end)
+			elseif names[2] == "domino" then
+				client:require("ReplicatedStorage.Client.Rubble").topple(slot, 1)
+				m.SkillFx.domino(slot, 1)
+			elseif names[2] == "chain" then
+				m.StormFx.chain()
+				entry.session.charge = 1
+			else
+				m[names[1]][names[2]](slot)
+			end
+		end)
+	elseif what == "level" then
+		client:keyPress(R.Enum.KeyCode.T)
+		run(m, 0.6)
+		entry.profile.level += 1
+		sync(entry)
+		at = 0.4
+	elseif what == "shoot" then
+		client:keyPress(R.Enum.KeyCode.T)
+	end
+	local most = 0
+	for index, word in string.split(process.env.TIMES or "0.5", ",") do
+		local goal = tonumber(word)
+		while at < goal - 1e-6 do
+			client.world.stats.bulkMoved = 0
+			run(m, 1 / 60)
+			most = math.max(most, client.world.stats.bulkMoved or 0)
+			at += 1 / 60
+		end
+		shoot()
+		dump(m, "luck_" .. index)
+	end
+	print("한 프레임에 옮긴 파트", most, "오류", #sim:errors(), sim:errors()[1] or "")
 end
 
 for name, play in scenes do

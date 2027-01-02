@@ -8,9 +8,11 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Codex = require(Shared:WaitForChild("Codex"))
+local Config = require(Shared:WaitForChild("Config"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
+local Skills = require(Shared:WaitForChild("Skills"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Types = require(Shared:WaitForChild("Types"))
 
@@ -71,24 +73,28 @@ local function infoOf(profile: Types.Profile, line: Codex.Line): string
 	elseif line.board == "rare" then
 		local def = Codex.Rare[line.index]
 		return string.format(
-			"보스마다 1/%s · 많아야 %s마리 안에 · 가장 높은 성에서만",
-			Formulas.formatNumber(math.floor(1 / def.chance + 0.5)),
+			if Profile.bestOwned(profile) > Config.TIERS
+				then "보스 1/%s · 많아야 %s마리 · 가장 높은 성만 · 11~20번의 빛은 1~10번 칸"
+				else "보스마다 1/%s · 많아야 %s마리 안에 · 가장 높은 성에서만",
+			Formulas.formatNumber(math.floor(1 / (def.chance * (1 + Skills.sum(profile, "rare"))) + 0.5)),
 			Formulas.formatNumber(profile.codex.left[line.index])
 		)
 	elseif line.board == "giant" then
 		return string.format("거인의 돌 %d개 · 정각과 30분에 오는 거인을 도우면 하나씩", profile.giant.stones)
 	end
+	local boss = line.board == "boss"
 	local names: { string } = {}
 	for _, cell in line.cells do
 		if not cell.done then
-			if #names == 3 then
+			if #names == (if boss then 1 else 3) then
 				table.insert(names, "…")
 				break
 			end
 			table.insert(names, cell.name)
 		end
 	end
-	return "남은 칸: " .. table.concat(names, ", ")
+	local left = "남은 칸: " .. table.concat(names, ", ")
+	return if boss then left .. " · 11~20번 보스는 1~10번 칸에 셉니다" else left
 end
 
 local function setButton(row: Row, index: number, text: string?, on: boolean, act: { slot: string, value: number }?)
@@ -132,11 +138,13 @@ local function refresh()
 		return
 	end
 	head.Text = string.format(
-		"%d/%d칸 · 찬 줄 %d개 · 힘과 골드 +%d%%",
+		"%d/%d칸 · 찬 줄 %d개 · 힘과 골드 +%d%% · 뛰기 2단계 %d번, 3단계 %d번",
 		have,
 		all,
 		Codex.full(profile),
-		(Codex.scale(profile) - 1) * 100 + 0.5
+		(Codex.scale(profile) - 1) * 100 + 0.5,
+		profile.leaps[1],
+		profile.leaps[2]
 	)
 	for order, line in Codex.order(lines) do
 		local row = rows[line.id]
@@ -248,7 +256,8 @@ local function arrange()
 		Hud.cell(button, 1, 1)
 		button.TextSize = Hud.touchText()
 		window.AnchorPoint = Vector2.new(1, 0.5)
-		window.Position = UDim2.new(1, -16, 0.5, 0) -- 굴리고 누르는 것이 모두 오른손 쪽에 온다
+		-- 굴리고 누르는 것이 모두 오른손 쪽에 온다. 발사 단추의 바로 왼쪽이다.
+		window.Position = UDim2.new(0, math.max(window.Size.X.Offset + 4, Panels.limit()), 0.5, 0)
 	else
 		button.AnchorPoint = Vector2.new(1, 1)
 		button.Position = UDim2.new(1, -16, 1, -112)
@@ -284,7 +293,7 @@ local function build()
 		Name = "Head",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -58, 0, 10),
-		Size = UDim2.fromOffset(420, 30),
+		Size = UDim2.fromOffset(560, 30),
 		Font = Ui.FONT_BOLD,
 		TextSize = 16,
 		TextColor3 = Theme.Gold,

@@ -732,7 +732,11 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 	-- 화면에 쌓인 것이 없다(화살, 숫자가 제때 지워진다). 빛 조각을 내뿜는 자리 10개만 남아 다시 쓰인다.
 	sim:run(4)
 	local fx = client.world.dm:GetService("Workspace"):FindFirstChild("ArrowFx")
-	t.eq(fx and #fx:GetChildren(), 11, "효과가 남아 쌓이지 않는다(돌려 쓰는 자리 10개와 화살 보관함뿐)")
+	t.eq(
+		fx and #fx:GetChildren(),
+		12,
+		"효과가 남아 쌓이지 않는다(돌려 쓰는 자리 10개, 화살 보관함, 스킬의 자리뿐)"
+	)
 	t.eq(fx and countChildren(fx, "Burst"), 10, "남은 것은 모두 돌려 쓰는 자리")
 	t.ok(countChildren(client:find(HUD .. "Toasts"), "Toast") <= 5, "알림이 쌓이지 않는다")
 	t.eq(
@@ -1302,6 +1306,7 @@ test("폭풍: 게이지가 차면 저절로 시작하고, 남은 시간이 보�
 	t.near(client:find(HUD .. "Storm.Fill").Size.X.Scale, 0.5, 1e-6, "막대도 절반")
 	t.eq(client.serverPlayer:GetAttribute("ArrowStorm"), false, "폭풍 아님")
 	t.eq(client.serverPlayer:GetAttribute("ArrowForks"), 1, "한 갈래")
+	entry.session.gateHp[1] = 1e9 -- 폭풍 동안 첫 보스까지 쓰러지면 강철 화살(늘 두 갈래)로 바뀐다
 
 	local finale
 	sim.engine:signalFor(client.world.remotes.Hit, "OnClientEvent"):Connect(function(result)
@@ -1495,6 +1500,7 @@ test("화면 요소가 서로, 그리고 로블록스 기본 화면과 겹치지
 		local strong = makeStrong(sim, client, 6)
 		strong.profile.gold, strong.profile.best = 1e6, 6
 		strong.profile.rebirths, strong.profile.codex.rare[1] = 1, 1 -- 도감과 오늘의 일 단추까지
+		strong.profile.level = 9 -- 스킬 단추까지
 		-- 환생한 사람의 안내 글은 막혔을 때만 나온다
 		strong.profile.wear, strong.profile.enh[6], strong.profile.speedLv = 1e9, 0, 0
 		resync(sim, strong)
@@ -1517,6 +1523,7 @@ test("화면 요소가 서로, 그리고 로블록스 기본 화면과 겹치지
 				"CodexButton",
 				"DailyButton",
 				"GiantButton",
+				"SkillButton",
 			}
 		do
 			table.insert(shown, name)

@@ -18,7 +18,7 @@ local function modules(t)
 	local sim = t.sim({})
 	local world = sim.engine:createWorld("server", sim.placeBytes)
 	local m = {}
-	for _, name in { "Config", "Formulas", "Giant", "Rules", "Profile", "Layout", "Codex", "Daily" } do
+	for _, name in { "Config", "Formulas", "Giant", "Rules", "Profile", "Layout", "Codex", "Daily", "Skills" } do
 		m[name] = sim.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
 	end
 	return m

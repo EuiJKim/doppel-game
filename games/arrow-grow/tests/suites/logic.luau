@@ -173,7 +173,9 @@ test("피해·비용·속도 계산", function(t)
 	t.eq(F.stormCost(1), 6000, "폭풍 둘째 비용")
 	t.eq(F.stormCost(Config.Storm.maxLevel), nil, "폭풍 최고")
 	for _, level in { 0, 7, 24 } do
-		t.near(F.stormCharge(level) * F.attackSpeed(level) * 20, 1, 1e-9, "공격 속도가 어떻든 20초 맞히면 찬다 " .. level)
+		local shooter = m.Profile.new()
+		shooter.speedLv = level
+		t.near(F.stormCharge(shooter) * F.attackSpeed(level) * 20, 1, 1e-9, "공격 속도가 어떻든 20초 맞히면 찬다 " .. level)
 	end
 	local second = m.Profile.new()
 	second.equipped = 2
@@ -622,7 +624,7 @@ test("드롭: 확률, 천장, 이미 가진 뒤", function(t)
 	-- 확률로 얻는다(주사위 0.2 < 0.25)
 	local profile = Profile.new()
 	profile.kills[1] = 1 -- 생애 첫 보스는 꼭 주므로(audit2) 둘째 보스부터 센다
-	local loot = Rules.rollLoot(profile, 1, dice({ 0, 0.2 }))
+	local loot = Rules.rollLoot(profile, 1, dice({ 0, 0.2, 0.99 }))
 	t.eq(loot.mats, 1, "재료 최소")
 	t.eq(loot.arrow, 2, "강철 화살 획득")
 	t.eq(loot.guaranteed, false, "확률로 얻음")
@@ -644,7 +646,7 @@ test("드롭: 확률, 천장, 이미 가진 뒤", function(t)
 		t.eq(l.arrow, 0, kill .. "번째는 실패")
 		t.eq(l.pity, kill, "천장 " .. kill)
 	end
-	local eighth = Rules.rollLoot(unlucky, 1, dice({ 0.5 })) -- 천장이면 드롭 주사위를 굴리지 않는다
+	local eighth = Rules.rollLoot(unlucky, 1, dice({ 0.5, 0.99 })) -- 천장이면 드롭은 굴리지 않고 뛰기만 굴린다
 	t.eq(eighth.arrow, 2, "8번째는 반드시")
 	t.eq(eighth.guaranteed, true, "천장으로 얻음")
 	t.eq(unlucky.pity[1], 0, "천장 초기화")
@@ -659,7 +661,7 @@ test("드롭: 확률, 천장, 이미 가진 뒤", function(t)
 	-- 5번 보스는 기차가 먼저이고, 기차를 가진 뒤에야 불씨 꼬리를 굴린다
 	local king = Profile.new()
 	t.eq(Rules.specialDrop(king, 5), { arrow = 6, skin = "", chance = 0.035, pity = 18 }, "먼저 기차")
-	local train = Rules.rollLoot(king, 5, dice({ 0.5, 0.0 }))
+	local train = Rules.rollLoot(king, 5, dice({ 0.5, 0.0, 0.99 }))
 	t.eq(train.arrow, 6, "기차 획득")
 	t.eq(train.skin, "", "꼬리는 아직 굴리지 않는다")
 	t.eq(#king.skins, 1, "꼬리 없음")
@@ -688,7 +690,7 @@ test("드롭: 확률, 천장, 이미 가진 뒤", function(t)
 	local unseen = Profile.new()
 	unseen.owned = fill({}, true)
 	for n = 1, 199 do
-		local l = Rules.rollLoot(unseen, 10, dice(if unseen.tier > 0 then { 0.5, 0.5 } else { 0.5, 0.5, 0.99 }))
+		local l = Rules.rollLoot(unseen, 10, dice({ 0.5, 0.5, 0.99, 0.99 }))
 		t.eq(l.skin, "", "꼬리 확률은 1% " .. n)
 	end
 	t.eq(unseen.tier, 11, "그사이 11번 화살은 천장으로 얻었다")
@@ -717,7 +719,7 @@ test("드롭: 확률, 천장, 이미 가진 뒤", function(t)
 		local p = Profile.new()
 		repeat
 			kills += 1
-		until Rules.rollLoot(p, 2, lcg).arrow == 3
+		until Rules.rollLoot(p, 2, lcg).arrow > 0 -- 뛰면 4번이나 5번이다
 		drops += 1
 	end
 	local expected = m.Formulas.expectedKills(Config.Stages[2].dropChance, Config.Stages[2].pity)

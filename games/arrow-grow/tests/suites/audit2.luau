@@ -16,7 +16,7 @@ local function modules(t)
 	local sim = t.sim({})
 	local world = sim.engine:createWorld("server", sim.placeBytes)
 	local m = {}
-	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Giant" } do
+	for _, name in { "Config", "Formulas", "Rules", "Profile", "Layout", "Giant", "Skills" } do
 		m[name] = sim.engine:requirePath(world, "ReplicatedStorage.Shared." .. name)
 	end
 	return m
@@ -49,7 +49,7 @@ local function unlucky()
 	return 0.9999
 end
 
-test("처음 온 사람: 첫 명중에 폭풍, 첫 보스는 체력 25%, 첫 보스는 꼭 2번 화살", function(t)
+test("처음 온 사람: 첫 명중에 폭풍, 첫 보스는 문에 깔려 나오고, 첫 보스는 꼭 2번 화살", function(t)
 	local m = modules(t)
 	local Rules, F, Profile = m.Rules, m.Formulas, m.Profile
 	local p = Profile.new()
@@ -70,7 +70,7 @@ test("처음 온 사람: 첫 명중에 폭풍, 첫 보스는 체력 25%, 첫 보
 			gold += a.gold
 			if a.crushed > 0 then
 				crushed = a.crushed
-				t.near(s.bossHp[1], F.stageDef(1).bossHp * 0.25, 1e-6, "첫 보스는 체력 25%")
+				t.near(s.bossHp[1], F.stageDef(1).bossHp * (1 - m.Config.FIRST_CRUSH), 1e-6, "첫 보스는 문에 깔려 나오고")
 			end
 			loot = loot or b
 		end
@@ -79,7 +79,7 @@ test("처음 온 사람: 첫 명중에 폭풍, 첫 보스는 체력 25%, 첫 보
 			gold += result.gold
 			if result.crushed > 0 then
 				crushed = result.crushed
-				t.near(s.bossHp[1], F.stageDef(1).bossHp * 0.25, 1e-6, "첫 보스는 체력 25%")
+				t.near(s.bossHp[1], F.stageDef(1).bossHp * (1 - m.Config.FIRST_CRUSH), 1e-6, "첫 보스는 문에 깔려 나오고")
 			end
 		end
 		shots += 1
@@ -118,8 +118,14 @@ test(
 			}
 		do
 			local worst = { 0, 0, 0 }
-			for seed = 1, 4 do
+			for _, seed in { 1, 2, 16, 20 } do -- 스물을 재어 가장 느렸던 넷
 				math.randomseed(seed * 77)
+				-- 빗맞히고 쉬는 때는 따로 굴린다. 화면의 파편이 쓰는 난수와 섞이면 그림만 바꾸어도 사람이 달라진다.
+				local state = seed * 7919
+				local function chance()
+					state = (state * 1664525 + 1013904223) % 4294967296
+					return state / 4294967296
+				end
 				local sim, client = Bot.start(t, { studio = false })
 				local from = sim.sched.now
 				local seen = {}
@@ -136,12 +142,12 @@ test(
 				client:mouseDown()
 				while not seen.fall and sim.sched.now - from < 60 do
 					Bot.faceStage(client, 1)
-					if math.random() > who.aim then
+					if chance() > who.aim then
 						local x, y, z = client:require("ReplicatedStorage.Shared.Layout").targetCenter(1, false)
 						client:aimAt(R.Vector3.new(x + 17, y + 4, z))
 					end
 					sim:run(0.4)
-					if who.rest and math.random() < 0.1 then
+					if who.rest and chance() < 0.1 then
 						client:mouseUp()
 						sim:run(0.9)
 						client:mouseDown()
@@ -277,7 +283,7 @@ test(
 		end
 		local a, damageA, goldA = shoot(false)
 		local b, damageB, goldB = shoot(true)
-		t.near(a, F.stormCharge(0), 1e-9, "혼자는 그대로")
+		t.near(a, F.stormCharge(m.Profile.new()), 1e-9, "혼자는 그대로")
 		t.near(b / a, 1.2, 1e-9, "함께면 1.2배")
 		t.eq({ damageA, goldA }, { damageB, goldB }, "피해와 골드는 같다")
 		local s = Rules.newSession(Profile.new())
@@ -418,9 +424,9 @@ test("하루 120분, 환생 130번 뒤에도 환생 뒤 3분에 새 화살이 6�
 		local me = Journey.new(m, seed, {})
 		Journey.days(me, 120, 30)
 		for index = 130, me.profile.rebirths do
-			local burst = Journey.burst(me, index, 180)
-			if burst then
-				least, count = math.min(least, burst), count + 1
+			local _, climbed = Journey.burst(me, index, 180)
+			if climbed then
+				least, count = math.min(least, climbed), count + 1
 			end
 		end
 	end

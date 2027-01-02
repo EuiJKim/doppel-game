@@ -94,11 +94,18 @@ local function deliver(player: Player, entry: PlayerService.Entry, result: Types
 	if loot and loot.rare >= 2 then
 		PlayerService.show(player, "RareShow", loot.rare * 100 + loot.rareBody) -- 반짝은 나만 본다
 	end
+	local ups = Rules.noteXp(entry.profile, entry.session, result, loot, Workspace:GetServerTimeNow())
+	if loot and loot.leap > 1 then
+		PlayerService.show(player, "LeapShow", loot.leap * 200 + loot.arrow) -- 여러 단계를 뛴 것은 모두가 본다
+	end
 	Net.Hit:FireClient(player, result)
-	if result.gold > 0 then
+	if result.gold > 0 or result.level then
 		entry.dirty = true
 	end
 	if not result.flag and not result.finale then
+		if ups > 0 then
+			PlayerService.changed(entry) -- 새 점수를 바로 찍을 수 있게 알린다
+		end
 		return
 	end
 	if loot then
@@ -107,7 +114,7 @@ local function deliver(player: Player, entry: PlayerService.Entry, result: Types
 		end
 		Net.Loot:FireClient(player, loot)
 	end
-	if #done == 0 then
+	if #done == 0 and ups == 0 then
 		if result.field or not result.flag then
 			PlayerService.changedOften(entry)
 			return
@@ -121,16 +128,24 @@ local function deliver(player: Player, entry: PlayerService.Entry, result: Types
 end
 
 -- 맞은 화살 하나를 셈하고 결과를 보낸다.
-local function land(player: Player, entry: PlayerService.Entry, shotId: number, slot: number, serverNow: number, place: Types.Place)
+local function land(
+	player: Player,
+	entry: PlayerService.Entry,
+	shotId: number,
+	slot: number,
+	serverNow: number,
+	place: Types.Place,
+	aimed: boolean?
+)
 	local best = entry.profile.best
-	local result, loot = Rules.resolveShot(entry.profile, entry.session, slot, roll, serverNow, place)
+	local result, loot = Rules.resolveShot(entry.profile, entry.session, slot, roll, serverNow, place, aimed)
 	result.shotId = shotId
 	local finale = entry.session.finale
 	if result.incoming and finale then
 		finale.shotId = shotId
 	end
 	deliver(player, entry, result, loot)
-	PlayerService.tellRecord(entry, best)
+	PlayerService.tellRecord(entry, best, loot)
 	if Rules.inStorm(entry.session, serverNow) ~= entry.storming then
 		PlayerService.refreshStorm(entry)
 	end
@@ -158,7 +173,7 @@ local function onShoot(player: Player, shotId: any, aim: any)
 	-- 공격 속도보다 빠르게 보낸 화살은 버린다.
 	local profile = entry.profile
 	local now = os.clock()
-	local rate = Formulas.attackSpeed(profile.speedLv) * Config.Combat.rateTolerance
+	local rate = Formulas.rate(profile) * Config.Combat.rateTolerance
 	entry.tokens = math.min(Config.Combat.bucketSize, entry.tokens + (now - entry.tokenAt) * rate)
 	entry.tokenAt = now
 	if entry.tokens < 1 then
@@ -168,7 +183,7 @@ local function onShoot(player: Player, shotId: any, aim: any)
 
 	-- 맞든 빗나가든 쏜 만큼 활시위가 닳는다. 다 닳은 순간에는 환생 단추가 켜지도록 알린다.
 	local could = Rules.canRebirth(profile)
-	Rules.wear(profile, 1 / Formulas.attackSpeed(profile.speedLv))
+	Rules.wear(profile, 1 / Formulas.rate(profile))
 	entry.dirty = true
 	if not could and Rules.canRebirth(profile) then
 		PlayerService.sync(entry)
@@ -236,6 +251,17 @@ local function onShoot(player: Player, shotId: any, aim: any)
 	)
 	if stage then
 		land(player, entry, shotId, stage, serverNow, "castle")
+		return
+	end
+	-- 서 있는 성의 장치를 맞혔으면 그 성의 성문이나 보스를 맞힌 것과 같다. 노려도 손해가 없게 한다.
+	-- 장치의 자리와 지금 서 있는지는 서버가 셈한다. 피해는 같으므로 거짓으로 겨누어도 더 얻는 것이 없다.
+	local here = Layout.zoneOf(origin.X, origin.Z)
+	if
+		here
+		and Rules.toyCounts(profile, entry.session, here, serverNow)
+		and Layout.hitsToy(origin.X, origin.Y + EYE_HEIGHT, origin.Z, aim.X, aim.Y, aim.Z, here, Config.Combat.range)
+	then
+		land(player, entry, shotId, here, serverNow, "castle", true)
 	end
 end
 
@@ -252,7 +278,7 @@ function CombatService.start()
 		local now = os.clock()
 		local serverNow = Workspace:GetServerTimeNow()
 		for player, entry in PlayerService.all() do
-			local timeout = math.max(FIRING_TIMEOUT, FIRING_SHOTS / Formulas.attackSpeed(entry.profile.speedLv))
+			local timeout = math.max(FIRING_TIMEOUT, FIRING_SHOTS / Formulas.rate(entry.profile))
 			if entry.firing and now - entry.lastShotAt > timeout then
 				entry.firing = false
 				player:SetAttribute("ArrowFiring", false)
@@ -265,7 +291,7 @@ function CombatService.start()
 					if entry.profile.shop.blast and entry.session.place == "castle" then
 						PlayerService.show(player, "BlastShow", math.max(0, entry.profile.daily.flame)) -- 산 불꽃 모양은 옆 사람에게도 보인다
 					end
-					PlayerService.tellRecord(entry, best)
+					PlayerService.tellRecord(entry, best, loot)
 				end
 			end
 			PlayerService.flush(entry)

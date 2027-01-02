@@ -153,6 +153,19 @@ function Layout.targetBox(stage: number, gateBroken: boolean): Box
 	return Layout.gateBox(stage)
 end
 
+-- 화살이 맞았는지 셈하는 상자. 마지막 자리에는 팔, 주먹, 다리가 넓게 벌어진 보스(11번부터)도 서므로,
+-- 보이는 몸을 겨눈 화살이 빗나가지 않게 보스의 상자를 넉넉히 잡는다. 겨누는 점과 발 자리는 bossBox 그대로다.
+local WIDE, HIGH = 1.3, 1.22 -- 키에 대한 비율
+function Layout.hitBox(stage: number, gateBroken: boolean): Box
+	local box = Layout.targetBox(stage, gateBroken)
+	if gateBroken and stage == Config.TIERS then
+		local _, h = Layout.bossSize(stage)
+		local x = Layout.stageX(stage)
+		box.minX, box.maxX, box.maxY = x - h * WIDE / 2, x + h * WIDE / 2, box.minY + h * HIGH
+	end
+	return box
+end
+
 -- 자동 조준이 겨누는 점.
 function Layout.targetCenter(stage: number, gateBroken: boolean): (number, number, number)
 	local box = Layout.targetBox(stage, gateBroken)
@@ -175,6 +188,60 @@ function Layout.startView(position: Vector3): CFrame
 	end
 	local look = flat * math.cos(pitch) + Vector3.new(0, math.sin(pitch), 0)
 	return CFrame.lookAt(focus - look * Layout.CAMERA_ZOOM, focus)
+end
+
+----------------------------------------------------------------------------------------------------
+-- 성의 장치(Config.Toy)가 서 있는 자리. 서버와 화면이 같은 것을 쓴다.
+
+local TOY_PAD = 0.8 -- 장치의 상자는 이만큼 넉넉하게 본다
+local TOY_REACH = 4 -- 겨눈 점에서 이만큼 더 가서 닿는 것까지 장치를 겨눈 것으로 본다. 그보다 앞에서 멈추면 벽을 겨눈 것이다
+Layout.BARRELS = { -17.5, -14, -10.5, 10.5, 14, 17.5 } -- 1번 성: 화약통 여섯의 x(성 가운데에서)
+Layout.BARREL_Z = Layout.WALL_Z + 2.5
+local toyBoxes: { [number]: { Box } } = {}
+
+local function around(x: number, half: number, low: number, high: number, z: number, deep: number): Box
+	return { minX = x - half, maxX = x + half, minY = low, maxY = high, minZ = z - deep, maxZ = z + deep }
+end
+
+-- 그 자리의 장치를 둘러싼 상자들. 장치가 없는 성이면 빈 표.
+function Layout.toyBoxes(slot: number): { Box }
+	local ready = toyBoxes[slot]
+	if ready then
+		return ready
+	end
+	local boxes: { Box } = {}
+	local x, wall = Layout.stageX(slot), defAt(slot).wallH
+	if slot == 1 then
+		for _, side in { -14, 14 } do
+			table.insert(boxes, around(x + side, 5.1, 0, 4.4, Layout.BARREL_Z, 1.6)) -- 화약통 셋
+		end
+	elseif slot == 3 then
+		table.insert(boxes, around(x, 14, wall + 4, wall + 30, Layout.WALL_Z - 20, 13)) -- 금 지붕
+	elseif slot == 5 then
+		table.insert(boxes, around(x, 10, wall, wall + 34, Layout.WALL_Z - 24, 10)) -- 줄기
+		table.insert(boxes, around(x, 40, wall + 30, wall + 73, Layout.WALL_Z - 24, 16)) -- 잎
+		table.insert(boxes, around(x - 26, 20, wall + 24, wall + 48, Layout.WALL_Z - 20, 14)) -- 양옆의 처진 잎
+		table.insert(boxes, around(x + 27, 21, wall + 25, wall + 51, Layout.WALL_Z - 20, 14))
+	end
+	toyBoxes[slot] = boxes
+	return boxes
+end
+
+-- 시작점에서 겨눈 점 쪽으로 쏜 화살이 그 자리의 장치에 닿는 거리. 안 닿거나, 겨눈 점이 장치보다 앞이면 nil.
+function Layout.hitsToy(ox: number, oy: number, oz: number, ax: number, ay: number, az: number, slot: number, range: number): number?
+	local dx, dy, dz = ax - ox, ay - oy, az - oz
+	local length = math.sqrt(dx * dx + dy * dy + dz * dz)
+	if length < 1e-6 or length ~= length then
+		return nil
+	end
+	local best: number? = nil
+	for _, box in Layout.toyBoxes(slot) do
+		local t = Layout.rayBox(ox, oy, oz, dx / length, dy / length, dz / length, box, TOY_PAD)
+		if t and t <= range and t <= length + TOY_REACH and (not best or t < best) then
+			best = t
+		end
+	end
+	return best
 end
 
 -- 플레이어가 서 있는 성의 자리(1~10). 어느 성 앞도 아니면 nil.
@@ -422,7 +489,7 @@ function Layout.pickStage(
 	local best: number? = nil
 	local bestT = range
 	for i = 1, #Config.Stages do
-		local t = Layout.rayBox(ox, oy, oz, dx, dy, dz, Layout.targetBox(i, gates[i] == true), pad)
+		local t = Layout.rayBox(ox, oy, oz, dx, dy, dz, Layout.hitBox(i, gates[i] == true), pad)
 		if t and t <= bestT then
 			best = i
 			bestT = t

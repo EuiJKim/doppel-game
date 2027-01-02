@@ -86,7 +86,8 @@ local function refresh()
 	end
 	local profile = state.profile
 	local best = Profile.bestOwned(profile)
-	local fresh = math.max(0, best - profile.record)
+	local own = Formulas.ownReach(profile, best)
+	local fresh = math.max(0, own - profile.record)
 	starLabel.Text = string.format("가진 별 %s개", Formulas.formatNumber(profile.stars))
 	keepLabel.Text = string.format(
 		"남는 것: 공격 속도 Lv %d, 수정 강화, 별 강화, 쌓인 짐, 빛의 단계 %d, 꼬리",
@@ -94,15 +95,18 @@ local function refresh()
 		Formulas.lightLevel(profile.peak)
 	)
 	if Profile.bestOwned(profile) >= Config.Rebirth.tier then
-		gainLabel.Text = string.format("받는 별 %d개", Formulas.rebirthStars(best, profile.record, profile.frag))
+		gainLabel.Text = string.format("받는 별 %d개", Formulas.rebirthStars(best, own, profile.record, profile.frag))
 		whyLabel.Text = if fresh > 0
-			then string.format("화살 번호 %d + 새 기록 %d개 × %d", best, fresh, Config.Rebirth.recordStars)
+			then string.format("화살 번호 %d + 새 별 기록 %d개 × %d", best, fresh, Config.Rebirth.recordStars)
 			else string.format(
-				"화살 번호 %d · 기록(%d번)을 넘으면 하나에 %d개 더",
+				"화살 번호 %d · 별 기록(%d번)을 넘으면 하나에 %d개 더",
 				best,
 				profile.record,
 				Config.Rebirth.recordStars
 			)
+		if best > profile.record and own < best then
+			whyLabel.Text ..= string.format(" · 뛰어오른 %d번은 별 기록에서 뺍니다", best - own)
+		end
 		if profile.frag > 0 then
 			whyLabel.Text ..= string.format(" + 별 조각 %d", profile.frag)
 		end
@@ -110,7 +114,9 @@ local function refresh()
 		gainLabel.Text = "환생하면 별을 받습니다"
 		whyLabel.Text = "별로 산 힘은 사라지지 않습니다"
 	end
-	loseLabel.Text = "새로 시작: 화살, 골드, 나머지 강화, 성문"
+	loseLabel.Text = if profile.rampage > 0
+		then string.format("폭주 %d번 남음! 다 쓰고 환생하세요", profile.rampage)
+		else "새로 시작: 화살, 골드, 나머지 강화, 성문"
 
 	local ready = Rules.canRebirth(profile)
 	local armed = os.clock() - armedAt < CONFIRM_SECONDS

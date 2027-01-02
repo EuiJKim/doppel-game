@@ -23,11 +23,13 @@ local Types = require(Shared:WaitForChild("Types"))
 local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local ArrowRay = require(script.Parent:WaitForChild("ArrowRay"))
 local BowPose = require(script.Parent:WaitForChild("BowPose"))
+local CastleToy = require(script.Parent:WaitForChild("CastleToy"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local FieldView = require(script.Parent:WaitForChild("FieldView"))
 local GiantView = require(script.Parent:WaitForChild("GiantView"))
 local Look = require(script.Parent:WaitForChild("Look"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local SkillFx = require(script.Parent:WaitForChild("SkillFx"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
 
 local FireControl = {}
@@ -53,6 +55,15 @@ FireControl.autoChanged = Signal.new() :: Signal.Signal<boolean, boolean>
 
 -- 거인의 섬에서 쏜 화살: 닿을 자리와 닿을 때.
 FireControl.giantShot = Signal.new() :: Signal.Signal<Vector3, number>
+
+-- 휴대전화에서 장치를 톡 두드리면 잠깐 그리로 쏜다.
+--   화면을 돌리는 손가락과 섞이면 짜증이 된다. 그래서 짧고, 거의 안 움직였고, 다른 손가락이 화면에 없고,
+--   쏘는 중이고, 장치 가까이를 눌렀을 때만 듣는다. 하나라도 아니면 아무 일도 하지 않는다.
+local TAP_SECONDS = 0.22
+local TAP_PIXELS = 10
+type Tap = { at: number, x: number, y: number, clean: boolean }
+local taps: { [InputObject]: Tap } = {}
+local glance: { slot: number, point: Vector3, untilAt: number }? = nil
 
 local nextShotAt = 0
 local shotId = 0
@@ -121,6 +132,10 @@ local function autoAim(root: BasePart): Vector3
 	end
 	local stage = Layout.zoneOf(position.X, position.Z)
 	if stage then
+		local look = glance
+		if look and look.slot == stage and os.clock() < look.untilAt and CastleToy.ready(stage) then
+			return look.point
+		end
 		return StageView.aimPoint(stage, 1)
 	end
 	return position + Vector3.new(0, EYE_HEIGHT, 0) + root.CFrame.LookVector * 200
@@ -233,7 +248,7 @@ local function step()
 	if coming and not Layout.fieldUp(there, coming, Workspace:GetServerTimeNow()) then
 		return
 	end
-	local interval = 1 / Formulas.attackSpeed(state.profile.speedLv)
+	local interval = 1 / Formulas.rate(state.profile)
 	nextShotAt = if nextShotAt < now - interval then now + interval else nextShotAt + interval
 
 	shotId += 1
@@ -241,7 +256,24 @@ local function step()
 	Net.Shoot:FireServer(shotId, aim)
 
 	local origin = bowPosition(character, root)
-	local land = landPoint(character, origin, aim)
+	-- 장치를 겨눴으면 벽에 걸리지 않고 장치까지 날아간다(서버와 같은 셈. 성문이나 보스가 앞에 있으면 그쪽이 먼저다).
+	local zone = if there == "castle" then Layout.zoneOf(position.X, position.Z) else nil
+	local eye = position + Vector3.new(0, EYE_HEIGHT, 0)
+	local atToy = zone ~= nil
+		and CastleToy.aimed(zone, eye, aim)
+		and Layout.pickStage(
+				eye.X,
+				eye.Y,
+				eye.Z,
+				aim.X,
+				aim.Y,
+				aim.Z,
+				state.profile.gates,
+				Config.Combat.range,
+				Config.Combat.hitPadding
+			)
+			== nil
+	local land = if atToy then aim else landPoint(character, origin, aim)
 	local _, stormLeft = ClientState.storm()
 	local tier = state.profile.equipped
 	local place: Types.Place = Layout.placeOf(position.X, position.Z)
@@ -252,13 +284,14 @@ local function step()
 		land,
 		tier,
 		Look.tail(),
-		Formulas.forks(tier, storm, state.profile.rebirths),
+		Formulas.drawnForks(state.profile, storm),
 		storm,
 		if place == "castle" then targetStage(root, aim, state.profile.gates, tier) else nil,
 		lastLand - now, -- 먼저 쏜 화살을 앞지르지 않는다
 		place
 	)
 	lastLand = now + seconds
+	SkillFx.shot(Players.LocalPlayer, land, tier, Look.tail(), seconds)
 	shots[shotId] = { point = land, at = lastLand }
 	shots[shotId - REMEMBER_SHOTS] = nil
 	Sfx.shoot(tier)
@@ -321,6 +354,76 @@ end
 
 function FireControl.setPaused(value: boolean)
 	paused = value
+end
+
+-- 톡 두드린 자리에 장치가 있으면 잠깐 그리로 겨눈다.
+local function tapped(x: number, y: number)
+	local _, root = aliveCharacter()
+	local camera = Workspace.CurrentCamera
+	if not root or not camera or not FireControl.isFiring() then
+		return
+	end
+	local slot = Layout.zoneOf(root.Position.X, root.Position.Z)
+	if not slot or Layout.placeOf(root.Position.X, root.Position.Z) ~= "castle" then
+		return
+	end
+	local ray = camera:ScreenPointToRay(x, y)
+	local point = CastleToy.pick(slot, ray.Origin, ray.Direction)
+	if not point then
+		return
+	end
+	-- 성문이나 보스가 앞에서 가리면 그것을 누른 것이다.
+	local state = ClientState.get()
+	local box = Layout.hitBox(slot, state ~= nil and state.profile.gates[slot] == true)
+	local from, way = ray.Origin, ray.Direction.Unit
+	if Layout.rayBox(from.X, from.Y, from.Z, way.X, way.Y, way.Z, box, 0) then
+		return
+	end
+	glance = { slot = slot, point = point, untilAt = os.clock() + Config.Toy.look }
+end
+
+local function startTaps()
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if input.UserInputType ~= Enum.UserInputType.Touch or processed then
+			return -- 단추나 이동 막대를 누른 손가락은 세지 않는다
+		end
+		for other in taps do
+			if touchOver(other) then
+				taps[other] = nil -- 뗐다는 신호를 놓친 손가락
+			end
+		end
+		local alone = next(taps) == nil
+		for _, other in taps do
+			other.clean = false -- 두 손가락을 댔다. 화면을 키우거나 돌리는 중이다
+		end
+		taps[input] = { at = os.clock(), x = input.Position.X, y = input.Position.Y, clean = alone }
+	end)
+	UserInputService.InputChanged:Connect(function(input: InputObject)
+		local tap = taps[input]
+		if tap and math.abs(input.Position.X - tap.x) + math.abs(input.Position.Y - tap.y) > TAP_PIXELS then
+			tap.clean = false
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		local tap = taps[input]
+		taps[input] = nil
+		if
+			tap
+			and tap.clean
+			and input.UserInputState == Enum.UserInputState.End
+			and os.clock() - tap.at <= TAP_SECONDS
+			and math.abs(input.Position.X - tap.x) + math.abs(input.Position.Y - tap.y) <= TAP_PIXELS
+		then
+			tapped(tap.x, tap.y)
+		end
+	end)
+	-- 뗐다는 신호를 놓친 손가락이 남으면 그 뒤의 두드림이 모두 막힌다.
+	UserInputService.WindowFocusReleased:Connect(function()
+		table.clear(taps)
+	end)
+	GuiService.MenuOpened:Connect(function()
+		table.clear(taps)
+	end)
 end
 
 -- 화면의 발사 버튼(터치용)을 연결한다.
@@ -394,6 +497,7 @@ function FireControl.start()
 		releaseTouch()
 	end)
 
+	startTaps()
 	RunService.Heartbeat:Connect(step)
 end
 

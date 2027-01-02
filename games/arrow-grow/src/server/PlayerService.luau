@@ -17,6 +17,7 @@ local Profile = require(Shared:WaitForChild("Profile"))
 local Rain = require(Shared:WaitForChild("Rain"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Shop = require(Shared:WaitForChild("Shop"))
+local Skills = require(Shared:WaitForChild("Skills"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
@@ -55,6 +56,9 @@ export type Entry = {
 	syncDue: boolean, -- 잠깐 모아 두었다가 보낼 상태가 있는가
 	arrowStat: IntValue?,
 	rebirthStat: IntValue?,
+	levelStat: IntValue?,
+	tagged: Humanoid?, -- 이름표를 적어 둔 몸과 그 글
+	tag: string,
 }
 
 local PlayerService = {}
@@ -96,7 +100,24 @@ end
 function PlayerService.refreshStorm(entry: Entry)
 	entry.storming = Rules.inStorm(entry.session, Workspace:GetServerTimeNow())
 	entry.player:SetAttribute("ArrowStorm", entry.storming)
-	entry.player:SetAttribute("ArrowForks", Formulas.forks(entry.profile.equipped, entry.storming, entry.profile.rebirths))
+	entry.player:SetAttribute("ArrowForks", Formulas.drawnForks(entry.profile, entry.storming))
+end
+
+-- 머리 위 이름에 레벨과, 3단계를 뛴 적이 있으면 그 횟수를 붙인다.
+local function nameTag(entry: Entry)
+	local character = entry.player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		local profile = entry.profile
+		local text = string.format("%s · 레벨 %d", entry.player.DisplayName, profile.level)
+		if profile.leaps[2] > 0 then
+			text ..= string.format(" · 3단계 %d번", profile.leaps[2])
+		end
+		if entry.tagged ~= humanoid or entry.tag ~= text then
+			entry.tagged, entry.tag = humanoid, text
+			humanoid.DisplayName = text
+		end
+	end
 end
 
 -- 순위표와 다른 사람에게 보이는 값(화살 종류, 스킨, 발사 빠르기, 갈래 수)을 맞춘다.
@@ -109,6 +130,11 @@ function PlayerService.refresh(entry: Entry)
 	if entry.rebirthStat then
 		entry.rebirthStat.Value = profile.rebirths
 	end
+	if entry.levelStat then
+		entry.levelStat.Value = profile.level
+	end
+	nameTag(entry)
+	player:SetAttribute("SkillLook", Skills.look(profile))
 	player:SetAttribute("Place", entry.session.place)
 	player:SetAttribute("LightLevel", Rules.touchPeak(profile))
 	player:SetAttribute("Rebirths", profile.rebirths)
@@ -122,7 +148,7 @@ function PlayerService.refresh(entry: Entry)
 	player:SetAttribute("BowFinish", Codex.shown(profile, "bow"))
 	player:SetAttribute("FloorMark", Codex.shown(profile, "floor"))
 	player:SetAttribute("ArrowGlow", Codex.glowOf(profile, (Formulas.look(profile.equipped))))
-	player:SetAttribute("ArrowRate", Formulas.attackSpeed(profile.speedLv))
+	player:SetAttribute("ArrowRate", Formulas.rate(profile))
 	PlayerService.refreshStorm(entry)
 end
 
@@ -176,9 +202,10 @@ function PlayerService.flush(entry: Entry)
 end
 
 -- 큰 기록(30번, 40번 … 화살)은 모두에게 알린다. 그보다 작은 일은 시끄러우므로 알리지 않는다.
-function PlayerService.tellRecord(entry: Entry, before: number)
+-- 여러 단계를 뛴 것은 모두의 화면이 따로 알리므로(LeapShow) 여기서는 말하지 않는다.
+function PlayerService.tellRecord(entry: Entry, before: number, loot: Types.Loot?)
 	local best = entry.profile.best
-	if best <= before or best < RECORD_FROM or best % 10 ~= 0 then
+	if best < RECORD_FROM or best // 10 <= before // 10 or (loot and loot.leap > 1) then
 		return
 	end
 	local text = string.format(
@@ -284,6 +311,11 @@ local function makeLeaderstats(entry: Entry)
 	rebirths.Name = "환생"
 	rebirths.Parent = folder
 
+	local level = Instance.new("IntValue")
+	level.Name = "레벨"
+	level.Parent = folder
+
+	entry.levelStat = level
 	entry.arrowStat = arrow
 	entry.rebirthStat = rebirths
 	folder.Parent = entry.player
@@ -305,6 +337,9 @@ local function placeAtFront(entry: Entry, character: Model, late: boolean, stage
 		return
 	end
 	task.wait() -- 로블록스가 시작점에 놓는 일이 끝난 뒤에 옮긴다
+	if entry.loaded and entry.player.Character == character then
+		nameTag(entry)
+	end
 	if entries[entry.player] ~= entry or entry.player.Character ~= character then
 		return
 	end
@@ -463,6 +498,9 @@ local function onPlayerAdded(player: Player)
 		syncDue = false,
 		arrowStat = nil,
 		rebirthStat = nil,
+		levelStat = nil,
+		tagged = nil,
+		tag = "",
 	}
 	entries[player] = entry
 	makeLeaderstats(entry)
