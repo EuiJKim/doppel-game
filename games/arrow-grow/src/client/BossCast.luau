@@ -342,6 +342,158 @@ function BossCast.pose(body: number, clock: number, height: number, recoil: numb
 		* CFrame.Angles(math.rad(pitch), math.rad(yaw), math.rad(roll))
 end
 
+----------------------------------------------------------------------------------------------------
+-- 놀란 얼굴: 큰 한 방이 떨어지는 동안 위를 본다.
+
+-- 조각 하나가 놀라면 바뀌는 것: grow 크기(배), move 옮기는 길이(키에 대한 비율), turn 눈썹의 안쪽 끝이 들리는 각(도)
+export type Scare = { grow: Vector3, move: Vector3, turn: number }
+
+local function scare(grow: { number }?, move: { number }?, turn: number?): Scare
+	local g, m = grow or { 1, 1, 1 }, move or { 0, 0, 0 }
+	return { grow = Vector3.new(g[1], g[2], g[3]), move = Vector3.new(m[1], m[2], m[3]), turn = turn or 0 }
+end
+
+-- 따로 정하지 않은 조각은 얼굴의 어느 곳인가로 정한다. 눈썹이나 턱이 없는 보스는 있는 것만 움직인다.
+local SCARE_FACE: { [string]: Scare } = {
+	brow = scare(nil, { 0, 0.06, 0 }, 26),
+	jaw = scare(nil, { 0, -0.045, 0 }),
+	eye = scare({ 1.35, 1.35, 1.35 }),
+}
+
+-- 1~10번 보스는 저마다 맞춘다. 이름은 조각의 이름(좌우 한 쌍은 끝의 L, R 을 뗀 것)
+local SCARE_OF: { { [string]: Scare } } = {
+	-- 통나무: 흰자가 커지고 눈동자가 작아져 위를 보고, 입이 떡 벌어진다.
+	-- 시작 화면에서는 내 머리가 입 바로 앞에 있다. 입은 내 머리의 양옆으로 벌어지고 눈은 그 위로 튀어 오른다
+	{
+		Ball = scare({ 1.4, 1.45, 1.35 }, { 0.008, 0.055, 0 }),
+		Eye = scare({ 0.75, 0.75, 1 }, { 0, 0.082, 0.02 }),
+		Brow = scare(nil, { 0, 0.125, 0.01 }, 32),
+		JawMouth = scare({ 1.75, 2.5, 3.3 }, { 0, 0.02, -0.02 }),
+		Tooth = scare({ 1.3, 1.2, 1 }, { 0.015, 0.05, 0.032 }),
+		Nose = scare(nil, { 0, 0.06, 0 }),
+	},
+	-- 기사: 투구의 틈이 벌어지고 눈 가리개가 떨어지고 깃이 곤두선다
+	{
+		Slit = scare({ 1, 2, 1 }),
+		Eye = scare({ 1.2, 2, 1 }, { 0, 0.004, 0.004 }),
+		Brow = scare(nil, { 0, 0.06, 0 }, 26),
+		JawGuard = scare(nil, { 0, -0.06, 0.01 }),
+		PlumeA = scare({ 1, 1.3, 1 }, { 0, 0.05, 0 }),
+		PlumeB = scare({ 1, 1.3, 1 }, { 0, 0.06, 0 }),
+	},
+	{
+		Eye = scare({ 1.2, 1.9, 1 }),
+		Brow = scare(nil, { 0, 0.06, 0 }, 24),
+		JawChin = scare(nil, { 0, -0.06, 0.01 }),
+		JawTusk = scare(nil, { 0, -0.06, 0.01 }),
+	},
+	{
+		Eye = scare({ 1.2, 1.7, 1 }, { 0.008, 0.006, 0 }, 14),
+		Mask = scare({ 1, 1.3, 1 }),
+		JawCrack = scare({ 0.5, 1, 1 }, { 0, -0.05, -0.02 }), -- 흰 금은 검은 입 속으로 숨는다. 눈과 한 덩어리로 보이지 않게
+		Brow = scare(nil, { 0, 0.05, 0 }, 34),
+	},
+	-- 왕: 왕관이 들썩 떠오른다
+	{
+		Eye = scare({ 1.25, 1.9, 1 }),
+		Brow = scare(nil, { 0, 0.05, 0.01 }, 34),
+		JawBeard = scare(nil, { 0, -0.06, 0 }),
+		JawLip = scare(nil, { 0, -0.02, 0 }, -10),
+		CrownBand = scare(nil, { 0, 0.07, 0 }),
+		CrownA = scare(nil, { 0, 0.07, 0 }),
+		CrownGem = scare(nil, { 0, 0.07, 0 }),
+		CrownB = scare(nil, { 0, 0.07, 0 }),
+		CrownC = scare(nil, { 0, 0.07, 0 }),
+	},
+	-- 역장: 모자가 들썩 떠오른다
+	{
+		Eye = scare({ 1.3, 2, 1 }),
+		Brow = scare(nil, { 0, 0.045, 0.01 }, 30),
+		Beard = scare(nil, { 0, -0.03, 0 }),
+		CapBand = scare(nil, { 0, 0.07, 0 }),
+		CapTop = scare(nil, { 0, 0.07, 0 }),
+		CapBrim = scare(nil, { 0, 0.07, 0 }),
+	},
+	-- 문어: 눈동자가 콩알만 해진다
+	{
+		Eye = scare({ 1.3, 1.35, 1.2 }),
+		Pupil = scare({ 0.7, 0.55, 1 }, { 0, 0.03, 0.014 }),
+		Brow = scare(nil, { 0, 0.08, 0.01 }, 38),
+	},
+	-- 천둥: 머리털이 곤두선다
+	{
+		Eye = scare({ 1.3, 2.2, 1 }, nil, 12),
+		Brow = scare(nil, { 0, 0.05, 0.02 }, 38),
+		Beard = scare(nil, { 0, -0.05, 0.01 }),
+		Hair = scare({ 1, 1.5, 1 }, { 0, 0.04, 0 }),
+	},
+	{
+		Eye = scare({ 1.3, 2.2, 1 }, nil, 16),
+		Brow = scare(nil, { 0, 0.05, 0 }, 36),
+		Jaw = scare({ 0.9, 3.2, 1 }, { 0, -0.02, 0.006 }),
+	},
+	{
+		Eye = scare({ 1.55, 1.55, 1 }),
+		Brow = scare(nil, { 0, 0.05, 0.01 }, 38),
+	},
+}
+
+-- 벌어진 입이 따로 없는 얼굴에는 놀라는 동안만 검은 입이 생긴다: 가운데 자리와 크기(키에 대한 비율)
+local GAPE_SMALL = 0.2 -- 처음에는 이만하다
+BossCast.Gape = {
+	[2] = { { 0, 0.8, 0.13 }, { 0.12, 0.1, 0.05 } },
+	[3] = { { 0, 0.775, 0.2 }, { 0.17, 0.1, 0.08 } },
+	[4] = { { 0, 0.795, 0.115 }, { 0.095, 0.085, 0.05 } },
+	[5] = { { 0, 0.77, 0.185 }, { 0.1, 0.1, 0.06 } },
+	[6] = { { 0, 0.79, 0.11 }, { 0.1, 0.07, 0.05 } },
+	[7] = { { 0, 0.5, 0.215 }, { 0.1, 0.13, 0.06 } },
+	[8] = { { 0, 0.79, 0.15 }, { 0.1, 0.1, 0.05 } },
+} :: { [number]: { { number } } }
+BossCast.GAPE = scare({ 1 / GAPE_SMALL, 1 / GAPE_SMALL, 1 / GAPE_SMALL })
+
+-- 그 보스의 놀란 입을 만든다. 처음 크기와 자리는 발 가운데에서 본 것이다.
+function BossCast.gape(number: number, height: number): (Part?, CFrame)
+	local spec = BossCast.Gape[number]
+	if not spec then
+		return nil, CFrame.identity
+	end
+	local at, long = spec[1], spec[2]
+	local part = Instance.new("Part")
+	part.Name = "JawGape"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.SmoothPlastic
+	part.Color = Color3.fromRGB(22, 20, 32)
+	part.Size = Vector3.new(long[1], long[2], long[3]) * (height * GAPE_SMALL)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	return part, CFrame.new(at[1] * height, at[2] * height, at[3] * height)
+end
+
+-- 이 조각이 놀라면 어떻게 바뀌나. 그대로면 nil. number 는 성의 번호다(11번부터는 얼굴만 같은 셈으로).
+function BossCast.scare(number: number, name: string, face: string?): Scare?
+	local own = SCARE_OF[number]
+	local found = own and (own[name] or own[string.sub(name, 1, -2)])
+	return found or (if face then SCARE_FACE[face] else nil)
+end
+
+-- 놀란 만큼(0~1) 옮긴 조각의 자리.
+function BossCast.startle(what: Scare, side: number, cf: CFrame, height: number, dread: number): CFrame
+	local away = Vector3.new(what.move.X * side, what.move.Y, what.move.Z) * (height * dread)
+	return CFrame.new(away) * cf * CFrame.Angles(0, 0, -side * math.rad(what.turn * dread))
+end
+
+-- 몸을 움츠린다: 뒤로 젖히고 발이 조금 묻힌 채 바들바들 떤다. 키는 줄이지 않는다(이음새가 벌어진다).
+-- 작은 1번은 묻히지 않는다. 묻히면 입이 내 머리 뒤로 들어간다.
+function BossCast.cower(number: number, clock: number, height: number, dread: number): CFrame
+	local shiver = math.sin(clock * math.pi * 2 * 11)
+	local sink = if number == 1 then 0 else 0.04
+	return CFrame.new(0, -sink * height * dread, 0) * CFrame.Angles(math.rad(-12 * dread), 0, math.rad(1.2 * dread * shiver))
+end
+
 -- 쓰러지는 몸. t 는 0(맞은 순간)~1(터지기 직전).
 function BossCast.topple(body: number, height: number, t: number): CFrame
 	local lean = manner(body).topple

@@ -118,6 +118,12 @@ export type Profile = {
 	lead: number, -- 최고 기록 가운데 뛰어서 앞선 만큼. 시작 화살의 한도에서는 뺀다(Formulas.startMost)
 	leapPower: number, -- 이번 판에 뛰어넘은 만큼 세진 힘. 뛴 적이 없으면 1
 	rampage: number, -- 폭주: 앞으로 한 방에 무너질 것의 수
+
+	plant: number, -- 성 앞에 꽂아 둔 화살의 크기(0~4). 쏘면 0이 된다
+	plantDay: number, -- 그 화살이 마지막으로 자란 날
+	away: number, -- 나갈 때 밀린 마차가 남아 있었으면 0보다 크다(비운 초, 부수던 중이면 1)
+	rushLeft: number, -- 나갈 때 밀린 마차를 부수던 남은 시간(초)
+	gift: number, -- 꽂아 둔 화살의 폭주가 아직 새 화살을 안 주었으면 1. 그 첫 화살은 leapt 에 안 센다
 }
 
 -- 스킬의 칸과 갈래(Config.Skills).
@@ -225,6 +231,8 @@ export type Session = {
 	xpRoom: number, -- 경험치 주머니에 남은 자리
 	xpPart: number, -- 아직 1이 안 된 경험치
 	xpFront: boolean, -- 방금 맞힌 것이 조각까지 세는 곳인가: 맨 앞의 성, 짐이 있는 섬
+	quiet: number, -- 여러 단계를 뛴 뒤의 쉼이 끝나는 서버 시각
+	first: number, -- 처음 온 사람의 첫 큰 한 방이 떨어질 수 있는 서버 시각. 지킬 것이 없으면 0
 }
 
 -- 성의 장치 하나. 언제 서 있고 언제 터지는지는 서버가 정한다.
@@ -292,6 +300,10 @@ export type ShotResult = {
 	nextHp: number?, -- 새로 선 보스의 체력(튀는 돌이 미리 깎는다)
 	chain: boolean?, -- 폭풍이 끝나며 또 폭풍을 불렀다
 	again: boolean?, -- 큰 한 방이 한 번 더 떨어지기 시작했다
+	againAt: number?, -- 그 둘째가 닿을 서버 시각
+	look: number?, -- 떨어지는 큰 한 방의 그림 번호(incoming 일 때). 피해는 든 화살의 것이다
+	taste: boolean?, -- 그 그림이 아직 내 것이 아닌 맛보기다
+	planted: number?, -- 이 화살이 꽂아 둔 화살을 뽑았으면 그 크기
 }
 
 -- 보스를 잡았을 때 받은 것.

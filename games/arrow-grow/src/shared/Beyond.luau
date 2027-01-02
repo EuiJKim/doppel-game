@@ -59,6 +59,13 @@ function Beyond.look(n: number): (number, number)
 	return FIRST_BODY + index % BODIES, finish
 end
 
+-- 깊은 성에 서는 장치의 번호(6~10). 1~5번의 것은 작은 성에 맞춘 크기라 10번 자리에서는 눈에 안 띈다.
+--   다섯을 차례로 돌리고, 쉰 번마다 하나씩 밀어 같은 몸통, 재질, 장치의 짝이 끝 번호까지 되풀이되지 않게 한다.
+function Beyond.toy(n: number): number
+	local index = n - Beyond.FIRST
+	return 6 + (index + index // 50) % 5
+end
+
 -- 그 번호가 몇 바퀴째인가(0부터).
 function Beyond.lap(n: number): number
 	return math.max(0, n - Beyond.LAST - 1) // Beyond.LAP

@@ -20,6 +20,7 @@ local Banner = require(script.Parent:WaitForChild("Banner"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
+local LeapFx = require(script.Parent:WaitForChild("LeapFx"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
 local RareFx = require(script.Parent:WaitForChild("RareFx"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
@@ -32,6 +33,7 @@ local WIDTH, HEIGHT = 680, 470
 local ROW, GAP = 84, 6
 local BUTTON = Vector2.new(92, 54) -- 휴대전화에서도 손가락으로 누를 크기
 local LINE_DELAY = 3.2 -- 새 화살의 큰 글씨가 지나간 뒤에 줄이 찬 소식을 띄운다
+local LEAP_DELAY = 0.3 -- 여러 단계를 뛴 큰 글씨가 진 뒤
 local LIGHT_COLORS = { Color3.fromRGB(255, 190, 90), Color3.fromRGB(150, 132, 255), Color3.fromRGB(255, 224, 130) }
 
 type Row = {
@@ -343,7 +345,8 @@ function CodexPanel.onSync(before: Types.PublicState?, state: Types.PublicState)
 		return
 	end
 	local was = Codex.lines(before.profile)
-	local wait = Hud.hushLeft() + LINE_DELAY -- 환생한 바로 뒤에는 미뤄 둔다
+	-- 환생한 바로 뒤와, 여러 단계를 뛴 큰 글씨가 떠 있는 동안에는 미뤄 둔다.
+	local wait = math.max(Hud.hushLeft() + LINE_DELAY, LeapFx.left() + LEAP_DELAY)
 	local mine = turn
 	for index, line in Codex.lines(state.profile) do
 		if line.have >= #line.cells and was[index].have < #line.cells then

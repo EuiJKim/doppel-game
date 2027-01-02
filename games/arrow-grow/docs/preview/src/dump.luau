@@ -356,21 +356,32 @@ function scenes.might()
 	end
 end
 
--- 성의 장치: 1번 화약통, 3번 금 지붕, 5번 큰 나무. 조짐, 터지는 순간, 0.7초 뒤, 쌓인 뒤
---   환경 변수 TOY(성 번호), ROUND(몇 번째 모습), REBIRTHS, FINALE, SIDE(-1, 1), TIMES(쉼표로 나눈 때)
+-- 성의 장치(docs/toy-contract.md). 조짐, 터지는 순간, 0.7초 뒤, 쌓인 뒤
+--   환경 변수 TOY(성 번호), ROUND(몇 번째 모습, 0부터), REBIRTHS, FINALE, SIDE(맞는 쪽 -1, 1), TIMES(쉼표로 나눈 때),
+--   STAGE(10번 자리에 설 깊은 성의 번호), WIDE(멀리서 본 모습. 카메라까지의 거리)
 function scenes.toys()
 	local slot = tonumber(process.env.TOY) or 1
 	local round = tonumber(process.env.ROUND) or 0
-	local m = world(slot, {
+	local stage = tonumber(process.env.STAGE) or slot
+	local m = world(stage, {
 		start = true,
 		ex = tonumber(process.env.EX) or 0,
-		tier = slot,
+		tier = stage,
 		light = 3,
 		rebirths = tonumber(process.env.REBIRTHS) or 1,
 	})
 	local Toy = m.client:require("ReplicatedStorage.Client.CastleToy")
-	local box = m.Layout.toyBoxes(slot)[1]
-	local point = Vector3.new(m.x - (tonumber(process.env.SIDE) or 1) * 2, (box.minY + box.maxY) / 2, box.maxZ)
+	if not Toy.has(slot) then
+		error(slot .. "번 장치의 파일이 비어 있다")
+	end
+	local side = tonumber(process.env.SIDE) or 1
+	local boxes = m.Layout.toyBoxes(slot)
+	local box = boxes[1]
+	local point = Vector3.new(m.x - side * 2, (box.minY + box.maxY) / 2, box.maxZ)
+	if slot ~= 1 and slot ~= 3 and slot ~= 5 then
+		box = boxes[if side < 0 then 1 else 2]
+		point = Vector3.new((box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2, box.maxZ)
+	end
 	if slot == 1 then
 		point = m.StageView.aimPoint(1, 0)
 	end

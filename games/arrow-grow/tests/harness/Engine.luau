@@ -1054,6 +1054,11 @@ function Engine:installOverrides()
 		end
 	end)
 
+	self:getter("Camera", "ViewportSize", function(_proxy, real)
+		local world = engine:worldOf(real)
+		return world and world.viewport or R.Vector2.new(1280, 720)
+	end)
+
 	self:method("Camera", "ViewportPointToRay", function(proxy, x, y)
 		local real = engine.realOf[proxy]
 		assert(type(x) == "number" and type(y) == "number", "ViewportPointToRay(x, y)")

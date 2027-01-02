@@ -199,6 +199,20 @@ Layout.BARRELS = { -17.5, -14, -10.5, 10.5, 14, 17.5 } -- 1번 성: 화약통 �
 Layout.BARREL_Z = Layout.WALL_Z + 2.5
 local toyBoxes: { [number]: { Box } } = {}
 
+-- 2번, 4번, 6~10번의 장치가 서는 벽: 성문과 탑 사이, 시작 화면에서 보스에 안 가리는 곳. 양쪽이 같다.
+--   inner, outer 는 성 가운데에서의 거리, low, high 는 높이, front 는 벽 앞면에서 나온 정도.
+export type Panel = { inner: number, outer: number, low: number, high: number, front: number }
+function Layout.toyPanel(slot: number): Panel
+	local def = defAt(slot)
+	return {
+		inner = def.gateW / 2 + 3,
+		outer = def.castleW / 2 - def.towerW - 1,
+		low = if slot == 8 then 7 else 1, -- 8번 성의 벽 아래에는 구름이 앞으로 나와 있다
+		high = math.floor(def.wallH * 0.6),
+		front = 3.5,
+	}
+end
+
 local function around(x: number, half: number, low: number, high: number, z: number, deep: number): Box
 	return { minX = x - half, maxX = x + half, minY = low, maxY = high, minZ = z - deep, maxZ = z + deep }
 end
@@ -222,6 +236,12 @@ function Layout.toyBoxes(slot: number): { Box }
 		table.insert(boxes, around(x, 40, wall + 30, wall + 73, Layout.WALL_Z - 24, 16)) -- 잎
 		table.insert(boxes, around(x - 26, 20, wall + 24, wall + 48, Layout.WALL_Z - 20, 14)) -- 양옆의 처진 잎
 		table.insert(boxes, around(x + 27, 21, wall + 25, wall + 51, Layout.WALL_Z - 20, 14))
+	elseif slot <= #Config.Stages then
+		local panel = Layout.toyPanel(slot)
+		local middle, half = (panel.inner + panel.outer) / 2, (panel.outer - panel.inner) / 2
+		for _, side in { -1, 1 } do
+			table.insert(boxes, around(x + side * middle, half, panel.low, panel.high, Layout.WALL_Z + panel.front / 2, panel.front / 2))
+		end
 	end
 	toyBoxes[slot] = boxes
 	return boxes
@@ -496,6 +516,17 @@ function Layout.pickStage(
 		end
 	end
 	return best, bestT
+end
+
+-- 그 자리의 장치를 겨누었는가. pickStage 는 깊은 성의 보스 때문에 마지막 자리의 상자를 넓게 잡아 양옆의 장치까지 덮는다.
+-- 그래서 장치를 겨눈 것인지는 넓히지 않은 상자로 본다. 성문이나 보스의 몸이 앞에 있으면 그쪽이 먼저다.
+function Layout.atToy(eye: Vector3, aim: Vector3, slot: number, gateBroken: boolean, range: number, pad: number): boolean
+	local way = aim - eye
+	if not Layout.hitsToy(eye.X, eye.Y, eye.Z, aim.X, aim.Y, aim.Z, slot, range) then
+		return false
+	end
+	local unit = way.Unit
+	return Layout.rayBox(eye.X, eye.Y, eye.Z, unit.X, unit.Y, unit.Z, Layout.targetBox(slot, gateBroken), pad) == nil
 end
 
 return Layout

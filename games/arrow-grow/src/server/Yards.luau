@@ -27,10 +27,11 @@ local function size(x: number, y: number, z: number): Vector3
 end
 
 -- 볼거리 하나의 자리. 그 안에서는 (0, 0, 0)이 땅 위 가운데이고 +Z 가 플레이어 쪽이다.
-type Spot = { parent: Instance, cf: CFrame }
+--   왼쪽 위에는 다음 화살이 매달린다(client/Prize). 왼쪽 볼거리는 그 아래에 들게 낮춘다(grow).
+type Spot = { parent: Instance, cf: CFrame, grow: number }
 
-local function spot(parent: Instance, x: number, z: number, turn: number): Spot
-	return { parent = parent, cf = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(turn), 0) }
+local function spot(parent: Instance, x: number, z: number, turn: number, grow: number?): Spot
+	return { parent = parent, cf = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(turn), 0), grow = grow or 1 }
 end
 
 local function put(
@@ -50,8 +51,8 @@ local function put(
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
-	part.Size = box
-	part.CFrame = at.cf * CFrame.new(x, y, z) * (turn or CFrame.identity)
+	part.Size = box * at.grow
+	part.CFrame = at.cf * CFrame.new(Vector3.new(x, y, z) * at.grow) * (turn or CFrame.identity)
 	part.Color = color
 	part.Material = material
 	part.CastShadow = material ~= NEON and math.max(box.X, box.Y, box.Z) > 5
@@ -178,7 +179,7 @@ end
 -- 8. 구름: 묶어 둔 줄무늬 열기구, 바람개비 밭, 금 항아리
 
 local function cloudland(parent: Instance, x: number)
-	local balloon = spot(parent, x - 42, -24, 12)
+	local balloon = spot(parent, x + 45, -31, -12)
 	egg(balloon, "BalloonSkin", 0, 15, 0, size(13, 14.6, 13), rgb(255, 96, 84), PLASTIC)
 	for n, color in { rgb(255, 250, 240), rgb(255, 196, 70), rgb(255, 250, 240) } do
 		-- 얇은 알을 돌려 겹치면 세로 줄무늬가 된다
@@ -190,7 +191,7 @@ local function cloudland(parent: Instance, x: number)
 	put(balloon, "BalloonBasket", 0, 2.8, 0, size(4.6, 3.4, 4.6), rgb(176, 118, 64), WOOD)
 	egg(balloon, "BalloonFire", 0, 6.4, 0, size(1.4, 2.6, 1.4), rgb(255, 180, 70), NEON)
 
-	for n, place in { { 36, -27, 9.4, 1 }, { 46, -18, 7.4, 2 }, { 37, -8, 4.2, 3 } } do
+	for n, place in { { 31, -24, 9.4, 1 }, { 53, -18, 7.4, 2 }, { 37, -8, 4.2, 3 } } do
 		local wheel = spot(parent, x + place[1], place[2], -10)
 		local high = place[3]
 		local wide = math.min(9, high * 1.1)
@@ -221,12 +222,12 @@ end
 
 local function forgeland(parent: Instance, x: number)
 	local stone, hot, yellow = rgb(168, 140, 128), rgb(255, 110, 30), rgb(255, 206, 84)
-	local forge = spot(parent, x - 37, -20, 22)
+	local forge = spot(parent, x - 37, -20, 22, 0.8)
 	put(forge, "ForgeBase", 0, 2, 0, size(11, 4, 7), stone, BASALT)
 	put(forge, "ForgeCoals", 0, 4.2, 0.6, size(8.4, 0.8, 4.8), hot, NEON)
 	egg(forge, "ForgeFire", -1, 6, 0.8, size(5, 5.4, 3), yellow, NEON)
 	put(forge, "ForgeHood", 0, 8.4, -2, size(10, 2.6, 5), rgb(206, 120, 72), BASALT, CFrame.Angles(0.25, 0, 0))
-	put(forge, "ForgeStack", 0, 11.4, -2.6, size(3.6, 5, 3.6), rgb(150, 122, 112), BASALT)
+	put(forge, "ForgeStack", 0, 10.4, -2.6, size(3.6, 3, 3.6), rgb(150, 122, 112), BASALT)
 	put(forge, "AnvilFoot", 2, 1.3, 9, size(2.6, 2.6, 2.2), rgb(70, 64, 70), METAL)
 	put(forge, "AnvilTop", 2.4, 3.3, 9, size(6.4, 1.6, 2.8), rgb(150, 156, 172), METAL)
 	put(forge, "HotBlade", 2.6, 4.4, 9, size(7.6, 0.4, 1.1), yellow, NEON, CFrame.Angles(0, 0.25, 0))
@@ -262,7 +263,7 @@ end
 
 local function nightland(parent: Instance, x: number)
 	local brass, star = rgb(232, 196, 110), rgb(255, 240, 170)
-	local dome = spot(parent, x - 42, -22, 24)
+	local dome = spot(parent, x - 42, -22, 24, 0.8)
 	tube(dome, "DomeDrum", 0, 3, 0, 13, 6, rgb(112, 106, 176), SLATE, UP)
 	tube(dome, "DomeBand", 0, 6.2, 0, 14, 0.9, brass, METAL, UP)
 	egg(dome, "DomeTop", 0, 6.4, 0, size(13, 13, 13), rgb(150, 150, 222), PLASTIC)

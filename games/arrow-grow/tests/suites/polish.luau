@@ -301,7 +301,8 @@ test("천장 막대와, 거의 다 왔을 때 오르는 음", function(t)
 	t.near(bar.Pity.Size.X.Scale, (most - 7) / most, 0.01, "채움 = 천장까지 온 만큼")
 	local sub = s.client:text(HUD .. "Target.Sub")
 	t.ok(
-		string.find(sub, "확률 3.5%", 1, true) and string.find(sub, "앞으로 7마리 안에는 반드시", 1, true),
+		string.find(sub, string.format("확률 %g%%", s.m.Config.Stages[5].dropChance * 100), 1, true)
+			and string.find(sub, "앞으로 7마리 안에는 반드시", 1, true),
 		"확률과 남은 수: " .. sub
 	)
 	table.clear(s.heard)
@@ -443,7 +444,7 @@ test("조각 비: 새 일 없이 45초가 지나면 쏟아지고, 받는 합은 
 		end
 		local with, rains, charge = play(true)
 		local without = play(nil)
-		t.ok(rains >= (if stage == 3 then 1 else 2), "비가 내린다 " .. stage .. ": " .. rains)
+		t.ok(rains >= (if stage <= 5 then 1 else 2), "비가 내린다 " .. stage .. ": " .. rains)
 		t.eq(charge, 1, "비가 내리면 다음 명중에서 폭풍")
 		t.eq(with.gold, without.gold, "골드의 합이 같다 " .. stage)
 		t.eq({ with.mats, with.tierMats }, { without.mats, without.tierMats }, "재료의 합이 같다 " .. stage)
@@ -661,7 +662,7 @@ test("강화 창: 긴 재료 이름이 피해 글과 겹치지 않고, 닫힌 �
 	t.ok(cost.Text ~= before, "열면 새로 그린다: " .. cost.Text)
 end)
 
-test("첫 환생까지: 새 성의 첫 보스는 40초 안, 새 일 사이의 빈틈은 90초 안", function(t)
+test("첫 환생까지: 새 성의 첫 보스는 40초 안, 새 일 사이의 빈틈은 열에 아홉이 90초 안", function(t)
 	local sim = t.sim({})
 	local world = sim.engine:createWorld("server", sim.placeBytes)
 	local m = {}
@@ -693,10 +694,12 @@ test("첫 환생까지: 새 성의 첫 보스는 40초 안, 새 일 사이의 �
 		end)
 		t.ok(middle < 40, string.format("%d번 성에 간 뒤 첫 보스: %.0f초", stage, middle))
 	end
-	local gap = at(1, function(one)
+	-- 6판에서 2~5번 성을 풀어 기차를 일찍 얻는다. 그 대신 기차 뒤로 90초 넘게 새 일이 없는 사람이 드물게 생긴다(300명에서 가장 긴 것 158초).
+	local function gap(one)
 		return one.gap
-	end)
-	t.ok(gap < 90, string.format("가장 긴 빈틈: %.0f초", gap))
+	end
+	t.ok(at(0.9, gap) < 90, string.format("열에 아홉의 가장 긴 빈틈: %.0f초", at(0.9, gap)))
+	t.ok(at(1, gap) < 180, string.format("모두의 가장 긴 빈틈: %.0f초", at(1, gap)))
 end)
 
 -- 3-1 손질과 3-2(마차 길, 채석장)가 만나는 곳.

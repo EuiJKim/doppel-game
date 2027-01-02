@@ -528,7 +528,7 @@ test("깊은 성의 골드는 조각보다 잘게 나뉘어도 합이 꼭 맞고
 		t.ok(quiet >= 40, string.format("조각 사이에도 금화가 튄다: %d번", quiet))
 	end
 	local gaps = {}
-	for seed = 1, 4 do
+	for seed = 1, 12 do -- 몇 명만 재면 우연에 흔들린다
 		local me = Journey.new(m, seed, {})
 		while me.profile.rebirths < 60 do
 			Journey.play(me, me.time + 1)
@@ -644,6 +644,7 @@ test("밤새 밀린 마차: 접속하면 카드가 뜨고, 30초 뒤 결과와 �
 	local raw = serde.decode("json", store.data["u_" .. client.userId])
 	t.near(raw.load.wagon, 2, 0.2, "남은 짐")
 	raw.loadAt -= 9 * HOUR
+	raw.plantDay = 1e6 -- 꽂아 둔 화살은 오늘 이미 받았다. 있으면 카드는 그 뒤에 뜬다(v6_return)
 	store.data["u_" .. client.userId] = serde.encode("json", raw)
 	local sim2, again = start(t, { studio = false, store = store })
 	sim2:run(1)

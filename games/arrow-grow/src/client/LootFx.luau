@@ -21,6 +21,8 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local LeapFx = require(script.Parent:WaitForChild("LeapFx"))
+local Lens = require(script.Parent:WaitForChild("Lens"))
+local Prize = require(script.Parent:WaitForChild("Prize"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local SkillFx = require(script.Parent:WaitForChild("SkillFx"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
@@ -93,6 +95,7 @@ end
 -- 보상을 보여 준다. 화살, 꼬리, 황금 보스는 바로 보이고, 보통 보상은 정한 간격으로 모아서 보인다
 -- (세지면 1초에 여러 마리가 쓰러진다).
 function LootFx.add(loot: Types.Loot)
+	Prize.jolt(loot.stage)
 	if loot.arrow > 0 or loot.skin ~= "" or loot.golden or loot.rain or loot.nextStage > 0 then
 		LootFx.flush(true)
 		LootFx.play(loot)
@@ -187,14 +190,15 @@ function LootFx.play(loot: Types.Loot)
 			end
 		end
 		if loot.leap > 1 then
-			task.delay(LeapFx.seconds(loot.leap) + CHEST_AFTER, drop)
+			task.delay(LeapFx.SECONDS + CHEST_AFTER, drop)
 		else
 			drop()
 		end
 	end
+	local hung = if loot.arrow > 0 then Prize.take(loot.stage) else nil -- 성벽에 매달려 있었으면 거기서 날아온다
 	if loot.leap > 1 then
 		StageView.collapse(loot.stage)
-		LeapFx.play(loot, from)
+		LeapFx.play(loot, hung or from)
 		leapEnds = os.clock() + LeapFx.SECONDS
 	elseif loot.arrow == 0 and loot.nextStage > 0 then
 		StageView.collapse(loot.stage) -- 뛰어넘은 성이 무너지고 그다음 성이 선다
@@ -203,8 +207,11 @@ function LootFx.play(loot: Types.Loot)
 	elseif loot.arrow > 0 then
 		StageView.collapse(loot.stage) -- 새 화살을 얻은 순간 그 성이 통째로 무너진다
 		local arrow = Formulas.arrowDef(loot.arrow)
-		Trophy.show(loot.arrow, from, Ui.arrowColor(loot.arrow))
+		Trophy.show(loot.arrow, hung or from, Ui.arrowColor(loot.arrow), nil, if hung then Prize.scale(loot.stage) else nil)
 		local state = ClientState.get()
+		if loot.stage > 1 or (state and state.profile.rebirths > 0) then
+			Lens.pull() -- 처음 온 사람의 첫 성에서는 물러나지 않는다. 고래와 무너짐만 본다
+		end
 		local pace = if state then Pace.arrowText(state.profile, loot.arrow) else nil
 		Hud.banner(
 			string.format("%d. %s!", loot.arrow, arrow.name),

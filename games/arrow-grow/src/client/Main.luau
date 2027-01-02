@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Foretaste = require(Shared:WaitForChild("Foretaste"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
@@ -38,9 +39,13 @@ local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local Look = require(script.Parent:WaitForChild("Look"))
 local LookShow = require(script.Parent:WaitForChild("LookShow"))
 local LeapFx = require(script.Parent:WaitForChild("LeapFx"))
+local Lens = require(script.Parent:WaitForChild("Lens"))
 local LevelFx = require(script.Parent:WaitForChild("LevelFx"))
 local LootFx = require(script.Parent:WaitForChild("LootFx"))
+local Neighbor = require(script.Parent:WaitForChild("Neighbor"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
+local Planted = require(script.Parent:WaitForChild("Planted"))
+local Prize = require(script.Parent:WaitForChild("Prize"))
 local RareFx = require(script.Parent:WaitForChild("RareFx"))
 local RebirthPanel = require(script.Parent:WaitForChild("RebirthPanel"))
 local Rubble = require(script.Parent:WaitForChild("Rubble"))
@@ -53,6 +58,7 @@ local StageView = require(script.Parent:WaitForChild("StageView"))
 local StormFx = require(script.Parent:WaitForChild("StormFx"))
 local Together = require(script.Parent:WaitForChild("Together"))
 local Trophy = require(script.Parent:WaitForChild("Trophy"))
+local Ui = require(script.Parent:WaitForChild("Ui"))
 
 local Main = {}
 
@@ -72,6 +78,18 @@ local lastTopple = -100
 type News = { at: number, run: () -> () }
 local queue: { News } = {}
 local finaleEnds = 0 -- 떨어지고 있는 큰 한 방이 닿는 때
+local finaleTier = 1 -- 그 그림의 번호. 쌍둥이 둘째도 같은 것이 떨어진다
+local finaleTurn = 0 -- 바뀌면 미뤄 둔 둘째를 버린다
+local finales = 0 -- 이번 접속에서 본 큰 한 방의 수(서버의 차례와 같다)
+
+local OWN = 5 -- 처음으로 큰 몸통이 되는 화살
+local ownDue = false -- 첫 판에서 그 화살을 막 얻었다. 다음 큰 한 방에 한마디 한다
+
+local FIELD_TALL = 26 -- 낮은 마차에서도 큰 한 방은 이만한 키의 상대처럼 떨어진다(ArrowFx 와 같다)
+local tasted: { [number]: boolean } = {} -- 이번 접속에서 이미 이름을 크게 부른 맛보기
+
+local AUTO_WAIT = 8 -- 꽂아 둔 화살을 보라고 계속 쏘기를 미루는 한도(초)
+local autoDue: number? = nil -- 미뤄 둔 계속 쏘기를 켤 때
 
 local function enqueue(at: number, run: () -> ())
 	table.insert(queue, { at = math.min(at, os.clock() + MAX_WAIT), run = run })
@@ -85,8 +103,45 @@ local function drain()
 	end
 end
 
+-- 맛보기: 떨어지기 시작할 때, 몸통이 들어오는 쪽에 이름을 적는다. 얻은 것으로 보이면 안 된다.
+-- seconds 뒤에 닿는다. 그때까지는 또렷하게 머문다.
+local function nameTaste(result: Types.ShotResult, from: Vector3, point: Vector3, place: Types.Place, seconds: number)
+	local tall = Formulas.stageDef(result.stage).bossH
+	if place == "wagon" or place == "rock" then
+		local _, high = Layout.fieldSize(place)
+		tall = math.max(FIELD_TALL, high)
+	end
+	local side = if from.X < point.X then -1 else 1
+	local first = not tasted[finaleTier]
+	tasted[finaleTier] = true
+	ArrowFx.number(
+		point + Vector3.new(side * tall, tall * 0.15, 0), -- 몸통이 지나가는 길의 아래. 위쪽에는 보스의 이름과 체력이 있다
+		Formulas.arrowDef(finaleTier).short .. (if first then " · 나중에 내 거!" else " · 아직"),
+		Ui.arrowColor(finaleTier):Lerp(Color3.new(1, 1, 1), 0.5),
+		first and InputMode.get() ~= "touch", -- 좁은 화면에는 늘 작게
+		false,
+		math.max(seconds, 0.4)
+	)
+end
+
+-- 큰 한 방이 떨어지기 시작한다. finaleEnds 에 닿는다.
+local function dropFinale(result: Types.ShotResult, point: Vector3, place: Types.Place, stage: number)
+	local from = FireControl.muzzle()
+	if not from or not ClientState.get() then
+		return
+	end
+	local left = finaleEnds - os.clock()
+	ArrowFx.finale(from, point, finaleTier, Look.tail(), if place == "castle" then stage else nil, left, place)
+	if place == "castle" then
+		StageView.dread(stage, left)
+	end
+	if result.taste then
+		nameTaste(result, from, point, place, left)
+	end
+end
+
 -- 결과 하나를 화면에 보여 준다.
-local function showHit(result: Types.ShotResult, point: Vector3)
+local function showHit(result: Types.ShotResult, point: Vector3, body: number)
 	local stage = result.stage
 	local def = Formulas.stageDef(stage)
 	local news = ClientState.applyHit(result)
@@ -121,6 +176,12 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 		RareFx.finale(point)
 		SkillFx.finale(point, result.again == true)
 		LookShow.finale(point)
+		if ownDue and body >= OWN and state and body == state.profile.equipped then
+			ownDue = false
+			if body == OWN then
+				ArrowFx.number(point + Vector3.new(0, 14, 0), "내 " .. Formulas.arrowDef(OWN).short .. "!", Theme.Ui.accent, true)
+			end
+		end
 	else
 		Sfx.hit(if state then state.profile.equipped else 1, result.crit)
 	end
@@ -160,6 +221,9 @@ local function showHit(result: Types.ShotResult, point: Vector3)
 	end
 	if news.stormBegan then
 		StormFx.began()
+		if state then
+			ArrowFx.ready(Foretaste.next(state.profile, finales + 1)) -- 떨어질 몸통을 미리 만든다
+		end
 	end
 	-- 황금 쌍둥이의 그림은 글을 모으는 간격에 걸리지 않는다(황금 보스는 4초 안에 쓰러지기 쉽다).
 	-- 여러 단계를 뛰는 동안에는 글만 낸다. 그 박자와 고요를 덮지 않는다.
@@ -207,43 +271,40 @@ local function onHit(result: Types.ShotResult)
 	if result.finale then
 		-- 큰 한 방이 닿은 결과. 떨어지는 그림이 끝나는 때에 맞춘다.
 		at = finaleEnds
-		local from = FireControl.muzzle()
-		local state = ClientState.get()
 		if result.again then
 			-- 쌍둥이 한 방: 첫째가 닿는 때에 맞춰 둘째가 떨어지기 시작한다.
-			finaleEnds = math.max(at, now) + Config.Storm.finaleDelay
-			if from and state then
-				ArrowFx.finale(
-					from,
-					point,
-					state.profile.equipped,
-					Look.tail(),
-					if result.field then nil else result.stage,
-					finaleEnds - now,
-					place
-				)
+			-- 첫째가 여러 단계를 뛰게 했으면 쉼이 끝난 뒤에 떨어진다. 그때는 서버가 적은 시각을 따른다.
+			local early = math.max(at, now) + Config.Storm.finaleDelay
+			local lands = if result.againAt then now + result.againAt - Workspace:GetServerTimeNow() else early
+			finaleEnds = math.max(early, lands)
+			finaleTurn += 1
+			if lands <= early then
+				dropFinale(result, point, place, result.stage)
+			else
+				local mine = finaleTurn
+				task.delay(lands - Config.Storm.finaleDelay - now, function()
+					if mine == finaleTurn then
+						dropFinale(result, point, place, ClientState.stageAt(Layout.slot(result.stage))) -- 그사이 새 성이 섰을 수 있다
+					end
+				end)
 			end
 		end
 	elseif result.incoming then
 		-- 큰 한 방은 서버가 정한 뒤에야 알 수 있으므로 여기서 떨어뜨리기 시작한다. 닿은 결과는 서버가 그때 따로 보낸다.
 		-- 그동안 보통 화살의 결과는 막히지 않는다.
-		local from = FireControl.muzzle()
 		local state = ClientState.get()
+		finales += 1
+		finaleTurn += 1
+		finaleTier = result.look or (if state then state.profile.equipped else finaleTier)
 		finaleEnds = math.max(at, now) + Config.Storm.finaleDelay
-		if from and state then
-			ArrowFx.finale(
-				from,
-				point,
-				state.profile.equipped,
-				Look.tail(),
-				if result.field then nil else result.stage,
-				finaleEnds - now,
-				place
-			)
-		end
+		dropFinale(result, point, place, result.stage)
 	end
+	if result.planted then
+		at = math.max(at, now + Planted.launch(point, result.planted)) -- 꽂아 둔 화살이 날아가 닿을 때까지 미룬다
+	end
+	local body = finaleTier
 	enqueue(at, function()
-		showHit(result, point)
+		showHit(result, point, body)
 	end)
 end
 
@@ -280,12 +341,15 @@ local function playRebirth(state: Types.PublicState, top: number, stars: number)
 end
 
 -- 새 화살과 빛의 단계가 함께 오르면 빛을 조금 미룬다. 큰 순간이 둘이 된다.
+-- 여러 단계를 뛰었으면 터진 뒤로 더 미룬다. 쉼을 깨지도, 결과를 먼저 말하지도 않는다.
 local LIGHT_WAIT = 1.6
+local LIGHT_LEAP = LeapFx.SECONDS + 1.7
 local lightTurn = 0
 local lightWaits = 0 -- 미뤄 둔 빛이 오를 때
 local function raiseLight(level: number, wait: number)
 	lightTurn += 1
 	local mine = lightTurn
+	wait = math.max(wait, lightWaits - os.clock()) -- 미뤄 둔 사이에 또 오르면 함께 기다린다
 	local function run()
 		if mine == lightTurn then
 			Aura.levelUp(level)
@@ -304,6 +368,9 @@ end
 local function onSync(state: Types.PublicState)
 	local before = ClientState.get()
 	StageView.setSlotStage(Config.TIERS, state.session.deep)
+	if before and state.profile.rebirths > before.profile.rebirths then
+		LeapFx.clear() -- 뛰기의 쉼이 가려 둔 폭주를 옛 상태에 돌려놓는다. 새 판에 남지 않는다
+	end
 	ClientState.set(state)
 	FieldView.set("wagon", state.session.fields.wagon)
 	FieldView.set("rock", state.session.fields.rock)
@@ -315,12 +382,18 @@ local function onSync(state: Types.PublicState)
 	DailyPanel.onSync(before, state)
 	GiantHud.onSync(before, state)
 	if not before then
-		FireControl.setAuto(state.profile.autoFire) -- 저장해 둔 설정은 처음 한 번만 읽는다
+		-- 저장해 둔 설정은 처음 한 번만 읽는다.
+		if state.profile.autoFire and state.profile.plant > 0 then
+			autoDue = os.clock() + AUTO_WAIT -- 저절로 나간 첫 발이 꽂아 둔 화살을 뽑아 버리지 않게 한다
+		else
+			FireControl.setAuto(state.profile.autoFire)
+		end
 	end
 
 	local level = Formulas.lightLevel(state.profile.peak)
 	if before and level > Formulas.lightLevel(before.profile.peak) then
-		raiseLight(level, if Profile.bestOwned(state.profile) > Profile.bestOwned(before.profile) then LIGHT_WAIT else 0)
+		local up = Profile.bestOwned(state.profile) - Profile.bestOwned(before.profile)
+		raiseLight(level, if up > 1 then LIGHT_LEAP elseif up > 0 then LIGHT_WAIT else math.min(LIGHT_LEAP, LeapFx.left()))
 	elseif os.clock() >= lightWaits then
 		Aura.set(level)
 	end
@@ -335,13 +408,27 @@ local function onSync(state: Types.PublicState)
 		Banner.clear()
 		FieldHud.clear()
 		LeapFx.clear()
+		Prize.clear()
+		Lens.clear()
+		Planted.clear()
+		Sfx.free()
+		finaleTurn += 1
 		SkillFx.clear()
 		StormFx.clear()
 		LootFx.clear()
 		Trophy.clear()
 		RareFx.clear()
 		CodexPanel.clear()
+		DailyPanel.clear()
 		playRebirth(state, Profile.bestOwned(before.profile), state.profile.stars - before.profile.stars)
+	end
+end
+
+-- 미뤄 둔 계속 쏘기: 사람이 누르거나, 꽂아 둔 화살을 보았거나, 너무 오래 기다렸으면 켠다.
+local function stepAuto()
+	if autoDue and (FireControl.isFiring() or Planted.seen() or os.clock() >= autoDue) then
+		autoDue = nil
+		FireControl.setAuto(true)
 	end
 end
 
@@ -402,6 +489,7 @@ function Main.start()
 	DailyPanel.start()
 	GiantHud.start()
 	StageView.start()
+	Lens.start()
 	FieldView.start()
 	ArrowFx.start()
 	GiantView.start()
@@ -414,6 +502,9 @@ function Main.start()
 	SkillFx.start()
 	LeapFx.start()
 	LevelFx.start()
+	Prize.start()
+	Planted.start()
+	Neighbor.start()
 	SkillPanel.start()
 	ShopPanel.start()
 	FireControl.start()
@@ -430,10 +521,12 @@ function Main.start()
 	Net.Giant.OnClientEvent:Connect(GiantHud.onNews)
 	Net.Loot.OnClientEvent:Connect(function(loot: Types.Loot)
 		enqueue(0, function()
+			local state = ClientState.get()
+			ownDue = ownDue or (loot.arrow == OWN and state ~= nil and state.profile.rebirths == 0)
 			LootFx.add(loot)
 			FieldHud.onBoss(loot.arrow > 0)
 			if loot.rare > 0 then
-				RareFx.show(loot.rare, loot.rareBody, Vector3.new(Layout.bossFeet(loot.stage)))
+				RareFx.show(loot.rare, loot.rareBody, Vector3.new(Layout.bossFeet(loot.stage)), LeapFx.left())
 			end
 		end)
 	end)
@@ -462,6 +555,7 @@ function Main.start()
 		LootFx.flush(false)
 		followStart()
 		stepRebirth()
+		stepAuto()
 	end)
 	Net.Notice.OnClientEvent:Connect(function(text: string)
 		Hud.toast(text, Theme.Ui.accent)

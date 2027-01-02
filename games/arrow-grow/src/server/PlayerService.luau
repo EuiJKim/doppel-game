@@ -15,6 +15,7 @@ local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
 local Profile = require(Shared:WaitForChild("Profile"))
 local Rain = require(Shared:WaitForChild("Rain"))
+local Return = require(Shared:WaitForChild("Return"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Shop = require(Shared:WaitForChild("Shop"))
 local Skills = require(Shared:WaitForChild("Skills"))
@@ -59,6 +60,8 @@ export type Entry = {
 	levelStat: IntValue?,
 	tagged: Humanoid?, -- 이름표를 적어 둔 몸과 그 글
 	tag: string,
+	firstPlant: boolean, -- 들어올 때까지 꽂아 둔 화살을 받은 적이 없었다. 내일 이야기를 한마디 한다
+	plantSince: number, -- 뽑은 뒤 가장 높은 성 앞에 서 있기 시작한 때. 아니면 0
 }
 
 local PlayerService = {}
@@ -79,6 +82,8 @@ local START_SPREAD = 3 -- 거기서 더 흩어지는 폭
 local WALKED_AWAY = 20 -- 시작점에서 이보다 멀면 스스로 걸어간 것으로 본다
 local RECORD_FROM = 30 -- 이 번호부터 열 번째마다, 기록을 세우면 서버 모두에게 알린다
 local MOVE_SECONDS = 1 -- 다른 곳으로 옮겨 달라고 한 뒤 몸이 옮겨지기를 기다려 주는 시간
+local PLANT_WORD = 3 -- 폭주가 끝나고, 작은 화살이 다시 꽂힌 성 앞에 선 뒤 한마디 하기까지(초)
+local PLANT_FROM = 4 -- 꽂아 둔 화살을 받은 적이 없는 사람에게는 이 성부터 말한다
 local READY_COOLDOWN = 2 -- "상태를 달라"는 요청을 다시 받아 주기까지의 시간(초)
 
 -- 다른 모듈이 "자료를 불러온 뒤 할 일"을 걸어 둘 수 있다(게임패스 확인 등).
@@ -194,8 +199,42 @@ function PlayerService.changedOften(entry: Entry)
 	PlayerService.refresh(entry)
 end
 
+-- 접속마다 한 번, 처음 받은 날까지만. 아직 받은 적이 없으면 꽂아 둔 것이 내일 커진다고 말한다.
+-- 첫 몇 분은 바쁘므로 그때는 4번 성부터 말한다.
+-- 잇달아 무너지는 것이 끝나고, 작은 화살이 꽂힌 가장 높은 성 앞에 와서 섰을 때 말한다.
+-- 마지막 보스가 새 화살을 주면 작은 화살은 다음 성 앞으로 간다. 옛 성 앞에서 말하면 무엇을 말하는지 모른다.
+local function plantWord(entry: Entry)
+	local character = entry.player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if
+		entry.profile.plant > 0
+		or entry.profile.rampage > 0
+		or (entry.profile.plantDay == 0 and Profile.bestOwned(entry.profile) < PLANT_FROM)
+		or not root
+		or not root:IsA("BasePart")
+		or Layout.zoneOf(root.Position.X, root.Position.Z) ~= Layout.slot(Profile.bestOwned(entry.profile))
+	then
+		entry.plantSince = 0
+		return
+	end
+	if entry.plantSince == 0 then
+		entry.plantSince = os.clock()
+	elseif os.clock() - entry.plantSince >= PLANT_WORD then
+		entry.firstPlant = false
+		PlayerService.notice(
+			entry.player,
+			if entry.profile.plantDay == 0
+				then "내 화살을 꽂아 뒀어요. 내일 오면 커져 있어요"
+				else "꽂아 둔 화살, 내일은 더 커져 있어요"
+		)
+	end
+end
+
 -- 모아 둔 상태를 때가 되면 보낸다(CombatService 가 매 프레임 부른다).
 function PlayerService.flush(entry: Entry)
+	if entry.firstPlant then
+		plantWord(entry)
+	end
 	if entry.syncDue and os.clock() - entry.syncAt >= Config.BATCH_SECONDS then
 		PlayerService.sync(entry)
 	end
@@ -239,6 +278,8 @@ end
 local function adopt(entry: Entry, raw: any)
 	entry.profile = Profile.sanitize(raw)
 	entry.session = Rules.newSession(entry.profile)
+	Return.restore(entry.profile, entry.session)
+	entry.firstPlant = false
 	entry.clockAt = os.clock()
 	entry.dirty = false
 	if entries[entry.player] == entry and entry.player.Parent then
@@ -275,7 +316,9 @@ function PlayerService.save(entry: Entry, leave: boolean?): boolean
 	if dirty then
 		addPlayTime(entry)
 		-- 짐과 그것을 센 시각은 늘 함께 저장한다. 서 있던 곳의 짐이 "비운 동안"으로 셈해지지 않게 지금까지를 먼저 센다.
-		Rules.fillLoad(entry.profile, entry.session.place, Workspace:GetServerTimeNow())
+		local now = Workspace:GetServerTimeNow()
+		Rules.fillLoad(entry.profile, entry.session.place, now)
+		Return.keep(entry.profile, entry.session, now)
 	end
 	entry.dirty = false
 	local status, late = DataService.save(entry.player.UserId, if dirty then Profile.pack(entry.profile) else nil, ticket, release)
@@ -501,6 +544,8 @@ local function onPlayerAdded(player: Player)
 		levelStat = nil,
 		tagged = nil,
 		tag = "",
+		firstPlant = false,
+		plantSince = 0,
 	}
 	entries[player] = entry
 	makeLeaderstats(entry)
@@ -540,8 +585,13 @@ local function onPlayerAdded(player: Player)
 	entry.ticket = ticket
 	entry.profile = Profile.sanitize(raw)
 	entry.session = Rules.newSession(entry.profile)
-	-- 접속하지 않은 동안 쌓인 짐. 다른 서버가 적은 시각과 견주므로 서버 시각으로 잰다.
-	Rules.arrive(entry.profile, entry.session, Workspace:GetServerTimeNow())
+	-- 접속하지 않은 동안 쌓인 짐과 자란 화살. 다른 서버가 적은 시각과 견주므로 서버 시각으로 잰다.
+	local serverNow = Workspace:GetServerTimeNow()
+	local plantedBefore = entry.profile.plantDay > 0
+	Return.grant(entry.profile, serverNow) -- arrive 가 비운 시간을 지우기 앞에서
+	entry.firstPlant = not plantedBefore
+	Rules.arrive(entry.profile, entry.session, serverNow)
+	Return.restore(entry.profile, entry.session)
 	-- 더 새로운 판에서 저장한 자료는 이 서버가 모르는 내용이 있을 수 있다. 읽기만 하고 덮어쓰지 않는다.
 	local newer = ok and Profile.isNewer(raw)
 	entry.saveOk = ok and not newer

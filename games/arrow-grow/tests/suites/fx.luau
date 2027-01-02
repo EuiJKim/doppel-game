@@ -194,11 +194,19 @@ test("여러 갈래: 갈래 수만큼 그리고, 오래 쏟아도 물건이 늘�
 	end
 	-- 재사용할 파트는 필요할 때 상한까지만 만든다. 화살 자리(84개)가 덜 찼으면 그만큼만 더 늘 수 있다.
 	pour(30)
-	local before, made = #s.workspace:GetDescendants(), s.ArrowFx.stats().made
+	-- 벽 칸의 조각(Cell)도 한 줄이 처음 빠질 때 넷씩 더 만든다. 그것은 따로 세어 한도를 본다.
+	local function things()
+		local cells = #s.workspace.ArrowRubble:GetChildren()
+		return #s.workspace:GetDescendants() - cells, cells
+	end
+	local before, cells = things()
+	local made = s.ArrowFx.stats().made
 	pour(20)
 	local more = s.ArrowFx.stats().made - made
 	t.ok(made + more <= 84 * 2, "화살 파트 상한: " .. made + more)
-	t.eq(#s.workspace:GetDescendants(), before + more, "20초 더 쏟아도 화살 자리 말고는 늘지 않는다")
+	local after, now = things()
+	t.ok(now - cells <= 8, "벽 칸의 조각: " .. cells .. " → " .. now)
+	t.eq(after, before + more, "20초 더 쏟아도 화살 자리 말고는 늘지 않는다")
 	t.ok(#named(s.DebrisPool.folder(), "Chip") <= s.Config.Draw.desktop.debris, "파편 파트 상한")
 	t.ok(s.DebrisPool.active() <= s.Config.Draw.desktop.debris, "파편 상한")
 end)

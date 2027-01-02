@@ -356,8 +356,8 @@ local function stepStreaks(dt: number)
 	end
 end
 
--- 별난 화살을 보여 준다. from 은 보스가 쓰러진 자리. 쏘기는 멈추지 않는다.
-function RareFx.show(kind: number, body: number, from: Vector3)
+-- 별난 화살을 보여 준다. from 은 보스가 쓰러진 자리. 쏘기는 멈추지 않는다. later 초 뒤에 시작한다(뛰기가 먼저다).
+function RareFx.show(kind: number, body: number, from: Vector3, later: number?)
 	endPrize()
 	local glow = glowPart("PrizeGlow", RareFx.COLORS[kind], Vector3.one * 0.6)
 	glow.Shape = Enum.PartType.Ball
@@ -372,7 +372,7 @@ function RareFx.show(kind: number, body: number, from: Vector3)
 		glow = glow,
 		-- 무너진 조각이 깔리는 앞쪽 바닥. 내 몸에 가리지 않게 오른쪽으로 비킨다
 		from = Vector3.new(from.X + 13, 1.6, from.Z + 9),
-		age = -LATE,
+		age = -math.max(LATE, later or 0),
 		shown = false,
 	}
 end

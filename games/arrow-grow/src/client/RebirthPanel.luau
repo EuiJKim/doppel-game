@@ -105,7 +105,7 @@ local function refresh()
 				Config.Rebirth.recordStars
 			)
 		if best > profile.record and own < best then
-			whyLabel.Text ..= string.format(" · 뛰어오른 %d번은 별 기록에서 뺍니다", best - own)
+			whyLabel.Text ..= string.format(" · 뛰기와 폭주로 오른 %d번은 별 기록에서 뺍니다", best - own)
 		end
 		if profile.frag > 0 then
 			whyLabel.Text ..= string.format(" + 별 조각 %d", profile.frag)

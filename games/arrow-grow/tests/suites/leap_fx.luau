@@ -122,29 +122,35 @@ local function leap(m, arrow, steps)
 	return out
 end
 
-test("3단계는 둘째와 셋째 사이에 숨을 참고, 셋째가 훨씬 크고, 2단계는 짧고 작다", function(t)
-	local m = visit(t, 4)
-	local three = leap(m, 7, 3)
-	t.eq(#three.at, 3, "세 번 뚫는다")
-	local first, second = three.at[2] - three.at[1], three.at[3] - three.at[2]
-	t.ok(first >= 0.5 and second >= first * 1.5, string.format("박자 %.2f %.2f", first, second))
-	t.ok(three.seconds - three.at[3] >= 0.5, "마지막 터짐도 0.5초 뒤")
-	t.ok(three.long[3] > three.long[1] * 1.6, string.format("크기 %.1f → %.1f", three.long[1], three.long[3]))
-	t.eq(m.LeapFx.count(), 0, "남는 파트가 없다")
-	for _, name in { "LeapBody", "LeapRay", "LeapSpark", "LeapColumn" } do
-		t.eq(#named(m, name), 0, name)
-	end
-	local two = leap(m, 6, 2)
-	t.eq(#two.at, 2, "두 번 뚫는다")
-	t.ok(two.seconds < three.seconds * 0.6, "절반의 길이")
-	t.ok(two.rays < three.rays / 2, "햇살도 적다")
-	t.eq(#m.sim:errors(), 0, "오류가 없다")
-end, 6)
+test(
+	"3단계는 둘째와 셋째 사이에 숨을 참고 셋째가 훨씬 크다. 2단계도 같은 때 같은 크기로 터진다",
+	function(t)
+		local m = visit(t, 4)
+		local hush = m.Config.Leap.hush
+		local three = leap(m, 7, 3)
+		t.eq(#three.at, 3, "세 번 뚫는다")
+		local first, second = three.at[2] - three.at[1], three.at[3] - three.at[2]
+		t.ok(first >= 0.45 and second >= first * 1.5, string.format("박자 %.2f %.2f", first, second))
+		t.near(three.seconds, hush, 0.04, "터짐은 쉼이 끝날 때")
+		t.near(three.at[3], hush, 0.04, "셋째도 그때")
+		t.ok(three.long[3] > three.long[1] * 1.6, string.format("크기 %.1f → %.1f", three.long[1], three.long[3]))
+		t.eq(m.LeapFx.count(), 0, "남는 파트가 없다")
+		for _, name in { "LeapBody", "LeapRay", "LeapSpark", "LeapColumn" } do
+			t.eq(#named(m, name), 0, name)
+		end
+		local two = leap(m, 6, 2)
+		t.eq(#two.at, 2, "두 번 뚫는다")
+		t.near(two.seconds, three.seconds, 0.02, "같은 때 터진다")
+		t.eq(two.rays, three.rays, "햇살도 같다")
+		t.eq(#m.sim:errors(), 0, "오류가 없다")
+	end,
+	6
+)
 
 test("휴대전화에서 한 프레임에 200개를 넘게 옮기지 않고, 환생하면 바로 치운다", function(t)
 	local m = visit(t, 7, { touch = true, skills = { fire = 15, storm = 15, crush = 15, luck = 15 } })
 	m.client:keyPress(R.Enum.KeyCode.T)
-	m.sim.sched:delay(m.LeapFx.seconds(3) + 0.5, function()
+	m.sim.sched:delay(m.LeapFx.SECONDS + 0.5, function()
 		m.SkillFx.treasure(7) -- 보물 비까지 함께 온 때
 	end)
 	local three = leap(m, 10, 3)
@@ -601,7 +607,7 @@ test("보물 비와 함께 뛰면 상자는 뛰기가 끝난 뒤에 떨어지고
 	for _, leapt in { 2, 3 } do
 		local before = #chests
 		give(leapt)
-		m.sim:run(m.LeapFx.seconds(leapt) + 0.3)
+		m.sim:run(m.LeapFx.SECONDS + 0.3)
 		t.eq(#chests, before, leapt .. "단계가 도는 동안은 조용하다")
 		m.sim:run(0.5)
 		t.eq(#chests, before + 1, "끝나면 떨어진다")
@@ -640,12 +646,3 @@ test("줄줄이 무너지기는 2.5초에 한 번만 보이고, 새 화살의 �
 	end
 	t.eq(heard, { domino = 2, collapse = 0 }, "소리")
 end, 6)
-
-test("뛰기 연출의 길이는 서버가 첫 폭주를 미루는 시간과 같다", function(t)
-	local m = visit(t, 1)
-	local show = m.Config.Leap.show
-	t.ok(type(show) == "table", "Config.Leap.show 가 있다")
-	for leapt = 2, 3 do
-		t.eq(m.LeapFx.seconds(leapt), if show then show[leapt] else nil, leapt .. "단계")
-	end
-end)

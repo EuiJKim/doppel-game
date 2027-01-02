@@ -3,6 +3,7 @@
 local Bot = require("../harness/Bot")
 local Check = require("../harness/Check")
 local Sim = require("../harness/Sim")
+local Toys = require("../harness/Toys")
 
 local R = Sim.R
 local Vector3 = R.Vector3
@@ -78,13 +79,10 @@ local function kinds(seen)
 	return table.concat(out, " ")
 end
 
-local OMEN = { [1] = "fuse", [3] = "tip", [5] = "creak" }
-local END = { [1] = "boom", [3] = "crash", [5] = "land" }
-
 test("조짐이 먼저 보이고, 벽은 그 뒤에 부서지고, 2.5초 안에 끝난다. 세 번 모두 모습이 다르다", function(t)
-	for _, slot in { 1, 3, 5 } do
+	for _, slot in Toys.slots() do
 		local m = visit(t, slot)
-		local seen = listen(m)
+		local seen, info = listen(m), Toys.info(m.client, slot)
 		local looks = {}
 		for round = 1, 3 do
 			table.clear(seen)
@@ -99,9 +97,9 @@ test("조짐이 먼저 보이고, 벽은 그 뒤에 부서지고, 2.5초 안에 
 				end
 			end
 			local label = slot .. "번 " .. round .. "번째"
-			t.eq(seen[1].kind, OMEN[slot], label .. ": 조짐이 먼저")
+			t.eq(seen[1].kind, info.omen, label .. ": 조짐이 먼저")
 			t.ok(broke and broke - began > 0.3, label .. ": 벽은 조짐 뒤에 " .. tostring(broke and broke - began))
-			t.eq(seen[#seen].kind, END[slot], label .. ": 마지막이 가장 크다")
+			t.eq(seen[#seen].kind, info.finish, label .. ": 마지막이 가장 크다")
 			t.ok(seen[#seen].at - began < 2.5, label .. ": 끝난 때 " .. seen[#seen].at - began)
 			t.ok(most <= m.Config.Toy.moving, label .. ": 옮긴 파트 " .. most)
 			local look = {}
@@ -122,7 +120,7 @@ test("조짐이 먼저 보이고, 벽은 그 뒤에 부서지고, 2.5초 안에 
 end)
 
 test("부순 자리에 무더기가 남았다가, 벽이 다시 차기 전에 사라진다. 성문 앞은 비어 있다", function(t)
-	for _, slot in { 1, 3, 5 } do
+	for _, slot in Toys.slots() do
 		local m = visit(t, slot, { rebirths = 80 })
 		burst(m)
 		m.sim:run(4)
@@ -164,7 +162,7 @@ test("부순 자리에 무더기가 남았다가, 벽이 다시 차기 전에 �
 end)
 
 test("휴대전화: 환생 80번의 큰 한 방과 겹쳐도 한 프레임에 옮기는 파트가 200을 넘지 않는다", function(t)
-	for _, slot in { 1, 3, 5 } do
+	for _, slot in Toys.slots() do
 		local m = visit(t, slot, { rebirths = 80, touch = true })
 		burst(m, { finale = true })
 		local most, chips = 0, 0
@@ -181,14 +179,13 @@ test("휴대전화: 환생 80번의 큰 한 방과 겹쳐도 한 프레임에 �
 end)
 
 test("조짐, 터짐, 쌓임의 소리가 서로 다르다", function(t)
-	for _, slot in { 1, 3, 5 } do
+	for _, slot in Toys.slots() do
 		local m = visit(t, slot)
+		local info = Toys.info(m.client, slot)
 		local heard, now = {}, {}
 		local old = m.Sfx.play
 		m.Sfx.play = function(name, pitch, volume)
-			if string.sub(name, 1, 3) == "toy" then
-				now[name .. tostring(pitch)] = true
-			end
+			now[name .. tostring(pitch)] = true
 			return old(name, pitch, volume)
 		end
 		local moment = m.ToyLook.moment
@@ -200,26 +197,37 @@ test("조짐, 터짐, 쌓임의 소리가 서로 다르다", function(t)
 		end
 		burst(m)
 		m.sim:run(3)
-		for _, kind in { OMEN[slot], END[slot] } do
+		for _, kind in { info.omen, info.finish } do
 			t.ok(heard[kind] and next(heard[kind]) ~= nil, slot .. "번 " .. kind .. ": 소리가 난다")
 		end
-		for name in heard[OMEN[slot]] do
-			t.ok(not heard[END[slot]][name], slot .. "번: 조짐과 끝의 소리가 다르다")
+		for name in heard[info.omen] do
+			t.ok(not heard[info.finish][name], slot .. "번: 조짐과 끝의 소리가 다르다")
 		end
 	end
 end)
 
-test("찬 만큼 겉모습이 바뀐다: 심지의 불씨, 지붕의 금, 줄기의 팬 자리", function(t)
-	for slot, names in { [1] = { "Spark" }, [3] = { "Crack1", "Crack4" }, [5] = { "Notch" } } do
+test("찬 만큼 겉모습이 바뀐다", function(t)
+	for _, slot in Toys.slots() do
 		local m = visit(t, slot)
 		local function look()
 			local out = {}
 			for _, part in m.Workspace.ArrowToys:GetChildren() do
-				for _, name in names do
-					if part.Name == name then
-						table.insert(out, part.Transparency .. part.Material.Name .. math.floor(part.Size.X * 10))
-					end
-				end
+				local size, color = part.Size, part.Color
+				table.insert(
+					out,
+					string.format(
+						"%s %.2f %s %.1f %.1f %.1f %.2f %.2f %.2f",
+						part.Name,
+						part.Transparency,
+						part.Material.Name,
+						size.X,
+						size.Y,
+						size.Z,
+						color.R,
+						color.G,
+						color.B
+					)
+				)
 			end
 			return table.concat(out, " ")
 		end

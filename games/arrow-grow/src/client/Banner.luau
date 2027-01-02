@@ -40,6 +40,7 @@ local queue: { Item } = {}
 local shownAt = -math.huge
 local shownRank = -1
 local fades: { Tween } = {} -- 지금 떠 있는 글씨가 커졌다 사라지는 움직임
+local heldUntil = -math.huge -- 이때까지는 여러 단계 뛰기 말고는 띄우지 않는다
 local turn = 0 -- 지금 떠 있는 글씨의 번호. 바뀌면 걸어 둔 차례는 버린다
 
 -- 지난 30초에 뜬 큰 글씨의 수.
@@ -52,7 +53,7 @@ end
 
 -- 30초 동안 큰 글씨가 없었고 기다리는 것도 없는가.
 function Banner.quiet(): boolean
-	return recent() == 0 and #queue == 0
+	return recent() == 0 and #queue == 0 and os.clock() >= heldUntil
 end
 
 -- 사라짐은 2.4초를 기다렸다 시작한다. 그동안 글씨를 바꾸거나 지우면 기다리던 것이 글씨를 다시 켤 수 있으므로 먼저 멈춘다.
@@ -111,7 +112,7 @@ local function wait()
 		return
 	end
 	local mine = turn
-	task.delay(math.max(0, shownAt + Banner.LEAST - os.clock()), function()
+	task.delay(math.max(0, math.max(shownAt + Banner.LEAST, heldUntil) - os.clock()), function()
 		if mine ~= turn then
 			return
 		end
@@ -129,13 +130,14 @@ function Banner.show(text: string, under: string, color: Color3, rank: number)
 	if rank == Banner.GATE and not Banner.quiet() then
 		return
 	end
-	local busy = age < Banner.LEAST and shownRank > Banner.STORM
+	local held = os.clock() < heldUntil and rank < Banner.LEAP
+	local busy = held or (age < Banner.LEAST and shownRank > Banner.STORM)
 	if rank == Banner.STORM then
-		if (shownRank > Banner.STORM and age < STAY) or #queue > 0 then
+		if held or (shownRank > Banner.STORM and age < STAY) or #queue > 0 then
 			return
 		end
 		draw(item)
-	elseif (not busy and #queue == 0) or rank > shownRank then
+	elseif (not busy and #queue == 0) or (rank > shownRank and not held) then
 		draw(item)
 		wait()
 	else
@@ -159,15 +161,30 @@ function Banner.waiting(): number
 	return #queue
 end
 
--- 모두 치운다(환생 연출을 시작할 때).
-function Banner.clear()
+-- 떠 있는 글씨를 바로 지운다. 기다리는 것은 남는다.
+local function wipe()
 	still()
 	turn += 1
-	table.clear(queue)
 	shownAt = -math.huge
 	shownRank = -1
 	title.TextTransparency, title.TextStrokeTransparency = 1, 1
 	sub.TextTransparency, sub.TextStrokeTransparency = 1, 1
+end
+
+-- 뛰기의 쉼: 떠 있던 글씨를 지우고, seconds 동안 온 것은 그 뒤에 띄운다. 0 이면 바로 푼다.
+function Banner.hold(seconds: number)
+	if seconds > 0 then
+		wipe()
+	end
+	heldUntil = os.clock() + seconds
+	wait()
+end
+
+-- 모두 치운다(환생 연출을 시작할 때).
+function Banner.clear()
+	heldUntil = -math.huge
+	table.clear(queue)
+	wipe()
 end
 
 function Banner.start(big: TextLabel, small: TextLabel)

@@ -1,10 +1,11 @@
--- 성마다 크게 부서지는 장치(Config.Toy): 1번 화약통, 3번 금 지붕, 5번 큰 나무.
+-- 성마다 크게 부서지는 장치(Config.Toy). 어느 자리를 볼지는 harness/Toys 가 정한다.
 -- 노려도 손해가 없고 더 얻지도 않는가, 언제 터지는가, 벽이 얼마나 떨어지는가, 다른 무너짐과 겹칠 때, 휴대전화의 두드리기.
 
 local Bot = require("../harness/Bot")
 local Check = require("../harness/Check")
 local Sim = require("../harness/Sim")
 local View = require("../harness/View")
+local Toys = require("../harness/Toys")
 
 local R = Sim.R
 local Vector3, CFrame = R.Vector3, R.CFrame
@@ -128,12 +129,17 @@ test("장치의 상자: 벽을 겨눈 것은 장치가 아니고, 성문·보스
 			local cx, cy, cz = (box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2, (box.minZ + box.maxZ) / 2
 			t.ok(L.hitsToy(sx, 4.5, sz, cx, cy, cz, slot, 260), slot .. ": 시작 자리에서 맞는다")
 			for _, broken in { false, true } do
+				-- 마지막 자리는 깊은 성의 보스 때문에 맞는 상자가 넓다. 그래도 장치를 겨눈 것은 장치다.
+				local eye, aim = Vector3.new(sx, 4.5, sz), Vector3.new(cx, cy, cz)
+				t.ok(L.atToy(eye, aim, slot, broken, 260, 1.5), slot .. ": 성문이나 보스에 안 걸린다")
 				local gates = {}
 				gates[slot] = broken
-				t.eq((L.pickStage(sx, 4.5, sz, cx, cy, cz, gates, 260, 1.5)), nil, slot .. ": 성문이나 보스에 안 걸린다")
+				if slot < #m.Config.Stages then
+					t.eq((L.pickStage(sx, 4.5, sz, cx, cy, cz, gates, 260, 1.5)), nil, slot .. ": 맞는 상자에도 안 걸린다")
+				end
 			end
 		end
-		local y = def.wallH * 0.6
+		local y = def.wallH * (if Toys.builtIn(slot) then 0.6 else 0.85) -- 새 장치의 상자는 벽의 0.6까지다
 		for _, away in { 0.2, 0.3, -0.25 } do
 			t.eq(L.hitsToy(sx, 4.5, sz, x + def.castleW * away, y, L.WALL_Z, slot, 260), nil, slot .. ": 벽은 장치가 아니다")
 		end
@@ -142,7 +148,7 @@ test("장치의 상자: 벽을 겨눈 것은 장치가 아니고, 성문·보스
 			t.eq(L.hitsToy(sx, 4.5, sz, tx, ty, tz, slot, 260), nil, slot .. ": 성문·보스는 장치가 아니다")
 		end
 	end
-	t.eq(#L.toyBoxes(2), 0, "없는 성")
+	t.eq(#L.toyBoxes(11), 0, "없는 성")
 end)
 
 -- 서버까지 세우고 장치를 겨눈다.
@@ -188,21 +194,24 @@ local function keep(sim, entry, slot, seconds, each)
 end
 
 test("서버: 장치를 쏘면 보스가 맞고, 장치가 꺼져 있으면 예전처럼 빗나간다", function(t)
-	for _, slot in { 1, 3, 5 } do
+	local HUGE = 1e15 -- 뒤쪽 성의 화살에 한 번에 쓰러져 새 보스가 서지 않을 만큼
+	for _, slot in Toys.slots() do
 		local sim, client, entry = visit(t, slot)
 		client:aimAt(toyPoint(client, slot))
-		entry.session.bossHp[slot] = 1e6
+		entry.session.bossHp[slot] = HUGE
 		client:mouseDown()
 		sim:run(0.9)
-		t.ok(entry.session.bossHp[slot] < 1e6, slot .. "번: 장치를 맞혀도 보스의 체력이 준다")
+		t.ok(entry.session.bossHp[slot] < HUGE, slot .. "번: 장치를 맞혀도 보스의 체력이 준다")
 		client:mouseUp()
 		-- 터진 지 한참 지나 아직 안 섰을 때
 		entry.session.toys[slot] = { fill = 0, hitAt = 0, goneAt = -100, backAt = math.huge, down = false }
 		sim:run(1)
-		entry.session.bossHp[slot] = 1e6
+		entry.session.bossHp[slot] = HUGE
 		client:mouseDown()
 		sim:run(0.9)
-		t.eq(entry.session.bossHp[slot], 1e6, slot .. "번: 서 있지 않은 장치는 안 쳐 준다")
+		if slot < 10 then -- 마지막 자리는 보스의 맞는 상자가 넓어, 장치가 없어도 보스를 맞힌 것이 된다
+			t.eq(entry.session.bossHp[slot], HUGE, slot .. "번: 서 있지 않은 장치는 안 쳐 준다")
+		end
 		client:mouseUp()
 	end
 	local sim, client, entry = visit(t, 3, {
@@ -223,9 +232,10 @@ local function around(client, slot)
 	local folder = client.world.dm:GetService("Workspace"):FindFirstChild("ArrowToys")
 	local count = 0
 	if folder then
-		local x = Bot.layoutOf(client).stageX(slot)
+		local L, Config = Bot.layoutOf(client)
+		local x, wide = L.stageX(slot), Config.Stages[slot].castleW / 2 + 15 -- 옆 성의 장치는 세지 않는다
 		for _, part in folder:GetChildren() do
-			if part.CFrame.Position.Y > -50 and math.abs(part.CFrame.Position.X - x) < 90 and part.Transparency < 1 then
+			if part.CFrame.Position.Y > -50 and math.abs(part.CFrame.Position.X - x) < wide and part.Transparency < 1 then
 				count += 1
 			end
 		end
@@ -235,7 +245,7 @@ end
 
 for _, kind in { "PC", "휴대전화" } do
 	test(kind .. ": 노려 쏘면 터지고, 벽이 떨어지고, 처음과 같이 다시 선다", function(t)
-		for _, slot in { 1, 3, 5 } do
+		for _, slot in Toys.slots() do
 			local sim, client, entry = visit(t, slot, { client = { touch = kind ~= "PC" } })
 			local Rubble = client:require("ReplicatedStorage.Client.Rubble")
 			local CastleToy = client:require("ReplicatedStorage.Client.CastleToy")
@@ -288,7 +298,7 @@ for _, kind in { "PC", "휴대전화" } do
 					chips
 				)
 			)
-			t.ok(before - after >= ({ 12, 0, 8, 0, 10 })[slot], slot .. "번: 떨어진 칸 " .. (before - after))
+			t.ok(before - after >= Toys.info(client, slot).cells, slot .. "번: 떨어진 칸 " .. (before - after))
 			t.ok(before - after <= 24, slot .. "번: 벽이 남는다")
 			t.ok(most <= Config.Toy.moving, slot .. "번: 옮긴 파트 " .. most)
 			t.ok(chips <= Config.Draw[if kind == "PC" then "desktop" else "touch"].debris, slot .. "번: 파편 " .. chips)
@@ -381,9 +391,44 @@ test("쉬지 않고 쏘아도 장치가 되풀이된다: 환생 1번과 40번, 1
 	end
 end)
 
+test("파일이 비어 있거나 없거나 잘못된 자리는 장치가 없는 성과 같다", function(t)
+	for _, how in { "빈 파일", "없는 파일", "잘못된 파일" } do
+		local sim = t.sim({})
+		sim.server = sim.engine:createWorld("server", sim.placeBytes)
+		local client = sim:addClient({ scripts = false, position = Vector3.new(0, 3, 0) })
+		local files = client.world.dm:GetService("ReplicatedStorage").Client
+		if how == "없는 파일" then
+			files.Toy02:Destroy()
+		else
+			files.Toy02.Source = if how == "빈 파일"
+				then 'return require(script.Parent:WaitForChild("ToyKit")).blank'
+				else 'error("시험")'
+		end
+		local CastleToy = client:require("ReplicatedStorage.Client.CastleToy")
+		local done = false
+		sim.engine.sched:spawn(function()
+			CastleToy.start(function()
+				return false
+			end)
+			done = true
+		end)
+		sim:run(4) -- 없는 파일은 3초까지 기다린다
+		t.ok(done and not CastleToy.has(2) and CastleToy.has(1), how .. ": 그 자리만 비었다")
+		t.ok(not CastleToy.ready(2), how .. ": 겨눌 것이 없다")
+		t.eq(
+			CastleToy.onHit(2, { toy = 1, finale = true }, Vector3.new(0, 5, -50)),
+			false,
+			how .. ": 큰 한 방은 예전처럼 벽으로 간다"
+		)
+		CastleToy.step(1 / 60)
+		t.eq(#sim.engine.warnings, if how == "잘못된 파일" then 1 else 0, how .. ": 잘못됐을 때만 알린다")
+		table.clear(sim.engine.warnings)
+	end
+end)
+
 test("성이 무너지거나 환생하거나 떠나도 장치가 허공에 남지 않는다", function(t)
 	for _, when in { "서 있을 때", "터지는 중", "쉬는 중" } do
-		for _, slot in { 1, 3, 5 } do
+		for _, slot in Toys.slots() do
 			local sim, client = visit(t, slot)
 			local label = slot .. "번 " .. when
 			local StageView = client:require("ReplicatedStorage.Client.StageView")
@@ -418,8 +463,9 @@ test("성이 무너지거나 환생하거나 떠나도 장치가 허공에 남�
 			end
 			t.eq(high, 0, label .. ": 허공에 뜬 것이 없다")
 			-- 다른 성에 다녀온다
-			client:moveTo(L.stageX(8), 8)
-			client:aimAt(Vector3.new(L.targetCenter(8, false)))
+			local other = if slot == 8 then 1 else 8
+			client:moveTo(L.stageX(other), if other == 8 then 8 else -20)
+			client:aimAt(Vector3.new(L.targetCenter(other, false)))
 			sim:run(32)
 			local x, z = L.startPoint(slot)
 			client:moveTo(x, z)
@@ -472,8 +518,88 @@ test("겹칠 때의 차례: 벽이 없으면 조용히, 큰 한 방이면 장치
 	t.ok(not CastleToy.ready(3), "장치는 내려갔다")
 end)
 
+test(
+	"큰 한 방과 겹쳐도 장치의 마지막 순간이 벽 줄과 탑보다 먼저다: 환생 20번과 80번, 세 모습 모두",
+	function(t)
+		for _, slot in Toys.slots() do
+			if not Toys.builtIn(slot) then
+				for _, rebirths in { 20, 80 } do
+					local sim, client, entry = visit(t, slot)
+					local StageView = client:require("ReplicatedStorage.Client.StageView")
+					local Rubble = client:require("ReplicatedStorage.Client.Rubble")
+					local CastleToy = client:require("ReplicatedStorage.Client.CastleToy")
+					local ToyLook = client:require("ReplicatedStorage.Client.ToyLook")
+					entry.profile.rebirths = rebirths
+					Bot.serverModule(sim, "PlayerService").sync(entry)
+					sim:run(18)
+					local finish, seen, left = Toys.info(client, slot).finish, nil, 0
+					local old = ToyLook.moment
+					ToyLook.moment = function(at, kind, ...)
+						if at == slot and kind == finish then
+							seen, left = sim.engine.sched.now, Rubble.count(slot)
+						end
+						return old(at, kind, ...)
+					end
+					local struck = nil
+					local strike = Rubble.strike
+					Rubble.strike = function(...)
+						struck = struck or sim.engine.sched.now
+						return strike(...)
+					end
+					for round = 1, 3 do
+						local label = string.format("%d번 환생 %d번 %d번째", slot, rebirths, round)
+						t.ok(CastleToy.ready(slot), label .. ": 서 있다")
+						seen, struck = nil, nil
+						local all = Rubble.count(slot)
+						StageView.onHit({
+							kind = 2,
+							stage = slot,
+							toy = 1,
+							flag = false,
+							finale = true,
+							hp = 1,
+							maxHp = 2,
+							golden = false,
+							cells = 0,
+							crit = false,
+						}, toyPoint(client, slot))
+						sim:run(3)
+						t.ok(
+							seen and struck and seen < struck,
+							label .. ": 마지막 순간 " .. tostring(seen) .. ", 벽 줄 " .. tostring(struck)
+						)
+						-- 장치가 스스로 떨구는 것은 24칸까지다. 그보다 더 비었으면 큰 한 방이 먼저 가져간 것이다.
+						t.ok(left >= all - 24, label .. ": 그때까지 벽이 남아 있다 " .. left .. "/" .. all)
+						sim:run(60)
+					end
+				end
+			end
+		end
+	end
+)
+
+test("감춘 횃불은 빛도 꺼지고, 돌려놓으면 다시 켜진다", function(t)
+	for _, slot in Toys.slots() do
+		local _, client = visit(t, slot)
+		local Rubble = client:require("ReplicatedStorage.Client.Rubble")
+		local castle = client.world.dm:GetService("Workspace").ArrowWorld["Castle" .. slot]
+		local lamps = 0
+		for _, item in castle:GetDescendants() do
+			if item:IsA("Light") and item.Parent.Name == "TorchFlame" then
+				lamps += 1
+				t.eq(item.Enabled, item.Parent.Transparency < 1, slot .. "번: 보이는 횃불만 비춘다")
+				Rubble.veil(item.Parent, true)
+				t.eq(item.Enabled, false, slot .. "번: 감추면 꺼진다")
+				Rubble.veil(item.Parent, false)
+				t.eq(item.Enabled, true, slot .. "번: 돌려놓으면 켜진다")
+			end
+		end
+		t.ok(lamps > 0 or slot == 1, slot .. "번: 횃불 " .. lamps)
+	end
+end)
+
 test("움직임 줄이기: 지붕과 나무가 구르거나 쓰러지지 않는다", function(t)
-	for _, slot in { 1, 3, 5 } do
+	for _, slot in Toys.slots() do
 		local sim, client = visit(t, slot)
 		client:require("ReplicatedStorage.Client.ClientState").setCalm(true)
 		local StageView = client:require("ReplicatedStorage.Client.StageView")
@@ -560,7 +686,7 @@ test("처음 온 사람: 통이 사라진 뒤에도 쳐 주는 것은 1번 성�
 	t.eq(m.Rules.toyCounts(p, s, 1, 1010), true, "성문")
 	p.gates[1] = true
 	t.eq(m.Rules.toyCounts(p, s, 1, 1010), true, "첫 보스")
-	t.eq(m.Rules.toyCounts(p, s, 2, 1010), false, "장치 없는 성")
+	t.eq(m.Rules.toyCounts(p, s, 11, 1010), false, "장치 없는 자리")
 	p.kills[1] = 1
 	t.eq(m.Rules.toyCounts(p, s, 1, 1010), false, "첫 보스를 잡은 뒤")
 end)

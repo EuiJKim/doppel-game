@@ -30,7 +30,17 @@ export type Special = {
 	done: () -> (),
 }
 
-type Show = { parts: { Part }, shape: Bodies.Shape, scale: number, from: Vector3, age: number, color: Color3, special: Special? }
+type Show = {
+	parts: { Part },
+	shape: Bodies.Shape,
+	scale: number,
+	first: number, -- 날아오기 시작할 때의 크기(다 온 크기의 배)
+	hung: boolean,
+	from: Vector3,
+	age: number,
+	color: Color3,
+	special: Special?,
+}
 
 local show: Show? = nil
 local connection: RBXScriptConnection? = nil
@@ -79,12 +89,14 @@ local function step(dt: number)
 	end
 	local calm = ClientState.reduced()
 	local over = root.Position + Vector3.new(0, ABOVE, 0)
-	local position, size = over, 1
+	local position, size, turn = over, 1, 0
 	if age < COME then
 		local t = age / COME
 		t = 1 - (1 - t) ^ 2
 		position = current.from:Lerp(over, t) + Vector3.new(0, math.sin(t * math.pi) * 4, 0)
-		size = 0.4 + 0.6 * t
+		size = current.first + (1 - current.first) * t
+		-- 매달려 있던 것은 보던 쪽에서 돌며 온다(첫 프레임에 홱 뒤집히지 않게)
+		turn = if current.hung and not calm then math.pi * (1 - t) else 0
 	elseif age > COME + stay then
 		local t = (age - COME - stay) / go
 		position = over:Lerp(if special then special.to() else root.Position + Vector3.new(0, 1, 0), t * t)
@@ -93,7 +105,7 @@ local function step(dt: number)
 	local angle = if calm then 0.5 else math.clamp((age - COME) / stay, 0, 1) * math.pi * 3
 	-- 긴 것은 옆으로 눕혀 몸통이 다 보이게, 서는 것은 세운 채로 돌린다.
 	local base = CFrame.new(position)
-		* CFrame.Angles(0, angle + (if current.shape.upright then math.pi else math.pi / 2), 0)
+		* CFrame.Angles(0, angle + turn + (if current.shape.upright then math.pi else math.pi / 2), 0)
 		* CFrame.Angles(if current.shape.upright then 0 else 0.25, 0, 0)
 	local scale = current.scale * size
 	local frames: { CFrame } = {}
@@ -105,14 +117,18 @@ local function step(dt: number)
 	Workspace:BulkMoveTo(current.parts :: any, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
--- n번 화살을 들어 보인다. from 은 보스가 쓰러진 자리.
-function Trophy.show(n: number, from: Vector3, color: Color3, special: Special?)
+-- n번 화살을 들어 보인다. from 은 보스가 쓰러진 자리. big 은 날아오기 시작할 때의 지름(성벽에 매달려 있던 크기).
+function Trophy.show(n: number, from: Vector3, color: Color3, special: Special?, big: number?)
 	clear()
 	local shape = Bodies.shape(n)
+	local scale = math.min(WIDE, LONG / math.max(0.1, shape.length))
+	local first = if big then big / scale else 0.4
 	local made: Show = {
 		parts = {},
 		shape = shape,
-		scale = math.min(WIDE, LONG / math.max(0.1, shape.length)),
+		scale = scale,
+		first = first,
+		hung = big ~= nil,
 		from = from,
 		age = 0,
 		color = color,
@@ -121,9 +137,9 @@ function Trophy.show(n: number, from: Vector3, color: Color3, special: Special?)
 	for index, piece in shape.pieces do
 		local part = DebrisPool.newPart("Trophy")
 		if special then
-			special.dress(part, piece, made.scale * 0.4, index)
+			special.dress(part, piece, scale * first, index)
 		else
-			Bodies.paint(part, piece, made.scale * 0.4, index)
+			Bodies.paint(part, piece, scale * first, index)
 		end
 		part.CFrame = CFrame.new(from)
 		part.Parent = ArrowFx.folder()

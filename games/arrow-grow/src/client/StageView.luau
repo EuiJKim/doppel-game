@@ -62,10 +62,29 @@ local LAST_SHARE = 0.25 -- 체력이 이 아래면 마지막 숨
 local LONG_LIFE = 3 -- 이보다 오래 버틴 보스만 굳었다가 쓰러지는 모습을 보인다
 local HOLD_SECONDS = 0.08 -- 굳는 시간
 local TOPPLE_SECONDS = 0.34 -- 쓰러지는 시간
+local DREAD_RISE = 0.12 -- 놀라는 데 걸리는 시간
+local DREAD_FADE = 0.08 -- 맞은 뒤 얼굴이 돌아오는 시간
+local DREAD_LATE = 0.2 -- 결과가 이만큼 늦게 와도 놀란 채 기다린다
+local DREAD_AGE = 0.6 -- 선 지 이만큼 안 된 보스는 놀라지 않는다. 한 발에 쓰러지는 때에는 바로 무너지는 편이 낫다
+local DIZZY_SECONDS = 1.2 -- 살아남은 보스의 머리 위를 별이 도는 시간
+local DIZZY_STARS = 3
 
 type Cell = { part: Part, home: CFrame, cracked: boolean }
 
-type Corpse = { model: Model, rig: BossBuilder.Rig, number: number, golden: boolean, base: CFrame, age: number }
+-- 놀라면 바뀌는 조각과 그 처음 크기. 놀라는 동안만 있는 입은 extra 다
+type Face = { what: BossCast.Scare, size: Vector3, extra: boolean? }
+type Faces = { [Part]: Face }
+
+type Corpse = {
+	model: Model,
+	rig: BossBuilder.Rig,
+	number: number,
+	golden: boolean,
+	base: CFrame,
+	age: number,
+	faces: Faces?, -- 놀란 채 쓰러졌으면 그 얼굴 그대로 넘어간다
+	dread: number,
+}
 
 type View = {
 	index: number, -- 자리(1~10)
@@ -98,6 +117,9 @@ type View = {
 	jolted: Cell?, -- 방금 맞아 움찔하는 문 조각
 	jolt: number,
 	settle: number, -- 걸어 나온 뒤 제자리에 맞추려고 더 옮길 프레임 수(휴대전화)
+	dread: number, -- 떨어지는 큰 한 방에 놀란 정도(0~1)
+	dreadEnd: number, -- 놀람이 풀리기 시작하는 때
+	faces: Faces?, -- 놀라는 동안에만 있다
 }
 
 local views: { View } = {}
@@ -368,11 +390,125 @@ end
 ----------------------------------------------------------------------------------------------------
 -- 보스
 
+local stars: { Part } = {} -- 어지러운 별. 한 번 만들어 돌려 쓴다
+local dizzy: View? = nil -- 별이 도는 보스
+local dizzyLeft = 0
+
+local function hideStars()
+	dizzy = nil
+	for _, star in stars do
+		star.CFrame = DebrisPool.PARK
+	end
+end
+
+local function spinStars(view: View)
+	if ClientState.reduced() then
+		return
+	end
+	for n = #stars + 1, DIZZY_STARS do
+		local star = DebrisPool.newPart("DizzyStar")
+		star.Material = Enum.Material.Neon
+		star.Color = Theme.Gold
+		star.CFrame = DebrisPool.PARK
+		star.Parent = targetFolder()
+		stars[n] = star
+	end
+	local size = Formulas.stageDef(view.number).bossH * 0.1
+	for _, star in stars do
+		star.Size = Vector3.new(size, size, size * 0.4)
+	end
+	dizzy = view
+	dizzyLeft = DIZZY_SECONDS
+end
+
+local function stepStars(dt: number)
+	local view = dizzy
+	if not view then
+		return
+	end
+	dizzyLeft -= dt
+	local rig = view.rig
+	if dizzyLeft <= 0 or not rig then
+		hideStars()
+		return
+	end
+	local x, y, z = Layout.bossFeet(view.index)
+	for n, star in stars do
+		local angle = clock * 7 + n / #stars * math.pi * 2
+		local spot = Vector3.new(
+			x + math.cos(angle) * rig.wide * 0.3,
+			y + rig.tall * (1.14 + 0.03 * math.sin(angle)),
+			z + math.sin(angle) * rig.wide * 0.24
+		)
+		table.insert(parts, star)
+		table.insert(frames, CFrame.new(spot) * CFrame.Angles(0, 0, math.pi / 4 + clock * 5))
+	end
+end
+
+-- 놀란 얼굴의 크기를 처음대로 돌린다.
+local function restFace(view: View)
+	local faces, rig = view.faces, view.rig
+	if faces then
+		for part, face in faces do
+			part.Size = face.size
+			if face.extra and rig then
+				for n, item in rig.parts do
+					if item.part == part then
+						table.remove(rig.parts, n)
+						break
+					end
+				end
+				part:Destroy()
+			end
+		end
+	end
+	view.faces = nil
+	view.dread = 0
+	view.dreadEnd = 0
+end
+
+-- 보스가 바뀐다. 새 보스는 놀라지도 어지럽지도 않다.
+local function calmDown(view: View)
+	restFace(view)
+	if dizzy == view then
+		hideStars()
+	end
+end
+
+local function stepDread(view: View, dt: number)
+	local faces = view.faces
+	if not faces then
+		return
+	end
+	view.dread = if clock < view.dreadEnd then math.min(1, view.dread + dt / DREAD_RISE) else view.dread - dt / DREAD_FADE
+	if view.dread <= 0 then
+		restFace(view)
+		return
+	end
+	for part, face in faces do
+		part.Size = face.size * Vector3.one:Lerp(face.what.grow, view.dread)
+	end
+end
+
 -- 몸의 조각을 모두 제자리에 놓는다. base 는 발 가운데.
 -- share 가 3이면 몸의 셋 가운데 하나씩만 옮긴다. 세 프레임이면 온몸이 한 번 옮겨진다. 1이면 모두.
 -- fall 이 있으면(0~1) 쓰러지는 중이다. 둘로 갈라지는 몸이 있다.
-local function placeRig(rig: BossBuilder.Rig, base: CFrame, height: number, recoil: number, tired: number, share: number?, fall: number?)
+-- faces 가 있으면 dread 만큼 놀란 얼굴이다. 놀람은 맞은 움찔과 지친 얼굴을 이긴다.
+local function placeRig(
+	rig: BossBuilder.Rig,
+	base: CFrame,
+	height: number,
+	recoil: number,
+	tired: number,
+	share: number?,
+	fall: number?,
+	faces: Faces?,
+	dread: number?
+)
 	local calm = ClientState.reduced()
+	local fear = if faces and dread then dread else 0
+	recoil *= 1 - fear
+	tired *= 1 - fear
 	for index, item in rig.parts do
 		if share and (beat + index) % share ~= 0 then
 			continue
@@ -388,6 +524,10 @@ local function placeRig(rig: BossBuilder.Rig, base: CFrame, height: number, reco
 			cf = CFrame.new(0, 0.022 * height * recoil, 0) * cf * CFrame.Angles(0, 0, item.side * BossCast.BROW_TIRED * tired)
 		elseif item.face == "jaw" then
 			cf = CFrame.new(0, -height * (0.02 * recoil + 0.012 * tired), 0) * cf
+		end
+		local face = faces and faces[item.part]
+		if face then
+			cf = BossCast.startle(face.what, item.side, cf, height, fear)
 		end
 		if item.move and not calm then
 			cf = BeyondBoss.move(item.move, cf, clock)
@@ -411,6 +551,7 @@ local function placeBoss(view: View, share: number?)
 	local t = math.clamp(view.emerge, 0, 1)
 	local eased = 1 - (1 - t) * (1 - t)
 	local calm = ClientState.reduced()
+	local tired = view.tired * (1 - view.dread)
 	local entry: CFrame?, walks = nil, true
 	if t < 1 and not calm then
 		entry, walks = BeyondBoss.enter(rig.body, height, eased)
@@ -421,12 +562,15 @@ local function placeBoss(view: View, share: number?)
 	if entry then
 		base *= entry
 	elseif t >= 1 then
-		base *= BossCast.pose(rig.body, clock, height, view.recoil, view.tired, calm)
+		base *= BossCast.pose(rig.body, clock, height, view.recoil * (1 - view.dread), tired, calm)
+		if view.dread > 0 and not calm then
+			base *= BossCast.cower(view.number, clock, height, view.dread)
+		end
 	end
-	placeRig(rig, base, height, view.recoil, view.tired, share)
+	placeRig(rig, base, height, view.recoil, view.tired, share, nil, view.faces, view.dread)
 	-- 마지막 숨: 눈이 1초에 한 번 흐려진다.
 	if view.tired > 0 and not calm then
-		local dim = BossCast.dim(clock, view.tired)
+		local dim = BossCast.dim(clock, tired)
 		for _, eye in rig.eyes do
 			eye.part.Color = eye.color:Lerp(Color3.new(0, 0, 0), dim)
 		end
@@ -434,6 +578,7 @@ local function placeBoss(view: View, share: number?)
 end
 
 local function dropBoss(view: View)
+	calmDown(view)
 	local boss = view.boss
 	if boss then
 		boss:Destroy()
@@ -489,6 +634,7 @@ local function reviveBoss(view: View, golden: boolean)
 	if not rig or view.golden ~= golden then
 		spawnBoss(view, false, golden)
 	else
+		calmDown(view)
 		for _, item in rig.stowed do
 			item.part.Parent = view.boss
 			table.insert(rig.parts, item)
@@ -627,7 +773,11 @@ local function stepCorpse(view: View, dt: number)
 		endCorpse(view, true)
 	elseif t > 0 then
 		local height = Formulas.stageDef(corpse.number).bossH
-		placeRig(corpse.rig, corpse.base * BossCast.topple(corpse.rig.body, height, t), height, 1, 1, nil, t)
+		local base = corpse.base * BossCast.topple(corpse.rig.body, height, t)
+		if corpse.dread > 0 then
+			base *= BossCast.cower(corpse.number, clock, height, corpse.dread * (1 - t)) -- 움츠렸던 몸이 펴지며 넘어간다
+		end
+		placeRig(corpse.rig, base, height, 1, 1, nil, t, corpse.faces, corpse.dread)
 	end
 end
 
@@ -652,9 +802,18 @@ local function fellBoss(view: View, golden: boolean): number
 	end
 	local x, y, z = Layout.bossFeet(view.index)
 	model.Name = "Fallen"
-	view.corpse = { model = model, rig = rig, number = view.number, golden = view.golden, base = CFrame.new(x, y, z), age = 0 }
+	view.corpse = {
+		model = model,
+		rig = rig,
+		number = view.number,
+		golden = view.golden,
+		base = CFrame.new(x, y, z),
+		age = 0,
+		faces = view.faces,
+		dread = view.dread,
+	}
 	local count = math.min(#rig.parts - 1, BOSS_PIECES)
-	view.boss, view.rig = nil, nil
+	view.boss, view.rig, view.faces = nil, nil, nil
 	spawnBoss(view, true, golden)
 	view.emerge = -(HOLD_SECONDS + TOPPLE_SECONDS) / EMERGE_SECONDS
 	return count
@@ -786,12 +945,18 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 			view.bossFlash = 1
 		end
 		view.recoil = if result.finale then 2.4 elseif result.crit then 1.4 else 1 -- 세게 맞을수록 크게 움찔한다
+		-- 놀라게 하던 것이 닿았다. 쌍둥이의 둘째가 이미 떨어지는 중이면 놀란 채로 있는다.
+		local landed = result.finale and view.faces ~= nil and view.dreadEnd - clock < DREAD_LATE * 2
+		if landed then
+			view.dreadEnd = clock
+		end
 		if result.flag and clock - fellAt < Config.BATCH_SECONDS then
 			-- 한 발에 쓰러질 만큼 세졌다. 무너지는 그림은 모아서 보이고, 서 있는 보스만 새것으로 맞춘다.
 			local rig = view.rig
 			if view.golden ~= result.golden or (rig and #rig.armor < rig.plates) then
 				reviveBoss(view, result.golden)
 			end
+			calmDown(view)
 			view.bornAt = clock
 		elseif result.flag then
 			fellAt = clock
@@ -823,6 +988,9 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 				if popped > 0 then
 					StageView.broke:Fire("armor", view.number, point, popped)
 				end
+				if landed then
+					spinStars(view)
+				end
 			end
 		end
 	end
@@ -839,7 +1007,7 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 			Rubble.strike(view.index, Vector3.new(Layout.stageX(view.index) + side * 2, point.Y, point.Z), direction, 0)
 		end
 	end
-	if CastleToy.onHit(view.index, result, point, after) then
+	if CastleToy.onHit(view.index, result, point, after, direction) then
 		return
 	end
 
@@ -850,6 +1018,7 @@ function StageView.onHit(result: Types.ShotResult, point: Vector3)
 			ArrowFx.dust(point, 10, 4) -- 벽이 이미 다 비었어도 떨어진 것은 보인다
 		end
 		if CastleToy.follow(view.index, later) then
+			ArrowFx.dust(point, 10, 4) -- 벽 칸은 나중에 떨어져도 닿은 것은 바로 보인다
 			return
 		end
 		local broken = Rubble.strike(view.index, point, direction, Config.Wall.finaleCells)
@@ -882,6 +1051,49 @@ end
 function StageView.fallen(stage: number): boolean
 	local view = views[Layout.slot(stage)]
 	return view ~= nil and view.number == stage and view.fallen > 0
+end
+
+-- 그 성이 서 있는가: 무너지지 않았고, 바뀌는 중도 환생 연출 중도 아니다.
+function StageView.ready(stage: number): boolean
+	local view = views[Layout.slot(stage)]
+	return view ~= nil
+		and view.number == stage
+		and view.fallen <= 0
+		and view.rising <= 0
+		and view.index ~= rebirthSlot
+		and not Rubble.isRuined(view.index)
+end
+
+-- 큰 한 방이 떨어지기 시작했다. seconds 초 뒤에 닿을 때까지 그 성의 보스가 놀란다.
+function StageView.dread(stage: number, seconds: number)
+	local view = views[Layout.slot(stage)]
+	local rig = view and view.rig
+	if not rig or view.number ~= stage or view.fallen > 0 or view.rising > 0 or view.index == rebirthSlot then
+		return
+	elseif clock - view.bornAt < DREAD_AGE or (1 - view.emerge) * EMERGE_SECONDS > seconds / 2 then
+		return -- 막 나온 보스
+	end
+	if not view.faces then
+		local faces: Faces = {}
+		for _, item in rig.parts do
+			local what = BossCast.scare(view.number, item.part.Name, item.face)
+			if what then
+				faces[item.part] = { what = what, size = item.part.Size }
+			end
+		end
+		local mouth, cf = BossCast.gape(view.number, Formulas.stageDef(view.number).bossH)
+		if mouth then
+			faces[mouth] = { what = BossCast.GAPE, size = mouth.Size, extra = true }
+			mouth.CFrame = DebrisPool.PARK
+			mouth.Parent = view.boss
+			table.insert(rig.parts, { part = mouth, cf = cf, wave = 0, phase = 0, orbit = false, face = nil, side = 1, move = nil })
+		end
+		view.faces = faces
+	end
+	view.dreadEnd = clock + seconds + DREAD_LATE
+	if dizzy == view then
+		hideStars()
+	end
 end
 
 -- 그 자리에 새 번호의 성을 세운다.
@@ -1131,6 +1343,7 @@ function StageView.step(dt: number)
 			view.drop = math.max(0, view.drop - dt / DROP_SECONDS)
 			local weary = if view.share < LAST_SHARE and view.share > 0 then 1 else 0
 			view.tired += math.clamp(weary - view.tired, -dt * 4, dt * 2)
+			stepDread(view, dt)
 			-- 휴대전화에서는 안 보이거나 멀리 있는 것을 덜 옮긴다.
 			--   옆 성의 보스: 한 프레임에 몸의 셋 가운데 하나씩. 숨 쉬는 움직임이 작고 멀어 어긋남이 보이지 않는다.
 			--   탑이나 성이 무너지는 동안의 앞 보스: 반씩. 눈은 쏟아지는 큰 덩이를 본다.
@@ -1183,6 +1396,7 @@ function StageView.step(dt: number)
 			end
 		end
 	end
+	stepStars(dt)
 	flush()
 	Life.step(dt, cameraX)
 	Rubble.step(dt, cameraX, rebirthSlot)
@@ -1225,6 +1439,9 @@ function StageView.start()
 			jolted = nil,
 			jolt = 0,
 			settle = 0,
+			dread = 0,
+			dreadEnd = 0,
+			faces = nil,
 		}
 	end
 	for slot, stage in early do

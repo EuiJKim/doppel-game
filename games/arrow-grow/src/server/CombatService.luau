@@ -3,15 +3,18 @@
 -- 갈래, 폭풍, 큰 한 방, 황금 보스도 모두 여기(Rules)에서 세고 시작한다. 클라이언트는 아무것도 주장하지 않는다.
 -- 성문과 보스의 체력은 플레이어마다 따로 있다(다른 사람이 내 보스를 대신 잡아 줄 수 없다).
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Foretaste = require(Shared:WaitForChild("Foretaste"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Layout = require(Shared:WaitForChild("Layout"))
 local Net = require(Shared:WaitForChild("Net"))
+local Return = require(Shared:WaitForChild("Return"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Types = require(Shared:WaitForChild("Types"))
 
@@ -28,6 +31,7 @@ local FIRING_SHOTS = 1.6 -- 화살 간격의 이 배수만큼은 기다려 준�
 local EYE_HEIGHT = 1.5 -- 화살이 나가는 높이(몸 가운데 기준)
 
 local rng = Random.new()
+local turns: { [Player]: number } = {} -- 이번 접속에서 부른 큰 한 방의 수. 그림의 차례를 센다
 
 local function roll(): number
 	return rng:NextNumber()
@@ -138,8 +142,23 @@ local function land(
 	aimed: boolean?
 )
 	local best = entry.profile.best
+	local planted = if place == "castle" then Return.loose(entry.profile, entry.session, slot, serverNow) else 0
 	local result, loot = Rules.resolveShot(entry.profile, entry.session, slot, roll, serverNow, place, aimed)
 	result.shotId = shotId
+	if planted > 0 then
+		result.planted = planted
+	end
+	if result.incoming then
+		-- 무엇이 떨어지는지는 여기서 한 번 정한다. 나와 옆 사람이 같은 것을 본다.
+		local turn = (turns[player] or 0) + 1
+		turns[player] = turn
+		local look = Foretaste.next(entry.profile, turn)
+		result.look = look
+		result.taste = Foretaste.isTaste(entry.profile, look)
+	end
+	if (result.incoming or planted > 0) and place == "castle" then
+		PlayerService.show(player, "FinaleShow", result.look or entry.profile.equipped)
+	end
 	local finale = entry.session.finale
 	if result.incoming and finale then
 		finale.shotId = shotId
@@ -249,24 +268,30 @@ local function onShoot(player: Player, shotId: any, aim: any)
 		Config.Combat.range,
 		Config.Combat.hitPadding
 	)
-	if stage then
+	local here = Layout.zoneOf(origin.X, origin.Z)
+	if stage and stage ~= here then
 		land(player, entry, shotId, stage, serverNow, "castle")
 		return
 	end
 	-- 서 있는 성의 장치를 맞혔으면 그 성의 성문이나 보스를 맞힌 것과 같다. 노려도 손해가 없게 한다.
 	-- 장치의 자리와 지금 서 있는지는 서버가 셈한다. 피해는 같으므로 거짓으로 겨누어도 더 얻는 것이 없다.
-	local here = Layout.zoneOf(origin.X, origin.Z)
+	local eye = origin + Vector3.new(0, EYE_HEIGHT, 0)
 	if
 		here
 		and Rules.toyCounts(profile, entry.session, here, serverNow)
-		and Layout.hitsToy(origin.X, origin.Y + EYE_HEIGHT, origin.Z, aim.X, aim.Y, aim.Z, here, Config.Combat.range)
+		and Layout.atToy(eye, aim, here, profile.gates[here] == true, Config.Combat.range, Config.Combat.hitPadding)
 	then
 		land(player, entry, shotId, here, serverNow, "castle", true)
+	elseif stage then
+		land(player, entry, shotId, stage, serverNow, "castle")
 	end
 end
 
 function CombatService.start()
 	Net.Shoot.OnServerEvent:Connect(onShoot)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		turns[player] = nil
+	end)
 
 	-- 화살이 끊기면 "쏘는 중" 표시를, 시간이 다 되면 "폭풍" 표시를 끈다.
 	local pairAt = 0

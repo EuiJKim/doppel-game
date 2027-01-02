@@ -720,7 +720,7 @@ test("10번 자리에서 뛰면 폭주는 뛰는 그림이 끝난 뒤에 시작�
 			end
 			hits += if result.damage > 0 then 1 else 0
 		end
-		local show = m.Config.Leap.show[steps]
+		local show = m.Config.Leap.hush
 		t.ok(first and first >= show - 1e-6 and first <= show + 0.11, steps .. "단계: 첫 폭주 " .. tostring(first))
 		t.ok(hits >= math.floor(show / 0.1) - 1, "그동안에도 화살은 맞는다 " .. hits)
 		t.eq(profile.rampage, falls - 1, "하나씩 센다")
@@ -737,7 +737,7 @@ test("4판 저장은 그대로 읽히고 1레벨에서 시작한다. 이상한 �
 	end
 	old = serde.decode("json", serde.encode("json", old))
 	local p = Profile.sanitize(old)
-	t.eq(p.v, 5, "새 판")
+	t.eq(p.v, 6, "새 판")
 	t.eq(
 		{ p.level, p.xp, p.skills, p.leapWait, p.leaps, p.leapPower, p.rampage },
 		{ 1, 0, {}, { 0, 0 }, { 0, 0 }, 1, 0 },

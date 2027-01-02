@@ -3,6 +3,7 @@
 
 local Check = require("../harness/Check")
 local Sim = require("../harness/Sim")
+local Toys = require("../harness/Toys")
 
 local R = Sim.R
 local Vector3, CFrame = R.Vector3, R.CFrame
@@ -149,10 +150,12 @@ test("무너질 때 덩이는 96까지, 장식은 모두 사라졌다가 돌아�
 		local s = setup(t, index, true)
 		local castle = s.workspace.ArrowWorld["Castle" .. index]
 		local before = {}
+		local hides = Toys.hides(s.client, index)
 		for _, part in partsOf(castle) do
 			-- 큰 지붕과 큰 나무는 장치(CastleToy)가 똑같은 것을 대신 세우고 감춰 둔다. 성을 떠나면 본래의 것이 다시 보여야 한다.
 			local lent = index == 3 and string.sub(part.Name, 1, 5) == "Onion"
 				or index == 5 and (part.Name == "GiantTrunk" or part.Name == "Canopy")
+				or hides(part)
 			before[part] = if lent then 0 else part.Transparency
 		end
 		s.sim:run(0.1)

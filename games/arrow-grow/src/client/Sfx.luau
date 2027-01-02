@@ -57,6 +57,12 @@ local SOUNDS: { [string]: SoundDef } = {
 	toyClang = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.8, pitch = 0.55, group = "creak" },
 	toyCrash = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.95, pitch = 0.55 },
 	toyRustle = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.45, pitch = 1.7 }, -- 잎이 쏟아진다
+	-- 2번, 4번, 6~10번 장치가 높이와 크기를 바꿔 쓴다. 무리가 없어 이어 내도 빠지지 않는다.
+	toyRing = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.6, pitch = 1 }, -- 맑게 울리는 것
+	toyKnock = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.5, pitch = 1 }, -- 둔하게 부딪히는 것
+	toyHiss = { id = "rbxasset://sounds/action_falling.ogg", volume = 0.35, pitch = 1.6 }, -- 새는 바람
+	toySplash = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.5, pitch = 1 },
+	toyWhoosh = { id = "rbxasset://sounds/action_jump.mp3", volume = 0.5, pitch = 0.9 },
 }
 
 -- 자주 나는 소리는 높낮이가 조금씩 다른 셋을 만들어 두고 돌려 쓴다.
@@ -76,6 +82,14 @@ local lastPlayed: { [string]: number } = {} -- [무리] = 마지막으로 낸 �
 local breakTurn = 0
 
 local BREAKS_PER_SECOND = 6
+
+-- 막는 동안에도 낼 것. 막을 것을 적으면 새 소리가 샌다.
+local OPEN = { click = true }
+local duckEnds = -math.huge
+
+local function ducked(name: string): boolean
+	return os.clock() < duckEnds and not OPEN[name]
+end
 
 local function groupLimit(group: string): number
 	local draw = if InputMode.get() == "touch" then Config.Draw.touch else Config.Draw.desktop
@@ -142,12 +156,16 @@ function Sfx.copy(name: string): Sound?
 end
 
 -- 가락의 음 하나. ratio 는 으뜸음의 몇 배 높이인가.
-function Sfx.note(ratio: number, volume: number?)
-	Sfx.play("note", SOUNDS.note.pitch * ratio, volume)
+-- through 면 막는 동안에도 난다(뛰기의 음만 쓴다). 새 길이나 도감의 가락이 쉼을 깨지 않는다.
+function Sfx.note(ratio: number, volume: number?, through: boolean?)
+	Sfx.play("note", SOUNDS.note.pitch * ratio, volume, through)
 end
 
 -- 쏘는 소리와 맞는 소리는 화살에 따라 다르다.
 function Sfx.shoot(tier: number)
+	if ducked("shoot") then
+		return
+	end
 	local sound = template("shoot")
 	if sound and allow("shoot") then
 		local chosen = variant("shoot", sound)
@@ -161,7 +179,10 @@ function Sfx.hit(tier: number, crit: boolean)
 end
 
 -- pitch를 주면 그 소리만 높낮이를 바꿔서 낸다.
-function Sfx.play(name: string, pitch: number?, volume: number?)
+function Sfx.play(name: string, pitch: number?, volume: number?, through: boolean?)
+	if ducked(name) and not through then
+		return
+	end
 	local sound = template(name)
 	if not sound then
 		return
@@ -200,6 +221,16 @@ function Sfx.breaking()
 		sound.PlaybackSpeed = SOUNDS[name].pitch * ramp
 	end
 	Sfx.play(name)
+end
+
+-- seconds 초 동안 가락과 단추 소리만 낸다. 이미 나고 있는 소리의 꼬리는 그대로 사라진다.
+function Sfx.duck(seconds: number)
+	duckEnds = math.max(duckEnds, os.clock() + seconds)
+end
+
+-- 막은 것을 바로 푼다(뛰기가 터질 때, 환생할 때).
+function Sfx.free()
+	duckEnds = -math.huge
 end
 
 -- 짧은 가락. big 이면 새 화살: 마지막 음에 낮은 울림을 겹치고 한 음을 더 올린다.

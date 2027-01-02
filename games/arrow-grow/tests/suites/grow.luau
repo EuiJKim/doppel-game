@@ -5,6 +5,7 @@ local process = require("@lune/process")
 
 local Check = require("../harness/Check")
 local Sim = require("../harness/Sim")
+local Toys = require("../harness/Toys")
 
 local R = Sim.R
 local Vector3, CFrame, Enum = R.Vector3, R.CFrame, R.Enum
@@ -443,9 +444,10 @@ test(
 		t.ok(standing(s) < 5, "벽은 그래도 무너진다")
 		s.ClientState.setCalm(false)
 		s.Rubble.release(8)
-		local clear = {}
+		local clear, hides = {}, Toys.hides(s.client, 8)
 		for item in was do
-			clear[item] = item.Transparency
+			-- 장치가 감춘 횃불은 성이 무너지면 본래 모습으로 돌아온다
+			clear[item] = if hides(item) then 0 else item.Transparency
 		end
 		s.Rubble.ensure(8)
 		t.ok(s.Rubble.topple(8, 1), "오른쪽 탑이 넘어진다")

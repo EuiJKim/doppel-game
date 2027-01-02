@@ -28,6 +28,7 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local FieldView = require(script.Parent:WaitForChild("FieldView"))
 local GiantView = require(script.Parent:WaitForChild("GiantView"))
 local Look = require(script.Parent:WaitForChild("Look"))
+local Prize = require(script.Parent:WaitForChild("Prize"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local SkillFx = require(script.Parent:WaitForChild("SkillFx"))
 local StageView = require(script.Parent:WaitForChild("StageView"))
@@ -118,6 +119,10 @@ local function mouseAim(character: Model, root: BasePart): Vector3
 	end
 	local mouse = UserInputService:GetMouseLocation()
 	local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
+	local hung = Prize.pick(ray.Origin, ray.Direction)
+	if hung then
+		return StageView.aimPoint(hung, 1) -- 성벽에 매단 화살을 쏘면 보스에게 간다
+	end
 	return ArrowRay.cast(character, ray.Origin, ray.Direction * 700) or ray.Origin + ray.Direction * 400
 end
 
@@ -259,20 +264,7 @@ local function step()
 	-- 장치를 겨눴으면 벽에 걸리지 않고 장치까지 날아간다(서버와 같은 셈. 성문이나 보스가 앞에 있으면 그쪽이 먼저다).
 	local zone = if there == "castle" then Layout.zoneOf(position.X, position.Z) else nil
 	local eye = position + Vector3.new(0, EYE_HEIGHT, 0)
-	local atToy = zone ~= nil
-		and CastleToy.aimed(zone, eye, aim)
-		and Layout.pickStage(
-				eye.X,
-				eye.Y,
-				eye.Z,
-				aim.X,
-				aim.Y,
-				aim.Z,
-				state.profile.gates,
-				Config.Combat.range,
-				Config.Combat.hitPadding
-			)
-			== nil
+	local atToy = zone ~= nil and CastleToy.aimed(zone, eye, aim, state.profile.gates[zone] == true)
 	local land = if atToy then aim else landPoint(character, origin, aim)
 	local _, stormLeft = ClientState.storm()
 	local tier = state.profile.equipped
@@ -374,7 +366,7 @@ local function tapped(x: number, y: number)
 	end
 	-- 성문이나 보스가 앞에서 가리면 그것을 누른 것이다.
 	local state = ClientState.get()
-	local box = Layout.hitBox(slot, state ~= nil and state.profile.gates[slot] == true)
+	local box = Layout.targetBox(slot, state ~= nil and state.profile.gates[slot] == true)
 	local from, way = ray.Origin, ray.Direction.Unit
 	if Layout.rayBox(from.X, from.Y, from.Z, way.X, way.Y, way.Z, box, 0) then
 		return

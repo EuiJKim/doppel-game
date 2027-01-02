@@ -17,6 +17,7 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
 local Might = require(script.Parent:WaitForChild("Might"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local SlotSkin = require(script.Parent:WaitForChild("SlotSkin"))
 
 local ToyLook = {}
 
@@ -53,7 +54,7 @@ local function newPart(parent: Instance, name: string): Part
 	return part
 end
 
-local function piece(
+function ToyLook.piece(
 	parent: Instance,
 	name: string,
 	shape: Enum.PartType,
@@ -70,11 +71,13 @@ local function piece(
 	return { part = part, offset = offset }
 end
 
-local function rounded(part: Part)
+function ToyLook.rounded(part: Part)
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = part
 end
+
+local piece, rounded = ToyLook.piece, ToyLook.rounded
 
 -- 1번: 화약통 하나. home 은 통이 선 바닥의 가운데. 심지 끝의 불씨는 터질 때가 가까워야 켜진다.
 function ToyLook.barrel(parent: Instance, home: CFrame): Body
@@ -212,6 +215,8 @@ type Flying = {
 	spin: number,
 	lies: boolean, -- 바닥에 누워 있어 옮길 것이 없다
 	gone: number, -- 가라앉기 시작하는 때
+	sinks: boolean?, -- 가라앉기 시작했다
+	hurry: boolean?, -- 기다리지 않고 가라앉는다
 }
 
 local GRAVITY = 115
@@ -251,7 +256,7 @@ local function borrow(egg: boolean): Part
 	return made
 end
 
-type Throw = {
+export type Throw = {
 	shape: Enum.PartType?, -- 없으면 둥글넓적한 덩이
 	size: Vector3,
 	color: Color3,
@@ -267,7 +272,7 @@ type Throw = {
 	held: boolean?, -- 기다리는 동안에도 그 자리에 보인다
 }
 
-local function throw(slot: number, def: Throw)
+function ToyLook.throw(slot: number, def: Throw)
 	local egg = def.shape == nil
 	local part = borrow(egg)
 	part.Shape = def.shape or BLOCK
@@ -299,7 +304,7 @@ local function throw(slot: number, def: Throw)
 end
 
 -- 뭉게뭉게 커졌다가 사라지는 연기 한 덩이. glow 면 짧게 타오르는 불덩이다.
-local function puff(slot: number, at: Vector3, wide: number, color: Color3, glow: boolean, wait: number?)
+function ToyLook.puff(slot: number, at: Vector3, wide: number, color: Color3, glow: boolean, wait: number?)
 	local part = borrow(true)
 	part.Shape = BLOCK
 	part.Color = color
@@ -352,16 +357,38 @@ function ToyLook.shade(slot: number, at: Vector3?, wide: number?, deep: number?,
 	shade.Transparency = 0.7 - 0.35 * along
 end
 
+local CROWD = 20 -- 누운 무더기가 한꺼번에 가라앉는 한도
+local sinking, lively = 0, 0 -- 앞 프레임에 가라앉던 것과, 날고 있거나 곧 날아오를 것
+
 -- 큰 덩이들을 한 프레임만큼 옮긴다. 옮길 것을 parts, frames 에 더한다(CastleToy 가 한꺼번에 옮긴다).
-function ToyLook.step(dt: number, parts: { BasePart }, frames: { CFrame })
+-- busy 면 어느 성의 장치가 터지는 중이다. 그때와 조각이 나는 동안에는 옆 성의 무더기가 가라앉기를 멈추고 기다린다.
+function ToyLook.step(dt: number, parts: { BasePart }, frames: { CFrame }, busy: boolean)
+	local room = CROWD - sinking
+	local hold = busy or lively > CROWD / 3
+	sinking, lively = 0, 0
 	local index = 1
 	while index <= #flying do
 		local item = flying[index]
 		item.age += dt
 		local age = item.age
 		if age < 0 or (item.lies and age < item.gone) then
+			lively += if age < 0 then 1 else 0
 			index += 1
 			continue
+		end
+		if item.lies and not item.hurry then
+			if not item.sinks and room > 0 and not hold then
+				item.sinks = true
+				room -= 1
+			end
+			sinking += if item.sinks then 1 else 0
+			if hold or not item.sinks then
+				item.gone += dt
+				index += 1
+				continue
+			end
+		else
+			lively += 1
 		end
 		local done = false
 		local frame: CFrame
@@ -402,11 +429,12 @@ function ToyLook.step(dt: number, parts: { BasePart }, frames: { CFrame })
 	end
 end
 
--- 그 성의 무더기를 바로 가라앉힌다(성이 무너지거나 환생할 때).
-function ToyLook.sink(slot: number)
+-- 그 성의 무더기를 바로 가라앉힌다(성이 무너지거나 환생할 때). far 면 멀어져 거두는 것이라 차례를 기다린다.
+function ToyLook.sink(slot: number, far: boolean?)
 	for _, item in flying do
 		if item.slot == slot and item.puff == 0 then
 			item.gone = math.min(item.gone, math.max(item.age, item.land + item.hop))
+			item.hurry = not far
 		end
 	end
 end
@@ -420,20 +448,47 @@ function ToyLook.heap(slot: number): number
 	return count
 end
 
+-- 그 성에서 side 쪽(-1, 1)을 지나는 덩이가 아직 나는 중인가. 연기는 세지 않는다.
+function ToyLook.airborne(slot: number, side: number): boolean
+	local middle = Layout.stageX(slot)
+	for _, item in flying do
+		if
+			item.slot == slot
+			and item.puff == 0
+			and not item.lies
+			and ((item.from.X - middle) * side > 0 or (item.to.X - middle) * side > 0)
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- 그 성에 누워 있는 덩이들. egg 면 둥근 것이다.
+function ToyLook.lying(slot: number): { { part: Part, egg: boolean } }
+	local found: { { part: Part, egg: boolean } } = {}
+	for _, item in flying do
+		if item.slot == slot and item.lies then
+			table.insert(found, { part = item.part, egg = item.egg })
+		end
+	end
+	return found
+end
+
 ----------------------------------------------------------------------------------------------------
 -- 순간마다 튀는 것
 
-local function spread(most: number): number
+function ToyLook.spread(most: number): number
 	return (math.random() * 2 - 1) * most
 end
 
 -- 아무렇게나 기운 모습.
-local function tilt(most: number): CFrame
-	return CFrame.Angles(spread(most), math.random() * 6, spread(most))
+function ToyLook.tilt(most: number): CFrame
+	return CFrame.Angles(ToyLook.spread(most), math.random() * 6, ToyLook.spread(most))
 end
 
 -- 환생할수록 덩이도 커진다. 너무 커져 성문을 가리지 않게 한도를 둔다.
-local function grown(size: Vector3): Vector3
+function ToyLook.grown(size: Vector3): Vector3
 	return size * math.min(1.45, 1 + (Might.look().chip - 1) * 0.5)
 end
 
@@ -442,9 +497,11 @@ local function outward(slot: number, x: number): number
 	return if x < Layout.stageX(slot) then -1 else 1
 end
 
+local throw, puff, spread, tilt, grown = ToyLook.throw, ToyLook.puff, ToyLook.spread, ToyLook.tilt, ToyLook.grown
+
 -- 벽에서 빠져 나온 큰 돌.
-local function stone(slot: number, from: Vector3, out: number, wait: number?)
-	local look = Theme.Stages[slot]
+function ToyLook.stone(slot: number, from: Vector3, out: number, wait: number?)
+	local look = Theme.stageLook(SlotSkin.stage(slot))
 	local size = grown(Vector3.new(4.6 + math.random() * 1.6, 3.4 + math.random(), 3.2))
 	throw(slot, {
 		shape = BLOCK,
@@ -460,10 +517,16 @@ local function stone(slot: number, from: Vector3, out: number, wait: number?)
 	})
 end
 
+local stone = ToyLook.stone
+
 -- 장치가 직접 맞았다. fill 은 찬 정도(0~1).
 local struck: { [number]: number } = {}
-function ToyLook.hit(slot: number, point: Vector3, fill: number)
+function ToyLook.flinch(slot: number)
 	struck[slot] = 1
+end
+
+function ToyLook.hit(slot: number, point: Vector3, fill: number)
+	ToyLook.flinch(slot)
 	if slot == 5 then
 		DebrisPool.shower(point, 2, 1.5, CUT, WOOD, 20)
 		DebrisPool.shower(point, 1, 1.6, BARK, WOOD, 16)
@@ -482,7 +545,14 @@ function ToyLook.jolt(slot: number, dt: number): number
 	return left
 end
 
-local moments: { [string]: (slot: number, at: CFrame, light: boolean, power: number) -> () } = {}
+type Moment = (slot: number, at: CFrame, light: boolean, power: number) -> ()
+local moments: { [string]: Moment } = {}
+local own: { [number]: { [string]: Moment } } = {} -- 파일로 만든 장치의 순간들
+
+-- 그 자리의 순간들을 맡긴다(ToyKit.Def.moments).
+function ToyLook.teach(slot: number, list: { [string]: Moment })
+	own[slot] = list
+end
 
 -- 3번과 5번: 터질 때가 가까워지면 벽 앞으로 부스러기가 흘러내린다. 금과 팬 자리는 벽 꼭대기 뒤라 시작 자리에서 안 보인다.
 function moments.crumb(slot, _at, _light, power)
@@ -803,9 +873,11 @@ function moments.calm(_slot, at)
 end
 
 -- 터지는 동안의 한 순간. light 가 true 일 때만 밝은 빛을 낸다(1초에 두 번까지로 묶여 있다). power 는 순간마다 뜻이 다르다.
+--   파일로 만든 장치의 순간은 그 파일에 있다. 여기 있는 것은
 --   1번 "fuse" "pop" "rocket" "boom" / 3번 "tip" "chock" "thud" "clang" "crash" / 5번 "creak" "snap" "land" / 모두 "calm"
 function ToyLook.moment(slot: number, kind: string, at: CFrame, light: boolean, power: number?)
-	local act = moments[kind]
+	local mine = own[slot]
+	local act = if mine and mine[kind] then mine[kind] else moments[kind]
 	if act and (kind == "calm" or not ClientState.reduced()) then
 		act(slot, at, light, power or 0)
 	end

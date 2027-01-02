@@ -18,7 +18,9 @@ Profile.MAX_NUMBER = 1e200 -- 골드와 힘의 끝. 무한대가 되지 않게 �
 local MAX_COUNT = 9007199254740991 -- 횟수의 끝(2^53 - 1). 이 안에서는 1씩 정확히 센다
 local MAX_LEVEL = 1000 -- 끝이 없는 강화의 끝
 local MAX_LEAP = 1e30 -- 한 판에 뛰어넘어 얻는 힘의 끝. 실제로는 닿지 않는다
-local MAX_RAMPAGE = 1 + 2 * 2 + Config.Leap.bosses[3]
+local MAX_DAY = 1e7 -- 이보다 뒤의 날짜는 망가진 값이다(Daily 와 같다)
+local MAX_AWAY = 1e9 -- 비운 시간의 끝(초)
+Profile.MAX_RAMPAGE = 1 + 2 * 2 + Config.Leap.bosses[3] -- 한 방에 무너뜨리기로 남을 수 있는 가장 큰 수
 
 local function numberArray(value: number): { number }
 	local list = table.create(Config.TIERS, value)
@@ -92,6 +94,11 @@ function Profile.new(): Profile
 		lead = 0,
 		leapPower = 1,
 		rampage = 0,
+		plant = 0,
+		plantDay = 0,
+		away = 0,
+		rushLeft = 0,
+		gift = 0,
 	}
 	profile.peak = Formulas.dps(profile)
 	return profile
@@ -304,7 +311,16 @@ function Profile.sanitize(raw: any): Profile
 	profile.leapt = cleanInt(raw.leapt, 0, Config.MAX_STAGE, 0)
 	profile.lead = cleanInt(raw.lead, 0, math.max(0, profile.best - 1), 0)
 	profile.leapPower = math.max(1, cleanReal(raw.leapPower, MAX_LEAP, 1))
-	profile.rampage = cleanInt(raw.rampage, 0, MAX_RAMPAGE, 0)
+	profile.rampage = cleanInt(raw.rampage, 0, Profile.MAX_RAMPAGE, 0)
+	-- 꽂아 둔 화살과, 부수다 만 밀린 마차. 없던 저장은 0이다.
+	profile.plant = cleanInt(raw.plant, 0, 4, 0)
+	profile.plantDay = cleanInt(raw.plantDay, 0, MAX_DAY, 0)
+	profile.gift = if profile.rampage > 0 then cleanInt(raw.gift, 0, 1, 0) else 0
+	profile.away = cleanReal(raw.away, MAX_AWAY, 0)
+	profile.rushLeft = if profile.away > 0 then cleanReal(raw.rushLeft, Config.Field.wagon.rushSeconds, 0) else 0
+	if profile.away == 1 and profile.rushLeft < 1 then
+		profile.away, profile.rushLeft = 0, 0 -- 부수다 만 것이 1초도 안 남았다. 그대로 두면 30초가 새로 온다
+	end
 	-- 지금 힘보다 낮게 적혀 있으면(옛 판에는 없다) 지금 힘으로 맞춘다.
 	profile.peak = math.max(cleanBig(raw.peak), Formulas.dps(profile))
 	profile.peak = math.max(profile.peak, Formulas.dps(profile)) -- 빛 한 줄이 이제 찼으면 그 힘까지
@@ -373,6 +389,11 @@ function Profile.copy(profile: Profile): Profile
 		lead = profile.lead,
 		leapPower = profile.leapPower,
 		rampage = profile.rampage,
+		plant = profile.plant,
+		plantDay = profile.plantDay,
+		away = profile.away,
+		rushLeft = profile.rushLeft,
+		gift = profile.gift,
 	}
 end
 

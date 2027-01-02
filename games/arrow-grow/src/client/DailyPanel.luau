@@ -16,6 +16,7 @@ local Banner = require(script.Parent:WaitForChild("Banner"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
+local LeapFx = require(script.Parent:WaitForChild("LeapFx"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
 local RareFx = require(script.Parent:WaitForChild("RareFx"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
@@ -265,12 +266,13 @@ local function arrange()
 	refresh()
 end
 
--- 끝낸 일은 모아서 30초에 한 줄만 알린다. 환생한 바로 뒤에는 미뤄 둔다.
+-- 끝낸 일은 모아서 30초에 한 줄만 알린다. 환생한 바로 뒤와 여러 단계를 뛰는 동안에는 미뤄 둔다.
 local TELL_GAP = 30
 local ended: { string } = {}
 local toldAt = -math.huge
+local turn = 0 -- 바뀌면 미뤄 둔 글씨를 버린다
 local function tell()
-	if #ended == 0 or Hud.hushLeft() > 0 or os.clock() - toldAt < TELL_GAP or not Hud.root().Visible then
+	if #ended == 0 or Hud.hushLeft() > 0 or LeapFx.left() > 0 or os.clock() - toldAt < TELL_GAP or not Hud.root().Visible then
 		return
 	end
 	toldAt = os.clock()
@@ -279,6 +281,21 @@ local function tell()
 		Theme.Ui.good
 	)
 	table.clear(ended)
+end
+
+-- 여러 단계를 뛰는 중이면 그 큰 글씨가 진 뒤에 한다. 쉼을 깨지도, 글씨를 밀어내지도 않는다.
+local function afterLeap(run: () -> ())
+	local wait = LeapFx.left()
+	if wait <= 0 then
+		run()
+		return
+	end
+	local mine = turn
+	task.delay(wait, function()
+		if mine == turn then
+			run()
+		end
+	end)
 end
 
 -- 상태가 새로 왔을 때. 그사이 끝난 일을 알린다(골드는 맞은 결과에 실려 와 이미 올랐다).
@@ -296,22 +313,27 @@ function DailyPanel.onSync(before: Types.PublicState?, state: Types.PublicState)
 			for j, job in card.jobs do
 				if not all and job.have >= job.need and old.jobs[j].have < job.need then
 					table.insert(ended, Daily.text(job))
-					RareFx.smallFlame()
-					Sfx.play("golden", 1.7)
+					afterLeap(function()
+						RareFx.smallFlame()
+						Sfx.play("golden", 1.7)
+					end)
 				end
 			end
 			if all then
 				table.clear(ended)
-				Hud.banner(
-					"오늘의 불꽃!",
-					Daily.colorName(Daily.colorOf(card.day)) .. " 불꽃을 얻었습니다",
-					Theme.Gold,
-					Banner.GOLDEN
-				)
-				Sfx.fanfare()
+				local color = Daily.colorName(Daily.colorOf(card.day))
+				afterLeap(function()
+					Hud.banner("오늘의 불꽃!", color .. " 불꽃을 얻었습니다", Theme.Gold, Banner.GOLDEN)
+					Sfx.fanfare()
+				end)
 			end
 		end
 	end
+end
+
+-- 환생 연출을 시작할 때: 미뤄 둔 글씨를 버린다(골드와 불꽃은 이미 들어왔다).
+function DailyPanel.clear()
+	turn += 1
 end
 
 function DailyPanel.toggle()

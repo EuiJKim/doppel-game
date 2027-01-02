@@ -22,6 +22,7 @@ local ArrowFx = require(script.Parent:WaitForChild("ArrowFx"))
 local Aura = require(script.Parent:WaitForChild("Aura"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local DebrisPool = require(script.Parent:WaitForChild("DebrisPool"))
+local Lens = require(script.Parent:WaitForChild("Lens"))
 local Rubble = require(script.Parent:WaitForChild("Rubble"))
 
 local FieldView = {}
@@ -105,7 +106,6 @@ local bursts: { { at: number, run: () -> () } } = {}
 local ring: Part? = nil
 local ringAge = math.huge
 local ringSpot = Vector3.zero
-local baseFov = 0 -- 연출 전의 시야각. 0이면 연출 중이 아니다
 
 local rushEnds = 0 -- 밀린 마차를 부수는 시간이 끝나는 서버 시각. 0이면 아니다
 local line: { Waiting } = {}
@@ -1077,10 +1077,7 @@ function FieldView.travel(place: Types.Place)
 	ring = disc
 	ArrowFx.burst(root.Position, color, 24)
 	ArrowFx.dust(ringSpot, 8, 4)
-	local camera = Workspace.CurrentCamera
-	if camera and baseFov == 0 and not ClientState.reduced() then
-		baseFov = camera.FieldOfView
-	end
+	Lens.kick(14, FieldView.TRAVEL_SECONDS)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -1094,19 +1091,14 @@ local function stepTravel(dt: number)
 	local ratio = math.min(1, ringAge / FieldView.TRAVEL_SECONDS)
 	local open = 1 - (1 - ratio) * (1 - ratio)
 	local disc = ring
-	local camera = Workspace.CurrentCamera
 	if disc then
 		local wide = if ClientState.reduced() then 10 else 4 + 30 * open
 		disc.Size = Vector3.new(0.15, wide, wide)
 		disc.Transparency = 0.5 + 0.5 * ratio
 		push(disc, if ratio < 1 then CFrame.new(ringSpot) * UPRIGHT else DebrisPool.PARK)
 	end
-	if camera and baseFov > 0 then
-		camera.FieldOfView = baseFov + 14 * (1 - open)
-	end
 	if ratio >= 1 then
 		ringAge = math.huge
-		baseFov = 0
 	end
 end
 

@@ -6,7 +6,7 @@ local Types = require(script.Parent:WaitForChild("Types"))
 local Config = {}
 
 -- 저장 칸을 늘려 게시할 때마다 올린다. 옛 서버는 번호가 더 큰 저장을 덮어쓰지 않으므로, 모르는 칸을 지우지 못한다.
-Config.SAVE_VERSION = 5
+Config.SAVE_VERSION = 6
 Config.STORE_NAME = "ArrowGrow_v1" -- 저장소 이름. 바꾸면 기존 저장 자료와 끊어진다
 Config.AUTOSAVE_SECONDS = 60
 
@@ -148,8 +148,8 @@ Config.Stages = {
 		gold = 50,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.11,
-		pity = 16,
+		dropChance = 0.2, -- 2~5번 성: 처음 온 사람 열에 여덟 넘게 10분 안에 기차를 얻는다(tests/suites/v6_leap)
+		pity = 7,
 		gateCells = 20,
 		armorCells = 8,
 		gateW = 16,
@@ -168,8 +168,8 @@ Config.Stages = {
 		gold = 250,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.14,
-		pity = 9,
+		dropChance = 0.2,
+		pity = 6,
 		gateCells = 24,
 		armorCells = 10,
 		gateW = 19,
@@ -188,8 +188,8 @@ Config.Stages = {
 		gold = 1250,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.05,
-		pity = 27,
+		dropChance = 0.1,
+		pity = 12,
 		gateCells = 26,
 		armorCells = 10,
 		gateW = 23,
@@ -208,8 +208,8 @@ Config.Stages = {
 		gold = 6000,
 		matMin = 1,
 		matMax = 3,
-		dropChance = 0.035,
-		pity = 18, -- 첫 판의 가장 긴 기다림이다. 반드시 나오는 때를 당긴다
+		dropChance = 0.05,
+		pity = 14, -- 더 풀면 큰 나무와 성의 왕을 짧게 보고 지나간다
 		gateCells = 28,
 		armorCells = 10,
 		gateW = 30,
@@ -520,12 +520,13 @@ Config.Rain = { seconds = 45, fromStage = 2 }
 -- 성벽 조각. 내 화면에서만 부서지고 골드는 주지 않는다.
 Config.Wall = { cells = 40, strayShare = 0.25, straysPerCell = 2, minGap = 1.2, regrowSeconds = 25, finaleCells = 5 }
 
--- 성마다 크게 부서지는 장치(docs/design-castles.md): 1번 화약통, 3번 금 지붕, 5번 큰 나무.
+-- 성마다 크게 부서지는 장치(docs/design-castles.md).
 -- **on 을 false 로 바꾸면 장치가 없던 때와 똑같다.** 사람이 둘을 견주어 볼 때 이것만 바꾼다.
 -- 골드나 피해는 더 주지 않는다. 장치를 맞혀도 성문이나 보스를 맞힌 것과 같다.
 Config.Toy = {
 	on = true,
-	slots = { 1, 3, 5 }, -- 장치가 있는 성의 자리
+	-- 장치가 있는 성의 자리. 2, 4, 6~10번은 client/Toy02 ... Toy10 파일이 만든다. 파일이 비어 있으면 화면은 조용히 넘어간다.
+	slots = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 },
 	idle = 12, -- 성문이나 보스를 이만큼 맞히면 저절로 터진다(초)
 	quick = { idle = 4, rebirths = 40 }, -- 환생할수록 빨라져, 이 번째부터는 이만큼에 터진다(초)
 	shots = 3, -- 장치를 직접 맞히면 이만큼에 터진다(발)
@@ -600,7 +601,8 @@ Config.Leap = {
 	bosses = { 0, 5, 12 }, -- 뛴 단계마다, 새 성에서 한 방에 쓰러지는 보스 수(폭주)
 	gap = 1, -- 폭주에서 하나가 무너지고 다음 것이 무너지기까지(초). 남은 수가 많을수록 천천히 시작해 점점 빨라진다
 	gapStep = 0.08,
-	show = { [2] = 1.75, [3] = 3.35 }, -- 뛰는 그림의 길이(초). 폭주는 이 뒤에 시작한다. LeapFx 의 차례와 같아야 한다
+	hush = 1.85, -- 뛴 순간부터 터질 때까지의 쉼(초). 서버는 그때 폭주를 시작하고, 화면은 그때 모두 터뜨린다
+	echo = 0.35, -- 쌍둥이 둘째는 쉼이 끝나고 이만큼 더 있다가 떨어진다. 화면의 터짐은 화살이 날아간 만큼(0.34초까지) 늦다
 	patience = 150, -- 뛴 판에서는 깊은 성의 보장(Config.Deep.patience)을 이만큼으로 앞당긴다(초)
 }
 

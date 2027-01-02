@@ -439,10 +439,10 @@ local THROWS: { Throw } = {
 		local fan = (index - 0.5) / count * 2 - 1
 		return Vector3.new(fan, -0.6, 0.5), Vector3.new(fan * 24, 1 + wild * 2, 26 + (1 - math.abs(fan)) * 14 + wild * 5)
 	end,
-	-- 무너짐: 층층이 그 자리에 쌓인다
+	-- 무너짐: 층층이 쌓였다가 양옆으로 허물어진다. 그 자리에 그대로 쌓이면 보스를 반 초 넘게 가린다
 	function(index, count, wild)
 		local up = (index - 1) / math.max(1, count - 1)
-		return Vector3.new((wild - 0.5) * 2.4 * (1 - up), up * 2.6 - 0.6, 0.6), Vector3.new((wild - 0.5) * 9, 1, 5 + wild * 4)
+		return Vector3.new((wild - 0.5) * 2.4 * (1 - up), up * 2.6 - 0.6, 0.6), Vector3.new((wild - 0.5) * 30, 1, 5 + wild * 4)
 	end,
 	-- 세 군데에서 높이 솟음
 	function(index, _count, wild)

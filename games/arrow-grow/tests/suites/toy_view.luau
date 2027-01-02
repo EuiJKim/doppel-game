@@ -3,6 +3,7 @@
 local Bot = require("../harness/Bot")
 local Check = require("../harness/Check")
 local Sim = require("../harness/Sim")
+local Toys = require("../harness/Toys")
 local View = require("../harness/View")
 
 local R = Sim.R
@@ -44,7 +45,8 @@ local function inside(m, ...)
 		local folder = m.Workspace:FindFirstChild(name)
 		if folder then
 			for _, part in folder:GetDescendants() do
-				if part:IsA("BasePart") then
+				-- 옆 성의 장치도 같은 폴더에 선다. 이 성의 것만 본다.
+				if part:IsA("BasePart") and math.abs(part.CFrame.Position.X - m.view.x) < m.Config.Stages[m.slot].castleW / 2 + 15 then
 					table.insert(out, part)
 				end
 			end
@@ -76,8 +78,6 @@ local function charge(m)
 	end
 end
 
-local LAST = { [1] = "boom", [3] = "crash", [5] = "land" }
-
 -- 한 번 터뜨리면서 화면마다 그 안에 든 몫을 잰다.
 local function watch(m, screens)
 	local logs = {}
@@ -85,10 +85,11 @@ local function watch(m, screens)
 		logs[index] = { omen = {}, body = {}, burst = {} }
 	end
 	local phase, cover, longest = "omen", 0, 0
+	local last = Toys.info(m.client, m.slot).finish
 	-- 벽이 처음 부서질 때까지가 조짐이다.
 	local old = m.ToyLook.moment
 	m.ToyLook.moment = function(slot, kind, ...)
-		if kind == LAST[slot] then
+		if kind == last then
 			phase = "done"
 		end
 		return old(slot, kind, ...)
@@ -97,10 +98,20 @@ local function watch(m, screens)
 	hit(m, 1)
 	for _ = 1, 260 do
 		m.sim:run(1 / 60)
-		if phase == "omen" and m.Rubble.count(m.slot) < wall then
+		local cells = m.Rubble.count(m.slot)
+		if phase == "omen" and cells < wall then
 			phase = "burst"
 		end
+		wall = math.max(wall, cells) -- 조짐 동안에도 앞서 부서진 칸이 마저 선다
 		local toys = if phase ~= "done" then inside(m, "ArrowToys") else {}
+		if phase == "burst" and not Toys.builtIn(m.slot) then
+			-- 파일로 만든 장치는 덩이를 던진 조각으로 바꿔 터지기도 한다. 그것도 터지는 모습이다.
+			for _, part in inside(m, "ArrowHeap") do
+				if part.Name ~= "Shade" and part.CFrame.Position.Z > m.L.WALL_Z then
+					table.insert(toys, part)
+				end
+			end
+		end
 		local heap = m.Workspace:FindFirstChild("ArrowHeap")
 		local shade = heap and heap:FindFirstChild("Shade")
 		for index, screen in screens do
@@ -149,7 +160,7 @@ end
 
 for kind, screens in { PC = { View.SCREENS[1] }, ["휴대전화"] = { View.SCREENS[2], View.SCREENS[3] } } do
 	test(kind .. ": 조짐은 절반 넘게, 터지는 순간과 쌓인 뒤는 거의 다 화면 안에 든다", function(t)
-		for _, slot in { 1, 3, 5 } do
+		for _, slot in Toys.slots() do
 			local m = visit(t, slot, 1, kind ~= "PC")
 			for round = 1, 3 do
 				charge(m)
@@ -177,7 +188,7 @@ for kind, screens in { PC = { View.SCREENS[1] }, ["휴대전화"] = { View.SCREE
 					t.ok(final > 0.8, label .. ": 터지는 순간 " .. final)
 					t.ok(log.heap > 0.85, label .. ": 쌓인 뒤 " .. log.heap)
 				end
-				t.ok(longest < 0.5, slot .. "번: 보스를 가린 시간 " .. longest)
+				t.ok(longest < 0.26, slot .. "번: 보스를 가린 시간 " .. longest)
 				m.sim:run(m.Config.Toy.rest)
 			end
 		end
@@ -185,13 +196,13 @@ for kind, screens in { PC = { View.SCREENS[1] }, ["휴대전화"] = { View.SCREE
 end
 
 test("환생 80번의 큰 한 방에도 보스가 가리는 때는 0.5초 아래", function(t)
-	for slot = 1, 10 do
+	for _, slot in Toys.castles() do
 		local m = visit(t, slot, 80)
 		local now, longest = 0, 0
 		-- 조각이 튀는 길은 그때마다 다르다. 벽이 다시 선 뒤 거듭해서 본다.
 		for frame = 0, 2 * 1500 - 1 do
 			if frame % 1500 == 0 then
-				hit(m, if table.find(m.Config.Toy.slots, slot) then 1 else nil, true)
+				hit(m, if m.CastleToy.has(slot) then 1 else nil, true)
 				now = 0
 			elseif frame % 1500 > 300 then
 				if frame % 1500 == 301 then

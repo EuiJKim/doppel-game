@@ -22,9 +22,11 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local FieldInfo = require(script.Parent:WaitForChild("FieldInfo"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
+local LeapFx = require(script.Parent:WaitForChild("LeapFx"))
 local Pulse = require(script.Parent:WaitForChild("Pulse"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local StormFx = require(script.Parent:WaitForChild("StormFx"))
+local Trophy = require(script.Parent:WaitForChild("Trophy"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
 local FieldHud = {}
@@ -33,6 +35,8 @@ local PLACES: { Types.Place } = { "wagon", "rock" }
 local REFRESH = 0.25
 local NIGHT = 6 * 3600 -- 이보다 오래 비웠으면 "밤새"
 local OPEN_LATEST = 90 -- 새 길은 큰 글씨가 조용해진 뒤 보스를 잡을 때 알린다. 이만큼 지나면 바로 다음 보스에서(초)
+local CARD_REST = 4 -- 꽂아 둔 화살의 폭주가 끝난 뒤 밀린 마차를 알리기까지(초)
+local LATE_SECONDS = 6 -- 그 알림이 떠 있는 시간
 local RESULT_DELAY = 1.2 -- 큰 한 방까지 세고 나서 결과를 보인다
 
 type Button = { place: Types.Place, key: string, frame: TextButton, title: TextLabel, sub: TextLabel, edge: UIStroke, scale: UIScale }
@@ -40,10 +44,14 @@ type Button = { place: Types.Place, key: string, frame: TextButton, title: TextL
 local buttons: { Button } = {}
 local card: Frame
 local cardTitle: TextLabel
+local cardSub: TextLabel
 local cardDone = false -- 이번 접속에서 카드를 이미 보였는가
+local cardLate = false -- 꽂아 둔 화살이 있어서 미뤘다. 카드 대신 왼쪽에 알린다
+local cardFrom = 0 -- 미뤄 둔 것을 이때부터 알린다
 local opened: { [string]: boolean }? = nil -- 조금 전에 열려 있던 곳
 local hidden: { [string]: number } = {} -- 열렸지만 아직 알리지 않은 곳과 열린 때. 단추도 그때 함께 나타난다
-local fresh: { [string]: boolean } = {} -- 막 열려 아직 가 보지 않은 곳. 단추 테두리가 숨 쉰다
+local passed: { [string]: boolean } = {} -- 그 가운데 이미 지나온 성의 것. 보스를 기다리지 않고 알린다
+local fresh: { [string]: boolean } = {} -- 막 열렸거나 밀린 마차가 기다리는 곳. 가 볼 때까지 단추 테두리가 숨 쉰다
 local turn = 0 -- 환생하면 오른다. 그 전에 걸어 둔 글씨는 버린다
 
 -- 밀린 마차를 부수는 동안 센 것
@@ -123,16 +131,12 @@ local function buildCard()
 		ZIndex = 5,
 		Parent = card,
 	})
-	Ui.label({
+	cardSub = Ui.label({
 		Name = "Sub",
 		Position = UDim2.fromOffset(16, 56),
 		Size = UDim2.new(1, -32, 0, 40),
 		TextSize = 16,
 		TextWrapped = true,
-		Text = string.format(
-			"%d초 동안 폭풍이 꺼지지 않습니다.\n황금 기차도 사이에 끼어 있습니다.",
-			Config.Field.wagon.rushSeconds
-		),
 		ZIndex = 5,
 		Parent = card,
 	})
@@ -223,11 +227,52 @@ local function arrange()
 	end
 end
 
+-- "밤새 밀린 마차" 카드. 꽂아 둔 화살과 그 폭주가 먼저다: 둘 다 끝난 뒤에 한 번만 보인다.
+-- 미뤄 둔 것은 잠깐 쉬고, 창이 닫힌 뒤에 왼쪽 알림으로만 나온다. 마지막 한 방과 새 화살을 가리지 않는다.
+local function offerCard(state: Types.PublicState, here: Types.Place)
+	local profile, session = state.profile, state.session
+	if cardDone or session.away <= 0 then
+		return
+	end
+	if profile.plant > 0 or profile.rampage > 0 then
+		cardLate = true
+		cardFrom = os.clock() + CARD_REST
+		return
+	end
+	if cardLate and (here ~= "castle" or os.clock() < cardFrom or Hud.panelOpen() or Trophy.busy() or not Hud.root().Visible) then
+		return
+	end
+	cardDone = true
+	if session.rushLeft > 0 then
+		-- 부수다 나갔다 왔다: 남은 만큼만 이어진다. 그 안에 기차가 올지는 모른다.
+		cardTitle.Text = "부수다 만 마차가 남아 있습니다!"
+		cardSub.Text = string.format("남은 %d초 동안 폭풍이 꺼지지 않습니다.", math.ceil(session.rushLeft))
+	else
+		cardTitle.Text = string.format(
+			"%s 마차 %s가 밀렸습니다!",
+			if session.away >= NIGHT then "밤새" else "비운 동안",
+			FieldInfo.count("wagon", profile.load.wagon)
+		)
+		cardSub.Text = string.format(
+			"%d초 동안 폭풍이 꺼지지 않습니다.\n황금 기차도 사이에 끼어 있습니다.",
+			Config.Field.wagon.rushSeconds
+		)
+	end
+	if cardLate then
+		-- 한창 쏘는 중이다. 보스를 덮지 않고 왼쪽에 알린 뒤, 가는 단추의 테두리가 숨 쉰다.
+		Hud.toast(cardTitle.Text, Theme.Gold, LATE_SECONDS)
+		fresh.wagon = true
+		return
+	end
+	card.Visible = not Hud.panelOpen()
+end
+
 -- 환생 연출을 시작할 때: 걸어 둔 글씨와 카드를 치운다.
 function FieldHud.clear()
 	turn += 1
 	rushEnd = 0
 	table.clear(hidden)
+	table.clear(passed)
 	card.Visible = false
 end
 
@@ -239,7 +284,7 @@ function FieldHud.onBoss(gotArrow: boolean)
 	for _, place in PLACES do
 		local at = hidden[place]
 		if at and (Banner.quiet() or os.clock() - at > OPEN_LATEST) then
-			hidden[place] = nil
+			hidden[place], passed[place] = nil, nil
 			celebrate(place)
 			return
 		end
@@ -249,6 +294,13 @@ end
 local function refresh()
 	local state = ClientState.get()
 	local here: Types.Place = FieldInfo.here()
+	for _, place in PLACES do
+		if passed[place] and LeapFx.left() <= 0 then -- 뛰기의 큰 글씨가 진 뒤에
+			hidden[place], passed[place] = nil, nil
+			celebrate(place)
+			break -- 둘이 함께 열렸으면 하나씩
+		end
+	end
 	fresh[here] = nil
 	for _, button in buttons do
 		local show = state ~= nil
@@ -269,6 +321,9 @@ local function refresh()
 				else 0
 			button.frame.BackgroundColor3 = if full then Theme.Ui.panelLight else Theme.Ui.panel
 		end
+	end
+	if state and cardLate then
+		offerCard(state, here)
 	end
 	if card.Visible and (here ~= "castle" or Hud.panelOpen()) then
 		card.Visible = false
@@ -301,24 +356,13 @@ function FieldHud.onSync(state: Types.PublicState)
 			if now[place] and not was[place] then
 				fresh[place] = true
 				local def = if place == "wagon" then Config.Field.wagon else Config.Field.rock
-				if Profile.bestOwned(state.profile) <= def.unlockStage then
-					hidden[place] = os.clock()
-				else
-					celebrate(place) -- 이미 지나온 성이다
-				end
+				hidden[place] = os.clock()
+				passed[place] = Profile.bestOwned(state.profile) > def.unlockStage
 			end
 		end
 	end
 
-	if session.away > 0 and not cardDone then
-		cardDone = true
-		cardTitle.Text = string.format(
-			"%s 마차 %s가 밀렸습니다!",
-			if session.away >= NIGHT then "밤새" else "비운 동안",
-			FieldInfo.count("wagon", profile.load.wagon)
-		)
-		card.Visible = not Hud.panelOpen()
-	end
+	offerCard(state, FieldInfo.here())
 	if session.rushEnd > 0 and session.rushEnd ~= rushEnd and FieldInfo.rushLeft() > 0 then
 		rushEnd = session.rushEnd
 		broken, gold, frag = 0, 0, 0

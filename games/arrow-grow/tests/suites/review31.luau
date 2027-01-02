@@ -514,7 +514,7 @@ test(
 		sim:removeClient(client)
 		sim:run(2)
 		local before = store.data["u_1001"]
-		t.eq(stored(store, 1001).v, 5, "판 번호")
+		t.eq(stored(store, 1001).v, 6, "판 번호")
 		-- 판 번호가 3인 서버: 같은 저장 규칙이고 번호만 낮다
 		local old, visitor = start(t, {
 			store = store,

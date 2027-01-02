@@ -33,6 +33,7 @@ export type Special = {
 local Rules = {}
 
 local CHAIN_MOST = 3 -- 폭풍이 폭풍을 잇따라 부르는 한도
+local REST_FLOOR = 0.01 -- 뛴 뒤의 쉼에는 성문과 보스가 이 아래로 깎이지 않는다
 
 Rules.KIND_MISS = 0
 Rules.KIND_GATE = 1
@@ -141,6 +142,8 @@ function Rules.newSession(profile: Profile): Session
 		xpRoom = Config.Level.purse,
 		xpPart = 0,
 		xpFront = false,
+		quiet = 0,
+		first = if Rules.isFirst(profile) and not profile.gates[1] then math.huge else 0,
 	}
 	if profile.tier > 0 then
 		setDeep(profile, session, profile.tier)
@@ -186,6 +189,8 @@ function Rules.copySession(session: Session): Session
 		xpRoom = session.xpRoom,
 		xpPart = session.xpPart,
 		xpFront = session.xpFront,
+		quiet = session.quiet,
+		first = session.first,
 	}
 end
 
@@ -226,6 +231,12 @@ end
 -- 그 성에서 못 얻은 횟수(다음 화살의 천장).
 function Rules.pityOf(profile: Profile, stageIndex: number): number
 	return if stageIndex <= Config.TIERS then profile.pity[stageIndex] else profile.tierPity
+end
+
+-- 깊은 성에서 새 화살을 보장하기까지 쏘는 시간(초). 화면의 사슬(Prize)도 이것을 읽는다.
+-- 뛴 판에서는 더 일찍 보장한다. 힘보다 앞선 성에 서 있어 보스 하나하나가 오래 버틴다.
+function Rules.patience(profile: Profile): number
+	return if profile.leapt > 0 then Config.Leap.patience else Config.Deep.patience
 end
 
 -- 다음에 잡는 보스가 꼭 주는가: 못 얻은 횟수가 찼거나, 깊은 성에서는 그 번호에 온 뒤 정한 시간을 쏘았다.
@@ -315,7 +326,8 @@ end
 
 -- 보스를 잡았을 때 받는 것을 정하고 진행 자료에 더한다. golden은 황금 보스였는지.
 -- 골드의 절반은 갑옷 조각이 이미 주었으므로 여기서는 나머지만 준다.
-function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden: boolean?): Loot
+-- rampaged 는 폭주가 한 방에 쓰러뜨린 보스인지. 마지막 한 방이면 남은 수(rampage)는 벌써 0이다.
+function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden: boolean?, rampaged: boolean?): Loot
 	local stage = Formulas.stageDef(stageIndex)
 	local isGolden = golden == true
 	local special, guaranteed = Rules.specialDrop(profile, stageIndex), Rules.sureNext(profile, stageIndex)
@@ -398,13 +410,15 @@ function Rules.rollLoot(profile: Profile, stageIndex: number, roll: Roll, golden
 		local steps = if special.chance >= 1 then 1 else Rules.rollLeap(profile, roll)
 		local from = special.arrow - 1
 		local n = math.min(Config.MAX_STAGE, from + steps)
-		local pushed = profile.rampage > 0 or early
+		local pushed = rampaged == true or profile.rampage > 0 or early
 		if n > from + 1 then
 			profile.leapPower *= Formulas.leapPower(from, n, profile.rebirths)
 			profile.leaps[n - from - 1] += 1
 			profile.leapt += n - from - 1
 		end
-		if pushed then
+		if pushed and profile.gift == 1 then
+			profile.gift = 0 -- 꽂아 둔 화살이 준 첫 화살은 제 힘으로 닿은 것으로 친다
+		elseif pushed then
 			profile.leapt += 1 -- 폭주가 거저 준 화살과, 뛴 판이라 일찍 보장한 화살도 제 힘으로 닿은 것이 아니다
 		end
 		grantArrow(profile, n)
@@ -513,6 +527,9 @@ local TOY_BACK = 4 -- 무너진 성을 이만큼 안 쏘았으면 다시 선 것
 local function feedToy(profile: Profile, session: Session, slot: number, result: ShotResult, aimed: boolean, fallen: boolean, now: number)
 	if not Rules.toyStands(session, slot, now) then
 		return
+	end
+	if now < session.quiet and not fallen then
+		return -- 뛴 뒤의 쉼에는 새로 터지는 것이 없다
 	end
 	local toy = session.toys[slot]
 	if not toy then
@@ -625,7 +642,8 @@ local function leapOver(profile: Profile, session: Session, from: number, to: nu
 	end
 	addGold(profile, gold)
 	profile.rampage = math.max(profile.rampage, falls)
-	session.rampageAt = now + Config.Leap.show[to - from] -- 뛰는 그림이 끝난 뒤부터 무너진다. 그동안도 화살은 그대로 맞는다
+	session.quiet = now + Config.Leap.hush
+	session.rampageAt = session.quiet
 	if not wagon and Rules.placeOpen(profile, "wagon") then
 		openPlace(profile, session, "wagon")
 	end
@@ -665,6 +683,20 @@ function Rules.gateCrack(profile: Profile, stageIndex: number): number
 	return math.max(1, Formulas.stageDef(stageIndex).gateHp / (Formulas.dps(profile) * Config.Rebirth.firstGate))
 end
 
+-- 처음 온 사람의 첫 고래를 지키는 중인가(session.first). 첫 보스는 큰 한 방이 닿을 때까지 버틴다.
+local function keepsFirst(profile: Profile, session: Session): boolean
+	-- 문이 이 규칙 밖에서 열렸으면 기다릴 때가 정해지지 않는다. 보스가 영영 버티지 않게 그만둔다.
+	if session.first > 0 and (not Rules.isFirst(profile) or (profile.gates[1] and session.first == math.huge)) then
+		session.first = 0
+	end
+	return session.first > 0
+end
+
+-- 폭풍이 끝나, 다음에 맞히는 화살을 따라 큰 한 방이 떨어질 차례인가.
+local function finaleDue(session: Session, now: number): boolean
+	return session.stormEnd > 0 and now >= session.stormEnd
+end
+
 -- 스킬의 확률. 안 찍었으면 주사위도 굴리지 않는다.
 local function chance(value: number, roll: Roll): boolean
 	return value > 0 and roll() < value
@@ -697,6 +729,8 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 	local crack = if profile.gates[slot] then 1 else Rules.gateCrack(profile, stageIndex)
 	damage *= 1 + Skills.sum(profile, if profile.gates[slot] then "boss" else "gate")
 	local felled = false
+	local resting = now < session.quiet -- 여러 단계를 뛴 뒤의 쉼: 아무것도 무너지지 않는다
+	local first = slot == 1 and keepsFirst(profile, session)
 	if rampaging(profile, session, slot, stageIndex, now) then
 		-- 폭주: 맞기만 하면 무너진다. 그동안은 폭풍도 꺼지지 않는다.
 		felled = true
@@ -705,13 +739,25 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 		session.stormEnd = math.max(session.stormEnd, session.rampageAt + 1)
 		result.stormEnd = session.stormEnd
 		result.rampage = profile.rampage
-	elseif session.topple == stageIndex and profile.gates[slot] then
+	elseif first and profile.gates[slot] and result.finale then
+		felled = true -- 첫 고래가 첫 보스를 마무리한다
+		session.first = 0
+	elseif
+		(session.topple == stageIndex and profile.gates[slot] and not resting)
+		-- 폭풍이 끝났는데 첫 성문이 아직 서 있다. 고래를 기다리지 않게 이 한 발이 부순다
+		or (first and not profile.gates[slot] and finaleDue(session, now))
+	then
 		felled = true
 	end
 	if felled then
 		damage = math.max(damage, math.ceil(before / crack))
 	end
 	local hp = if felled then 0 else math.max(0, before - damage * crack)
+	if resting and not felled then
+		hp = math.max(hp, math.min(before, result.maxHp * REST_FLOOR))
+	elseif first and not felled and profile.gates[slot] then
+		hp = math.max(hp, math.min(before, 1))
+	end
 	result.damage = damage
 	result.hp = hp
 	result.flag = hp <= 0
@@ -725,6 +771,9 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 		if result.flag then
 			local wagon, rock = Rules.placeOpen(profile, "wagon"), Rules.placeOpen(profile, "rock")
 			profile.gates[slot] = true
+			if first then
+				session.first = now + 1 -- 첫 보스가 걸어 나온 뒤에 고래가 떨어진다
+			end
 			if not wagon and Rules.placeOpen(profile, "wagon") then
 				openPlace(profile, session, "wagon")
 			end
@@ -735,6 +784,9 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 			Rain.restart(session.rain, now)
 			if slot == Config.TIERS then
 				profile.tierGate = math.max(profile.tierGate, stageIndex)
+			end
+			if profile.rampage == 0 then
+				profile.gift = 0 -- 폭주의 마지막 한 방이 성문이었다
 			end
 			session.goldenEnd[slot] = 0
 			session.bossHp[slot] = stage.bossHp
@@ -766,7 +818,10 @@ local function strike(profile: Profile, session: Session, slot: number, result: 
 	local had = Profile.bestOwned(profile)
 	session.topple = 0
 	local wagon, rock = Rules.placeOpen(profile, "wagon"), Rules.placeOpen(profile, "rock")
-	local loot = Rules.rollLoot(profile, stageIndex, roll, golden)
+	local loot = Rules.rollLoot(profile, stageIndex, roll, golden, result.rampage ~= nil)
+	if profile.rampage == 0 then
+		profile.gift = 0
+	end
 	loot.rain = Rain.took(profile, session.rain, loot, now)
 	if loot.rain then
 		session.charge = 1 -- 다음 명중에서 바로 폭풍이 터진다
@@ -1097,8 +1152,11 @@ function Rules.resolveShot(
 		damage *= 1 + Skills.sum(profile, "stormPower")
 	end
 
+	-- 여러 단계를 뛴 뒤의 쉼: 게이지도, 새 성의 첫 폭풍도, 큰 한 방도 쉼이 끝난 뒤 첫 명중에서 이어진다.
+	local resting = now < session.quiet
+
 	-- 이번 판에 처음 온 가장 높은 성: 첫 명중에서 바로 폭풍이 터진다(문이 아직 서 있을 때만. 한 성에 한 번).
-	if not field and result.stage > session.greeted and result.stage == Profile.bestOwned(profile) then
+	if not resting and not field and result.stage > session.greeted and result.stage == Profile.bestOwned(profile) then
 		session.greeted = result.stage
 		if not profile.gates[slot] then
 			session.charge = 1
@@ -1107,7 +1165,12 @@ function Rules.resolveShot(
 
 	-- 폭풍: 맞힐 때마다 차고, 가득 차면 시작하고, 끝난 뒤 처음 맞힌 화살을 따라 큰 한 방이 떨어진다.
 	-- 큰 한 방의 피해는 떨어지는 시간이 지난 뒤에 따로 들어간다(landFinale). 그동안 보통 화살은 차례대로 맞는다.
-	if session.stormEnd > 0 and not storming then
+	-- 쉼이거나 첫 보스가 아직 걸어 나오는 중이면 폭풍 끝(stormEnd)을 남겨 둔다. 그 뒤의 명중에서 떨어진다.
+	-- 미뤄 둔 쌍둥이 둘째가 아직 안 닿았을 때도 그렇다. 새 큰 한 방이 그것을 덮어쓰지 않는다.
+	local due = finaleDue(session, now)
+	local early = at == "castle" and slot == 1 and keepsFirst(profile, session) and now < session.first
+	local falling = session.finale ~= nil and now < session.finale.at
+	if due and not resting and not early and not falling then
 		session.finale = {
 			at = now + Config.Storm.finaleDelay,
 			slot = slot,
@@ -1127,7 +1190,7 @@ function Rules.resolveShot(
 		else
 			session.chain = 0
 		end
-	elseif not storming then
+	elseif not storming and not due and not resting then
 		session.charge += Formulas.stormCharge(profile) * (if session.together then Config.Together.charge else 1)
 		if session.charge >= 1 - 1e-9 then
 			session.charge = 0
@@ -1174,6 +1237,18 @@ function Rules.rebirthPays(profile: Profile): boolean
 	return kills * Formulas.bossHp(stage, false) / Formulas.dps(profile) > Config.Rebirth.stuckSeconds
 end
 
+-- 쌍둥이 한 방의 둘째가 닿을 시각. 지금이 뛴 뒤의 쉼이면 쉼이 끝난 뒤에 떨어지기 시작한다. 둘째가 없으면 nil.
+local function echoAt(session: Session, now: number): number?
+	local echo = session.finale
+	if not echo then
+		return nil
+	end
+	if session.quiet > now then
+		echo.at = session.quiet + Config.Leap.echo + Config.Storm.finaleDelay
+	end
+	return echo.at
+end
+
 -- 떨어지던 큰 한 방이 닿을 때가 됐으면 피해를 준다. 아직이거나 없으면 nil.
 -- 떨어지는 사이에 성문이 부서졌거나 보스가 바뀌었으면 지금 서 있는 것이 맞는다.
 function Rules.landFinale(profile: Profile, session: Session, roll: Roll, now: number): (ShotResult?, Loot?)
@@ -1201,6 +1276,7 @@ function Rules.landFinale(profile: Profile, session: Session, roll: Roll, now: n
 			field.finale = true
 			field.again = again
 			strikeField(profile, session, at, field, finale.damage, now)
+			field.againAt = echoAt(session, now)
 		end
 		return field, nil
 	end
@@ -1210,6 +1286,7 @@ function Rules.landFinale(profile: Profile, session: Session, roll: Roll, now: n
 	local loot = strike(profile, session, finale.slot, result, finale.damage, roll, now)
 	feedToy(profile, session, finale.slot, result, false, loot ~= nil and loot.arrow > 0, now)
 	result.again = again
+	result.againAt = echoAt(session, now)
 	return result, loot
 end
 
@@ -1667,6 +1744,7 @@ function Rules.rebirth(profile: Profile, session: Session, now: number): (boolea
 	profile.leapt = 0
 	profile.leapPower = 1
 	profile.rampage = 0
+	profile.gift = 0
 	profile.equipped = 1
 	grantArrow(profile, Formulas.startArrow(profile))
 
@@ -1696,6 +1774,8 @@ function Rules.rebirth(profile: Profile, session: Session, now: number): (boolea
 	session.topple = 0
 	session.twin = false
 	session.chain = 0
+	session.quiet = fresh.quiet
+	session.first = fresh.first
 	return true, "", stars
 end
 

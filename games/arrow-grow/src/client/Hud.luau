@@ -118,6 +118,7 @@ local fireButton: TextButton
 
 local onUpgrade: (() -> ())? = nil
 local onSkins: (() -> ())? = nil
+local held = false -- 뛰기의 쉼. 안내 글과 "다음 성으로"를 치운다
 local saying: string? = nil -- 안내 글 대신 적을 글(입어 보는 중)
 local onRebirth: (() -> ())? = nil
 
@@ -140,6 +141,7 @@ local shownCrystals = -1
 local shownMats = -1
 local shownStorm = false -- 지금 화면이 폭풍 중으로 그려져 있는가
 local shownZone = 0 -- 지금 서 있는 성의 자리(없으면 0)
+local rebirthShown = false -- 환생 단추를 보일 때가 됐는가(창이 열려 가린 것은 빼고)
 local couldRebirth: boolean? = nil -- 조금 전에 환생할 수 있었는가(켜질 때 한 번만 빛나게)
 
 local function skinName(id: string): string
@@ -759,7 +761,7 @@ end
 function Hud.goNext()
 	local state = ClientState.get()
 	local best = if state then Profile.bestOwned(state.profile) else 0
-	if best > 0 and standing() ~= best then
+	if best > 0 and standing() ~= best and not held then
 		Net.Action:FireServer("Go", best)
 	end
 end
@@ -1279,7 +1281,7 @@ local function refresh(state: Types.PublicState)
 
 	buyAllButton.Visible = affordable and not panelOpen
 	local here: Types.Place = FieldInfo.here()
-	hintLabel.Text = saying or (if here == "castle" then hintFor(profile) else FieldInfo.hint(here))
+	hintLabel.Text = if held then "" else saying or (if here == "castle" then hintFor(profile) else FieldInfo.hint(here))
 	hintLabel.Visible = not panelOpen and hintLabel.Text ~= ""
 	studioTools.Visible = state.studio
 end
@@ -1337,15 +1339,21 @@ local function refreshLight()
 end
 
 -- 활시위가 닳은 정도와 환생 단추.
+-- 뛰기의 쉼에는 그대로 둔다: 별의 수나 단추가 몇 단계인지 먼저 말하지 않는다. 터질 때 한 번에 고친다(Hud.hold).
 local function refreshRebirth()
+	if held then
+		rebirthButton.Visible = rebirthShown and not panelOpen
+		return
+	end
 	local state = ClientState.get()
-	rebirthButton.Visible = false
+	rebirthButton.Visible, rebirthShown = false, false
 	if not state then
 		return
 	end
 	local profile = state.profile
 	-- 처음 하는 사람에게는 환생이 가까워진 뒤에 보인다.
-	rebirthButton.Visible = not panelOpen and (profile.rebirths > 0 or Profile.bestOwned(profile) >= REBIRTH_FROM)
+	rebirthShown = profile.rebirths > 0 or Profile.bestOwned(profile) >= REBIRTH_FROM
+	rebirthButton.Visible = rebirthShown and not panelOpen
 	local worn = math.clamp(profile.wear / Formulas.wearNeed(profile.rebirths), 0, 1)
 	local ready = Rules.canRebirth(profile)
 	wearFill.Size = UDim2.fromScale(worn, 1)
@@ -1377,7 +1385,7 @@ local function refreshTravel()
 	local state = ClientState.get()
 	local best = if state then Profile.bestOwned(state.profile) else 0
 	local at = standing()
-	nextButton.Visible = state ~= nil and not panelOpen and at ~= best
+	nextButton.Visible = state ~= nil and not panelOpen and at ~= best and not held
 	nextButton.Text = withKey(if FieldInfo.here() == "castle" then "다음 성으로" else "성으로", "G")
 	backButton.Visible = state ~= nil and not panelOpen and at > 1
 	-- 두고 온 황금 보스는 달아나지 않고 기다린다. 그리로 가는 단추가 금빛이 된다.
@@ -1588,6 +1596,17 @@ function Hud.say(text: string?)
 	if state then
 		refresh(state)
 	end
+end
+
+-- 여러 단계를 뛰고 쉬는 동안: 얻은 화살을 아직 다 말하지 않았으므로 새 성으로 보내지 않는다. 부르면 화살 카드도 다시 적는다.
+function Hud.hold(on: boolean)
+	held = on
+	local state = ClientState.get()
+	if state then
+		refresh(state)
+	end
+	refreshTravel()
+	refreshRebirth()
 end
 
 -- 환생 연출이 나오는 동안에는 글자와 단추를 모두 치운다.

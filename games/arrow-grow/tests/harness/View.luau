@@ -52,6 +52,18 @@ function View.sees(view, point, aspect)
 	return true
 end
 
+-- PC(1280x720)에서 점이 보스의 이름판 뒤에 드는가. 이름판은 위 가운데의 520x86 이고 위에서 12 아래에 있다(Hud 의 targetFrame).
+function View.plated(view, point)
+	local d = point - view.eye
+	local ahead = -d.Z * view.cos + d.Y * view.sin
+	if ahead <= 0.5 then
+		return false
+	end
+	local scale = 360 / (ahead * view.half)
+	local x, y = d.X * scale, 360 - (d.Y * view.cos + d.Z * view.sin) * scale
+	return math.abs(x) < 260 and y > 12 and y < 98
+end
+
 -- 파트들이 얼마나 보이는가(0~1). 큰 것을 더 크게 친다.
 function View.share(view, parts, aspect)
 	local seen, all = 0, 0

@@ -515,6 +515,7 @@ test("처음부터 끝까지: 열 성을 차례로 깨고 꼬리 스킨 둘까�
 		patch = function(config)
 			less(config)
 			config.Stages[10].dropChance, config.Stages[10].pity = 0, 0 -- 10번에서 멈춘다(그 너머는 환생 시험에서 본다)
+			config.Leap.two, config.Leap.three = 0, 0 -- 하나씩 오르는 차례를 본다. 운으로 뛰면 차례가 어긋난다
 		end,
 	})
 	local _, Config = layoutOf(client)

@@ -449,7 +449,7 @@ local function step(me)
 	end
 	me.gift = 0
 	if profile.rampage > 0 then
-		damage, seconds = 1e300, m.Rules.rampageGap(profile.rampage)
+		damage, seconds = 1e300, math.max(m.Rules.rampageGap(profile.rampage), session.quiet - clock(me) + 0.01) -- 뛴 뒤의 쉼
 	elseif session.topple == stage and profile.gates[slot] then
 		damage, seconds = 1e300, 1
 	end

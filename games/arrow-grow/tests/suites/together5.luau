@@ -127,7 +127,7 @@ end)
 
 -- 서버의 사람을 n번 화살까지 가진 사람으로 바꾼다. 먼저 환생 연출을 흘려보낸다.
 local function visit(t, n, options)
-	local sim, client = Bot.start(t, { studio = false, client = { touch = options.touch } })
+	local sim, client = Bot.start(t, { studio = false, client = { touch = options.touch, viewport = options.viewport } })
 	local entry = entryOf(sim, client)
 	local function shared(name)
 		return sim.engine:requirePath(sim.server, "ReplicatedStorage.Shared." .. name)
@@ -276,7 +276,9 @@ test(
 			local glows, shown, flashes = {}, {}, {}
 			m.client:touchDown(m.client:find("ArrowHud.FireButton"))
 			m.ArrowFx.finale(bow, aim, n, "default", n, 0.6)
-			for frame = 1, 420 do
+			-- 지나친 성이 다 다시 설 때까지 본다(다 서는 순간에 덩이를 한꺼번에 놓지 않는지).
+			local fell, rose = false, false
+			for frame = 1, 780 do
 				if frame == 37 then
 					m.StageView.onHit({
 						kind = 2,
@@ -316,6 +318,11 @@ test(
 				if moved > most then
 					most, tick = moved, frame
 				end
+				if n == 5 then
+					local ruined = m.Rubble.isRuined(6)
+					fell = fell or ruined
+					rose = rose or (fell and not ruined)
+				end
 				chips = math.max(chips, m.DebrisPool.active())
 			end
 			m.client:touchUp()
@@ -332,8 +339,111 @@ test(
 			t.ok(m.entry.profile.best > n, n .. "번에서 뛰었다")
 			t.ok(most > 20 and most < 200, n .. "번: 옮긴 파트 " .. most)
 			t.ok(chips <= 40, n .. "번: 파편 " .. chips)
+			t.ok(n ~= 5 or rose, "지나친 6번 성이 무너졌다가 다시 섰다")
 			t.ok(#flashes >= 1, n .. "번: 번쩍임을 세었다 " .. #flashes)
 			t.eq(m.sim:errors(), {}, "오류 없음")
+		end
+	end,
+	6
+)
+
+-- 휴대전화로 n번 성에서 옆 사람 다섯과 함께 쏘다가 steps 단계를 뛴다. 프레임마다 옮긴 파트 수를 돌려준다.
+--   gap: 이웃의 한 방이 떨어지기 시작하고 이만큼 뒤에 뛴다. walk: 터진 뒤 새 성으로 걸어간다.
+--   own: 내 폭풍이 끝나 떨어지는 내 큰 한 방이 새 화살을 준다.
+local function crossfire(t, n: number, steps: number, seconds: number, options: { gap: number?, walk: boolean?, own: boolean? })
+	local m = visit(t, n, { touch = true, viewport = R.Vector2.new(812, 375) })
+	local sim, client, p, session = m.sim, m.client, m.entry.profile, m.entry.session
+	local x, z = m.L.startPoint(m.slot)
+	local aim = Vector3.new(m.L.targetCenter(m.slot, true))
+	p.speedLv = 20
+	client.world.dm:GetService("Workspace").CurrentCamera.CFrame = m.L.startView(client:position())
+	local first
+	for i = 1, 5 do
+		local other = sim:addClient({ scripts = false })
+		other:moveTo(x + (i - 3) * 5, z + 3)
+		first = first or other
+		for key, value in
+			{
+				ArrowFiring = true,
+				ArrowAim = aim,
+				ArrowRate = 8,
+				ArrowTier = n,
+				ArrowSkin = "default",
+				ArrowForks = 6,
+				ArrowStorm = true,
+				Place = "castle",
+				SkillLook = 3333,
+				LightLevel = 8,
+				FinaleShow = 1001,
+			}
+		do
+			other.serverPlayer:SetAttribute(key, value)
+		end
+	end
+	local leapt = false
+	m.Rules.rollLeap = function()
+		local now = if leapt then 1 else steps
+		leapt = true
+		return now
+	end
+	sim:run(4)
+	session.stormEnd = sim.engine:wrap(client.world.dm:GetService("Workspace")):GetServerTimeNow() + (if options.own then 3.5 else 30)
+	m.push()
+	client:touchDown(client:find("ArrowHud.FireButton"))
+	sim:run(if options.own then 2.7 else 3)
+	local function ready()
+		p.pity[m.slot], p.tierPity = 1000, 1000
+		session.bossHp[m.slot] = 1
+	end
+	local stats, armed, rows = client.world.stats, false, {}
+	local start = if options.gap then math.floor(options.gap * 60) else 2
+	for frame = 1, seconds * 60 do
+		if options.gap and frame == 1 then
+			first.serverPlayer:SetAttribute("FinaleShow", 2013)
+		end
+		if options.own then
+			if not armed and session.finale then
+				armed = true
+				session.bossHp[m.slot] = 1e9
+				sim.sched:delay(0.5, ready)
+			end
+		elseif frame == start then
+			ready()
+		elseif options.walk and frame == start + 150 then
+			local to = math.min(10, p.best)
+			client:moveTo(m.L.startPoint(to))
+			client:aimAt(Vector3.new(m.L.targetCenter(to, true)))
+			client.world.dm:GetService("Workspace").CurrentCamera.CFrame = m.L.startView(client:position())
+		end
+		local before = stats.bulkMoved or 0
+		sim:run(1 / 60)
+		rows[frame] = (stats.bulkMoved or 0) - before
+	end
+	client:touchUp()
+	t.ok(p.best >= n + steps, n .. "번에서 뛰었다 " .. p.best)
+	t.eq(sim:errors(), {}, "오류 없음")
+	return rows
+end
+
+test(
+	"휴대전화: 옆 사람 다섯이 쏘고 이웃의 한 방이 떠 있고 폐허가 다시 서도 한 프레임에 옮기는 파트 200까지",
+	function(t)
+		for _, case in
+			{
+				{ 8, 3, 12, { walk = true }, 0 }, -- 떠난 성이 다시 선다
+				{ 7, 2, 9, { gap = 0.3, walk = true }, 0 }, -- 이웃의 것이 떠 있을 때
+				{ 10, 3, 5, { own = true }, 2 }, -- 두 탑이 넘어간다. 내 큰 한 방의 조각까지 겹친 한두 프레임만 봐준다
+			}
+		do
+			local most, over = 0, 0
+			for _, moved in crossfire(t, case[1], case[2], case[3], case[4]) do
+				most = math.max(most, moved)
+				over += if moved > 200 then 1 else 0
+			end
+			local label = string.format("%d번 %d단계: 옮긴 파트 %d, 200을 넘은 프레임 %d", case[1], case[2], most, over)
+			print("        " .. label)
+			t.ok(most > 20 and most < 200 + case[5] * 5, label)
+			t.ok(over <= case[5], label)
 		end
 	end,
 	6

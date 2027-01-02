@@ -660,7 +660,8 @@ test("드롭: 확률, 천장, 이미 가진 뒤", function(t)
 
 	-- 5번 보스는 기차가 먼저이고, 기차를 가진 뒤에야 불씨 꼬리를 굴린다
 	local king = Profile.new()
-	t.eq(Rules.specialDrop(king, 5), { arrow = 6, skin = "", chance = 0.035, pity = 18 }, "먼저 기차")
+	local odds = Config.Stages[5]
+	t.eq(Rules.specialDrop(king, 5), { arrow = 6, skin = "", chance = odds.dropChance, pity = odds.pity }, "먼저 기차")
 	local train = Rules.rollLoot(king, 5, dice({ 0.5, 0.0, 0.99 }))
 	t.eq(train.arrow, 6, "기차 획득")
 	t.eq(train.skin, "", "꼬리는 아직 굴리지 않는다")
